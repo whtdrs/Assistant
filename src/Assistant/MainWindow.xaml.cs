@@ -1,0 +1,157 @@
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media.Animation;
+
+namespace Assistant;
+
+public partial class MainWindow : Window
+{
+    private bool _isRegisterMode;
+    private bool _isLoginPasswordVisible;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        Loaded += MainWindow_Loaded;
+    }
+
+    private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (Resources["CardEntrance"] is Storyboard storyboard)
+            storyboard.Begin(this);
+    }
+
+    private void ShowRegister_Click(object sender, RoutedEventArgs e) => SwitchMode(register: true);
+    private void ShowLogin_Click(object sender, RoutedEventArgs e) => SwitchMode(register: false);
+
+    private void SwitchMode(bool register)
+    {
+        if (_isRegisterMode == register)
+            return;
+
+        _isRegisterMode = register;
+        StatusText.Text = string.Empty;
+
+        var outgoing = register ? LoginPanel : RegisterPanel;
+        var incoming = register ? RegisterPanel : LoginPanel;
+
+        if (register)
+        {
+            HeadingText.Text = "Создать аккаунт";
+            EyebrowText.Text = "НАЧНИТЕ СВОЮ ИСТОРИЮ";
+            DescriptionText.Text = "Придумайте логин и надёжный пароль.";
+            LoginSwitchPanel.Visibility = Visibility.Collapsed;
+            RegisterSwitchPanel.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            HeadingText.Text = "С возвращением";
+            EyebrowText.Text = "С РАДОСТЬЮ СНОВА ВИДЕТЬ ВАС";
+            DescriptionText.Text = "Войдите в свой аккаунт, чтобы продолжить.";
+            RegisterSwitchPanel.Visibility = Visibility.Collapsed;
+            LoginSwitchPanel.Visibility = Visibility.Visible;
+        }
+
+        incoming.Visibility = Visibility.Visible;
+        incoming.Opacity = 0;
+
+        var fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(110))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn }
+        };
+        fadeOut.Completed += (_, _) =>
+        {
+            outgoing.Visibility = Visibility.Collapsed;
+            var fadeIn = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            incoming.BeginAnimation(OpacityProperty, fadeIn);
+        };
+        outgoing.BeginAnimation(OpacityProperty, fadeOut);
+    }
+
+    private void LoginPasswordToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isLoginPasswordVisible)
+        {
+            LoginPasswordBox.Password = LoginVisiblePasswordBox.Text;
+            LoginVisiblePasswordBox.Visibility = Visibility.Collapsed;
+            LoginPasswordBox.Visibility = Visibility.Visible;
+            LoginPasswordToggle.Content = "Показать";
+        }
+        else
+        {
+            LoginVisiblePasswordBox.Text = LoginPasswordBox.Password;
+            LoginPasswordBox.Visibility = Visibility.Collapsed;
+            LoginVisiblePasswordBox.Visibility = Visibility.Visible;
+            LoginPasswordToggle.Content = "Скрыть";
+        }
+
+        _isLoginPasswordVisible = !_isLoginPasswordVisible;
+    }
+
+    private void LoginSubmit_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(LoginTextBox.Text) ||
+            string.IsNullOrEmpty(_isLoginPasswordVisible ? LoginVisiblePasswordBox.Text : LoginPasswordBox.Password))
+        {
+            StatusText.Text = "Введите логин и пароль.";
+            return;
+        }
+
+        StatusText.Text = "Авторизация пока не подключена. Данные не отправлялись.";
+    }
+
+    private void RegisterSubmit_Click(object sender, RoutedEventArgs e)
+    {
+        var login = RegisterLoginTextBox.Text.Trim();
+        var password = RegisterPasswordBox.Password;
+        var confirmation = ConfirmPasswordBox.Password;
+
+        if (string.IsNullOrWhiteSpace(login) || string.IsNullOrEmpty(password) || string.IsNullOrEmpty(confirmation))
+        {
+            StatusText.Text = "Заполните все поля.";
+            return;
+        }
+
+        if (login.Length < 3)
+        {
+            StatusText.Text = "Логин должен содержать не менее 3 символов.";
+            return;
+        }
+
+        if (password.Length < 8)
+        {
+            StatusText.Text = "Пароль должен содержать не менее 8 символов.";
+            return;
+        }
+
+        if (!string.Equals(password, confirmation, StringComparison.Ordinal))
+        {
+            StatusText.Text = "Пароли не совпадают.";
+            return;
+        }
+
+        StatusText.Text = "Регистрация пока не подключена. Данные не отправлялись.";
+    }
+
+    private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ButtonState == MouseButtonState.Pressed)
+            DragMove();
+    }
+
+    private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void Maximize_Click(object sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState == WindowState.Maximized
+            ? WindowState.Normal
+            : WindowState.Maximized;
+    }
+
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+}
