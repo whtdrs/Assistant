@@ -208,7 +208,7 @@
                                 <TextBlock x:Name="EyebrowText"
                                            Text="С РАДОСТЬЮ СНОВА ВИДЕТЬ ВАС"
                                            Foreground="#C47BEA" FontSize="9"
-                                           FontWeight="Bold" CharacterSpacing="90"/>
+                                           FontWeight="Bold"/>
                                 <TextBlock x:Name="HeadingText" Text="С возвращением"
                                            Foreground="#F7F2F9" FontSize="31"
                                            FontWeight="SemiBold" Margin="0,14,0,0"/>
@@ -222,7 +222,7 @@
                                 <StackPanel x:Name="LoginPanel">
                                     <TextBlock Text="ЛОГИН" Foreground="#BEB2C5"
                                                FontSize="9" FontWeight="Bold"
-                                               Margin="0,0,0,10" CharacterSpacing="80"/>
+                                               Margin="0,0,0,10"/>
                                     <TextBox x:Name="LoginTextBox"
                                              Style="{StaticResource InputTextBoxStyle}"
                                              MaxLength="32" AutomationProperties.Name="Логин"/>
