@@ -46,9 +46,9 @@
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <Grid Grid.Row="0" Height="34" Margin="0,0,0,16">
-                            <TextBlock Text="ASSISTANT" HorizontalAlignment="Center"
+                            <TextBlock Text="A  S  S  I  S  T  A  N  T" HorizontalAlignment="Center"
                                        FontFamily="Segoe UI" FontSize="20" FontWeight="ExtraBold"
-                                       CharacterSpacing="220" Foreground="#F0446B">
+                                        Foreground="#F0446B">
                                 <TextBlock.RenderTransform>
                                     <TranslateTransform x:Name="GlitchRedTransform" X="-1"/>
                                 </TextBlock.RenderTransform>
@@ -64,9 +64,9 @@
                                     </EventTrigger>
                                 </TextBlock.Triggers>
                             </TextBlock>
-                            <TextBlock Text="ASSISTANT" HorizontalAlignment="Center"
+                            <TextBlock Text="A  S  S  I  S  T  A  N  T" HorizontalAlignment="Center"
                                        FontFamily="Segoe UI" FontSize="20" FontWeight="ExtraBold"
-                                       CharacterSpacing="220" Foreground="#A653E2">
+                                        Foreground="#A653E2">
                                 <TextBlock.RenderTransform>
                                     <TranslateTransform x:Name="GlitchVioletTransform" X="1"/>
                                 </TextBlock.RenderTransform>
@@ -82,9 +82,9 @@
                                     </EventTrigger>
                                 </TextBlock.Triggers>
                             </TextBlock>
-                            <TextBlock Text="ASSISTANT" HorizontalAlignment="Center"
+                            <TextBlock Text="A  S  S  I  S  T  A  N  T" HorizontalAlignment="Center"
                                        FontFamily="Segoe UI" FontSize="20" FontWeight="ExtraBold"
-                                       CharacterSpacing="220" Foreground="#F8F4FA"/>
+                                        Foreground="#F8F4FA"/>
                         </Grid>
                         <Border x:Name="MainCard" Grid.Row="1" Style="{StaticResource AuthCardStyle}"
                                 Opacity="0" RenderTransformOrigin="0.5,0.5">
