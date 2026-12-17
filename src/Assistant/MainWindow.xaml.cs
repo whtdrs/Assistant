@@ -96,7 +96,6 @@ public partial class MainWindow : Window
         // Hidden password: eye-off. Visible password: clean eye.
         EyeSlash.BeginAnimation(UIElement.OpacityProperty,
             new DoubleAnimation(_isLoginPasswordVisible ? 0 : 1, duration) { EasingFunction = easing });
-        EyePupil.BeginAnimation(UIElement.ScaleTransformProperty, null);
         EyeOpen.BeginAnimation(UIElement.OpacityProperty,
             new DoubleAnimation(1, duration) { EasingFunction = easing });
 
