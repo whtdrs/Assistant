@@ -6,12 +6,12 @@
         <!-- Assistant design tokens: shared by every future screen. -->
         <Color x:Key="BackgroundColor">#000000</Color>
         <Color x:Key="SurfaceColor">#000000</Color>
-        <Color x:Key="SurfaceRaisedColor">#080808</Color>
-        <Color x:Key="AccentRedColor">#F0446B</Color>
-        <Color x:Key="AccentVioletColor">#A653E2</Color>
+        <Color x:Key="SurfaceRaisedColor">#050505</Color>
+        <Color x:Key="AccentRedColor">#A855F7</Color>
+        <Color x:Key="AccentVioletColor">#A855F7</Color>
         <Color x:Key="TextPrimaryColor">#F8F4FA</Color>
         <Color x:Key="TextSecondaryColor">#A99EAF</Color>
-        <Color x:Key="BorderColor">#34283D</Color>
+        <Color x:Key="BorderColor">#352044</Color>
 
         <SolidColorBrush x:Key="BackgroundBrush" Color="{StaticResource BackgroundColor}"/>
         <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfaceColor}"/>
@@ -23,8 +23,8 @@
         <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}"/>
 
         <LinearGradientBrush x:Key="AccentGradientBrush" StartPoint="0,0" EndPoint="1,0">
-            <GradientStop Color="#F0446B" Offset="0"/>
-            <GradientStop Color="#A653E2" Offset="1"/>
+            <GradientStop Color="#7C3AED" Offset="0"/>
+            <GradientStop Color="#B56CFF" Offset="1"/>
         </LinearGradientBrush>
 
         <!-- Shared typography and surfaces for all Assistant screens. -->
@@ -46,7 +46,7 @@
         </Style>
 
         <Style x:Key="FieldLabelStyle" TargetType="{x:Type TextBlock}">
-            <Setter Property="Foreground" Value="#C5B9CC"/>
+            <Setter Property="Foreground" Value="#CDB8E8"/>
             <Setter Property="FontFamily" Value="Segoe UI"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -108,11 +108,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="InputBorder" Property="BorderBrush" Value="#B45CEB"/>
+                                <Setter TargetName="InputBorder" Property="BorderBrush" Value="#B56CFF"/>
                                 <Setter TargetName="InputBorder" Property="Background" Value="#000000"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="InputBorder" Property="BorderBrush" Value="#594263"/>
+                                <Setter TargetName="InputBorder" Property="BorderBrush" Value="#70428D"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.5"/>
@@ -125,9 +125,9 @@
 
         <Style x:Key="InputPasswordBoxStyle" TargetType="{x:Type PasswordBox}">
             <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
-            <Setter Property="CaretBrush" Value="#F58BA8"/>
+            <Setter Property="CaretBrush" Value="#C084FC"/>
             <Setter Property="Background" Value="#000000"/>
-            <Setter Property="BorderBrush" Value="#3A2D45"/>
+            <Setter Property="BorderBrush" Value="#352044"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="8,0"/>
             <Setter Property="FontSize" Value="16"/>
@@ -151,11 +151,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="InputBorder" Property="BorderBrush" Value="#B45CEB"/>
+                                <Setter TargetName="InputBorder" Property="BorderBrush" Value="#B56CFF"/>
                                 <Setter TargetName="InputBorder" Property="Background" Value="#000000"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="InputBorder" Property="BorderBrush" Value="#594263"/>
+                                <Setter TargetName="InputBorder" Property="BorderBrush" Value="#70428D"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.5"/>
@@ -181,7 +181,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Foreground" Value="#E2B6F7"/>
+                                <Setter Property="Foreground" Value="#DFC0FF"/>
                                 <Setter Property="Opacity" Value="0.92"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
@@ -246,7 +246,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ControlSurface" Property="Background" Value="#302338"/>
+                                <Setter TargetName="ControlSurface" Property="Background" Value="#24152F"/>
                                 <Setter Property="Foreground" Value="White"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
