@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Assistant"
-        Width="1240" Height="820"
-        MinWidth="1000" MinHeight="700"
+        Width="920" Height="760"
+        MinWidth="760" MinHeight="650"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         ResizeMode="CanResize"
@@ -23,9 +23,6 @@
                     <CubicEase EasingMode="EaseOut"/>
                 </DoubleAnimation.EasingFunction>
             </DoubleAnimation>
-            <DoubleAnimation Storyboard.TargetName="BrandContent"
-                             Storyboard.TargetProperty="Opacity"
-                             From="0" To="1" Duration="0:0:0.7" BeginTime="0:0:0.08"/>
         </Storyboard>
     </Window.Resources>
 
@@ -63,22 +60,6 @@
                 <!-- Window bar -->
                 <Grid Grid.Row="0" Background="#09070E"
                       MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
-                                Margin="30,0,0,0">
-                        <Border Width="25" Height="25" CornerRadius="8"
-                                Background="#26172F" BorderBrush="#71417E" BorderThickness="1">
-                            <TextBlock Text="A" Foreground="#FFF8FF" FontSize="14"
-                                       FontWeight="Bold" HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"/>
-                        </Border>
-                        <TextBlock Text="ASSISTANT" Foreground="#E8DFEB"
-                                   FontSize="11" FontWeight="Bold" Margin="11,0,0,0"
-                                   VerticalAlignment="Center"/>
-                        <Border Width="1" Height="15" Background="#382B40" Margin="18,0"/>
-                        <TextBlock Text="PERSONAL WINDOWS ENVIRONMENT"
-                                   Foreground="#766A80" FontSize="8"
-                                   FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
                                 VerticalAlignment="Center" Margin="0,0,12,0">
                         <Button Style="{StaticResource WindowControlButtonStyle}"
@@ -90,164 +71,36 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- No split cards: one continuous editorial layout -->
-                <Grid Grid.Row="1" Margin="74,36,82,58">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.12*"/>
-                        <ColumnDefinition Width="0.88*"/>
-                    </Grid.ColumnDefinitions>
-
-                    <!-- Brand story and visual signature -->
-                    <Grid Grid.Column="0" Margin="0,0,65,0">
-                        <Grid x:Name="BrandContent" Opacity="0">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="*"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-
-                            <Grid Grid.Row="0" VerticalAlignment="Center">
-                                <Grid>
-                                    <Ellipse Width="420" Height="420"
-                                             HorizontalAlignment="Left"
-                                             VerticalAlignment="Center"
-                                             Margin="70,0,0,0"
-                                             Stroke="#4B3158" StrokeThickness="1"
-                                             Opacity="0.42"/>
-                                    <Ellipse Width="330" Height="330"
-                                             HorizontalAlignment="Left"
-                                             VerticalAlignment="Center"
-                                             Margin="115,0,0,0"
-                                             Stroke="#74406F" StrokeThickness="1"
-                                             Opacity="0.35"/>
-                                    <Ellipse Width="235" Height="235"
-                                             HorizontalAlignment="Left"
-                                             VerticalAlignment="Center"
-                                             Margin="162,0,0,0"
-                                             Stroke="#A34F83" StrokeThickness="1"
-                                             Opacity="0.3"/>
-                                    <Ellipse Width="150" Height="150"
-                                             HorizontalAlignment="Left"
-                                             VerticalAlignment="Center"
-                                             Margin="205,0,0,0"
-                                             Fill="#1B1023" Stroke="#78406F"
-                                             StrokeThickness="1" Opacity="0.88"/>
-                                    <Border Width="76" Height="76" CornerRadius="24"
-                                            HorizontalAlignment="Left"
-                                            VerticalAlignment="Center"
-                                            Margin="242,0,0,0"
-                                            Background="{StaticResource AccentGradientBrush}">
-                                        <TextBlock Text="A" Foreground="White"
-                                                   FontSize="43" FontWeight="SemiBold"
-                                                   HorizontalAlignment="Center"
-                                                   VerticalAlignment="Center"/>
-                                    </Border>
-                                    <Ellipse Width="10" Height="10" Fill="#F05A7C"
-                                             HorizontalAlignment="Left"
-                                             VerticalAlignment="Center"
-                                             Margin="111,100,0,0"/>
-                                    <Ellipse Width="7" Height="7" Fill="#B56CE5"
-                                             HorizontalAlignment="Left"
-                                             VerticalAlignment="Center"
-                                             Margin="455,350,0,0"/>
-                                    <Border HorizontalAlignment="Left"
-                                            VerticalAlignment="Center"
-                                            Margin="35,0,0,0"
-                                            Background="#1B1323"
-                                            BorderBrush="#48324F"
-                                            BorderThickness="1"
-                                            CornerRadius="9" Padding="12,9">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Ellipse Width="6" Height="6" Fill="#E85B80"
-                                                     VerticalAlignment="Center"/>
-                                            <TextBlock Text="CONTROL"
-                                                       Foreground="#C3B3CA"
-                                                       FontSize="8" FontWeight="Bold"
-                                                       Margin="8,0,0,0"/>
-                                        </StackPanel>
-                                    </Border>
-                                    <Border HorizontalAlignment="Left"
-                                            VerticalAlignment="Center"
-                                            Margin="400,0,0,0"
-                                            Background="#1B1323"
-                                            BorderBrush="#48324F"
-                                            BorderThickness="1"
-                                            CornerRadius="9" Padding="12,9">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Ellipse Width="6" Height="6" Fill="#A65AE0"
-                                                     VerticalAlignment="Center"/>
-                                            <TextBlock Text="CLARITY"
-                                                       Foreground="#C3B3CA"
-                                                       FontSize="8" FontWeight="Bold"
-                                                       Margin="8,0,0,0"/>
-                                        </StackPanel>
-                                    </Border>
-                                </Grid>
-
-                                <StackPanel VerticalAlignment="Bottom"
-                                            HorizontalAlignment="Left"
-                                            Margin="0,0,0,18">
-                                    <TextBlock Text="YOUR SYSTEM. YOUR RULES."
-                                               Foreground="#C07ADD" FontSize="9"
-                                               FontWeight="Bold"/>
-                                    <TextBlock Text="Порядок начинается&#x0a;с одного пространства."
-                                               Foreground="#F7F1FA" FontSize="35"
-                                               FontWeight="SemiBold" LineHeight="44"
-                                               Margin="0,17,0,0"/>
-                                    <TextBlock Text="Assistant объединяет инструменты и настройки Windows&#x0a;в единую, понятную рабочую среду."
-                                               Foreground="#A99EAF" FontSize="13"
-                                               LineHeight="22" Margin="0,15,0,0"/>
-                                </StackPanel>
-                            </Grid>
-
-                            <Grid Grid.Row="1">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Border Width="25" Height="2" Background="#F0446B"/>
-                                    <Border Width="25" Height="2" Background="#A653E2" Margin="5,0,0,0"/>
-                                    <TextBlock Text="BUILT AROUND YOUR WORKFLOW"
-                                               Foreground="#766A80" FontSize="8"
-                                               FontWeight="SemiBold" Margin="13,0,0,0"
-                                               VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Grid>
-                        </Grid>
-                    </Grid>
-
-                    <!-- Auth is part of the canvas, not another boxed card -->
-                    <Grid Grid.Column="1" Margin="30,0,0,0">
-                        <Border Width="1" Background="#382A40"
-                                HorizontalAlignment="Left" Opacity="0.8"/>
-                        <Border Width="2" Height="74" Background="{StaticResource AccentGradientBrush}"
-                                HorizontalAlignment="Left" VerticalAlignment="Center"
-                                Margin="-1,0,0,0" CornerRadius="2"/>
-
-                        <Border x:Name="MainCard" Background="Transparent"
-                                Padding="62,0,0,0" Opacity="0"
-                                RenderTransformOrigin="0.5,0.5">
+                <!-- Single focused authentication surface -->
+                <Grid Grid.Row="1" Margin="36,24,36,36">
+                    <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="440">
+                        <Border x:Name="MainCard" Background="#120E19"
+                                BorderBrush="#38283F" BorderThickness="1"
+                                CornerRadius="22" Padding="42,42,42,38"
+                                Opacity="0" RenderTransformOrigin="0.5,0.5">
                             <Border.RenderTransform>
                                 <TranslateTransform Y="18"/>
                             </Border.RenderTransform>
-                            <Grid VerticalAlignment="Center">
+                            <Grid>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
-
                                 <StackPanel Grid.Row="0">
                                     <TextBlock x:Name="EyebrowText"
-                                               Text="С РАДОСТЬЮ СНОВА ВИДЕТЬ ВАС"
+                                               Text="ЛИЧНОЕ ПРОСТРАНСТВО"
                                                Foreground="#C47BEA" FontSize="9"
                                                FontWeight="Bold"/>
                                     <TextBlock x:Name="HeadingText" Text="С возвращением"
-                                               Foreground="#F8F4FA" FontSize="34"
+                                               Foreground="#F8F4FA" FontSize="32"
                                                FontWeight="SemiBold" Margin="0,15,0,0"/>
                                     <TextBlock x:Name="DescriptionText"
                                                Text="Войдите в аккаунт, чтобы продолжить."
                                                Foreground="#A99EAF" FontSize="12"
                                                TextWrapping="Wrap" Margin="0,10,0,0"/>
                                 </StackPanel>
-
-                                <Grid Grid.Row="1" Margin="0,42,0,0">
+                                <Grid Grid.Row="1" Margin="0,34,0,0">
                                     <StackPanel x:Name="LoginPanel">
                                         <TextBlock Text="ЛОГИН" Foreground="#C5B9CC"
                                                    FontSize="9" FontWeight="Bold"
@@ -258,7 +111,7 @@
                                                  AutomationProperties.Name="Логин"/>
                                         <TextBlock Text="ПАРОЛЬ" Foreground="#C5B9CC"
                                                    FontSize="9" FontWeight="Bold"
-                                                   Margin="0,23,0,10"/>
+                                                   Margin="0,22,0,10"/>
                                         <Grid>
                                             <PasswordBox x:Name="LoginPasswordBox"
                                                          Style="{StaticResource InputPasswordBoxStyle}"
@@ -282,10 +135,9 @@
                                         <Button x:Name="LoginSubmitButton"
                                                 Content="Войти в аккаунт"
                                                 Style="{StaticResource PrimaryButtonStyle}"
-                                                Margin="0,30,0,0"
+                                                Margin="0,28,0,0"
                                                 Click="LoginSubmit_Click"/>
                                     </StackPanel>
-
                                     <StackPanel x:Name="RegisterPanel"
                                                 Visibility="Collapsed" Opacity="0">
                                         <TextBlock Text="ЛОГИН" Foreground="#C5B9CC"
@@ -312,7 +164,7 @@
                                         <Button x:Name="RegisterSubmitButton"
                                                 Content="Создать аккаунт"
                                                 Style="{StaticResource PrimaryButtonStyle}"
-                                                Margin="0,26,0,0"
+                                                Margin="0,24,0,0"
                                                 Click="RegisterSubmit_Click"/>
                                     </StackPanel>
                                     <TextBlock x:Name="StatusText"
@@ -321,13 +173,12 @@
                                                Margin="0,12,0,0"
                                                VerticalAlignment="Bottom"/>
                                 </Grid>
-
-                                <StackPanel Grid.Row="2" Margin="0,30,0,0">
+                                <StackPanel Grid.Row="2" Margin="0,27,0,0">
                                     <Border Height="1" Background="#302638"/>
                                     <StackPanel x:Name="LoginSwitchPanel"
                                                 Orientation="Horizontal"
-                                                HorizontalAlignment="Left"
-                                                Margin="0,22,0,0">
+                                                HorizontalAlignment="Center"
+                                                Margin="0,20,0,0">
                                         <TextBlock Text="Впервые здесь?"
                                                    Foreground="#9E93A8" FontSize="11"/>
                                         <Button Content="Создать аккаунт"
@@ -341,8 +192,8 @@
                                     </StackPanel>
                                     <StackPanel x:Name="RegisterSwitchPanel"
                                                 Orientation="Horizontal"
-                                                HorizontalAlignment="Left"
-                                                Margin="0,22,0,0"
+                                                HorizontalAlignment="Center"
+                                                Margin="0,20,0,0"
                                                 Visibility="Collapsed">
                                         <TextBlock Text="Уже есть аккаунт?"
                                                    Foreground="#9E93A8" FontSize="11"/>
