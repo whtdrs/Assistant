@@ -45,46 +45,45 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <Grid Grid.Row="0" Height="34" Margin="0,0,0,16">
-                            <TextBlock Text="A  S  S  I  S  T  A  N  T" HorizontalAlignment="Center"
-                                       FontFamily="Segoe UI" FontSize="22" FontWeight="ExtraBold"
-                                        Foreground="#A855F7">
+                        <Grid x:Name="LogoGlitchHost" Grid.Row="0" Height="44" Margin="0,0,0,16"
+                              Width="360" HorizontalAlignment="Center" ClipToBounds="True">
+                            <TextBlock x:Name="LogoBaseText" Text="A  S  S  I  S  T  A  N  T"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
+                                       Foreground="#F8F4FA" Opacity="0"/>
+                            <TextBlock x:Name="LogoSliceTop" Text="A  S  S  I  S  T  A  N  T"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
+                                       Foreground="#C084FC" Opacity="0">
+                                <TextBlock.Clip>
+                                    <RectangleGeometry Rect="0,0,360,13"/>
+                                </TextBlock.Clip>
                                 <TextBlock.RenderTransform>
-                                    <TranslateTransform x:Name="GlitchRedTransform" X="-4"/>
+                                    <TranslateTransform x:Name="LogoTopTransform" X="-28"/>
                                 </TextBlock.RenderTransform>
-                                <TextBlock.Triggers>
-                                    <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                                        <BeginStoryboard>
-                                            <Storyboard RepeatBehavior="Forever" AutoReverse="True">
-                                                <DoubleAnimation Storyboard.TargetName="GlitchRedTransform"
-                                                    Storyboard.TargetProperty="X" From="-4" To="4"
-                                                    Duration="0:0:0.055" AutoReverse="True"/>
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </EventTrigger>
-                                </TextBlock.Triggers>
                             </TextBlock>
-                            <TextBlock Text="A  S  S  I  S  T  A  N  T" HorizontalAlignment="Center"
-                                       FontFamily="Segoe UI" FontSize="20" FontWeight="ExtraBold"
-                                        Foreground="#A855F7">
+                            <TextBlock x:Name="LogoSliceMiddle" Text="A  S  S  I  S  T  A  N  T"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
+                                       Foreground="#A855F7" Opacity="0">
+                                <TextBlock.Clip>
+                                    <RectangleGeometry Rect="0,13,360,12"/>
+                                </TextBlock.Clip>
                                 <TextBlock.RenderTransform>
-                                    <TranslateTransform x:Name="GlitchVioletTransform" X="4"/>
+                                    <TranslateTransform x:Name="LogoMiddleTransform" X="30"/>
                                 </TextBlock.RenderTransform>
-                                <TextBlock.Triggers>
-                                    <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                                        <BeginStoryboard>
-                                            <Storyboard RepeatBehavior="Forever" AutoReverse="True">
-                                                <DoubleAnimation Storyboard.TargetName="GlitchVioletTransform"
-                                                    Storyboard.TargetProperty="X" From="4" To="-4"
-                                                    Duration="0:0:0.075" AutoReverse="True"/>
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </EventTrigger>
-                                </TextBlock.Triggers>
                             </TextBlock>
-                            <TextBlock Text="A  S  S  I  S  T  A  N  T" HorizontalAlignment="Center"
-                                       FontFamily="Segoe UI" FontSize="20" FontWeight="ExtraBold"
-                                        Foreground="#F8F4FA"/>
+                            <TextBlock x:Name="LogoSliceBottom" Text="A  S  S  I  S  T  A  N  T"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
+                                       Foreground="#7C3AED" Opacity="0">
+                                <TextBlock.Clip>
+                                    <RectangleGeometry Rect="0,25,360,19"/>
+                                </TextBlock.Clip>
+                                <TextBlock.RenderTransform>
+                                    <TranslateTransform x:Name="LogoBottomTransform" X="-22"/>
+                                </TextBlock.RenderTransform>
+                            </TextBlock>
                         </Grid>
                         <Border x:Name="MainCard" Grid.Row="1" Style="{StaticResource AuthCardStyle}"
                                 Opacity="0" RenderTransformOrigin="0.5,0.5">
