@@ -99,31 +99,22 @@
                                                     Margin="0,0,8,0"
                                                     ToolTip="Показать или скрыть пароль"
                                                     Click="LoginPasswordToggle_Click">
-                                                <Grid Width="28" Height="28">
-                                                    <!-- Clean eye glyph; the closed state is a separate eyelid stroke. -->
+                                                <Grid Width="24" Height="24">
+                                                    <!-- Minimal eye-off / eye icon: clean outline, pupil and a removable slash. -->
                                                     <Path x:Name="EyeOpen"
-                                                          Data="M 2,14 C 5.2,8.2 9.1,5.2 14,5.2 C 18.9,5.2 22.8,8.2 26,14 C 22.8,19.8 18.9,22.8 14,22.8 C 9.1,22.8 5.2,19.8 2,14 Z"
+                                                          Data="M 2,12 C 5.1,7.2 8.4,4.8 12,4.8 C 15.6,4.8 18.9,7.2 22,12 C 18.9,16.8 15.6,19.2 12,19.2 C 8.4,19.2 5.1,16.8 2,12 Z"
+                                                          Stroke="#D38AF0" StrokeThickness="1.7"
+                                                          StrokeLineJoin="Round" Fill="Transparent"/>
+                                                    <Ellipse x:Name="EyePupil" Width="5.5" Height="5.5"
+                                                             Stroke="#D38AF0" StrokeThickness="1.6"
+                                                             Fill="Transparent"
+                                                             HorizontalAlignment="Center"
+                                                             VerticalAlignment="Center"/>
+                                                    <Path x:Name="EyeSlash"
+                                                          Data="M 4,20 L 20,4"
                                                           Stroke="#D38AF0" StrokeThickness="1.9"
-                                                          StrokeLineJoin="Round" Fill="Transparent" Opacity="0"/>
-                                                    <Ellipse x:Name="EyeIris" Width="10" Height="10"
-                                                             Stroke="#D38AF0" StrokeThickness="1.7"
-                                                             Fill="Transparent" Opacity="0"
-                                                             HorizontalAlignment="Center"
-                                                             VerticalAlignment="Center"/>
-                                                    <Ellipse x:Name="EyePupil" Width="4.5" Height="4.5"
-                                                             Fill="#D38AF0" Opacity="0"
-                                                             HorizontalAlignment="Center"
-                                                             VerticalAlignment="Center"/>
-                                                    <Path x:Name="EyeClosed"
-                                                          Data="M 3,14 C 8,18.3 20,18.3 25,14"
-                                                          Stroke="#D38AF0" StrokeThickness="2.1"
                                                           StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                                          Opacity="1"
-                                                          RenderTransformOrigin="0.5,0.5">
-                                                        <Path.RenderTransform>
-                                                            <ScaleTransform x:Name="EyeClosedScale" ScaleY="1"/>
-                                                        </Path.RenderTransform>
-                                                    </Path>
+                                                          Opacity="1"/>
                                                 </Grid>
                                             </Button>
                                         </Grid>
