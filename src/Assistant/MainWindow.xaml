@@ -75,7 +75,6 @@
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="60"/>
                                             <RowDefinition Height="60"/>
-                                            <RowDefinition Height="60"/>
                                             <RowDefinition Height="Auto"/>
                                         </Grid.RowDefinitions>
 
