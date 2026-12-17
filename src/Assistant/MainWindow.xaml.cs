@@ -80,17 +80,36 @@ public partial class MainWindow : Window
             LoginPasswordBox.Password = LoginVisiblePasswordBox.Text;
             LoginVisiblePasswordBox.Visibility = Visibility.Collapsed;
             LoginPasswordBox.Visibility = Visibility.Visible;
-            LoginPasswordToggle.Content = "Показать";
+            LoginPasswordToggle.ToolTip = "Показать пароль";
         }
         else
         {
             LoginVisiblePasswordBox.Text = LoginPasswordBox.Password;
             LoginPasswordBox.Visibility = Visibility.Collapsed;
             LoginVisiblePasswordBox.Visibility = Visibility.Visible;
-            LoginPasswordToggle.Content = "Скрыть";
+            LoginPasswordToggle.ToolTip = "Скрыть пароль";
         }
 
         _isLoginPasswordVisible = !_isLoginPasswordVisible;
+
+        var eyeAnimation = new DoubleAnimation(
+            _isLoginPasswordVisible ? 1 : 0,
+            TimeSpan.FromMilliseconds(170))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        var slashAnimation = new DoubleAnimation(
+            _isLoginPasswordVisible ? 0 : 1,
+            TimeSpan.FromMilliseconds(170))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+
+        EyeOpen.BeginAnimation(UIElement.OpacityProperty, eyeAnimation);
+        EyeSlash.BeginAnimation(UIElement.OpacityProperty, slashAnimation);
+        LoginPasswordToggle.ToolTip = _isLoginPasswordVisible
+            ? "Скрыть пароль"
+            : "Показать пароль";
     }
 
     private void LoginSubmit_Click(object sender, RoutedEventArgs e)
@@ -138,20 +157,4 @@ public partial class MainWindow : Window
         StatusText.Text = "Регистрация пока не подключена. Данные не отправлялись.";
     }
 
-    private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (e.ButtonState == MouseButtonState.Pressed)
-            DragMove();
-    }
-
-    private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
-
-    private void Maximize_Click(object sender, RoutedEventArgs e)
-    {
-        WindowState = WindowState == WindowState.Maximized
-            ? WindowState.Normal
-            : WindowState.Maximized;
-    }
-
-    private void Close_Click(object sender, RoutedEventArgs e) => Close();
 }
