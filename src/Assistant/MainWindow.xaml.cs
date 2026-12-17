@@ -90,20 +90,15 @@ public partial class MainWindow : Window
 
         _isLoginPasswordVisible = !_isLoginPasswordVisible;
 
-        var duration = TimeSpan.FromMilliseconds(190);
+        var duration = TimeSpan.FromMilliseconds(160);
         var easing = new CubicEase { EasingMode = EasingMode.EaseInOut };
 
-        // Switch between a clean open-eye glyph and a simple closed eyelid.
+        // Hidden password: eye-off. Visible password: clean eye.
+        EyeSlash.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(_isLoginPasswordVisible ? 0 : 1, duration) { EasingFunction = easing });
+        EyePupil.BeginAnimation(UIElement.ScaleTransformProperty, null);
         EyeOpen.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(_isLoginPasswordVisible ? 0 : 1, duration) { EasingFunction = easing });
-        EyeIris.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(_isLoginPasswordVisible ? 0 : 1, duration) { EasingFunction = easing });
-        EyePupil.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(_isLoginPasswordVisible ? 0 : 1, duration) { EasingFunction = easing });
-        EyeClosedScale.BeginAnimation(ScaleTransform.ScaleYProperty,
-            new DoubleAnimation(_isLoginPasswordVisible ? 1 : 0.35, duration) { EasingFunction = easing });
-        EyeClosed.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(_isLoginPasswordVisible ? 1 : 0, duration) { EasingFunction = easing });
+            new DoubleAnimation(1, duration) { EasingFunction = easing });
 
         LoginPasswordToggle.ToolTip = _isLoginPasswordVisible
             ? "Скрыть пароль"
