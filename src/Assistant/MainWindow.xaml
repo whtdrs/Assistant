@@ -55,13 +55,9 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
                                 <StackPanel Grid.Row="0">
-                                    <TextBlock x:Name="EyebrowText"
-                                               Text="ЛИЧНОЕ ПРОСТРАНСТВО"
-                                               Foreground="#C47BEA" FontSize="12"
-                                               FontWeight="Bold" TextAlignment="Center" HorizontalAlignment="Center"/>
                                     <TextBlock x:Name="HeadingText" Text="Добро пожаловать в Assistant"
                                                Foreground="#F8F4FA" FontSize="24"
-                                               FontWeight="SemiBold" Margin="0,14,0,0"
+                                               FontWeight="SemiBold" Margin="0"
                                                TextWrapping="Wrap"
                                                TextAlignment="Center" HorizontalAlignment="Center"/>
                                     <TextBlock x:Name="DescriptionText"
@@ -79,8 +75,7 @@
                                         <TextBox x:Name="LoginTextBox"
                                                  Style="{StaticResource InputTextBoxStyle}"
                                                  MaxLength="32"
-                                                 AutomationProperties.Name="Логин"
-                                                 TextAlignment="Center"/>
+                                                 AutomationProperties.Name="Логин"/>
                                         <TextBlock Text="ПАРОЛЬ" Foreground="#C5B9CC"
                                                    FontSize="12" FontWeight="Bold"
                                                    TextAlignment="Center" HorizontalAlignment="Center"
@@ -106,17 +101,33 @@
                                                     Click="LoginPasswordToggle_Click">
                                                 <Grid Width="24" Height="20">
                                                     <Path x:Name="EyeOpen"
-                                                          Data="M 1,10 C 4,4 9,1 12,1 C 15,1 20,4 23,10 C 20,16 15,19 12,19 C 9,19 4,16 1,10 Z"
-                                                          Stroke="#D38AF0" StrokeThickness="1.7"
-                                                          StrokeLineJoin="Round" Fill="Transparent"/>
-                                                    <Ellipse Width="6" Height="6"
-                                                             Stroke="#D38AF0" StrokeThickness="1.6"
-                                                             HorizontalAlignment="Center"
-                                                             VerticalAlignment="Center"/>
-                                                    <Path x:Name="EyeSlash" Data="M 3,2 L 21,18"
+                                                          Data="M 1,10 C 4.2,4.2 8.1,1.5 12,1.5 C 15.9,1.5 19.8,4.2 23,10 C 19.8,15.8 15.9,18.5 12,18.5 C 8.1,18.5 4.2,15.8 1,10 Z"
                                                           Stroke="#D38AF0" StrokeThickness="1.8"
+                                                          StrokeLineJoin="Round" Fill="Transparent"
+                                                          RenderTransformOrigin="0.5,0.5">
+                                                        <Path.RenderTransform>
+                                                            <ScaleTransform x:Name="EyeOpenScale" ScaleY="1"/>
+                                                        </Path.RenderTransform>
+                                                    </Path>
+                                                    <Ellipse x:Name="EyePupil" Width="6.5" Height="6.5"
+                                                             Fill="#D38AF0"
+                                                             HorizontalAlignment="Center"
+                                                             VerticalAlignment="Center"
+                                                             RenderTransformOrigin="0.5,0.5">
+                                                        <Ellipse.RenderTransform>
+                                                            <ScaleTransform x:Name="EyePupilScale" ScaleY="1"/>
+                                                        </Ellipse.RenderTransform>
+                                                    </Ellipse>
+                                                    <Path x:Name="EyeClosed"
+                                                          Data="M 2,10.5 Q 12,12.5 22,10.5"
+                                                          Stroke="#D38AF0" StrokeThickness="1.9"
                                                           StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                                          Opacity="0"/>
+                                                          Opacity="0"
+                                                          RenderTransformOrigin="0.5,0.5">
+                                                        <Path.RenderTransform>
+                                                            <ScaleTransform x:Name="EyeClosedScale" ScaleY="0.5"/>
+                                                        </Path.RenderTransform>
+                                                    </Path>
                                                 </Grid>
                                             </Button>
                                         </Grid>
@@ -135,8 +146,7 @@
                                         <TextBox x:Name="RegisterLoginTextBox"
                                                  Style="{StaticResource InputTextBoxStyle}"
                                                  MaxLength="32"
-                                                 AutomationProperties.Name="Логин"
-                                                 TextAlignment="Center"/>
+                                                 AutomationProperties.Name="Логин"/>
                                         <TextBlock Text="ПАРОЛЬ" Foreground="#C5B9CC"
                                                    FontSize="12" FontWeight="Bold"
                                                    TextAlignment="Center" HorizontalAlignment="Center"
