@@ -47,9 +47,9 @@ public partial class MainWindow : Window
         }
         else
         {
-            HeadingText.Text = "С возвращением";
-            EyebrowText.Text = "С РАДОСТЬЮ СНОВА ВИДЕТЬ ВАС";
-            DescriptionText.Text = "Войдите в свой аккаунт, чтобы продолжить.";
+            HeadingText.Text = "Добро пожаловать в Assistant";
+            EyebrowText.Text = "ЛИЧНОЕ ПРОСТРАНСТВО";
+            DescriptionText.Text = "Войдите в аккаунт, чтобы продолжить.";
             RegisterSwitchPanel.Visibility = Visibility.Collapsed;
             LoginSwitchPanel.Visibility = Visibility.Visible;
         }
