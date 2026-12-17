@@ -62,7 +62,11 @@
                                                HorizontalAlignment="Center" Margin="0,14,0,0"/>
                                 </StackPanel>
                                 <Grid Grid.Row="1" Margin="0,28,0,0">
-                                    <Grid x:Name="LoginPanel">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid x:Name="LoginPanel" Grid.Row="0">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="56"/>
                                             <ColumnDefinition Width="*"/>
@@ -132,7 +136,7 @@
                                                 Margin="0,22,0,0"
                                                 Click="LoginSubmit_Click"/>
                                     </Grid>
-                                    <Grid x:Name="RegisterPanel"
+                                    <Grid x:Name="RegisterPanel" Grid.Row="0"
                                           Visibility="Collapsed" Opacity="0">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="56"/>
@@ -186,10 +190,10 @@
                                                 Margin="0,22,0,0"
                                                 Click="RegisterSubmit_Click"/>
                                     </Grid>
-                                    <TextBlock x:Name="StatusText"
+                                    <TextBlock x:Name="StatusText" Grid.Row="1"
                                                Style="{StaticResource StatusMessageStyle}"
-                                               Margin="0,16,0,0"
-                                               VerticalAlignment="Bottom"/>
+                                               Margin="0,12,0,0"
+                                               VerticalAlignment="Top"/>
                                 </Grid>
                                 <StackPanel Grid.Row="2" Margin="0,24,0,0">
                                     <Border Height="1" Background="#302638"/>
