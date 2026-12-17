@@ -4,9 +4,9 @@
              StartupUri="MainWindow.xaml">
     <Application.Resources>
         <!-- Assistant design tokens: shared by every future screen. -->
-        <Color x:Key="BackgroundColor">#09070E</Color>
-        <Color x:Key="SurfaceColor">#120E19</Color>
-        <Color x:Key="SurfaceRaisedColor">#1B1424</Color>
+        <Color x:Key="BackgroundColor">#000000</Color>
+        <Color x:Key="SurfaceColor">#000000</Color>
+        <Color x:Key="SurfaceRaisedColor">#080808</Color>
         <Color x:Key="AccentRedColor">#F0446B</Color>
         <Color x:Key="AccentVioletColor">#A653E2</Color>
         <Color x:Key="TextPrimaryColor">#F8F4FA</Color>
@@ -30,7 +30,7 @@
         <Style x:Key="InputTextBoxStyle" TargetType="{x:Type TextBox}">
             <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
             <Setter Property="CaretBrush" Value="#F58BA8"/>
-            <Setter Property="Background" Value="#100C16"/>
+            <Setter Property="Background" Value="#000000"/>
             <Setter Property="BorderBrush" Value="#3A2D45"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="17,13"/>
@@ -53,7 +53,7 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="InputBorder" Property="BorderBrush" Value="#B45CEB"/>
-                                <Setter TargetName="InputBorder" Property="Background" Value="#171020"/>
+                                <Setter TargetName="InputBorder" Property="Background" Value="#000000"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="InputBorder" Property="BorderBrush" Value="#594263"/>
@@ -70,7 +70,7 @@
         <Style x:Key="InputPasswordBoxStyle" TargetType="{x:Type PasswordBox}">
             <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
             <Setter Property="CaretBrush" Value="#F58BA8"/>
-            <Setter Property="Background" Value="#100C16"/>
+            <Setter Property="Background" Value="#000000"/>
             <Setter Property="BorderBrush" Value="#3A2D45"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="17,13"/>
@@ -93,7 +93,7 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="InputBorder" Property="BorderBrush" Value="#B45CEB"/>
-                                <Setter TargetName="InputBorder" Property="Background" Value="#171020"/>
+                                <Setter TargetName="InputBorder" Property="Background" Value="#000000"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="InputBorder" Property="BorderBrush" Value="#594263"/>
