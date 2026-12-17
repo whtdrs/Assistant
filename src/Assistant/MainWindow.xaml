@@ -41,7 +41,52 @@
                 <!-- Single focused authentication surface -->
                 <Grid Grid.Row="1" Margin="24,16,24,24">
                     <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="460" MaxWidth="500">
-                        <Border x:Name="MainCard" Style="{StaticResource AuthCardStyle}"
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Height="34" Margin="0,0,0,16">
+                            <TextBlock Text="ASSISTANT" HorizontalAlignment="Center"
+                                       FontFamily="Segoe UI" FontSize="20" FontWeight="ExtraBold"
+                                       CharacterSpacing="220" Foreground="#F0446B">
+                                <TextBlock.RenderTransform>
+                                    <TranslateTransform x:Name="GlitchRedTransform" X="-1"/>
+                                </TextBlock.RenderTransform>
+                                <TextBlock.Triggers>
+                                    <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                        <BeginStoryboard>
+                                            <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                                <DoubleAnimation Storyboard.TargetName="GlitchRedTransform"
+                                                    Storyboard.TargetProperty="X" From="-1" To="1"
+                                                    Duration="0:0:0.09" AutoReverse="True"/>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </EventTrigger>
+                                </TextBlock.Triggers>
+                            </TextBlock>
+                            <TextBlock Text="ASSISTANT" HorizontalAlignment="Center"
+                                       FontFamily="Segoe UI" FontSize="20" FontWeight="ExtraBold"
+                                       CharacterSpacing="220" Foreground="#A653E2">
+                                <TextBlock.RenderTransform>
+                                    <TranslateTransform x:Name="GlitchVioletTransform" X="1"/>
+                                </TextBlock.RenderTransform>
+                                <TextBlock.Triggers>
+                                    <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                        <BeginStoryboard>
+                                            <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                                <DoubleAnimation Storyboard.TargetName="GlitchVioletTransform"
+                                                    Storyboard.TargetProperty="X" From="1" To="-1"
+                                                    Duration="0:0:0.12" AutoReverse="True"/>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </EventTrigger>
+                                </TextBlock.Triggers>
+                            </TextBlock>
+                            <TextBlock Text="ASSISTANT" HorizontalAlignment="Center"
+                                       FontFamily="Segoe UI" FontSize="20" FontWeight="ExtraBold"
+                                       CharacterSpacing="220" Foreground="#F8F4FA"/>
+                        </Grid>
+                        <Border x:Name="MainCard" Grid.Row="1" Style="{StaticResource AuthCardStyle}"
                                 Opacity="0" RenderTransformOrigin="0.5,0.5">
                             <Border.RenderTransform>
                                 <TranslateTransform Y="18"/>
@@ -53,12 +98,6 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
                                 <StackPanel Grid.Row="0">
-                                    <TextBlock Text="A S S I S T A N T"
-                                               Foreground="{StaticResource AccentGradientBrush}"
-                                               FontFamily="Segoe UI" FontSize="13"
-                                               FontWeight="Bold"
-                                               HorizontalAlignment="Center"
-                                               Margin="0,0,0,12"/>
                                     <TextBlock x:Name="HeadingText" Text="Добро пожаловать в Assistant"
                                                Style="{StaticResource PageHeadingStyle}" Margin="0"
                                                HorizontalAlignment="Center"/>
