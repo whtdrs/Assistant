@@ -1,15 +1,17 @@
 <Window x:Class="Assistant.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="Assistant"
         Width="1280" Height="800"
         MinWidth="800" MinHeight="650"
         WindowState="Maximized"
+        shell:WindowChrome.WindowChrome="{shell:WindowChrome CaptionHeight=42, ResizeBorderThickness=6, GlassFrameThickness=0, CornerRadius=0, UseAeroCaptionButtons=True}"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         ResizeMode="CanResize"
-        Background="Transparent"
-        AllowsTransparency="True"
+        Background="#000000"
+        AllowsTransparency="False"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True">
     <Window.Resources>
@@ -27,7 +29,7 @@
         </Storyboard>
     </Window.Resources>
 
-    <Border Background="#09070E" CornerRadius="0"
+    <Border Background="#000000" CornerRadius="0"
             BorderBrush="#2C2134" BorderThickness="0">
         <Grid ClipToBounds="True">
             <!-- Ambient light across one continuous canvas -->
@@ -37,7 +39,7 @@
                     <RadialGradientBrush>
                         <GradientStop Color="#B72E60" Offset="0"/>
                         <GradientStop Color="#64265F" Offset="0.42"/>
-                        <GradientStop Color="#09070E" Offset="1"/>
+                        <GradientStop Color="#000000" Offset="1"/>
                     </RadialGradientBrush>
                 </Ellipse.Fill>
             </Ellipse>
@@ -54,30 +56,19 @@
 
             <Grid>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="58"/>
+                    <RowDefinition Height="42"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
                 <!-- Window bar -->
-                <Grid Grid.Row="0" Background="#09070E"
-                      MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
-                                VerticalAlignment="Center" Margin="0,0,12,0">
-                        <Button Style="{StaticResource WindowControlButtonStyle}"
-                                Content="—" Click="Minimize_Click"/>
-                        <Button Style="{StaticResource WindowControlButtonStyle}"
-                                Content="□" Click="Maximize_Click"/>
-                        <Button Style="{StaticResource WindowControlButtonStyle}"
-                                Content="×" Click="Close_Click"/>
-                    </StackPanel>
-                </Grid>
+                <Grid Grid.Row="0" Background="#000000"/>
 
                 <!-- Single focused authentication surface -->
-                <Grid Grid.Row="1" Margin="36,24,36,36">
-                    <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="560" MaxWidth="680">
+                <Grid Grid.Row="1" Margin="24,16,24,24">
+                    <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="480" MaxWidth="520">
                         <Border x:Name="MainCard" Background="#120E19"
                                 BorderBrush="#38283F" BorderThickness="1"
-                                CornerRadius="26" Padding="56,52,56,48"
+                                CornerRadius="22" Padding="40,38,40,34"
                                 Opacity="0" RenderTransformOrigin="0.5,0.5">
                             <Border.RenderTransform>
                                 <TranslateTransform Y="18"/>
@@ -94,16 +85,17 @@
                                                Foreground="#C47BEA" FontSize="12"
                                                FontWeight="Bold" TextAlignment="Center" HorizontalAlignment="Center"/>
                                     <TextBlock x:Name="HeadingText" Text="Добро пожаловать в Assistant"
-                                               Foreground="#F8F4FA" FontSize="36"
-                                               FontWeight="SemiBold" Margin="0,18,0,0"
+                                               Foreground="#F8F4FA" FontSize="27"
+                                               FontWeight="SemiBold" Margin="0,14,0,0"
+                                               TextWrapping="Wrap"
                                                TextAlignment="Center" HorizontalAlignment="Center"/>
                                     <TextBlock x:Name="DescriptionText"
                                                Text="Войдите в аккаунт, чтобы продолжить."
-                                               Foreground="#A99EAF" FontSize="16"
+                                               Foreground="#A99EAF" FontSize="14"
                                                TextWrapping="Wrap" TextAlignment="Center"
                                                HorizontalAlignment="Center" Margin="0,14,0,0"/>
                                 </StackPanel>
-                                <Grid Grid.Row="1" Margin="0,40,0,0">
+                                <Grid Grid.Row="1" Margin="0,28,0,0">
                                     <StackPanel x:Name="LoginPanel">
                                         <TextBlock Text="ЛОГИН" Foreground="#C5B9CC"
                                                    FontSize="12" FontWeight="Bold"
@@ -117,7 +109,7 @@
                                         <TextBlock Text="ПАРОЛЬ" Foreground="#C5B9CC"
                                                    FontSize="12" FontWeight="Bold"
                                                    TextAlignment="Center" HorizontalAlignment="Center"
-                                                   Margin="0,26,0,12"/>
+                                                   Margin="0,20,0,10"/>
                                         <Grid>
                                             <PasswordBox x:Name="LoginPasswordBox"
                                                          Style="{StaticResource InputPasswordBoxStyle}"
@@ -128,21 +120,35 @@
                                                      MaxLength="128" Visibility="Collapsed"
                                                      AutomationProperties.Name="Пароль"/>
                                             <Button x:Name="LoginPasswordToggle"
-                                                    Content="Показать"
+                                                    Width="42" Height="42"
                                                     Background="Transparent"
                                                     BorderThickness="0"
-                                                    Foreground="#C18BDB"
                                                     Style="{StaticResource TextActionButtonStyle}"
-                                                    FontSize="14" Cursor="Hand"
                                                     HorizontalAlignment="Right"
                                                     VerticalAlignment="Center"
-                                                    Margin="0,0,15,0"
-                                                    Click="LoginPasswordToggle_Click"/>
+                                                    Margin="0,0,8,0"
+                                                    ToolTip="Показать или скрыть пароль"
+                                                    Click="LoginPasswordToggle_Click">
+                                                <Grid Width="24" Height="20">
+                                                    <Path x:Name="EyeOpen"
+                                                          Data="M 1,10 C 4,4 9,1 12,1 C 15,1 20,4 23,10 C 20,16 15,19 12,19 C 9,19 4,16 1,10 Z"
+                                                          Stroke="#D38AF0" StrokeThickness="1.7"
+                                                          StrokeLineJoin="Round" Fill="Transparent"/>
+                                                    <Ellipse Width="6" Height="6"
+                                                             Stroke="#D38AF0" StrokeThickness="1.6"
+                                                             HorizontalAlignment="Center"
+                                                             VerticalAlignment="Center"/>
+                                                    <Path x:Name="EyeSlash" Data="M 3,2 L 21,18"
+                                                          Stroke="#D38AF0" StrokeThickness="1.8"
+                                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                                          Opacity="0"/>
+                                                </Grid>
+                                            </Button>
                                         </Grid>
                                         <Button x:Name="LoginSubmitButton"
                                                 Content="Войти в аккаунт"
                                                 Style="{StaticResource PrimaryButtonStyle}"
-                                                Margin="0,34,0,0"
+                                                Margin="0,26,0,0"
                                                 Click="LoginSubmit_Click"/>
                                     </StackPanel>
                                     <StackPanel x:Name="RegisterPanel"
@@ -159,7 +165,7 @@
                                         <TextBlock Text="ПАРОЛЬ" Foreground="#C5B9CC"
                                                    FontSize="12" FontWeight="Bold"
                                                    TextAlignment="Center" HorizontalAlignment="Center"
-                                                   Margin="0,24,0,12"/>
+                                                   Margin="0,18,0,10"/>
                                         <PasswordBox x:Name="RegisterPasswordBox"
                                                      Style="{StaticResource InputPasswordBoxStyle}"
                                                      MaxLength="128"
@@ -175,7 +181,7 @@
                                         <Button x:Name="RegisterSubmitButton"
                                                 Content="Создать аккаунт"
                                                 Style="{StaticResource PrimaryButtonStyle}"
-                                                Margin="0,32,0,0"
+                                                Margin="0,26,0,0"
                                                 Click="RegisterSubmit_Click"/>
                                     </StackPanel>
                                     <TextBlock x:Name="StatusText"
@@ -185,18 +191,18 @@
                                                Margin="0,16,0,0"
                                                VerticalAlignment="Bottom"/>
                                 </Grid>
-                                <StackPanel Grid.Row="2" Margin="0,32,0,0">
+                                <StackPanel Grid.Row="2" Margin="0,24,0,0">
                                     <Border Height="1" Background="#302638"/>
                                     <StackPanel x:Name="LoginSwitchPanel"
                                                 Orientation="Horizontal"
                                                 HorizontalAlignment="Center"
-                                                Margin="0,24,0,0">
+                                                Margin="0,18,0,0">
                                         <TextBlock Text="Впервые здесь?"
                                                    Foreground="#9E93A8" FontSize="14"/>
                                         <Button Content="Создать аккаунт"
                                                 Click="ShowRegister_Click"
                                                 Style="{StaticResource TextActionButtonStyle}"
-                                                FontWeight="SemiBold"
+                                                FontWeight="SemiBold" Margin="10,0,0,0"
                                                 FontSize="14" Padding="9,0"
                                                 Cursor="Hand"/>
                                     </StackPanel>
