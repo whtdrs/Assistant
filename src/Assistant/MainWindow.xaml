@@ -38,7 +38,7 @@
                     <Ellipse Width="8" Height="8" Fill="#F04468"/>
                     <Ellipse Width="8" Height="8" Fill="#9B5DE5" Margin="5,0,0,0"/>
                     <TextBlock Text="ASSISTANT" Foreground="#A69BAD" FontSize="10"
-                               FontWeight="SemiBold" CharacterSpacing="180" Margin="12,0,0,0"/>
+                               FontWeight="SemiBold" Margin="12,0,0,0"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,9,0">
                     <Button Style="{StaticResource WindowControlButtonStyle}" Content="—" Click="Minimize_Click"/>
@@ -94,8 +94,7 @@
                             </StackPanel>
                         </StackPanel>
                         <TextBlock Text="YOUR SPACE. YOUR CONTROL."
-                                   Foreground="#71667B" FontSize="9" FontWeight="SemiBold"
-                                   CharacterSpacing="220" Margin="30" VerticalAlignment="Bottom"/>
+                                   Foreground="#71667B" FontSize="9" FontWeight="SemiBold" Margin="30" VerticalAlignment="Bottom"/>
                     </Grid>
                 </Border>
 
@@ -115,8 +114,7 @@
 
                             <StackPanel Grid.Row="0">
                                 <TextBlock x:Name="EyebrowText" Text="С РАДОСТЬЮ СНОВА ВИДЕТЬ ВАС"
-                                           Foreground="#C17BEA" FontSize="9" FontWeight="Bold"
-                                           CharacterSpacing="130"/>
+                                           Foreground="#C17BEA" FontSize="9" FontWeight="Bold"/>
                                 <TextBlock x:Name="HeadingText" Text="С возвращением"
                                            Foreground="{StaticResource TextPrimaryBrush}" FontSize="29"
                                            FontWeight="SemiBold" Margin="0,12,0,0"/>
@@ -128,11 +126,11 @@
                             <Grid Grid.Row="1" Margin="0,30,0,0">
                                 <StackPanel x:Name="LoginPanel">
                                     <TextBlock Text="ЛОГИН" Foreground="#BDB2C7" FontSize="10"
-                                               FontWeight="SemiBold" CharacterSpacing="80" Margin="0,0,0,9"/>
+                                               FontWeight="SemiBold" Margin="0,0,0,9"/>
                                     <TextBox x:Name="LoginTextBox" Style="{StaticResource InputTextBoxStyle}"
                                              MaxLength="32" AutomationProperties.Name="Логин"/>
                                     <TextBlock Text="ПАРОЛЬ" Foreground="#BDB2C7" FontSize="10"
-                                               FontWeight="SemiBold" CharacterSpacing="80" Margin="0,20,0,9"/>
+                                               FontWeight="SemiBold" Margin="0,20,0,9"/>
                                     <Grid>
                                         <PasswordBox x:Name="LoginPasswordBox" Style="{StaticResource InputPasswordBoxStyle}"
                                                      MaxLength="128" AutomationProperties.Name="Пароль"/>
@@ -152,15 +150,15 @@
 
                                 <StackPanel x:Name="RegisterPanel" Visibility="Collapsed" Opacity="0">
                                     <TextBlock Text="ЛОГИН" Foreground="#BDB2C7" FontSize="10"
-                                               FontWeight="SemiBold" CharacterSpacing="80" Margin="0,0,0,9"/>
+                                               FontWeight="SemiBold" Margin="0,0,0,9"/>
                                     <TextBox x:Name="RegisterLoginTextBox" Style="{StaticResource InputTextBoxStyle}"
                                              MaxLength="32" AutomationProperties.Name="Логин"/>
                                     <TextBlock Text="ПАРОЛЬ" Foreground="#BDB2C7" FontSize="10"
-                                               FontWeight="SemiBold" CharacterSpacing="80" Margin="0,16,0,9"/>
+                                               FontWeight="SemiBold" Margin="0,16,0,9"/>
                                     <PasswordBox x:Name="RegisterPasswordBox" Style="{StaticResource InputPasswordBoxStyle}"
                                                  MaxLength="128" AutomationProperties.Name="Пароль"/>
                                     <TextBlock Text="ПОВТОРИТЕ ПАРОЛЬ" Foreground="#BDB2C7" FontSize="10"
-                                               FontWeight="SemiBold" CharacterSpacing="80" Margin="0,16,0,9"/>
+                                               FontWeight="SemiBold" Margin="0,16,0,9"/>
                                     <PasswordBox x:Name="ConfirmPasswordBox" Style="{StaticResource InputPasswordBoxStyle}"
                                                  MaxLength="128" AutomationProperties.Name="Повтор пароля"/>
                                     <Button x:Name="RegisterSubmitButton" Content="Создать аккаунт"
