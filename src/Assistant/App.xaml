@@ -3,14 +3,15 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-        <Color x:Key="BackgroundColor">#0B0911</Color>
-        <Color x:Key="SurfaceColor">#15111D</Color>
-        <Color x:Key="SurfaceRaisedColor">#1D1727</Color>
-        <Color x:Key="AccentRedColor">#F04468</Color>
-        <Color x:Key="AccentVioletColor">#9B5DE5</Color>
-        <Color x:Key="TextPrimaryColor">#F7F3FA</Color>
-        <Color x:Key="TextSecondaryColor">#A69BAD</Color>
-        <Color x:Key="BorderColor">#33283D</Color>
+        <!-- Assistant design tokens: shared by every future screen. -->
+        <Color x:Key="BackgroundColor">#09070E</Color>
+        <Color x:Key="SurfaceColor">#120E19</Color>
+        <Color x:Key="SurfaceRaisedColor">#1B1424</Color>
+        <Color x:Key="AccentRedColor">#F0446B</Color>
+        <Color x:Key="AccentVioletColor">#A653E2</Color>
+        <Color x:Key="TextPrimaryColor">#F8F4FA</Color>
+        <Color x:Key="TextSecondaryColor">#A99EAF</Color>
+        <Color x:Key="BorderColor">#34283D</Color>
 
         <SolidColorBrush x:Key="BackgroundBrush" Color="{StaticResource BackgroundColor}"/>
         <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfaceColor}"/>
@@ -21,15 +22,20 @@
         <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondaryColor}"/>
         <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}"/>
 
+        <LinearGradientBrush x:Key="AccentGradientBrush" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#F0446B" Offset="0"/>
+            <GradientStop Color="#A653E2" Offset="1"/>
+        </LinearGradientBrush>
+
         <Style x:Key="InputTextBoxStyle" TargetType="{x:Type TextBox}">
             <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
             <Setter Property="CaretBrush" Value="#F58BA8"/>
-            <Setter Property="Background" Value="#100D17"/>
-            <Setter Property="BorderBrush" Value="#382B45"/>
+            <Setter Property="Background" Value="#100C16"/>
+            <Setter Property="BorderBrush" Value="#3A2D45"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="15,12"/>
+            <Setter Property="Padding" Value="17,13"/>
             <Setter Property="FontSize" Value="14"/>
-            <Setter Property="Height" Value="48"/>
+            <Setter Property="Height" Value="54"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -38,7 +44,7 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="10"
+                                CornerRadius="12"
                                 SnapsToDevicePixels="True">
                             <ScrollViewer x:Name="PART_ContentHost"
                                           Margin="{TemplateBinding Padding}"
@@ -46,8 +52,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="InputBorder" Property="BorderBrush" Value="#B35BEA"/>
-                                <Setter TargetName="InputBorder" Property="Background" Value="#15101F"/>
+                                <Setter TargetName="InputBorder" Property="BorderBrush" Value="#B45CEB"/>
+                                <Setter TargetName="InputBorder" Property="Background" Value="#171020"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="InputBorder" Property="BorderBrush" Value="#594263"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.5"/>
@@ -61,12 +70,12 @@
         <Style x:Key="InputPasswordBoxStyle" TargetType="{x:Type PasswordBox}">
             <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
             <Setter Property="CaretBrush" Value="#F58BA8"/>
-            <Setter Property="Background" Value="#100D17"/>
-            <Setter Property="BorderBrush" Value="#382B45"/>
+            <Setter Property="Background" Value="#100C16"/>
+            <Setter Property="BorderBrush" Value="#3A2D45"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="15,12"/>
+            <Setter Property="Padding" Value="17,13"/>
             <Setter Property="FontSize" Value="14"/>
-            <Setter Property="Height" Value="48"/>
+            <Setter Property="Height" Value="54"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -75,7 +84,7 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="10"
+                                CornerRadius="12"
                                 SnapsToDevicePixels="True">
                             <ScrollViewer x:Name="PART_ContentHost"
                                           Margin="{TemplateBinding Padding}"
@@ -83,8 +92,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="InputBorder" Property="BorderBrush" Value="#B35BEA"/>
-                                <Setter TargetName="InputBorder" Property="Background" Value="#15101F"/>
+                                <Setter TargetName="InputBorder" Property="BorderBrush" Value="#B45CEB"/>
+                                <Setter TargetName="InputBorder" Property="Background" Value="#171020"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="InputBorder" Property="BorderBrush" Value="#594263"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.5"/>
@@ -97,29 +109,26 @@
 
         <Style x:Key="PrimaryButtonStyle" TargetType="{x:Type Button}">
             <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Height" Value="50"/>
+            <Setter Property="Height" Value="54"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type Button}">
-                        <Border x:Name="ButtonSurface" CornerRadius="11">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#E94368" Offset="0"/>
-                                    <GradientStop Color="#A34FE0" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Border.Background>
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border x:Name="ButtonSurface"
+                                Background="{StaticResource AccentGradientBrush}"
+                                CornerRadius="12">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.88"/>
+                                <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.9"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.72"/>
+                                <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.76"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.45"/>
@@ -131,8 +140,8 @@
         </Style>
 
         <Style x:Key="WindowControlButtonStyle" TargetType="{x:Type Button}">
-            <Setter Property="Width" Value="34"/>
-            <Setter Property="Height" Value="30"/>
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="32"/>
             <Setter Property="Foreground" Value="#B8ADBF"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -140,8 +149,11 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type Button}">
-                        <Border x:Name="ControlSurface" Background="{TemplateBinding Background}" CornerRadius="7">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border x:Name="ControlSurface"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="8">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
