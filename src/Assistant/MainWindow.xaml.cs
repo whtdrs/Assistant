@@ -35,7 +35,7 @@ public partial class MainWindow : Window
         _logoGlitchPlayed = true;
         const int durationMs = 1150;
 
-        static DoubleAnimationUsingKeyFrames CreateTrack(params (int Time, double Value)[] frames)
+        DoubleAnimationUsingKeyFrames CreateTrack(params (int Time, double Value)[] frames)
         {
             var animation = new DoubleAnimationUsingKeyFrames
             {
