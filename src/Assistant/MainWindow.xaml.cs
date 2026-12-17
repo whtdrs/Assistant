@@ -1,7 +1,6 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using System.Windows.Media.Animation;
 
 namespace Assistant;
@@ -93,18 +92,15 @@ public partial class MainWindow : Window
         var duration = TimeSpan.FromMilliseconds(190);
         var easing = new CubicEase { EasingMode = EasingMode.EaseInOut };
 
-        // The eye physically closes/opens: the outline compresses vertically,
-        // the pupil fades, and the closed eyelid draws into view.
-        EyeOpenScale.BeginAnimation(ScaleTransform.ScaleYProperty,
-            new DoubleAnimation(_isLoginPasswordVisible ? 0.08 : 1, duration) { EasingFunction = easing });
-        EyePupilScale.BeginAnimation(ScaleTransform.ScaleYProperty,
-            new DoubleAnimation(_isLoginPasswordVisible ? 0.08 : 1, duration) { EasingFunction = easing });
-        EyePupil.BeginAnimation(UIElement.OpacityProperty,
+        // Switch between a clean open-eye glyph and a simple closed eyelid.
+        EyeOpen.BeginAnimation(UIElement.OpacityProperty,
             new DoubleAnimation(_isLoginPasswordVisible ? 0 : 1, duration) { EasingFunction = easing });
         EyeIris.BeginAnimation(UIElement.OpacityProperty,
             new DoubleAnimation(_isLoginPasswordVisible ? 0 : 1, duration) { EasingFunction = easing });
+        EyePupil.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(_isLoginPasswordVisible ? 0 : 1, duration) { EasingFunction = easing });
         EyeClosedScale.BeginAnimation(ScaleTransform.ScaleYProperty,
-            new DoubleAnimation(_isLoginPasswordVisible ? 1 : 0.5, duration) { EasingFunction = easing });
+            new DoubleAnimation(_isLoginPasswordVisible ? 1 : 0.35, duration) { EasingFunction = easing });
         EyeClosed.BeginAnimation(UIElement.OpacityProperty,
             new DoubleAnimation(_isLoginPasswordVisible ? 1 : 0, duration) { EasingFunction = easing });
 
