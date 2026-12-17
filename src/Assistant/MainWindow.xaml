@@ -40,7 +40,7 @@
 
                 <!-- Single focused authentication surface -->
                 <Grid Grid.Row="1" Margin="24,16,24,24">
-                    <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="480" MaxWidth="520">
+                    <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="460" MaxWidth="500">
                         <Border x:Name="MainCard" Background="#120E19"
                                 BorderBrush="#38283F" BorderThickness="1"
                                 CornerRadius="22" Padding="40,38,40,34"
@@ -60,7 +60,7 @@
                                                Foreground="#C47BEA" FontSize="12"
                                                FontWeight="Bold" TextAlignment="Center" HorizontalAlignment="Center"/>
                                     <TextBlock x:Name="HeadingText" Text="Добро пожаловать в Assistant"
-                                               Foreground="#F8F4FA" FontSize="27"
+                                               Foreground="#F8F4FA" FontSize="24"
                                                FontWeight="SemiBold" Margin="0,14,0,0"
                                                TextWrapping="Wrap"
                                                TextAlignment="Center" HorizontalAlignment="Center"/>
