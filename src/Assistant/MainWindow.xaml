@@ -228,7 +228,7 @@
                                              MaxLength="32" AutomationProperties.Name="Логин"/>
                                     <TextBlock Text="ПАРОЛЬ" Foreground="#BEB2C5"
                                                FontSize="9" FontWeight="Bold"
-                                               Margin="0,23,0,10" CharacterSpacing="80"/>
+                                               Margin="0,23,0,10"/>
                                     <Grid>
                                         <PasswordBox x:Name="LoginPasswordBox"
                                                      Style="{StaticResource InputPasswordBoxStyle}"
