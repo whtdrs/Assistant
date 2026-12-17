@@ -53,6 +53,12 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
                                 <StackPanel Grid.Row="0">
+                                    <TextBlock Text="A S S I S T A N T"
+                                               Foreground="{StaticResource AccentGradientBrush}"
+                                               FontFamily="Segoe UI" FontSize="13"
+                                               FontWeight="Bold"
+                                               HorizontalAlignment="Center"
+                                               Margin="0,0,0,12"/>
                                     <TextBlock x:Name="HeadingText" Text="Добро пожаловать в Assistant"
                                                Style="{StaticResource PageHeadingStyle}" Margin="0"
                                                HorizontalAlignment="Center"/>
