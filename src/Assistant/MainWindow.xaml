@@ -99,9 +99,10 @@
                                                     Margin="0,0,8,0"
                                                     ToolTip="Показать или скрыть пароль"
                                                     Click="LoginPasswordToggle_Click">
-                                                <Grid Width="24" Height="20">
+                                                <Grid Width="26" Height="24">
+                                                    <!-- Angular almond-shaped eye with a vertical iris, distinct from the previous oval icon. -->
                                                     <Path x:Name="EyeOpen"
-                                                          Data="M 1,10 C 4.2,4.2 8.1,1.5 12,1.5 C 15.9,1.5 19.8,4.2 23,10 C 19.8,15.8 15.9,18.5 12,18.5 C 8.1,18.5 4.2,15.8 1,10 Z"
+                                                          Data="M 1,12 C 5.2,5.1 9.2,2.2 13,2.2 C 16.8,2.2 20.8,5.1 25,12 C 20.8,18.9 16.8,21.8 13,21.8 C 9.2,21.8 5.2,18.9 1,12 Z"
                                                           Stroke="#D38AF0" StrokeThickness="1.8"
                                                           StrokeLineJoin="Round" Fill="Transparent"
                                                           RenderTransformOrigin="0.5,0.5">
@@ -109,7 +110,12 @@
                                                             <ScaleTransform x:Name="EyeOpenScale" ScaleY="1"/>
                                                         </Path.RenderTransform>
                                                     </Path>
-                                                    <Ellipse x:Name="EyePupil" Width="6.5" Height="6.5"
+                                                    <Ellipse x:Name="EyeIris" Width="10" Height="12"
+                                                             Stroke="#D38AF0" StrokeThickness="1.5"
+                                                             Fill="Transparent"
+                                                             HorizontalAlignment="Center"
+                                                             VerticalAlignment="Center"/>
+                                                    <Ellipse x:Name="EyePupil" Width="3.5" Height="7"
                                                              Fill="#D38AF0"
                                                              HorizontalAlignment="Center"
                                                              VerticalAlignment="Center"
@@ -119,13 +125,14 @@
                                                         </Ellipse.RenderTransform>
                                                     </Ellipse>
                                                     <Path x:Name="EyeClosed"
-                                                          Data="M 2,10.5 Q 12,12.5 22,10.5"
-                                                          Stroke="#D38AF0" StrokeThickness="1.9"
+                                                          Data="M 1.5,12 Q 13,16.5 24.5,12 M 6,10.8 L 4.5,8.5 M 13,12.2 L 13,9.5 M 20,10.8 L 21.5,8.5"
+                                                          Stroke="#D38AF0" StrokeThickness="1.8"
                                                           StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                                          StrokeLineJoin="Round"
                                                           Opacity="0"
                                                           RenderTransformOrigin="0.5,0.5">
                                                         <Path.RenderTransform>
-                                                            <ScaleTransform x:Name="EyeClosedScale" ScaleY="0.5"/>
+                                                            <ScaleTransform x:Name="EyeClosedScale" ScaleY="0.55"/>
                                                         </Path.RenderTransform>
                                                     </Path>
                                                 </Grid>
