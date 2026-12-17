@@ -101,6 +101,8 @@ public partial class MainWindow : Window
             new DoubleAnimation(_isLoginPasswordVisible ? 0.08 : 1, duration) { EasingFunction = easing });
         EyePupil.BeginAnimation(UIElement.OpacityProperty,
             new DoubleAnimation(_isLoginPasswordVisible ? 0 : 1, duration) { EasingFunction = easing });
+        EyeIris.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(_isLoginPasswordVisible ? 0 : 1, duration) { EasingFunction = easing });
         EyeClosedScale.BeginAnimation(ScaleTransform.ScaleYProperty,
             new DoubleAnimation(_isLoginPasswordVisible ? 1 : 0.5, duration) { EasingFunction = easing });
         EyeClosed.BeginAnimation(UIElement.OpacityProperty,
