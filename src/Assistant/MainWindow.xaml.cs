@@ -10,6 +10,7 @@ public partial class MainWindow : Window
 {
     private bool _isRegisterMode;
     private bool _isLoginPasswordVisible;
+    private bool _isModeTransitioning;
 
     public MainWindow()
     {
@@ -28,47 +29,77 @@ public partial class MainWindow : Window
 
     private void SwitchMode(bool register)
     {
-        if (_isRegisterMode == register)
+        if (_isRegisterMode == register || _isModeTransitioning)
             return;
 
-        _isRegisterMode = register;
-        StatusText.Text = string.Empty;
+        _isModeTransitioning = true;
 
         var outgoing = register ? LoginPanel : RegisterPanel;
         var incoming = register ? RegisterPanel : LoginPanel;
+        var outgoingSwitch = register ? LoginSwitchPanel : RegisterSwitchPanel;
+        var incomingSwitch = register ? RegisterSwitchPanel : LoginSwitchPanel;
 
-        if (register)
-        {
-            HeadingText.Text = "Создать аккаунт";
-            DescriptionText.Text = "Придумайте логин и надёжный пароль.";
-            LoginSwitchPanel.Visibility = Visibility.Collapsed;
-            RegisterSwitchPanel.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            HeadingText.Text = "Добро пожаловать в Assistant";
-            DescriptionText.Text = "Войдите в аккаунт, чтобы продолжить.";
-            RegisterSwitchPanel.Visibility = Visibility.Collapsed;
-            LoginSwitchPanel.Visibility = Visibility.Visible;
-        }
+        var easingOut = new CubicEase { EasingMode = EasingMode.EaseIn };
+        var easingIn = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var fadeOutDuration = TimeSpan.FromMilliseconds(170);
+        var fadeInDuration = TimeSpan.FromMilliseconds(300);
 
-        incoming.Visibility = Visibility.Visible;
-        incoming.Opacity = 0;
-
-        var fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(110))
+        void Fade(UIElement element, double from, double to, TimeSpan duration,
+                  IEasingFunction easing, EventHandler? completed = null)
         {
-            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn }
-        };
-        fadeOut.Completed += (_, _) =>
-        {
-            outgoing.Visibility = Visibility.Collapsed;
-            var fadeIn = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220))
+            var animation = new DoubleAnimation(from, to, duration)
             {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                EasingFunction = easing
             };
-            incoming.BeginAnimation(OpacityProperty, fadeIn);
-        };
-        outgoing.BeginAnimation(OpacityProperty, fadeOut);
+
+            if (completed is not null)
+                animation.Completed += completed;
+
+            element.BeginAnimation(OpacityProperty, animation);
+        }
+
+        // Fade all changing content together so headings and footer do not snap.
+        Fade(HeadingText, 1, 0, fadeOutDuration, easingOut);
+        Fade(DescriptionText, 1, 0, fadeOutDuration, easingOut);
+        Fade(outgoing, 1, 0, fadeOutDuration, easingOut);
+        Fade(outgoingSwitch, 1, 0, fadeOutDuration, easingOut);
+        Fade(StatusText, StatusText.Opacity, 0, fadeOutDuration, easingOut, (_, _) =>
+        {
+            _isRegisterMode = register;
+            StatusText.Text = string.Empty;
+
+            if (register)
+            {
+                HeadingText.Text = "Создать аккаунт";
+                DescriptionText.Text = "Придумайте логин и надёжный пароль.";
+            }
+            else
+            {
+                HeadingText.Text = "Добро пожаловать в Assistant";
+                DescriptionText.Text = "Войдите в аккаунт, чтобы продолжить.";
+            }
+
+            outgoing.Visibility = Visibility.Collapsed;
+            outgoing.Opacity = 1;
+
+            incoming.Visibility = Visibility.Visible;
+            incoming.Opacity = 0;
+
+            outgoingSwitch.Visibility = Visibility.Collapsed;
+            outgoingSwitch.Opacity = 1;
+
+            incomingSwitch.Visibility = Visibility.Visible;
+            incomingSwitch.Opacity = 0;
+
+            Fade(HeadingText, 0, 1, fadeInDuration, easingIn);
+            Fade(DescriptionText, 0, 1, fadeInDuration, easingIn);
+            Fade(incoming, 0, 1, fadeInDuration, easingIn);
+            Fade(incomingSwitch, 0, 1, fadeInDuration, easingIn);
+            Fade(StatusText, 0, 1, fadeInDuration, easingIn, (_, _) =>
+            {
+                _isModeTransitioning = false;
+            });
+        });
     }
 
     private void LoginPasswordToggle_Click(object sender, RoutedEventArgs e)
