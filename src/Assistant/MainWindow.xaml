@@ -74,7 +74,9 @@
                                         </Grid.RowDefinitions>
 
                                         <TextBlock Grid.Row="0" Grid.Column="0"
-                                                   Text="ЛОГИН" Style="{StaticResource FieldLabelStyle}"/>
+                                                   Text="ЛОГИН" Style="{StaticResource FieldLabelStyle}"
+                                                   HorizontalAlignment="Right" TextAlignment="Right"
+                                                   Margin="0,0,8,0"/>
                                         <TextBox x:Name="LoginTextBox"
                                                  Grid.Row="0" Grid.Column="1"
                                                  Style="{StaticResource InputTextBoxStyle}"
@@ -82,7 +84,9 @@
                                                  AutomationProperties.Name="Логин"/>
 
                                         <TextBlock Grid.Row="1" Grid.Column="0"
-                                                   Text="ПАРОЛЬ" Style="{StaticResource FieldLabelStyle}"/>
+                                                   Text="ПАРОЛЬ" Style="{StaticResource FieldLabelStyle}"
+                                                   HorizontalAlignment="Right" TextAlignment="Right"
+                                                   Margin="0,0,8,0"/>
                                         <Grid Grid.Row="1" Grid.Column="1">
                                             <PasswordBox x:Name="LoginPasswordBox"
                                                          Style="{StaticResource InputPasswordBoxStyle}"
@@ -145,7 +149,8 @@
                                                    Text="ЛОГИН" Foreground="#C5B9CC"
                                                    FontSize="12" FontWeight="Bold"
                                                    VerticalAlignment="Center"
-                                                   HorizontalAlignment="Left"/>
+                                                   HorizontalAlignment="Right"
+                                                   TextAlignment="Right" Margin="0,0,8,0"/>
                                         <TextBox x:Name="RegisterLoginTextBox"
                                                  Grid.Row="0" Grid.Column="1"
                                                  Style="{StaticResource InputTextBoxStyle}"
@@ -166,7 +171,8 @@
                                         <TextBlock Grid.Row="2" Grid.Column="0"
                                                    Text="ПОВТОРИТЕ ПАРОЛЬ"
                                                    Style="{StaticResource FieldLabelStyle}" FontSize="11"
-                                                   TextWrapping="Wrap"/>
+                                                   TextWrapping="Wrap" HorizontalAlignment="Right"
+                                                   TextAlignment="Right" Margin="0,0,8,0"/>
                                         <PasswordBox x:Name="ConfirmPasswordBox"
                                                      Grid.Row="2" Grid.Column="1"
                                                      Style="{StaticResource InputPasswordBoxStyle}"
