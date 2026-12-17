@@ -47,18 +47,18 @@
                         </Grid.RowDefinitions>
                         <Grid Grid.Row="0" Height="34" Margin="0,0,0,16">
                             <TextBlock Text="A  S  S  I  S  T  A  N  T" HorizontalAlignment="Center"
-                                       FontFamily="Segoe UI" FontSize="20" FontWeight="ExtraBold"
-                                        Foreground="#F0446B">
+                                       FontFamily="Segoe UI" FontSize="22" FontWeight="ExtraBold"
+                                        Foreground="#A855F7">
                                 <TextBlock.RenderTransform>
-                                    <TranslateTransform x:Name="GlitchRedTransform" X="-1"/>
+                                    <TranslateTransform x:Name="GlitchRedTransform" X="-4"/>
                                 </TextBlock.RenderTransform>
                                 <TextBlock.Triggers>
                                     <EventTrigger RoutedEvent="FrameworkElement.Loaded">
                                         <BeginStoryboard>
                                             <Storyboard RepeatBehavior="Forever" AutoReverse="True">
                                                 <DoubleAnimation Storyboard.TargetName="GlitchRedTransform"
-                                                    Storyboard.TargetProperty="X" From="-1" To="1"
-                                                    Duration="0:0:0.09" AutoReverse="True"/>
+                                                    Storyboard.TargetProperty="X" From="-4" To="4"
+                                                    Duration="0:0:0.055" AutoReverse="True"/>
                                             </Storyboard>
                                         </BeginStoryboard>
                                     </EventTrigger>
@@ -66,17 +66,17 @@
                             </TextBlock>
                             <TextBlock Text="A  S  S  I  S  T  A  N  T" HorizontalAlignment="Center"
                                        FontFamily="Segoe UI" FontSize="20" FontWeight="ExtraBold"
-                                        Foreground="#A653E2">
+                                        Foreground="#A855F7">
                                 <TextBlock.RenderTransform>
-                                    <TranslateTransform x:Name="GlitchVioletTransform" X="1"/>
+                                    <TranslateTransform x:Name="GlitchVioletTransform" X="4"/>
                                 </TextBlock.RenderTransform>
                                 <TextBlock.Triggers>
                                     <EventTrigger RoutedEvent="FrameworkElement.Loaded">
                                         <BeginStoryboard>
                                             <Storyboard RepeatBehavior="Forever" AutoReverse="True">
                                                 <DoubleAnimation Storyboard.TargetName="GlitchVioletTransform"
-                                                    Storyboard.TargetProperty="X" From="1" To="-1"
-                                                    Duration="0:0:0.12" AutoReverse="True"/>
+                                                    Storyboard.TargetProperty="X" From="4" To="-4"
+                                                    Duration="0:0:0.075" AutoReverse="True"/>
                                             </Storyboard>
                                         </BeginStoryboard>
                                     </EventTrigger>
