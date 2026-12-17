@@ -191,28 +191,26 @@
                                                 Orientation="Horizontal"
                                                 HorizontalAlignment="Center"
                                                 Margin="0,18,0,0">
-                                        <TextBlock Text="Впервые здесь?"
-                                                   Foreground="#9E93A8" FontSize="14"/>
+                                        <TextBlock Text="Впервые здесь?" Style="{StaticResource FooterPromptStyle}"/>
                                         <Button Content="Создать аккаунт"
                                                 Click="ShowRegister_Click"
                                                 Style="{StaticResource TextActionButtonStyle}"
                                                 FontWeight="SemiBold" Margin="10,0,0,0"
-                                                FontSize="14" Padding="9,0"
-                                                Cursor="Hand"/>
+                                                FontSize="14" Padding="9,2"
+                                                VerticalAlignment="Center" Cursor="Hand"/>
                                     </StackPanel>
                                     <StackPanel x:Name="RegisterSwitchPanel"
                                                 Orientation="Horizontal"
                                                 HorizontalAlignment="Center"
                                                 Margin="0,24,0,0"
                                                 Visibility="Collapsed">
-                                        <TextBlock Text="Уже есть аккаунт?"
-                                                   Foreground="#9E93A8" FontSize="14"/>
+                                        <TextBlock Text="Уже есть аккаунт?" Style="{StaticResource FooterPromptStyle}"/>
                                         <Button Content="Войти"
                                                 Click="ShowLogin_Click"
                                                 Style="{StaticResource TextActionButtonStyle}"
-                                                FontWeight="SemiBold"
-                                                FontSize="14" Padding="9,0"
-                                                Cursor="Hand"/>
+                                                FontWeight="SemiBold" Margin="10,0,0,0"
+                                                FontSize="14" Padding="9,2"
+                                                VerticalAlignment="Center" Cursor="Hand"/>
                                     </StackPanel>
                                 </StackPanel>
                             </Grid>
