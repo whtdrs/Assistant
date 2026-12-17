@@ -1,7 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
 
 namespace Assistant;
@@ -40,7 +40,6 @@ public partial class MainWindow : Window
         if (register)
         {
             HeadingText.Text = "Создать аккаунт";
-            EyebrowText.Text = "НАЧНИТЕ СВОЮ ИСТОРИЮ";
             DescriptionText.Text = "Придумайте логин и надёжный пароль.";
             LoginSwitchPanel.Visibility = Visibility.Collapsed;
             RegisterSwitchPanel.Visibility = Visibility.Visible;
@@ -48,7 +47,6 @@ public partial class MainWindow : Window
         else
         {
             HeadingText.Text = "Добро пожаловать в Assistant";
-            EyebrowText.Text = "ЛИЧНОЕ ПРОСТРАНСТВО";
             DescriptionText.Text = "Войдите в аккаунт, чтобы продолжить.";
             RegisterSwitchPanel.Visibility = Visibility.Collapsed;
             LoginSwitchPanel.Visibility = Visibility.Visible;
@@ -92,21 +90,22 @@ public partial class MainWindow : Window
 
         _isLoginPasswordVisible = !_isLoginPasswordVisible;
 
-        var eyeAnimation = new DoubleAnimation(
-            _isLoginPasswordVisible ? 1 : 0,
-            TimeSpan.FromMilliseconds(170))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        };
-        var slashAnimation = new DoubleAnimation(
-            _isLoginPasswordVisible ? 0 : 1,
-            TimeSpan.FromMilliseconds(170))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        };
+        var duration = TimeSpan.FromMilliseconds(190);
+        var easing = new CubicEase { EasingMode = EasingMode.EaseInOut };
 
-        EyeOpen.BeginAnimation(UIElement.OpacityProperty, eyeAnimation);
-        EyeSlash.BeginAnimation(UIElement.OpacityProperty, slashAnimation);
+        // The eye physically closes/opens: the outline compresses vertically,
+        // the pupil fades, and the closed eyelid draws into view.
+        EyeOpenScale.BeginAnimation(ScaleTransform.ScaleYProperty,
+            new DoubleAnimation(_isLoginPasswordVisible ? 0.08 : 1, duration) { EasingFunction = easing });
+        EyePupilScale.BeginAnimation(ScaleTransform.ScaleYProperty,
+            new DoubleAnimation(_isLoginPasswordVisible ? 0.08 : 1, duration) { EasingFunction = easing });
+        EyePupil.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(_isLoginPasswordVisible ? 0 : 1, duration) { EasingFunction = easing });
+        EyeClosedScale.BeginAnimation(ScaleTransform.ScaleYProperty,
+            new DoubleAnimation(_isLoginPasswordVisible ? 1 : 0.5, duration) { EasingFunction = easing });
+        EyeClosed.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(_isLoginPasswordVisible ? 1 : 0, duration) { EasingFunction = easing });
+
         LoginPasswordToggle.ToolTip = _isLoginPasswordVisible
             ? "Скрыть пароль"
             : "Показать пароль";
