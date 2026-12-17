@@ -104,24 +104,24 @@
                                                     <Path x:Name="EyeOpen"
                                                           Data="M 2,14 C 5.2,8.2 9.1,5.2 14,5.2 C 18.9,5.2 22.8,8.2 26,14 C 22.8,19.8 18.9,22.8 14,22.8 C 9.1,22.8 5.2,19.8 2,14 Z"
                                                           Stroke="#D38AF0" StrokeThickness="1.9"
-                                                          StrokeLineJoin="Round" Fill="Transparent"/>
+                                                          StrokeLineJoin="Round" Fill="Transparent" Opacity="0"/>
                                                     <Ellipse x:Name="EyeIris" Width="10" Height="10"
                                                              Stroke="#D38AF0" StrokeThickness="1.7"
-                                                             Fill="Transparent"
+                                                             Fill="Transparent" Opacity="0"
                                                              HorizontalAlignment="Center"
                                                              VerticalAlignment="Center"/>
                                                     <Ellipse x:Name="EyePupil" Width="4.5" Height="4.5"
-                                                             Fill="#D38AF0"
+                                                             Fill="#D38AF0" Opacity="0"
                                                              HorizontalAlignment="Center"
                                                              VerticalAlignment="Center"/>
                                                     <Path x:Name="EyeClosed"
                                                           Data="M 3,14 C 8,18.3 20,18.3 25,14"
                                                           Stroke="#D38AF0" StrokeThickness="2.1"
                                                           StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                                          Opacity="0"
+                                                          Opacity="1"
                                                           RenderTransformOrigin="0.5,0.5">
                                                         <Path.RenderTransform>
-                                                            <ScaleTransform x:Name="EyeClosedScale" ScaleY="0.35"/>
+                                                            <ScaleTransform x:Name="EyeClosedScale" ScaleY="1"/>
                                                         </Path.RenderTransform>
                                                     </Path>
                                                 </Grid>
