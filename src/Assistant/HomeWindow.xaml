@@ -296,10 +296,7 @@
                                FontFamily="Segoe UI Semibold" FontSize="21"
                                Foreground="#F8F4FA" HorizontalAlignment="Center"
                                Opacity="0"/>
-                    <TextBlock x:Name="WelcomeBrandText" Text="В ВАШЕ РАБОЧЕЕ ПРОСТРАНСТВО"
-                               FontFamily="Segoe UI" FontSize="11" FontWeight="SemiBold"
-                               Foreground="#A855F7" HorizontalAlignment="Center"
-                               Margin="0,9,0,0" Opacity="0"/>
+
                     <Border x:Name="WelcomeUserPlate" Background="#14070C"
                             BorderBrush="#632039" BorderThickness="1" CornerRadius="18"
                             Padding="20,9" Margin="0,28,0,0" Opacity="0">
@@ -311,10 +308,7 @@
                                        HorizontalAlignment="Center"/>
                         </StackPanel>
                     </Border>
-                    <TextBlock x:Name="WelcomeTaglineText" Text="ВАША СЕССИЯ ГОТОВА К РАБОТЕ"
-                               FontFamily="Segoe UI" FontSize="9" FontWeight="SemiBold"
-                               Foreground="#62536F" HorizontalAlignment="Center"
-                               Margin="0,22,0,0" Opacity="0"/>
+
                 </StackPanel>
             </Grid>
         </Grid>
