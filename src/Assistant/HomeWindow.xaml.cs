@@ -202,7 +202,7 @@ public partial class HomeWindow : Window
         state.Timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
         state.Timer.Tick += (_, _) =>
         {
-            var progress = Math.Clamp((DateTime.UtcNow - state.StartedAt).TotalMilliseconds / 1800d, 0, 1);
+            var progress = Math.Clamp((DateTime.UtcNow - state.StartedAt).TotalMilliseconds / 450d, 0, 1);
             var eased = progress * progress * (3 - 2 * progress);
             Render(state.From + (state.To - state.From) * eased);
             if (progress >= 1)
@@ -232,7 +232,6 @@ public partial class HomeWindow : Window
         }
 
 
-        Fade(WelcomeStatusText, 120, 600);
         Fade(WelcomeLogoText, 180, 800);
         WelcomeLogoScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.86, 1, TimeSpan.FromMilliseconds(1050)) { BeginTime = TimeSpan.FromMilliseconds(150), EasingFunction = ease });
         WelcomeLogoScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.86, 1, TimeSpan.FromMilliseconds(1050)) { BeginTime = TimeSpan.FromMilliseconds(150), EasingFunction = ease });
