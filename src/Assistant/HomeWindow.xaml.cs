@@ -31,56 +31,41 @@ public partial class HomeWindow : Window
         WelcomeUsernameText.Text = _session.Username;
 
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var logoFade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(650))
+        void Fade(UIElement element, int delay, int duration = 650)
         {
-            BeginTime = TimeSpan.FromMilliseconds(120),
-            EasingFunction = ease
-        };
-        WelcomeLogoText.BeginAnimation(OpacityProperty, logoFade);
+            element.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(duration))
+            {
+                BeginTime = TimeSpan.FromMilliseconds(delay),
+                EasingFunction = ease
+            });
+        }
 
-        var logoScaleX = new DoubleAnimation(0.86, 1, TimeSpan.FromMilliseconds(850))
-        {
-            BeginTime = TimeSpan.FromMilliseconds(120),
-            EasingFunction = ease
-        };
-        var logoScaleY = new DoubleAnimation(0.86, 1, TimeSpan.FromMilliseconds(850))
-        {
-            BeginTime = TimeSpan.FromMilliseconds(120),
-            EasingFunction = ease
-        };
-        WelcomeLogoScale.BeginAnimation(ScaleTransform.ScaleXProperty, logoScaleX);
-        WelcomeLogoScale.BeginAnimation(ScaleTransform.ScaleYProperty, logoScaleY);
+        Fade(WelcomeOuterRing, 0, 1200);
+        Fade(WelcomeInnerRing, 180, 1100);
+        WelcomeOuterRingScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.82, 1, TimeSpan.FromMilliseconds(1500)) { EasingFunction = ease });
+        WelcomeOuterRingScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.82, 1, TimeSpan.FromMilliseconds(1500)) { EasingFunction = ease });
+        WelcomeInnerRingScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.84, 1, TimeSpan.FromMilliseconds(1300)) { BeginTime = TimeSpan.FromMilliseconds(180), EasingFunction = ease });
+        WelcomeInnerRingScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.84, 1, TimeSpan.FromMilliseconds(1300)) { BeginTime = TimeSpan.FromMilliseconds(180), EasingFunction = ease });
 
-        WelcomeAccentLine.BeginAnimation(WidthProperty, new DoubleAnimation(0, 180, TimeSpan.FromMilliseconds(600))
-        {
-            BeginTime = TimeSpan.FromMilliseconds(650),
-            EasingFunction = ease
-        });
-        WelcomeAccentLine.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(350))
-        {
-            BeginTime = TimeSpan.FromMilliseconds(650),
-            EasingFunction = ease
-        });
+        Fade(WelcomeStatusText, 120, 600);
+        Fade(WelcomeLogoText, 180, 800);
+        WelcomeLogoScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.86, 1, TimeSpan.FromMilliseconds(1050)) { BeginTime = TimeSpan.FromMilliseconds(150), EasingFunction = ease });
+        WelcomeLogoScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.86, 1, TimeSpan.FromMilliseconds(1050)) { BeginTime = TimeSpan.FromMilliseconds(150), EasingFunction = ease });
 
-        WelcomeMessageText.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(500))
+        WelcomeAccentLine.BeginAnimation(WidthProperty, new DoubleAnimation(0, 250, TimeSpan.FromMilliseconds(850))
         {
-            BeginTime = TimeSpan.FromMilliseconds(950),
+            BeginTime = TimeSpan.FromMilliseconds(700),
             EasingFunction = ease
         });
-        WelcomeBrandText.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(500))
-        {
-            BeginTime = TimeSpan.FromMilliseconds(1150),
-            EasingFunction = ease
-        });
-        WelcomeUsernameText.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(550))
-        {
-            BeginTime = TimeSpan.FromMilliseconds(1450),
-            EasingFunction = ease
-        });
+        Fade(WelcomeAccentLine, 700, 500);
+        Fade(WelcomeMessageText, 1050, 700);
+        Fade(WelcomeBrandText, 1300, 650);
+        Fade(WelcomeUserPlate, 1650, 700);
+        Fade(WelcomeTaglineText, 1900, 600);
 
-        var overlayFade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(700))
+        var overlayFade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(850))
         {
-            BeginTime = TimeSpan.FromMilliseconds(3100),
+            BeginTime = TimeSpan.FromMilliseconds(4300),
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         };
         overlayFade.Completed += (_, _) => WelcomeOverlay.Visibility = Visibility.Collapsed;
