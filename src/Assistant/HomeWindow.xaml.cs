@@ -118,10 +118,6 @@ public partial class HomeWindow : Window
         }
 
         // Start the first glitch immediately; keep later cycles evenly spaced.
-        WelcomeLogoText.BeginAnimation(OpacityProperty, Track(
-            (0, 0.18), (130, 0.92), (270, 0.28), (410, 0.88),
-            (570, 0.42), (760, 1), (cycleDurationMs, 1)));
-
         WelcomeLogoTopTransform.BeginAnimation(TranslateTransform.XProperty, Track(
             (0, -31), (130, 24), (270, -19), (410, 14),
             (570, -8), (760, 0), (cycleDurationMs, 0)));
