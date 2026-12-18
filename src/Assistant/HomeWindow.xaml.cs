@@ -16,7 +16,7 @@ public partial class HomeWindow : Window
     {
         InitializeComponent();
         _session = session;
-        UsernameText.Text = session.Username;
+        SidebarUsernameText.Text = session.Username;
         Loaded += HomeWindow_Loaded;
     }
 
