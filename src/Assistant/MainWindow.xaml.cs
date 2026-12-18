@@ -3,6 +3,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Net.Http;
+using Assistant.Services;
 
 namespace Assistant;
 
@@ -196,39 +198,61 @@ public partial class MainWindow : Window
             : "Показать пароль";
     }
 
-    private void LoginSubmit_Click(object sender, RoutedEventArgs e)
+    private readonly AuthService _authService = new();
+    private bool _isSubmitting;
+
+    private async void LoginSubmit_Click(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(LoginTextBox.Text) ||
-            string.IsNullOrEmpty(_isLoginPasswordVisible ? LoginVisiblePasswordBox.Text : LoginPasswordBox.Password))
+        var username = LoginTextBox.Text.Trim();
+        var password = _isLoginPasswordVisible
+            ? LoginVisiblePasswordBox.Text
+            : LoginPasswordBox.Password;
+
+        if (!IsValidUsername(username))
         {
-            StatusText.Text = "Введите логин и пароль.";
+            StatusText.Text = "Логин: от 3 до 24 символов — латинские буквы, цифры, точка, дефис или подчёркивание.";
             return;
         }
 
-        StatusText.Text = "Авторизация пока не подключена. Данные не отправлялись.";
+        if (string.IsNullOrEmpty(password))
+        {
+            StatusText.Text = "Введите пароль.";
+            return;
+        }
+
+        if (password.Length < 10)
+        {
+            StatusText.Text = "Пароль должен содержать не менее 10 символов.";
+            return;
+        }
+
+        await SubmitAuthenticationAsync(
+            () => _authService.LoginAsync(username, password),
+            LoginSubmitButton,
+            "Входим...");
     }
 
-    private void RegisterSubmit_Click(object sender, RoutedEventArgs e)
+    private async void RegisterSubmit_Click(object sender, RoutedEventArgs e)
     {
-        var login = RegisterLoginTextBox.Text.Trim();
+        var username = RegisterLoginTextBox.Text.Trim();
         var password = RegisterPasswordBox.Password;
         var confirmation = ConfirmPasswordBox.Password;
 
-        if (string.IsNullOrWhiteSpace(login) || string.IsNullOrEmpty(password) || string.IsNullOrEmpty(confirmation))
+        if (!IsValidUsername(username))
+        {
+            StatusText.Text = "Логин: от 3 до 24 символов — латинские буквы, цифры, точка, дефис или подчёркивание.";
+            return;
+        }
+
+        if (string.IsNullOrEmpty(password) || string.IsNullOrEmpty(confirmation))
         {
             StatusText.Text = "Заполните все поля.";
             return;
         }
 
-        if (login.Length < 3)
+        if (password.Length < 10)
         {
-            StatusText.Text = "Логин должен содержать не менее 3 символов.";
-            return;
-        }
-
-        if (password.Length < 8)
-        {
-            StatusText.Text = "Пароль должен содержать не менее 8 символов.";
+            StatusText.Text = "Пароль должен содержать не менее 10 символов.";
             return;
         }
 
@@ -238,7 +262,71 @@ public partial class MainWindow : Window
             return;
         }
 
-        StatusText.Text = "Регистрация пока не подключена. Данные не отправлялись.";
+        await SubmitAuthenticationAsync(
+            () => _authService.RegisterAsync(username, password),
+            RegisterSubmitButton,
+            "Создаём аккаунт...");
+    }
+
+    private static bool IsValidUsername(string username)
+    {
+        if (username.Length is < 3 or > 24)
+            return false;
+
+        return username.All(character =>
+            character is >= 'a' and <= 'z' or
+                >= 'A' and <= 'Z' or
+                >= '0' and <= '9' or '.' or '_' or '-');
+    }
+
+    private async Task SubmitAuthenticationAsync(
+        Func<Task<AuthSession>> authentication,
+        Button submitButton,
+        string busyText)
+    {
+        if (_isSubmitting)
+            return;
+
+        _isSubmitting = true;
+        var originalContent = submitButton.Content;
+        submitButton.IsEnabled = false;
+        submitButton.Content = busyText;
+        StatusText.Text = "Подключаемся к серверу...";
+
+        try
+        {
+            var session = await authentication();
+            AuthSessionStore.Save(session);
+
+            var homeWindow = new HomeWindow(session);
+            homeWindow.Show();
+            Close();
+        }
+        catch (AuthServiceException exception)
+        {
+            StatusText.Text = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            StatusText.Text = "Не удалось подключиться к серверу. Проверьте интернет-соединение.";
+        }
+        catch (TaskCanceledException)
+        {
+            StatusText.Text = "Сервер не ответил вовремя. Попробуйте ещё раз.";
+        }
+        catch (Exception)
+        {
+            StatusText.Text = "Не удалось завершить авторизацию. Попробуйте ещё раз.";
+        }
+        finally
+        {
+            _isSubmitting = false;
+            if (IsVisible)
+            {
+                submitButton.IsEnabled = true;
+                submitButton.Content = originalContent;
+            }
+        }
     }
 
 }
