@@ -245,64 +245,101 @@
             </ScrollViewer>
         </Grid>
         <Grid x:Name="WelcomeOverlay" Grid.ColumnSpan="2" Background="#000000" Panel.ZIndex="100" Opacity="1">
-            <Grid>
-                <Ellipse Width="520" Height="520" HorizontalAlignment="Center" VerticalAlignment="Center"
-                         IsHitTestVisible="False">
+            <Grid ClipToBounds="True">
+                <Ellipse Width="720" Height="720" HorizontalAlignment="Center" VerticalAlignment="Center"
+                         IsHitTestVisible="False" Opacity="0.9">
                     <Ellipse.Fill>
                         <RadialGradientBrush>
-                            <GradientStop Color="#24103D" Offset="0"/>
-                            <GradientStop Color="#10091B" Offset="0.48"/>
+                            <GradientStop Color="#321052" Offset="0"/>
+                            <GradientStop Color="#170A25" Offset="0.42"/>
+                            <GradientStop Color="#08030D" Offset="0.72"/>
                             <GradientStop Color="#000000" Offset="1"/>
                         </RadialGradientBrush>
                     </Ellipse.Fill>
                 </Ellipse>
+                <Ellipse x:Name="WelcomeOuterRing" Width="560" Height="560"
+                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                         Stroke="#38204F" StrokeThickness="1" Opacity="0">
+                    <Ellipse.RenderTransform>
+                        <ScaleTransform x:Name="WelcomeOuterRingScale" ScaleX="0.82" ScaleY="0.82"/>
+                    </Ellipse.RenderTransform>
+                </Ellipse>
+                <Ellipse x:Name="WelcomeInnerRing" Width="470" Height="470"
+                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                         Stroke="#512878" StrokeThickness="1" StrokeDashArray="2 7" Opacity="0">
+                    <Ellipse.RenderTransform>
+                        <ScaleTransform x:Name="WelcomeInnerRingScale" ScaleX="0.84" ScaleY="0.84"/>
+                    </Ellipse.RenderTransform>
+                </Ellipse>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Grid x:Name="WelcomeLogoGlitchHost" Width="430" Height="70" ClipToBounds="True">
+                    <TextBlock x:Name="WelcomeStatusText" Text="СЕАНС АВТОРИЗАЦИИ ПОДТВЕРЖДЁН"
+                               FontFamily="Segoe UI" FontSize="10" FontWeight="SemiBold"
+                               Foreground="#B78AE0" HorizontalAlignment="Center"
+                               Margin="0,0,0,25" Opacity="0"/>
+                    <Grid x:Name="WelcomeLogoGlitchHost" Width="500" Height="86" ClipToBounds="True">
                         <TextBlock x:Name="WelcomeLogoText" Text="ASSISTANT"
-                                   FontFamily="Segoe UI" FontSize="43" FontWeight="ExtraBold"
-                                   Foreground="#C084FC" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   FontFamily="Segoe UI" FontSize="54" FontWeight="ExtraBold"
+                                   Foreground="#D8B4FE" HorizontalAlignment="Center" VerticalAlignment="Center"
                                    Opacity="0">
                             <TextBlock.Effect>
-                                <DropShadowEffect Color="#A855F7" BlurRadius="34" ShadowDepth="0" Opacity="0.72"/>
+                                <DropShadowEffect Color="#A855F7" BlurRadius="42" ShadowDepth="0" Opacity="0.9"/>
                             </TextBlock.Effect>
                             <TextBlock.RenderTransform>
                                 <ScaleTransform x:Name="WelcomeLogoScale" ScaleX="0.86" ScaleY="0.86"/>
                             </TextBlock.RenderTransform>
                         </TextBlock>
                         <TextBlock x:Name="WelcomeLogoSliceTop" Text="ASSISTANT"
-                                   FontFamily="Segoe UI" FontSize="43" FontWeight="ExtraBold"
-                                   Foreground="#C084FC" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0">
-                            <TextBlock.Clip><RectangleGeometry Rect="0,0,430,23"/></TextBlock.Clip>
+                                   FontFamily="Segoe UI" FontSize="54" FontWeight="ExtraBold"
+                                   Foreground="#E9D5FF" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0">
+                            <TextBlock.Clip><RectangleGeometry Rect="0,0,500,29"/></TextBlock.Clip>
                             <TextBlock.RenderTransform><TranslateTransform x:Name="WelcomeLogoTopTransform" X="-31"/></TextBlock.RenderTransform>
                         </TextBlock>
                         <TextBlock x:Name="WelcomeLogoSliceMiddle" Text="ASSISTANT"
-                                   FontFamily="Segoe UI" FontSize="43" FontWeight="ExtraBold"
+                                   FontFamily="Segoe UI" FontSize="54" FontWeight="ExtraBold"
                                    Foreground="#A855F7" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0">
-                            <TextBlock.Clip><RectangleGeometry Rect="0,23,430,23"/></TextBlock.Clip>
+                            <TextBlock.Clip><RectangleGeometry Rect="0,29,500,29"/></TextBlock.Clip>
                             <TextBlock.RenderTransform><TranslateTransform x:Name="WelcomeLogoMiddleTransform" X="28"/></TextBlock.RenderTransform>
                         </TextBlock>
                         <TextBlock x:Name="WelcomeLogoSliceBottom" Text="ASSISTANT"
-                                   FontFamily="Segoe UI" FontSize="43" FontWeight="ExtraBold"
+                                   FontFamily="Segoe UI" FontSize="54" FontWeight="ExtraBold"
                                    Foreground="#7C3AED" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0">
-                            <TextBlock.Clip><RectangleGeometry Rect="0,46,430,24"/></TextBlock.Clip>
+                            <TextBlock.Clip><RectangleGeometry Rect="0,58,500,28"/></TextBlock.Clip>
                             <TextBlock.RenderTransform><TranslateTransform x:Name="WelcomeLogoBottomTransform" X="-25"/></TextBlock.RenderTransform>
                         </TextBlock>
                     </Grid>
                     <Border x:Name="WelcomeAccentLine" Width="0" Height="2"
-                            Background="#A855F7" HorizontalAlignment="Center" Margin="0,22,0,24"
-                            Opacity="0"/>
+                            HorizontalAlignment="Center" Margin="0,20,0,28" Opacity="0">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                <GradientStop Color="#7C3AED" Offset="0"/>
+                                <GradientStop Color="#E9D5FF" Offset="0.5"/>
+                                <GradientStop Color="#7C3AED" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
                     <TextBlock x:Name="WelcomeMessageText" Text="ДОБРО ПОЖАЛОВАТЬ"
-                               FontFamily="Segoe UI Semibold" FontSize="16"
-                               Foreground="#F5EFFA" HorizontalAlignment="Center"
+                               FontFamily="Segoe UI Semibold" FontSize="21"
+                               Foreground="#F8F4FA" HorizontalAlignment="Center"
                                Opacity="0"/>
-                    <TextBlock Text="В ASSISTANT" FontFamily="Segoe UI" FontSize="12"
-                               FontWeight="SemiBold" Foreground="#A855F7"
-                               HorizontalAlignment="Center" Margin="0,7,0,0" Opacity="0"
-                               x:Name="WelcomeBrandText"/>
-                    <TextBlock x:Name="WelcomeUsernameText"
-                               Foreground="#9D91A8" FontSize="13"
-                               HorizontalAlignment="Center" Margin="0,24,0,0"
-                               Opacity="0"/>
+                    <TextBlock x:Name="WelcomeBrandText" Text="В ВАШЕ РАБОЧЕЕ ПРОСТРАНСТВО"
+                               FontFamily="Segoe UI" FontSize="11" FontWeight="SemiBold"
+                               Foreground="#A855F7" HorizontalAlignment="Center"
+                               Margin="0,9,0,0" Opacity="0"/>
+                    <Border x:Name="WelcomeUserPlate" Background="#14070C"
+                            BorderBrush="#632039" BorderThickness="1" CornerRadius="18"
+                            Padding="20,9" Margin="0,28,0,0" Opacity="0">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <Ellipse Width="6" Height="6" Fill="#FF426D" Margin="0,0,10,0"
+                                     VerticalAlignment="Center"/>
+                            <TextBlock x:Name="WelcomeUsernameText"
+                                       Foreground="#FF5278" FontSize="14" FontWeight="SemiBold"
+                                       HorizontalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="WelcomeTaglineText" Text="ВАША СЕССИЯ ГОТОВА К РАБОТЕ"
+                               FontFamily="Segoe UI" FontSize="9" FontWeight="SemiBold"
+                               Foreground="#62536F" HorizontalAlignment="Center"
+                               Margin="0,22,0,0" Opacity="0"/>
                 </StackPanel>
             </Grid>
         </Grid>
