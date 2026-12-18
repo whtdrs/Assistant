@@ -2,6 +2,11 @@ using System;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using System.Collections.Generic;
+using System.Linq;
+using System.Globalization;
+using System.Threading.Tasks;
 using Assistant.Services;
 
 namespace Assistant;
@@ -11,6 +16,11 @@ public partial class HomeWindow : Window
     private readonly AuthSession _session;
     private readonly AuthService _authService = new();
     private bool _logoGlitchPlayed;
+    private HardwareMonitorService? _hardwareMonitor;
+    private readonly DispatcherTimer _sensorTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private bool _sensorReadInProgress;
+    private readonly Queue<double> _cpuHistory = new();
+    private readonly Queue<double> _gpuHistory = new();
 
     public HomeWindow(AuthSession session)
     {
@@ -24,6 +34,82 @@ public partial class HomeWindow : Window
     {
         PlayLogoGlitchOnce();
         PlayWelcomeSequence();
+        StartHardwareMonitoring();
+    }
+
+    private async void StartHardwareMonitoring()
+    {
+        SensorStatusText.Text = "ЗАПУСК ЛОКАЛЬНЫХ ДАТЧИКОВ";
+        try
+        {
+            _hardwareMonitor = await Task.Run(() => new HardwareMonitorService());
+            await RefreshHardwareSnapshotAsync();
+            _sensorTimer.Tick += async (_, _) => await RefreshHardwareSnapshotAsync();
+            _sensorTimer.Start();
+        }
+        catch
+        {
+            SensorStatusText.Text = "ЧАСТЬ ДАТЧИКОВ НЕДОСТУПНА";
+        }
+    }
+
+    private async Task RefreshHardwareSnapshotAsync()
+    {
+        if (_hardwareMonitor is null || _sensorReadInProgress) return;
+        _sensorReadInProgress = true;
+        try
+        {
+            var snapshot = await _hardwareMonitor.ReadSnapshotAsync();
+            CpuNameText.Text = snapshot.CpuName;
+            GpuNameText.Text = snapshot.GpuName;
+            CpuUsageText.Text = FormatPercent(snapshot.CpuUsage);
+            GpuUsageText.Text = FormatPercent(snapshot.GpuUsage);
+            SetProgress(CpuUsageBar, snapshot.CpuUsage);
+            SetProgress(GpuUsageBar, snapshot.GpuUsage);
+            RamSummaryText.Text = FormatGb(snapshot.RamTotalGb) + " | " + snapshot.MemoryType;
+            RamUsageText.Text = FormatGb(snapshot.RamUsedGb) + " / " + FormatGb(snapshot.RamTotalGb);
+            SetProgress(RamUsageBar, snapshot.RamTotalGb > 0 ? snapshot.RamUsedGb / snapshot.RamTotalGb * 100 : null);
+            DiskSummaryText.Text = snapshot.Disks.Count == 0
+                ? "Накопители не обнаружены"
+                : string.Join(Environment.NewLine, snapshot.Disks.Select(d => d.Name + " · " + FormatGb(d.FreeGb) + " свободно из " + FormatGb(d.TotalGb)));
+            AddHistory(_cpuHistory, snapshot.CpuUsage);
+            AddHistory(_gpuHistory, snapshot.GpuUsage);
+            UpdateGraph(UsageGraphCpu, _cpuHistory);
+            UpdateGraph(UsageGraphGpu, _gpuHistory);
+            GraphEmptyText.Visibility = _cpuHistory.Count > 1 || _gpuHistory.Count > 1 ? Visibility.Collapsed : Visibility.Visible;
+            SensorStatusText.Text = snapshot.CpuUsage.HasValue ? "ДАТЧИКИ АКТИВНЫ" : "ЧАСТЬ ДАННЫХ НЕДОСТУПНА";
+        }
+        catch
+        {
+            SensorStatusText.Text = "ОШИБКА ЧТЕНИЯ ДАТЧИКОВ";
+        }
+        finally { _sensorReadInProgress = false; }
+    }
+
+    private static string FormatPercent(double? value) => value.HasValue ? value.Value.ToString("0", CultureInfo.GetCultureInfo("ru-RU")) + "%" : "Н/Д";
+    private static string FormatGb(double value) => value.ToString("0.0", CultureInfo.GetCultureInfo("ru-RU")) + " ГБ";
+
+    private static void SetProgress(System.Windows.Controls.Border bar, double? value)
+    {
+        var percentage = value.HasValue ? Math.Clamp(value.Value, 0, 100) : 0;
+        bar.Width = bar.Parent is FrameworkElement parent ? Math.Max(0, parent.ActualWidth * percentage / 100) : 0;
+    }
+
+    private static void AddHistory(Queue<double> history, double? value)
+    {
+        if (!value.HasValue) return;
+        history.Enqueue(Math.Clamp(value.Value, 0, 100));
+        while (history.Count > 60) history.Dequeue();
+    }
+
+    private static void UpdateGraph(System.Windows.Shapes.Polyline graph, Queue<double> history)
+    {
+        if (history.Count < 2) return;
+        var values = history.ToArray();
+        var points = new PointCollection();
+        for (var i = 0; i < values.Length; i++)
+            points.Add(new Point(i * 100d / (values.Length - 1), 100d - values[i]));
+        graph.Points = points;
     }
 
     private void PlayWelcomeSequence()
@@ -118,6 +204,7 @@ public partial class HomeWindow : Window
 
     private async void SignOut_Click(object sender, RoutedEventArgs e)
     {
+        _sensorTimer.Stop();
         SignOutButton.IsEnabled = false;
         SignOutButton.ToolTip = "Выход из аккаунта...";
 
