@@ -84,8 +84,8 @@ public partial class HomeWindow : Window
 
     private sealed class ChartAnimationState
     {
-        public double DisplayedValue { get; set; }
-        public double TargetValue { get; set; }
+        public double[] DisplayedValues { get; set; } = Array.Empty<double>();
+        public double[] TargetValues { get; set; } = Array.Empty<double>();
         public DateTime StartedAt { get; set; }
         public DispatcherTimer? Timer { get; set; }
     }
@@ -98,53 +98,74 @@ public partial class HomeWindow : Window
             return;
 
         var target = Math.Clamp(value.Value, 0, 100);
+        var previousSample = history.Count == 0 ? target : history.Last();
+        var filtered = previousSample + (target - previousSample) * 0.18;
+
+        if (history.Count == 0)
+        {
+            // Start with a full-width baseline so the first real update can animate smoothly.
+            for (var i = 0; i < 36; i++)
+                history.Enqueue(filtered);
+        }
+        else
+        {
+            history.Dequeue();
+            history.Enqueue(filtered);
+        }
+
+        var targetValues = history.ToArray();
         if (!ChartStates.TryGetValue(canvas, out var state))
         {
-            state = new ChartAnimationState { DisplayedValue = target, TargetValue = target };
+            state = new ChartAnimationState
+            {
+                DisplayedValues = (double[])targetValues.Clone(),
+                TargetValues = (double[])targetValues.Clone()
+            };
             ChartStates[canvas] = state;
         }
 
-        var previousSample = history.Count == 0 ? target : history.Last();
-        var filtered = previousSample + (target - previousSample) * 0.18;
-        history.Enqueue(filtered);
-        while (history.Count > 36)
-            history.Dequeue();
-
         state.Timer?.Stop();
-        state.StartedAt = DateTime.UtcNow;
-        var from = state.DisplayedValue;
-        state.TargetValue = filtered;
 
-        void Render(double currentValue)
+        // Begin from the exact shape currently on screen, not from an old sensor sample.
+        var fromValues = state.DisplayedValues.Length == targetValues.Length
+            ? (double[])state.DisplayedValues.Clone()
+            : (double[])targetValues.Clone();
+
+        state.TargetValues = targetValues;
+        state.StartedAt = DateTime.UtcNow;
+
+        var accent = (Color)ColorConverter.ConvertFromString(color);
+
+        void Render(IReadOnlyList<double> values)
         {
             var width = canvas.ActualWidth;
             var height = canvas.ActualHeight;
             canvas.Children.Clear();
-            if (width <= 1 || height <= 1 || history.Count < 2)
+            if (width <= 1 || height <= 1 || values.Count < 2)
                 return;
-
-            var values = history.ToArray();
-            values[^1] = currentValue;
-            var accent = (Color)ColorConverter.ConvertFromString(color);
 
             for (var row = 1; row <= 2; row++)
             {
                 canvas.Children.Add(new Line
                 {
-                    X1 = 0, X2 = width,
-                    Y1 = row * height / 3, Y2 = row * height / 3,
+                    X1 = 0,
+                    X2 = width,
+                    Y1 = row * height / 3,
+                    Y2 = row * height / 3,
                     Stroke = new SolidColorBrush(Color.FromArgb(16, 190, 150, 225)),
                     StrokeThickness = 1,
                     StrokeDashArray = new DoubleCollection { 2, 6 }
                 });
             }
 
-            var points = new List<Point>(values.Length);
-            for (var i = 0; i < values.Length; i++)
-                points.Add(new Point(i * width / (values.Length - 1),
+            var points = new List<Point>(values.Count);
+            for (var i = 0; i < values.Count; i++)
+            {
+                points.Add(new Point(
+                    i * width / (values.Count - 1),
                     height - 5 - values[i] / 100d * (height - 10)));
+            }
 
-            // Native cubic Bezier segments: WPF renders a continuous curve, not a polyline approximation.
             var curve = new PathFigure { StartPoint = points[0], IsClosed = false };
             for (var i = 0; i < points.Count - 1; i++)
             {
@@ -152,15 +173,23 @@ public partial class HomeWindow : Window
                 var p1 = points[i];
                 var p2 = points[i + 1];
                 var p3 = points[Math.Min(points.Count - 1, i + 2)];
-                var c1 = new Point(p1.X + (p2.X - p0.X) / 6d,
-                                   p1.Y + (p2.Y - p0.Y) / 6d);
-                var c2 = new Point(p2.X - (p3.X - p1.X) / 6d,
-                                   p2.Y - (p3.Y - p1.Y) / 6d);
+
+                var c1 = new Point(
+                    p1.X + (p2.X - p0.X) / 6d,
+                    p1.Y + (p2.Y - p0.Y) / 6d);
+                var c2 = new Point(
+                    p2.X - (p3.X - p1.X) / 6d,
+                    p2.Y - (p3.Y - p1.Y) / 6d);
+
                 curve.Segments.Add(new BezierSegment(c1, c2, p2, true));
             }
 
             var geometry = new PathGeometry(new[] { curve });
-            var fill = new PathFigure { StartPoint = new Point(points[0].X, height), IsClosed = true };
+            var fill = new PathFigure
+            {
+                StartPoint = new Point(points[0].X, height),
+                IsClosed = true
+            };
             fill.Segments.Add(new LineSegment(points[0], true));
             foreach (var segment in curve.Segments)
                 fill.Segments.Add(segment.Clone());
@@ -170,19 +199,13 @@ public partial class HomeWindow : Window
             {
                 Data = new PathGeometry(new[] { fill }),
                 Fill = new LinearGradientBrush(
-                    Color.FromArgb(34, accent.R, accent.G, accent.B),
+                    Color.FromArgb(24, accent.R, accent.G, accent.B),
                     Color.FromArgb(0, accent.R, accent.G, accent.B),
-                    new Point(0, 0), new Point(0, 1))
+                    new Point(0, 0),
+                    new Point(0, 1))
             });
-            canvas.Children.Add(new System.Windows.Shapes.Path
-            {
-                Data = geometry,
-                Stroke = new SolidColorBrush(Color.FromArgb(38, accent.R, accent.G, accent.B)),
-                StrokeThickness = 7,
-                StrokeStartLineCap = PenLineCap.Round,
-                StrokeEndLineCap = PenLineCap.Round,
-                StrokeLineJoin = PenLineJoin.Round
-            });
+
+            // One crisp stroke only: no blurred underlay, halo, or endpoint marker.
             canvas.Children.Add(new System.Windows.Shapes.Path
             {
                 Data = geometry,
@@ -194,17 +217,32 @@ public partial class HomeWindow : Window
             });
         }
 
-        Render(from);
+        if (fromValues.Length != targetValues.Length)
+            fromValues = (double[])targetValues.Clone();
+
+        Render(fromValues);
         state.Timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
         state.Timer.Tick += (_, _) =>
         {
-            var progress = Math.Clamp((DateTime.UtcNow - state.StartedAt).TotalMilliseconds / 1800d, 0, 1);
-            var eased = progress * progress * (3 - 2 * progress);
-            state.DisplayedValue = from + (state.TargetValue - from) * eased;
-            Render(state.DisplayedValue);
+            const double durationMs = 1900d;
+            var progress = Math.Clamp(
+                (DateTime.UtcNow - state.StartedAt).TotalMilliseconds / durationMs,
+                0,
+                1);
+
+            // Smoothly interpolate every historical point so the whole curve scrolls,
+            // rather than snapping the history and animating only its endpoint.
+            var eased = progress * progress * (3d - 2d * progress);
+            var frame = new double[targetValues.Length];
+            for (var i = 0; i < frame.Length; i++)
+                frame[i] = fromValues[i] + (targetValues[i] - fromValues[i]) * eased;
+
+            state.DisplayedValues = frame;
+            Render(frame);
+
             if (progress >= 1)
             {
-                state.DisplayedValue = state.TargetValue;
+                state.DisplayedValues = (double[])targetValues.Clone();
                 state.Timer?.Stop();
                 state.Timer = null;
             }
