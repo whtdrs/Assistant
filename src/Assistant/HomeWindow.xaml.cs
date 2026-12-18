@@ -197,11 +197,6 @@ public partial class HomeWindow : Window
         canvas.Children.Add(pointHalo);
         canvas.Children.Add(pointCore);
 
-        var fade = new DoubleAnimation(0.55, 1, TimeSpan.FromMilliseconds(520))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        };
-        canvas.BeginAnimation(UIElement.OpacityProperty, fade);
     }
 
     private static string FormatPercent(double? value) => value.HasValue ? value.Value.ToString("0", CultureInfo.GetCultureInfo("ru-RU")) + "%" : "Н/Д";
