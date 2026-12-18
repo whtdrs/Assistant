@@ -129,29 +129,43 @@ public sealed class AuthService
 
     private static string ReadError(string body, HttpStatusCode statusCode)
     {
+        string? serverMessage = null;
         try
         {
             using var document = JsonDocument.Parse(body);
             if (document.RootElement.TryGetProperty("error", out var error) &&
                 error.ValueKind == JsonValueKind.String)
-                return error.GetString() ?? "Не удалось выполнить запрос.";
-
-            if (document.RootElement.TryGetProperty("message", out var message) &&
-                message.ValueKind == JsonValueKind.String)
-                return message.GetString() ?? "Не удалось выполнить запрос.";
+                serverMessage = error.GetString();
+            else if (document.RootElement.TryGetProperty("message", out var message) &&
+                     message.ValueKind == JsonValueKind.String)
+                serverMessage = message.GetString();
         }
         catch (JsonException)
         {
             // The gateway may return a non-JSON error body.
         }
 
-        return statusCode switch
+        return serverMessage switch
         {
-            HttpStatusCode.TooManyRequests => "Слишком много попыток. Попробуйте позже.",
-            HttpStatusCode.ServiceUnavailable => "Сервис временно недоступен. Попробуйте позже.",
+            "This login is unavailable or the account could not be created." =>
+                "Этот логин уже занят или аккаунт не удалось создать.",
+            "This login is unavailable." => "Этот логин уже занят.",
+            "Incorrect login or password." => "Неверный логин или пароль.",
+            "Too many attempts. Try again later." => "Слишком много попыток. Попробуйте позже.",
+            "Account created, but sign-in failed. Try signing in." =>
+                "Аккаунт создан, но автоматический вход не удался. Попробуйте войти вручную.",
+            _ when statusCode == HttpStatusCode.TooManyRequests =>
+                "Слишком много попыток. Попробуйте позже.",
+            _ when statusCode == HttpStatusCode.ServiceUnavailable =>
+                "Сервис временно недоступен. Попробуйте позже.",
             _ => "Не удалось связаться с сервисом авторизации."
         };
     }
 }
 
-public sealed class AuthServiceException(string message) : Exception(message);
+public sealed class AuthServiceException : Exception
+{
+    public AuthServiceException(string message) : base(message)
+    {
+    }
+}
