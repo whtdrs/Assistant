@@ -128,7 +128,7 @@
                                         <TextBox x:Name="LoginTextBox"
                                                  Grid.Row="0" Grid.Column="1"
                                                  Style="{StaticResource InputTextBoxStyle}"
-                                                 MaxLength="32"
+                                                 MaxLength="24"
                                                  AutomationProperties.Name="Логин"/>
 
                                         <TextBlock Grid.Row="1" Grid.Column="0"
