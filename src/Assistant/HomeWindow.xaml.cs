@@ -3,8 +3,6 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
-using System.Collections.Generic;
-using System.Linq;
 using System.Globalization;
 using System.Threading.Tasks;
 using Assistant.Services;
@@ -19,8 +17,6 @@ public partial class HomeWindow : Window
     private HardwareMonitorService? _hardwareMonitor;
     private readonly DispatcherTimer _sensorTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private bool _sensorReadInProgress;
-    private readonly Queue<double> _cpuHistory = new();
-    private readonly Queue<double> _gpuHistory = new();
 
     public HomeWindow(AuthSession session)
     {
@@ -72,11 +68,6 @@ public partial class HomeWindow : Window
             DiskSummaryText.Text = snapshot.Disks.Count == 0
                 ? "Накопители не обнаружены"
                 : string.Join(Environment.NewLine, snapshot.Disks.Select(d => d.Name + " · " + FormatGb(d.FreeGb) + " свободно из " + FormatGb(d.TotalGb)));
-            AddHistory(_cpuHistory, snapshot.CpuUsage);
-            AddHistory(_gpuHistory, snapshot.GpuUsage);
-            UpdateGraph(UsageGraphCpu, _cpuHistory);
-            UpdateGraph(UsageGraphGpu, _gpuHistory);
-            GraphEmptyText.Visibility = _cpuHistory.Count > 1 || _gpuHistory.Count > 1 ? Visibility.Collapsed : Visibility.Visible;
             SensorStatusText.Text = snapshot.CpuUsage.HasValue ? "ДАТЧИКИ АКТИВНЫ" : "ЧАСТЬ ДАННЫХ НЕДОСТУПНА";
         }
         catch
@@ -93,23 +84,6 @@ public partial class HomeWindow : Window
     {
         var percentage = value.HasValue ? Math.Clamp(value.Value, 0, 100) : 0;
         bar.Width = bar.Parent is FrameworkElement parent ? Math.Max(0, parent.ActualWidth * percentage / 100) : 0;
-    }
-
-    private static void AddHistory(Queue<double> history, double? value)
-    {
-        if (!value.HasValue) return;
-        history.Enqueue(Math.Clamp(value.Value, 0, 100));
-        while (history.Count > 60) history.Dequeue();
-    }
-
-    private static void UpdateGraph(System.Windows.Shapes.Polyline graph, Queue<double> history)
-    {
-        if (history.Count < 2) return;
-        var values = history.ToArray();
-        var points = new PointCollection();
-        for (var i = 0; i < values.Length; i++)
-            points.Add(new Point(i * 100d / (values.Length - 1), 100d - values[i]));
-        graph.Points = points;
     }
 
     private void PlayWelcomeSequence()
