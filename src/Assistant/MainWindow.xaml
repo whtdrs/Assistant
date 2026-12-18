@@ -50,7 +50,7 @@
                             <TextBlock x:Name="LogoBaseText" Text="A  S  S  I  S  T  A  N  T"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
                                        FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
-                                       Foreground="#C084FC" Opacity="0"/>
+                                       Foreground="#C084FC" Opacity="1"/>
                             <TextBlock x:Name="LogoSliceTop" Text="A  S  S  I  S  T  A  N  T"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
                                        FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
