@@ -192,6 +192,9 @@
                                 <TextBlock x:Name="GpuNameText" Text="Определение видеокарты..."
                                            Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"
                                            TextWrapping="Wrap" Margin="0,14,0,14"/>
+                                <TextBlock x:Name="GpuMemoryText" Text="Видеопамять: определение..."
+                                           Foreground="#A99EAF" FontSize="12" TextWrapping="Wrap"
+                                           Margin="0,-7,0,12"/>
                                 <Grid Margin="0,0,0,5">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" x:Name="GpuUsageText" Text="—" Foreground="#D8B4FE" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Left"/>
