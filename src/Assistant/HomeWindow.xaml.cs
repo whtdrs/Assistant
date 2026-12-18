@@ -119,7 +119,7 @@ public partial class HomeWindow : Window
     private async void SignOut_Click(object sender, RoutedEventArgs e)
     {
         SignOutButton.IsEnabled = false;
-        SignOutButton.Content = "Выходим...";
+        SignOutButton.ToolTip = "Выход из аккаунта...";
 
         try
         {
