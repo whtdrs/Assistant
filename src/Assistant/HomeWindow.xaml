@@ -301,10 +301,10 @@
                             BorderThickness="0" Padding="0"
                             Margin="0,28,0,0" Opacity="0">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                            <Ellipse Width="6" Height="6" Fill="#FF426D" Margin="0,0,10,0"
+                            <Ellipse Width="6" Height="6" Fill="#FF426D" Margin="0,3,9,0"
                                      VerticalAlignment="Center"/>
                             <TextBlock x:Name="WelcomeUsernameText"
-                                       Foreground="#FF5278" FontSize="14" FontWeight="SemiBold"
+                                       Foreground="#FF5278" FontSize="16" FontWeight="SemiBold"
                                        HorizontalAlignment="Center"/>
                         </StackPanel>
                     </Border>
