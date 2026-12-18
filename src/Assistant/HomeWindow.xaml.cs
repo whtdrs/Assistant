@@ -31,56 +31,50 @@ public partial class HomeWindow : Window
             return;
 
         _logoGlitchPlayed = true;
-        const int durationMs = 1150;
+        const int cycleDurationMs = 5200;
 
-        DoubleAnimationUsingKeyFrames CreateTrack(params (int Time, double Value)[] frames)
+        DoubleAnimationUsingKeyFrames CreateSmoothTrack(params (int Time, double Value)[] frames)
         {
             var animation = new DoubleAnimationUsingKeyFrames
             {
-                Duration = TimeSpan.FromMilliseconds(durationMs),
+                Duration = TimeSpan.FromMilliseconds(cycleDurationMs),
+                RepeatBehavior = RepeatBehavior.Forever,
                 FillBehavior = FillBehavior.HoldEnd
             };
 
             foreach (var frame in frames)
             {
-                animation.KeyFrames.Add(new DiscreteDoubleKeyFrame(
+                animation.KeyFrames.Add(new EasingDoubleKeyFrame(
                     frame.Value,
-                    KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(frame.Time))));
+                    KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(frame.Time)))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+                });
             }
 
             return animation;
         }
 
-        LogoTopTransform.BeginAnimation(TranslateTransform.XProperty, CreateTrack(
-            (0, -28), (70, 24), (135, -16), (205, 31), (280, -9),
-            (365, 18), (470, -12), (590, 8), (730, -4), (900, 0), (durationMs, 0)));
-        LogoMiddleTransform.BeginAnimation(TranslateTransform.XProperty, CreateTrack(
-            (0, 30), (55, -34), (125, 12), (190, -25), (260, 19),
-            (345, -14), (455, 22), (570, -8), (720, 4), (900, 0), (durationMs, 0)));
-        LogoBottomTransform.BeginAnimation(TranslateTransform.XProperty, CreateTrack(
-            (0, -22), (65, 29), (145, -31), (215, 14), (295, -18),
-            (390, 26), (505, -11), (625, 7), (760, -3), (900, 0), (durationMs, 0)));
+        // Long quiet interval, followed by a short, soft glitch burst.
+        LogoTopTransform.BeginAnimation(TranslateTransform.XProperty, CreateSmoothTrack(
+            (0, 0), (3400, 0), (3650, -7), (3820, 5), (4010, -3),
+            (4250, 1.5), (4550, 0), (cycleDurationMs, 0)));
+        LogoMiddleTransform.BeginAnimation(TranslateTransform.XProperty, CreateSmoothTrack(
+            (0, 0), (3420, 0), (3670, 6), (3850, -5), (4050, 3),
+            (4290, -1.5), (4570, 0), (cycleDurationMs, 0)));
+        LogoBottomTransform.BeginAnimation(TranslateTransform.XProperty, CreateSmoothTrack(
+            (0, 0), (3440, 0), (3690, -5), (3880, 4), (4080, -2.5),
+            (4320, 1), (4590, 0), (cycleDurationMs, 0)));
 
-        LogoSliceTop.BeginAnimation(OpacityProperty, CreateTrack(
-            (0, 0), (35, 1), (105, 0), (155, 1), (225, 0.15),
-            (300, 1), (390, 0), (485, 0.9), (610, 0), (750, 0.55),
-            (900, 0), (durationMs, 0)));
-        LogoSliceMiddle.BeginAnimation(OpacityProperty, CreateTrack(
-            (0, 0), (25, 0.9), (90, 0), (145, 1), (215, 0),
-            (285, 0.85), (370, 0), (460, 1), (585, 0), (735, 0.7),
-            (900, 0), (durationMs, 0)));
-        LogoSliceBottom.BeginAnimation(OpacityProperty, CreateTrack(
-            (0, 0), (45, 1), (115, 0), (175, 0.85), (245, 0),
-            (325, 1), (410, 0), (495, 0.9), (625, 0), (770, 0.6),
-            (900, 0), (durationMs, 0)));
-
-        LogoBaseText.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1,
-            TimeSpan.FromMilliseconds(260))
-        {
-            BeginTime = TimeSpan.FromMilliseconds(890),
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-            FillBehavior = FillBehavior.HoldEnd
-        });
+        LogoSliceTop.BeginAnimation(OpacityProperty, CreateSmoothTrack(
+            (0, 0), (3400, 0), (3650, 0.42), (3820, 0.12),
+            (4050, 0.30), (4300, 0.08), (4550, 0), (cycleDurationMs, 0)));
+        LogoSliceMiddle.BeginAnimation(OpacityProperty, CreateSmoothTrack(
+            (0, 0), (3420, 0), (3670, 0.34), (3850, 0.10),
+            (4080, 0.26), (4320, 0.06), (4570, 0), (cycleDurationMs, 0)));
+        LogoSliceBottom.BeginAnimation(OpacityProperty, CreateSmoothTrack(
+            (0, 0), (3440, 0), (3690, 0.38), (3880, 0.11),
+            (4100, 0.28), (4340, 0.07), (4590, 0), (cycleDurationMs, 0)));
     }
 
     private async void SignOut_Click(object sender, RoutedEventArgs e)
