@@ -175,34 +175,34 @@
                         </Grid.ColumnDefinitions>
                         <Border Grid.Column="0" Style="{StaticResource MetricCardStyle}">
                             <StackPanel>
-                                <DockPanel>
-                                    <TextBlock Text="ПРОЦЕССОР" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold" />
-                                </DockPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="ПРОЦЕССОР" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="1" Background="#171020" BorderBrush="#4B2D65" BorderThickness="1" CornerRadius="10" Padding="11,5">
+                                        <TextBlock x:Name="CpuUsageText" Text="—" Foreground="#D8B4FE" FontSize="15" FontWeight="Bold"/>
+                                    </Border>
+                                </Grid>
                                 <TextBlock x:Name="CpuNameText" Text="Определение процессора..."
                                            Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"
-                                           TextWrapping="Wrap" Margin="0,16,0,8"/>
-                                <Grid Margin="0,0,0,7">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Загрузка процессора" Foreground="#A99EAF" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="1" x:Name="CpuUsageText" Text="—" Foreground="#D8B4FE" FontSize="14" FontWeight="SemiBold" Margin="16,0,0,0" VerticalAlignment="Center" TextAlignment="Right"/>
-                                </Grid>
-                                <Canvas x:Name="CpuChart" Height="58" Margin="0,16,0,0" ClipToBounds="True" IsHitTestVisible="False"/>
+                                           TextWrapping="Wrap" Margin="0,14,0,14"/>
+                                <TextBlock Text="ЗАГРУЗКА ПРОЦЕССОРА" Foreground="#82758D" FontSize="9" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                <Canvas x:Name="CpuChart" Height="66" Margin="0,3,0,0" ClipToBounds="True" IsHitTestVisible="False"/>
                             </StackPanel>
                         </Border>
                         <Border Grid.Column="2" Style="{StaticResource MetricCardStyle}">
                             <StackPanel>
-                                <DockPanel>
-                                    <TextBlock Text="ВИДЕОКАРТА" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-                                </DockPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="ВИДЕОКАРТА" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="1" Background="#171020" BorderBrush="#4B2D65" BorderThickness="1" CornerRadius="10" Padding="11,5">
+                                        <TextBlock x:Name="GpuUsageText" Text="—" Foreground="#D8B4FE" FontSize="15" FontWeight="Bold"/>
+                                    </Border>
+                                </Grid>
                                 <TextBlock x:Name="GpuNameText" Text="Определение видеокарты..."
                                            Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"
-                                           TextWrapping="Wrap" Margin="0,16,0,8"/>
-                                <Grid Margin="0,0,0,7">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Загрузка видеокарты" Foreground="#A99EAF" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="1" x:Name="GpuUsageText" Text="—" Foreground="#D8B4FE" FontSize="12" FontWeight="SemiBold" Margin="16,0,0,0" VerticalAlignment="Center" TextAlignment="Right"/>
-                                </Grid>
-                                <Canvas x:Name="GpuChart" Height="58" Margin="0,16,0,0" ClipToBounds="True" IsHitTestVisible="False"/>
+                                           TextWrapping="Wrap" Margin="0,14,0,14"/>
+                                <TextBlock Text="ЗАГРУЗКА ВИДЕОКАРТЫ" Foreground="#82758D" FontSize="9" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                <Canvas x:Name="GpuChart" Height="66" Margin="0,3,0,0" ClipToBounds="True" IsHitTestVisible="False"/>
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -215,17 +215,18 @@
                         </Grid.ColumnDefinitions>
                         <Border Grid.Column="0" Style="{StaticResource MetricCardStyle}">
                             <StackPanel>
-                                <DockPanel>
-                                    <TextBlock Text="ОПЕРАТИВНАЯ ПАМЯТЬ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold" />
-                                </DockPanel>
-                                <TextBlock x:Name="RamSummaryText" Text="Определение памяти..."
-                                           Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold" Margin="0,16,0,8"/>
-                                <Grid Margin="0,0,0,7">
+                                <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Использование оперативной памяти" Foreground="#A99EAF" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="1" x:Name="RamUsageText" Text="—" Foreground="#D8B4FE" FontSize="12" FontWeight="SemiBold" Margin="16,0,0,0" VerticalAlignment="Center" TextAlignment="Right"/>
+                                    <TextBlock Grid.Column="0" Text="ОПЕРАТИВНАЯ ПАМЯТЬ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <StackPanel Grid.Column="1" HorizontalAlignment="Right">
+                                        <TextBlock x:Name="RamUsageText" Text="—" Foreground="#D8B4FE" FontSize="15" FontWeight="Bold" HorizontalAlignment="Right"/>
+                                        <TextBlock Text="ЗАНЯТО" Foreground="#82758D" FontSize="8" FontWeight="SemiBold" HorizontalAlignment="Right" Margin="0,2,0,0"/>
+                                    </StackPanel>
                                 </Grid>
-                                <Canvas x:Name="RamChart" Height="58" Margin="0,16,0,0" ClipToBounds="True" IsHitTestVisible="False"/>
+                                <TextBlock x:Name="RamSummaryText" Text="Определение памяти..."
+                                           Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold" Margin="0,14,0,14"/>
+                                <TextBlock Text="ИСТОРИЯ ИСПОЛЬЗОВАНИЯ" Foreground="#82758D" FontSize="9" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                <Canvas x:Name="RamChart" Height="66" Margin="0,3,0,0" ClipToBounds="True" IsHitTestVisible="False"/>
                             </StackPanel>
                         </Border>
                         <Border Grid.Column="2" Style="{StaticResource MetricCardStyle}">
