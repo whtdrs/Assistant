@@ -35,7 +35,7 @@ public partial class MainWindow : Window
             return;
 
         _logoGlitchPlayed = true;
-        const int cycleDurationMs = 3400;
+        const int cycleDurationMs = 3200;
 
         DoubleAnimationUsingKeyFrames Track(params (int Time, double Value)[] frames)
         {
@@ -59,31 +59,30 @@ public partial class MainWindow : Window
             return animation;
         }
 
-        // A bold, readable glitch burst with a quiet interval between cycles.
+        // Start the first glitch immediately; keep later cycles evenly spaced.
         LogoBaseText.BeginAnimation(OpacityProperty, Track(
-            (0, 1), (1350, 1), (1510, 0.18), (1660, 0.82),
-            (1810, 0.28), (1970, 0.92), (2150, 0.42),
-            (2390, 1), (cycleDurationMs, 1)));
+            (0, 0.18), (130, 0.92), (270, 0.28), (410, 0.88),
+            (570, 0.42), (760, 1), (cycleDurationMs, 1)));
 
         LogoTopTransform.BeginAnimation(TranslateTransform.XProperty, Track(
-            (0, 0), (1350, 0), (1510, -31), (1640, 24),
-            (1780, -19), (1920, 14), (2070, -8), (2300, 0), (cycleDurationMs, 0)));
+            (0, -31), (130, 24), (270, -19), (410, 14),
+            (570, -8), (760, 0), (cycleDurationMs, 0)));
         LogoMiddleTransform.BeginAnimation(TranslateTransform.XProperty, Track(
-            (0, 0), (1380, 0), (1540, 28), (1680, -26),
-            (1820, 20), (1960, -15), (2110, 9), (2330, 0), (cycleDurationMs, 0)));
+            (0, 28), (150, -26), (290, 20), (430, -15),
+            (590, 9), (780, 0), (cycleDurationMs, 0)));
         LogoBottomTransform.BeginAnimation(TranslateTransform.XProperty, Track(
-            (0, 0), (1410, 0), (1570, -25), (1710, 30),
-            (1850, -18), (1990, 13), (2140, -7), (2360, 0), (cycleDurationMs, 0)));
+            (0, -25), (170, 30), (310, -18), (450, 13),
+            (610, -7), (800, 0), (cycleDurationMs, 0)));
 
         LogoSliceTop.BeginAnimation(OpacityProperty, Track(
-            (0, 0), (1350, 0), (1510, 1), (1640, 0.18),
-            (1780, 0.95), (1920, 0.12), (2070, 0.82), (2300, 0), (cycleDurationMs, 0)));
+            (0, 1), (130, 0.18), (270, 0.95), (410, 0.12),
+            (570, 0.82), (760, 0), (cycleDurationMs, 0)));
         LogoSliceMiddle.BeginAnimation(OpacityProperty, Track(
-            (0, 0), (1380, 0), (1540, 0.96), (1680, 0.14),
-            (1820, 1), (1960, 0.10), (2110, 0.78), (2330, 0), (cycleDurationMs, 0)));
+            (0, 0.96), (150, 0.14), (290, 1), (430, 0.10),
+            (590, 0.78), (780, 0), (cycleDurationMs, 0)));
         LogoSliceBottom.BeginAnimation(OpacityProperty, Track(
-            (0, 0), (1410, 0), (1570, 1), (1710, 0.16),
-            (1850, 0.92), (1990, 0.12), (2140, 0.84), (2360, 0), (cycleDurationMs, 0)));
+            (0, 1), (170, 0.16), (310, 0.92), (450, 0.12),
+            (610, 0.84), (800, 0), (cycleDurationMs, 0)));
     }
 
     private void ShowRegister_Click(object sender, RoutedEventArgs e) => SwitchMode(register: true);
