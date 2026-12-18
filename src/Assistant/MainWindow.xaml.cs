@@ -35,9 +35,9 @@ public partial class MainWindow : Window
             return;
 
         _logoGlitchPlayed = true;
-        const int cycleDurationMs = 5200;
+        const int cycleDurationMs = 3900;
 
-        DoubleAnimationUsingKeyFrames CreateSmoothTrack(params (int Time, double Value)[] frames)
+        DoubleAnimationUsingKeyFrames Track(params (int Time, double Value)[] frames)
         {
             var animation = new DoubleAnimationUsingKeyFrames
             {
@@ -59,26 +59,30 @@ public partial class MainWindow : Window
             return animation;
         }
 
-        // Long quiet interval, followed by a short, soft glitch burst.
-        LogoTopTransform.BeginAnimation(TranslateTransform.XProperty, CreateSmoothTrack(
-            (0, 0), (3400, 0), (3650, -7), (3820, 5), (4010, -3),
-            (4250, 1.5), (4550, 0), (cycleDurationMs, 0)));
-        LogoMiddleTransform.BeginAnimation(TranslateTransform.XProperty, CreateSmoothTrack(
-            (0, 0), (3420, 0), (3670, 6), (3850, -5), (4050, 3),
-            (4290, -1.5), (4570, 0), (cycleDurationMs, 0)));
-        LogoBottomTransform.BeginAnimation(TranslateTransform.XProperty, CreateSmoothTrack(
-            (0, 0), (3440, 0), (3690, -5), (3880, 4), (4080, -2.5),
-            (4320, 1), (4590, 0), (cycleDurationMs, 0)));
+        // Keep the word readable, then run a clearly visible but smooth glitch burst.
+        LogoBaseText.BeginAnimation(OpacityProperty, Track(
+            (0, 1), (1750, 1), (1950, 0.48), (2450, 0.58),
+            (2750, 1), (cycleDurationMs, 1)));
 
-        LogoSliceTop.BeginAnimation(OpacityProperty, CreateSmoothTrack(
-            (0, 0), (3400, 0), (3650, 0.42), (3820, 0.12),
-            (4050, 0.30), (4300, 0.08), (4550, 0), (cycleDurationMs, 0)));
-        LogoSliceMiddle.BeginAnimation(OpacityProperty, CreateSmoothTrack(
-            (0, 0), (3420, 0), (3670, 0.34), (3850, 0.10),
-            (4080, 0.26), (4320, 0.06), (4570, 0), (cycleDurationMs, 0)));
-        LogoSliceBottom.BeginAnimation(OpacityProperty, CreateSmoothTrack(
-            (0, 0), (3440, 0), (3690, 0.38), (3880, 0.11),
-            (4100, 0.28), (4340, 0.07), (4590, 0), (cycleDurationMs, 0)));
+        LogoTopTransform.BeginAnimation(TranslateTransform.XProperty, Track(
+            (0, 0), (1750, 0), (1930, -15), (2100, 11),
+            (2290, -8), (2480, 5), (2690, 0), (cycleDurationMs, 0)));
+        LogoMiddleTransform.BeginAnimation(TranslateTransform.XProperty, Track(
+            (0, 0), (1780, 0), (1960, 13), (2140, -12),
+            (2320, 8), (2510, -4), (2720, 0), (cycleDurationMs, 0)));
+        LogoBottomTransform.BeginAnimation(TranslateTransform.XProperty, Track(
+            (0, 0), (1810, 0), (1990, -11), (2170, 14),
+            (2350, -7), (2540, 4), (2750, 0), (cycleDurationMs, 0)));
+
+        LogoSliceTop.BeginAnimation(OpacityProperty, Track(
+            (0, 0), (1750, 0), (1930, 0.88), (2100, 0.22),
+            (2290, 0.78), (2480, 0.32), (2690, 0), (cycleDurationMs, 0)));
+        LogoSliceMiddle.BeginAnimation(OpacityProperty, Track(
+            (0, 0), (1780, 0), (1960, 0.82), (2140, 0.18),
+            (2320, 0.72), (2510, 0.28), (2720, 0), (cycleDurationMs, 0)));
+        LogoSliceBottom.BeginAnimation(OpacityProperty, Track(
+            (0, 0), (1810, 0), (1990, 0.86), (2170, 0.20),
+            (2350, 0.76), (2540, 0.30), (2750, 0), (cycleDurationMs, 0)));
     }
 
     private void ShowRegister_Click(object sender, RoutedEventArgs e) => SwitchMode(register: true);
