@@ -40,12 +40,6 @@ public partial class HomeWindow : Window
             });
         }
 
-        Fade(WelcomeOuterRing, 0, 1200);
-        Fade(WelcomeInnerRing, 180, 1100);
-        WelcomeOuterRingScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.82, 1, TimeSpan.FromMilliseconds(1500)) { EasingFunction = ease });
-        WelcomeOuterRingScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.82, 1, TimeSpan.FromMilliseconds(1500)) { EasingFunction = ease });
-        WelcomeInnerRingScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.84, 1, TimeSpan.FromMilliseconds(1300)) { BeginTime = TimeSpan.FromMilliseconds(180), EasingFunction = ease });
-        WelcomeInnerRingScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.84, 1, TimeSpan.FromMilliseconds(1300)) { BeginTime = TimeSpan.FromMilliseconds(180), EasingFunction = ease });
 
         Fade(WelcomeStatusText, 120, 600);
         Fade(WelcomeLogoText, 180, 800);
