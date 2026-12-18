@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using Microsoft.Win32;
 using System.Management;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -15,6 +16,7 @@ public sealed record HardwareSnapshot(
     string CpuName,
     double? CpuUsage,
     string GpuName,
+    string GpuMemorySummary,
     double? GpuUsage,
     double RamTotalGb,
     double RamUsedGb,
@@ -44,12 +46,13 @@ public sealed class HardwareMonitorService
 
     private readonly string _cpuName;
     private readonly string _gpuName;
+    private readonly string _gpuMemorySummary;
     private readonly string _memoryType;
 
     public HardwareMonitorService()
     {
         _cpuName = ReadFirst("SELECT Name FROM Win32_Processor", "Name") ?? "Процессор не определён";
-        _gpuName = ReadGpuNames();
+        (_gpuName, _gpuMemorySummary) = ReadGpuInfo();
         _memoryType = ReadMemoryType();
     }
 
@@ -66,6 +69,7 @@ public sealed class HardwareMonitorService
                 _cpuName,
                 ReadCpuUsage(),
                 _gpuName,
+                _gpuMemorySummary,
                 ReadGpuUsage(),
                 totalRam,
                 usedRam,
@@ -138,26 +142,94 @@ public sealed class HardwareMonitorService
         return null;
     }
 
-    private static string ReadGpuNames()
+    private static (string Name, string MemorySummary) ReadGpuInfo()
     {
         try
         {
             using var searcher = new ManagementObjectSearcher(
-                "SELECT Name FROM Win32_VideoController WHERE Name IS NOT NULL");
-            var names = new List<string>();
+                "SELECT Name, AdapterRAM FROM Win32_VideoController WHERE Name IS NOT NULL");
+            var adapters = new List<(string Name, ulong? MemoryBytes)>();
             foreach (ManagementObject item in searcher.Get())
             {
                 using (item)
                 {
                     var name = Convert.ToString(item["Name"], CultureInfo.InvariantCulture)?.Trim();
-                    if (!string.IsNullOrWhiteSpace(name) && !names.Contains(name, StringComparer.OrdinalIgnoreCase))
-                        names.Add(name);
+                    if (string.IsNullOrWhiteSpace(name) ||
+                        adapters.Any(adapter => string.Equals(adapter.Name, name, StringComparison.OrdinalIgnoreCase)))
+                        continue;
+
+                    ulong? memoryBytes = ReadRegistryVideoMemory(name);
+                    if (!memoryBytes.HasValue && item["AdapterRAM"] != null &&
+                        ulong.TryParse(Convert.ToString(item["AdapterRAM"], CultureInfo.InvariantCulture),
+                            NumberStyles.Any, CultureInfo.InvariantCulture, out var adapterRam) &&
+                        adapterRam > 0 && adapterRam < uint.MaxValue)
+                        memoryBytes = adapterRam;
+
+                    adapters.Add((name, memoryBytes));
                 }
             }
-            return names.Count > 0 ? string.Join(" / ", names) : "Видеокарта не определена";
+
+            if (adapters.Count == 0)
+                return ("Видеокарта не определена", "объём не определён");
+
+            return (
+                string.Join(" / ", adapters.Select(adapter => adapter.Name)),
+                string.Join(" · ", adapters.Select(adapter =>
+                    adapter.Name + ": " + (adapter.MemoryBytes.HasValue
+                        ? FormatMemoryGb(adapter.MemoryBytes.Value)
+                        : "объём не определён"))));
         }
-        catch { return "Данные видеокарты недоступны"; }
+        catch
+        {
+            return ("Данные видеокарты недоступны", "объём не определён");
+        }
     }
+
+    // WMI AdapterRAM is 32-bit; prefer the driver's 64-bit registry value for GPUs above 4 GB.
+    private static ulong? ReadRegistryVideoMemory(string adapterName)
+    {
+        try
+        {
+            using var videoRoot = Registry.LocalMachine.OpenSubKey(
+                @"SYSTEM\CurrentControlSet\Control\Video");
+            if (videoRoot is null) return null;
+
+            foreach (var adapterKeyName in videoRoot.GetSubKeyNames())
+            {
+                using var adapterKey = videoRoot.OpenSubKey(adapterKeyName);
+                if (adapterKey is null) continue;
+
+                foreach (var instanceName in adapterKey.GetSubKeyNames())
+                {
+                    using var instance = adapterKey.OpenSubKey(instanceName);
+                    if (instance is null) continue;
+
+                    var registryName = Convert.ToString(
+                        instance.GetValue("HardwareInformation.AdapterString"), CultureInfo.InvariantCulture);
+                    if (string.IsNullOrWhiteSpace(registryName) ||
+                        (!adapterName.Contains(registryName, StringComparison.OrdinalIgnoreCase) &&
+                         !registryName.Contains(adapterName, StringComparison.OrdinalIgnoreCase)))
+                        continue;
+
+                    var raw = instance.GetValue("HardwareInformation.qwMemorySize");
+                    if (raw is ulong qword && qword > 0) return qword;
+                    if (raw is long signed && signed > 0) return (ulong)signed;
+                    if (raw is int dword && dword > 0) return (ulong)dword;
+                    if (raw is byte[] bytes && bytes.Length >= 8)
+                    {
+                        var parsed = BitConverter.ToUInt64(bytes, 0);
+                        if (parsed > 0) return parsed;
+                    }
+                }
+            }
+        }
+        catch { }
+
+        return null;
+    }
+
+    private static string FormatMemoryGb(ulong bytes) =>
+        (bytes / 1024d / 1024d / 1024d).ToString("0.#", CultureInfo.GetCultureInfo("ru-RU")) + " ГБ";
 
     private static string ReadMemoryType()
     {
