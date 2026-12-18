@@ -257,20 +257,6 @@
                         </RadialGradientBrush>
                     </Ellipse.Fill>
                 </Ellipse>
-                <Ellipse x:Name="WelcomeOuterRing" Width="560" Height="560"
-                         HorizontalAlignment="Center" VerticalAlignment="Center"
-                         Stroke="#38204F" StrokeThickness="1" Opacity="0">
-                    <Ellipse.RenderTransform>
-                        <ScaleTransform x:Name="WelcomeOuterRingScale" ScaleX="0.82" ScaleY="0.82"/>
-                    </Ellipse.RenderTransform>
-                </Ellipse>
-                <Ellipse x:Name="WelcomeInnerRing" Width="470" Height="470"
-                         HorizontalAlignment="Center" VerticalAlignment="Center"
-                         Stroke="#512878" StrokeThickness="1" StrokeDashArray="2 7" Opacity="0">
-                    <Ellipse.RenderTransform>
-                        <ScaleTransform x:Name="WelcomeInnerRingScale" ScaleX="0.84" ScaleY="0.84"/>
-                    </Ellipse.RenderTransform>
-                </Ellipse>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                     <TextBlock x:Name="WelcomeStatusText" Text="СЕАНС АВТОРИЗАЦИИ ПОДТВЕРЖДЁН"
                                FontFamily="Segoe UI" FontSize="10" FontWeight="SemiBold"
