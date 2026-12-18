@@ -9,86 +9,89 @@
         Background="#000000"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True">
-    <Grid Background="#000000" Margin="32">
-        <Border Width="620"
-                Padding="48,44"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                Background="#050505"
-                BorderBrush="#352044"
-                BorderThickness="1"
-                CornerRadius="22">
-            <StackPanel>
-                <Grid x:Name="LogoGlitchHost"
-                      Width="360" Height="44"
-                      HorizontalAlignment="Center"
-                      ClipToBounds="True">
-                    <TextBlock x:Name="LogoBaseText" Text="A  S  S  I  S  T  A  N  T"
-                               HorizontalAlignment="Center" VerticalAlignment="Center"
-                               FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
-                               Foreground="#C084FC" Opacity="1"/>
-                    <TextBlock x:Name="LogoSliceTop" Text="A  S  S  I  S  T  A  N  T"
-                               HorizontalAlignment="Center" VerticalAlignment="Center"
-                               FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
-                               Foreground="#C084FC" Opacity="0">
-                        <TextBlock.Clip>
-                            <RectangleGeometry Rect="0,0,360,13"/>
-                        </TextBlock.Clip>
-                        <TextBlock.RenderTransform>
-                            <TranslateTransform x:Name="LogoTopTransform" X="-28"/>
-                        </TextBlock.RenderTransform>
-                    </TextBlock>
-                    <TextBlock x:Name="LogoSliceMiddle" Text="A  S  S  I  S  T  A  N  T"
-                               HorizontalAlignment="Center" VerticalAlignment="Center"
-                               FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
-                               Foreground="#A855F7" Opacity="0">
-                        <TextBlock.Clip>
-                            <RectangleGeometry Rect="0,13,360,12"/>
-                        </TextBlock.Clip>
-                        <TextBlock.RenderTransform>
-                            <TranslateTransform x:Name="LogoMiddleTransform" X="30"/>
-                        </TextBlock.RenderTransform>
-                    </TextBlock>
-                    <TextBlock x:Name="LogoSliceBottom" Text="A  S  S  I  S  T  A  N  T"
-                               HorizontalAlignment="Center" VerticalAlignment="Center"
-                               FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
-                               Foreground="#7C3AED" Opacity="0">
-                        <TextBlock.Clip>
-                            <RectangleGeometry Rect="0,25,360,19"/>
-                        </TextBlock.Clip>
-                        <TextBlock.RenderTransform>
-                            <TranslateTransform x:Name="LogoBottomTransform" X="-22"/>
-                        </TextBlock.RenderTransform>
-                    </TextBlock>
-                </Grid>
-                <TextBlock Text="Добро пожаловать"
-                           Foreground="#F8F4FA"
-                           FontFamily="Segoe UI"
-                           FontSize="26"
-                           FontWeight="SemiBold"
-                           HorizontalAlignment="Center"
-                           Margin="0,34,0,0"/>
-                <TextBlock x:Name="UsernameText"
-                           Foreground="#C084FC"
-                           FontFamily="Segoe UI"
-                           FontSize="18"
-                           FontWeight="SemiBold"
-                           HorizontalAlignment="Center"
-                           Margin="0,12,0,0"/>
-                <TextBlock Text="Вы вошли в аккаунт Assistant."
-                           Foreground="#A99EAF"
-                           FontFamily="Segoe UI"
-                           FontSize="14"
-                           HorizontalAlignment="Center"
-                           Margin="0,12,0,0"/>
-                <Button x:Name="SignOutButton"
-                        Content="Выйти из аккаунта"
-                        Style="{StaticResource PrimaryButtonStyle}"
-                        Width="220"
-                        Margin="0,34,0,0"
-                        HorizontalAlignment="Center"
-                        Click="SignOut_Click"/>
-            </StackPanel>
-        </Border>
+    <Grid Background="#000000" Margin="24,16,24,24">
+        <Grid Width="460" MaxWidth="500"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Logo sits above the content card, matching the authentication window. -->
+            <Grid x:Name="LogoGlitchHost"
+                  Grid.Row="0"
+                  Height="44"
+                  Width="360"
+                  Margin="0,0,0,16"
+                  HorizontalAlignment="Center"
+                  ClipToBounds="True">
+                <TextBlock x:Name="LogoBaseText" Text="A  S  S  I  S  T  A  N  T"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
+                           Foreground="#C084FC" Opacity="1"/>
+                <TextBlock x:Name="LogoSliceTop" Text="A  S  S  I  S  T  A  N  T"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
+                           Foreground="#C084FC" Opacity="0">
+                    <TextBlock.Clip>
+                        <RectangleGeometry Rect="0,0,360,13"/>
+                    </TextBlock.Clip>
+                    <TextBlock.RenderTransform>
+                        <TranslateTransform x:Name="LogoTopTransform" X="-28"/>
+                    </TextBlock.RenderTransform>
+                </TextBlock>
+                <TextBlock x:Name="LogoSliceMiddle" Text="A  S  S  I  S  T  A  N  T"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
+                           Foreground="#A855F7" Opacity="0">
+                    <TextBlock.Clip>
+                        <RectangleGeometry Rect="0,13,360,12"/>
+                    </TextBlock.Clip>
+                    <TextBlock.RenderTransform>
+                        <TranslateTransform x:Name="LogoMiddleTransform" X="30"/>
+                    </TextBlock.RenderTransform>
+                </TextBlock>
+                <TextBlock x:Name="LogoSliceBottom" Text="A  S  S  I  S  T  A  N  T"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
+                           Foreground="#7C3AED" Opacity="0">
+                    <TextBlock.Clip>
+                        <RectangleGeometry Rect="0,25,360,19"/>
+                    </TextBlock.Clip>
+                    <TextBlock.RenderTransform>
+                        <TranslateTransform x:Name="LogoBottomTransform" X="-22"/>
+                    </TextBlock.RenderTransform>
+                </TextBlock>
+            </Grid>
+
+            <Border Grid.Row="1"
+                    Style="{StaticResource AuthCardStyle}">
+                <StackPanel>
+                    <TextBlock Text="Добро пожаловать"
+                               Style="{StaticResource PageHeadingStyle}"
+                               HorizontalAlignment="Center"
+                               Margin="0"/>
+                    <TextBlock x:Name="UsernameText"
+                               Foreground="#C084FC"
+                               FontFamily="Segoe UI"
+                               FontSize="18"
+                               FontWeight="SemiBold"
+                               HorizontalAlignment="Center"
+                               Margin="0,18,0,0"/>
+                    <TextBlock Text="Вы вошли в аккаунт Assistant."
+                               Style="{StaticResource PageDescriptionStyle}"
+                               HorizontalAlignment="Center"
+                               Margin="0,12,0,0"/>
+                    <Button x:Name="SignOutButton"
+                            Content="Выйти из аккаунта"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Width="220"
+                            Margin="0,30,0,0"
+                            HorizontalAlignment="Center"
+                            Click="SignOut_Click"/>
+                </StackPanel>
+            </Border>
+        </Grid>
     </Grid>
 </Window>
