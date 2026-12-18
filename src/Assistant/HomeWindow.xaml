@@ -150,7 +150,6 @@
                             <StackPanel>
                                 <DockPanel>
                                     <TextBlock Text="ПРОЦЕССОР" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold" />
-                                    <TextBlock Text="CPU" Foreground="#7C3AED" FontSize="11" FontWeight="Bold" DockPanel.Dock="Right"/>
                                 </DockPanel>
                                 <TextBlock x:Name="CpuNameText" Text="Определение процессора..."
                                            Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"
@@ -165,7 +164,6 @@
                             <StackPanel>
                                 <DockPanel>
                                     <TextBlock Text="ВИДЕОКАРТА" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-                                    <TextBlock Text="GPU" Foreground="#7C3AED" FontSize="11" FontWeight="Bold" DockPanel.Dock="Right"/>
                                 </DockPanel>
                                 <TextBlock x:Name="GpuNameText" Text="Определение видеокарты..."
                                            Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"
@@ -188,7 +186,6 @@
                             <StackPanel>
                                 <DockPanel>
                                     <TextBlock Text="ОПЕРАТИВНАЯ ПАМЯТЬ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold" />
-                                    <TextBlock Text="RAM" Foreground="#7C3AED" FontSize="11" FontWeight="Bold" DockPanel.Dock="Right"/>
                                 </DockPanel>
                                 <TextBlock x:Name="RamSummaryText" Text="Определение памяти..."
                                            Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold" Margin="0,16,0,8"/>
@@ -203,7 +200,6 @@
                             <StackPanel>
                                 <DockPanel>
                                     <TextBlock Text="НАКОПИТЕЛИ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-                                    <TextBlock Text="DISK" Foreground="#7C3AED" FontSize="11" FontWeight="Bold" DockPanel.Dock="Right"/>
                                 </DockPanel>
                                 <TextBlock Text="Диски компьютера"
                                            Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold" Margin="0,16,0,8"/>
