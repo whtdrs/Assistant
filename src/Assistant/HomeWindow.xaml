@@ -79,29 +79,9 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <Grid x:Name="LogoGlitchHost" Height="38" ClipToBounds="True">
-                    <TextBlock x:Name="LogoBaseText" Text="ASSISTANT"
-                               FontFamily="Segoe UI" FontSize="21" FontWeight="ExtraBold"
-                               Foreground="#C084FC" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="LogoSliceTop" Text="ASSISTANT"
-                               FontFamily="Segoe UI" FontSize="21" FontWeight="ExtraBold"
-                               Foreground="#C084FC" Opacity="0">
-                        <TextBlock.Clip><RectangleGeometry Rect="0,0,210,12"/></TextBlock.Clip>
-                        <TextBlock.RenderTransform><TranslateTransform x:Name="LogoTopTransform" X="-28"/></TextBlock.RenderTransform>
-                    </TextBlock>
-                    <TextBlock x:Name="LogoSliceMiddle" Text="ASSISTANT"
-                               FontFamily="Segoe UI" FontSize="21" FontWeight="ExtraBold"
-                               Foreground="#A855F7" Opacity="0">
-                        <TextBlock.Clip><RectangleGeometry Rect="0,12,210,12"/></TextBlock.Clip>
-                        <TextBlock.RenderTransform><TranslateTransform x:Name="LogoMiddleTransform" X="30"/></TextBlock.RenderTransform>
-                    </TextBlock>
-                    <TextBlock x:Name="LogoSliceBottom" Text="ASSISTANT"
-                               FontFamily="Segoe UI" FontSize="21" FontWeight="ExtraBold"
-                               Foreground="#7C3AED" Opacity="0">
-                        <TextBlock.Clip><RectangleGeometry Rect="0,24,210,14"/></TextBlock.Clip>
-                        <TextBlock.RenderTransform><TranslateTransform x:Name="LogoBottomTransform" X="-22"/></TextBlock.RenderTransform>
-                    </TextBlock>
-                </Grid>
+                <TextBlock Text="ASSISTANT" Height="38"
+                           FontFamily="Segoe UI" FontSize="21" FontWeight="ExtraBold"
+                           Foreground="#C084FC" HorizontalAlignment="Left" VerticalAlignment="Center"/>
 
                 <TextBlock Grid.Row="2" Text="РАБОЧЕЕ ПРОСТРАНСТВО"
                            Foreground="#74687D" FontSize="10" FontWeight="SemiBold"
@@ -277,17 +257,37 @@
                     </Ellipse.Fill>
                 </Ellipse>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <TextBlock x:Name="WelcomeLogoText" Text="ASSISTANT"
-                               FontFamily="Segoe UI" FontSize="43" FontWeight="ExtraBold"
-                               Foreground="#C084FC" HorizontalAlignment="Center"
-                               Opacity="0">
-                        <TextBlock.Effect>
-                            <DropShadowEffect Color="#A855F7" BlurRadius="34" ShadowDepth="0" Opacity="0.72"/>
-                        </TextBlock.Effect>
-                        <TextBlock.RenderTransform>
-                            <ScaleTransform x:Name="WelcomeLogoScale" ScaleX="0.86" ScaleY="0.86"/>
-                        </TextBlock.RenderTransform>
-                    </TextBlock>
+                    <Grid x:Name="WelcomeLogoGlitchHost" Width="430" Height="70" ClipToBounds="True">
+                        <TextBlock x:Name="WelcomeLogoText" Text="ASSISTANT"
+                                   FontFamily="Segoe UI" FontSize="43" FontWeight="ExtraBold"
+                                   Foreground="#C084FC" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Opacity="0">
+                            <TextBlock.Effect>
+                                <DropShadowEffect Color="#A855F7" BlurRadius="34" ShadowDepth="0" Opacity="0.72"/>
+                            </TextBlock.Effect>
+                            <TextBlock.RenderTransform>
+                                <ScaleTransform x:Name="WelcomeLogoScale" ScaleX="0.86" ScaleY="0.86"/>
+                            </TextBlock.RenderTransform>
+                        </TextBlock>
+                        <TextBlock x:Name="WelcomeLogoSliceTop" Text="ASSISTANT"
+                                   FontFamily="Segoe UI" FontSize="43" FontWeight="ExtraBold"
+                                   Foreground="#C084FC" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0">
+                            <TextBlock.Clip><RectangleGeometry Rect="0,0,430,23"/></TextBlock.Clip>
+                            <TextBlock.RenderTransform><TranslateTransform x:Name="WelcomeLogoTopTransform" X="-31"/></TextBlock.RenderTransform>
+                        </TextBlock>
+                        <TextBlock x:Name="WelcomeLogoSliceMiddle" Text="ASSISTANT"
+                                   FontFamily="Segoe UI" FontSize="43" FontWeight="ExtraBold"
+                                   Foreground="#A855F7" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0">
+                            <TextBlock.Clip><RectangleGeometry Rect="0,23,430,23"/></TextBlock.Clip>
+                            <TextBlock.RenderTransform><TranslateTransform x:Name="WelcomeLogoMiddleTransform" X="28"/></TextBlock.RenderTransform>
+                        </TextBlock>
+                        <TextBlock x:Name="WelcomeLogoSliceBottom" Text="ASSISTANT"
+                                   FontFamily="Segoe UI" FontSize="43" FontWeight="ExtraBold"
+                                   Foreground="#7C3AED" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0">
+                            <TextBlock.Clip><RectangleGeometry Rect="0,46,430,24"/></TextBlock.Clip>
+                            <TextBlock.RenderTransform><TranslateTransform x:Name="WelcomeLogoBottomTransform" X="-25"/></TextBlock.RenderTransform>
+                        </TextBlock>
+                    </Grid>
                     <Border x:Name="WelcomeAccentLine" Width="0" Height="2"
                             Background="#A855F7" HorizontalAlignment="Center" Margin="0,22,0,24"
                             Opacity="0"/>
