@@ -2,96 +2,267 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Assistant"
-        Width="1280" Height="800"
-        MinWidth="800" MinHeight="600"
+        Width="1440" Height="900"
+        MinWidth="1000" MinHeight="680"
         WindowState="Maximized"
         WindowStartupLocation="CenterScreen"
         Background="#000000"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True">
-    <Grid Background="#000000" Margin="24,16,24,24">
-        <Grid Width="460" MaxWidth="500"
-              HorizontalAlignment="Center"
-              VerticalAlignment="Center">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
+    <Window.Resources>
+        <SolidColorBrush x:Key="DashboardSurface" Color="#08060B"/>
+        <SolidColorBrush x:Key="DashboardSurfaceHover" Color="#100B18"/>
+        <SolidColorBrush x:Key="DashboardBorder" Color="#30203E"/>
+        <SolidColorBrush x:Key="DashboardMuted" Color="#9D91A8"/>
+        <SolidColorBrush x:Key="DashboardPurple" Color="#A855F7"/>
 
-            <!-- Logo sits above the content card, matching the authentication window. -->
-            <Grid x:Name="LogoGlitchHost"
-                  Grid.Row="0"
-                  Height="44"
-                  Width="360"
-                  Margin="0,0,0,16"
-                  HorizontalAlignment="Center"
-                  ClipToBounds="True">
-                <TextBlock x:Name="LogoBaseText" Text="A  S  S  I  S  T  A  N  T"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                           FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
-                           Foreground="#C084FC" Opacity="1"/>
-                <TextBlock x:Name="LogoSliceTop" Text="A  S  S  I  S  T  A  N  T"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                           FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
-                           Foreground="#C084FC" Opacity="0">
-                    <TextBlock.Clip>
-                        <RectangleGeometry Rect="0,0,360,13"/>
-                    </TextBlock.Clip>
-                    <TextBlock.RenderTransform>
-                        <TranslateTransform x:Name="LogoTopTransform" X="-28"/>
-                    </TextBlock.RenderTransform>
-                </TextBlock>
-                <TextBlock x:Name="LogoSliceMiddle" Text="A  S  S  I  S  T  A  N  T"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                           FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
-                           Foreground="#A855F7" Opacity="0">
-                    <TextBlock.Clip>
-                        <RectangleGeometry Rect="0,13,360,12"/>
-                    </TextBlock.Clip>
-                    <TextBlock.RenderTransform>
-                        <TranslateTransform x:Name="LogoMiddleTransform" X="30"/>
-                    </TextBlock.RenderTransform>
-                </TextBlock>
-                <TextBlock x:Name="LogoSliceBottom" Text="A  S  S  I  S  T  A  N  T"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                           FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
-                           Foreground="#7C3AED" Opacity="0">
-                    <TextBlock.Clip>
-                        <RectangleGeometry Rect="0,25,360,19"/>
-                    </TextBlock.Clip>
-                    <TextBlock.RenderTransform>
-                        <TranslateTransform x:Name="LogoBottomTransform" X="-22"/>
-                    </TextBlock.RenderTransform>
-                </TextBlock>
-            </Grid>
+        <Style x:Key="NavigationButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="46"/>
+            <Setter Property="Margin" Value="0,4,0,4"/>
+            <Setter Property="Padding" Value="15,0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Foreground" Value="#BFB4C9"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="NavBorder" Background="{TemplateBinding Background}" CornerRadius="10">
+                            <ContentPresenter VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="NavBorder" Property="Background" Value="#100B18"/>
+                                <Setter Property="Foreground" Value="#E9D5FF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="NavBorder" Property="Background" Value="#1B1028"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
-            <Border Grid.Row="1"
-                    Style="{StaticResource AuthCardStyle}">
-                <StackPanel>
-                    <TextBlock Text="Добро пожаловать"
-                               Style="{StaticResource PageHeadingStyle}"
-                               HorizontalAlignment="Center"
-                               Margin="0"/>
-                    <TextBlock x:Name="UsernameText"
-                               Foreground="#C084FC"
-                               FontFamily="Segoe UI"
-                               FontSize="18"
-                               FontWeight="SemiBold"
-                               HorizontalAlignment="Center"
-                               Margin="0,18,0,0"/>
-                    <TextBlock Text="Вы вошли в аккаунт Assistant."
-                               Style="{StaticResource PageDescriptionStyle}"
-                               HorizontalAlignment="Center"
-                               Margin="0,12,0,0"/>
-                    <Button x:Name="SignOutButton"
-                            Content="Выйти из аккаунта"
-                            Style="{StaticResource PrimaryButtonStyle}"
-                            Width="220"
-                            Margin="0,30,0,0"
-                            HorizontalAlignment="Center"
+        <Style x:Key="MetricCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource DashboardSurface}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource DashboardBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="15"/>
+            <Setter Property="Padding" Value="20"/>
+        </Style>
+
+        <Style x:Key="SectionTitleStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#F5EFFA"/>
+            <Setter Property="FontFamily" Value="Segoe UI Semibold"/>
+            <Setter Property="FontSize" Value="16"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Background="#000000">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="244"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Sidebar -->
+        <Border Grid.Column="0" Background="#050407" BorderBrush="#21172A" BorderThickness="0,0,1,0">
+            <Grid Margin="20,22,18,20">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="28"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Grid x:Name="LogoGlitchHost" Height="38" ClipToBounds="True">
+                    <TextBlock x:Name="LogoBaseText" Text="ASSISTANT"
+                               FontFamily="Segoe UI" FontSize="21" FontWeight="ExtraBold"
+                               Foreground="#C084FC" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="LogoSliceTop" Text="ASSISTANT"
+                               FontFamily="Segoe UI" FontSize="21" FontWeight="ExtraBold"
+                               Foreground="#C084FC" Opacity="0">
+                        <TextBlock.Clip><RectangleGeometry Rect="0,0,210,12"/></TextBlock.Clip>
+                        <TextBlock.RenderTransform><TranslateTransform x:Name="LogoTopTransform" X="-28"/></TextBlock.RenderTransform>
+                    </TextBlock>
+                    <TextBlock x:Name="LogoSliceMiddle" Text="ASSISTANT"
+                               FontFamily="Segoe UI" FontSize="21" FontWeight="ExtraBold"
+                               Foreground="#A855F7" Opacity="0">
+                        <TextBlock.Clip><RectangleGeometry Rect="0,12,210,12"/></TextBlock.Clip>
+                        <TextBlock.RenderTransform><TranslateTransform x:Name="LogoMiddleTransform" X="30"/></TextBlock.RenderTransform>
+                    </TextBlock>
+                    <TextBlock x:Name="LogoSliceBottom" Text="ASSISTANT"
+                               FontFamily="Segoe UI" FontSize="21" FontWeight="ExtraBold"
+                               Foreground="#7C3AED" Opacity="0">
+                        <TextBlock.Clip><RectangleGeometry Rect="0,24,210,14"/></TextBlock.Clip>
+                        <TextBlock.RenderTransform><TranslateTransform x:Name="LogoBottomTransform" X="-22"/></TextBlock.RenderTransform>
+                    </TextBlock>
+                </Grid>
+
+                <TextBlock Grid.Row="2" Text="РАБОЧЕЕ ПРОСТРАНСТВО"
+                           Foreground="#74687D" FontSize="10" FontWeight="SemiBold"
+                           CharacterSpacing="110" Margin="2,0,0,12"/>
+
+                <StackPanel Grid.Row="3">
+                    <Button Style="{StaticResource NavigationButtonStyle}" Background="#1B1028" Foreground="#E9D5FF">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="◈" FontSize="17" Foreground="#C084FC" Margin="0,0,13,0"/>
+                            <TextBlock Text="Главная" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <StackPanel Grid.Row="4">
+                    <Border Height="1" Background="#21172A" Margin="0,0,0,16"/>
+                    <TextBlock Text="{Binding Username, RelativeSource={RelativeSource AncestorType=Window}}"
+                               Foreground="#E8DFF0" FontSize="13" FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" Margin="2,0,2,10"/>
+                    <Button x:Name="SignOutButton" Content="Выйти из аккаунта"
+                            Style="{StaticResource NavigationButtonStyle}"
                             Click="SignOut_Click"/>
                 </StackPanel>
-            </Border>
+            </Grid>
+        </Border>
+
+        <!-- Main content -->
+        <Grid Grid.Column="1" Margin="34,28,34,28">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="22"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0">
+                <StackPanel>
+                    <TextBlock Text="Главная" Foreground="#F8F4FA"
+                               FontFamily="Segoe UI Semibold" FontSize="27"/>
+                    <TextBlock Text="Состояние и характеристики этого компьютера"
+                               Foreground="{StaticResource DashboardMuted}" FontSize="13" Margin="0,6,0,0"/>
+                </StackPanel>
+                <Border HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Background="#0C0911" BorderBrush="#30203E" BorderThickness="1"
+                        CornerRadius="18" Padding="12,7">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="7" Height="7" Fill="#A855F7" Margin="0,0,8,0"/>
+                        <TextBlock Text="Локальный мониторинг" Foreground="#CBBBD8" FontSize="11"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource MetricCardStyle}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock Text="ПРОЦЕССОР" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold" CharacterSpacing="100"/>
+                                    <TextBlock Text="CPU" Foreground="#7C3AED" FontSize="11" FontWeight="Bold" DockPanel.Dock="Right"/>
+                                </DockPanel>
+                                <TextBlock x:Name="CpuNameText" Text="Определение процессора..."
+                                           Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"
+                                           TextWrapping="Wrap" Margin="0,16,0,8"/>
+                                <TextBlock Text="Загрузка процессора" Foreground="#A99EAF" FontSize="12"/>
+                                <TextBlock Text="Данные появятся после подключения мониторинга"
+                                           Foreground="#756A80" FontSize="11" Margin="0,8,0,0"/>
+                                <Border Background="#1A1222" Height="5" CornerRadius="3" Margin="0,17,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Style="{StaticResource MetricCardStyle}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock Text="ВИДЕОКАРТА" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold" CharacterSpacing="100"/>
+                                    <TextBlock Text="GPU" Foreground="#7C3AED" FontSize="11" FontWeight="Bold" DockPanel.Dock="Right"/>
+                                </DockPanel>
+                                <TextBlock x:Name="GpuNameText" Text="Определение видеокарты..."
+                                           Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"
+                                           TextWrapping="Wrap" Margin="0,16,0,8"/>
+                                <TextBlock Text="Загрузка видеокарты" Foreground="#A99EAF" FontSize="12"/>
+                                <TextBlock Text="Данные появятся после подключения мониторинга"
+                                           Foreground="#756A80" FontSize="11" Margin="0,8,0,0"/>
+                                <Border Background="#1A1222" Height="5" CornerRadius="3" Margin="0,17,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Grid Margin="0,16,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource MetricCardStyle}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock Text="ОПЕРАТИВНАЯ ПАМЯТЬ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold" CharacterSpacing="75"/>
+                                    <TextBlock Text="RAM" Foreground="#7C3AED" FontSize="11" FontWeight="Bold" DockPanel.Dock="Right"/>
+                                </DockPanel>
+                                <TextBlock x:Name="RamSummaryText" Text="Определение памяти..."
+                                           Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold" Margin="0,16,0,8"/>
+                                <TextBlock Text="Тип памяти и использование"
+                                           Foreground="#A99EAF" FontSize="12"/>
+                                <TextBlock Text="Объём, DDR и занятое пространство будут определены локально"
+                                           Foreground="#756A80" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                <Border Background="#1A1222" Height="5" CornerRadius="3" Margin="0,17,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Style="{StaticResource MetricCardStyle}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock Text="НАКОПИТЕЛИ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold" CharacterSpacing="100"/>
+                                    <TextBlock Text="DISK" Foreground="#7C3AED" FontSize="11" FontWeight="Bold" DockPanel.Dock="Right"/>
+                                </DockPanel>
+                                <TextBlock Text="Диски компьютера"
+                                           Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold" Margin="0,16,0,8"/>
+                                <TextBlock Text="Общий объём, свободное место и модели"
+                                           Foreground="#A99EAF" FontSize="12"/>
+                                <TextBlock Text="Список накопителей появится после подключения мониторинга"
+                                           Foreground="#756A80" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                <Border Background="#1A1222" Height="5" CornerRadius="3" Margin="0,17,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Border Style="{StaticResource MetricCardStyle}" Margin="0,16,0,0" Padding="20,18">
+                        <StackPanel>
+                            <DockPanel>
+                                <StackPanel>
+                                    <TextBlock Text="НАГРУЗКА СИСТЕМЫ" Style="{StaticResource SectionTitleStyle}"/>
+                                    <TextBlock Text="История изменения нагрузки в реальном времени"
+                                               Foreground="#8F8399" FontSize="12" Margin="0,5,0,0"/>
+                                </StackPanel>
+                                <TextBlock Text="ОЖИДАНИЕ ДАТЧИКОВ" Foreground="#8F70B0"
+                                           FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <Border Background="#050407" BorderBrush="#21172A" BorderThickness="1"
+                                    CornerRadius="10" Height="190" Margin="0,18,0,0">
+                                <Grid>
+                                    <StackPanel Margin="16,14" IsHitTestVisible="False">
+                                        <Border Height="1" Background="#1B1422" Margin="0,14,0,0"/>
+                                        <Border Height="1" Background="#1B1422" Margin="0,30,0,0"/>
+                                        <Border Height="1" Background="#1B1422" Margin="0,30,0,0"/>
+                                        <Border Height="1" Background="#1B1422" Margin="0,30,0,0"/>
+                                    </StackPanel>
+                                    <TextBlock Text="График начнёт строиться после подключения системных датчиков"
+                                               Foreground="#756A80" FontSize="12"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="Показатели будут считываться непосредственно с этого устройства. Они не являются общими данными аккаунта."
+                               Foreground="#71677A" FontSize="11" TextWrapping="Wrap" Margin="3,14,3,8"/>
+                </StackPanel>
+            </ScrollViewer>
         </Grid>
     </Grid>
 </Window>
