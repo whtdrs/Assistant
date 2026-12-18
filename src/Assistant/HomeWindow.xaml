@@ -264,5 +264,47 @@
                 </StackPanel>
             </ScrollViewer>
         </Grid>
+        <Grid x:Name="WelcomeOverlay" Background="#000000" Panel.ZIndex="100" Opacity="1">
+            <Grid>
+                <Ellipse Width="520" Height="520" HorizontalAlignment="Center" VerticalAlignment="Center"
+                         IsHitTestVisible="False">
+                    <Ellipse.Fill>
+                        <RadialGradientBrush>
+                            <GradientStop Color="#24103D" Offset="0"/>
+                            <GradientStop Color="#10091B" Offset="0.48"/>
+                            <GradientStop Color="#000000" Offset="1"/>
+                        </RadialGradientBrush>
+                    </Ellipse.Fill>
+                </Ellipse>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock x:Name="WelcomeLogoText" Text="ASSISTANT"
+                               FontFamily="Segoe UI" FontSize="43" FontWeight="ExtraBold"
+                               Foreground="#C084FC" HorizontalAlignment="Center"
+                               Opacity="0">
+                        <TextBlock.Effect>
+                            <DropShadowEffect Color="#A855F7" BlurRadius="34" ShadowDepth="0" Opacity="0.72"/>
+                        </TextBlock.Effect>
+                        <TextBlock.RenderTransform>
+                            <ScaleTransform x:Name="WelcomeLogoScale" ScaleX="0.86" ScaleY="0.86"/>
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
+                    <Border x:Name="WelcomeAccentLine" Width="0" Height="2"
+                            Background="#A855F7" HorizontalAlignment="Center" Margin="0,22,0,24"
+                            Opacity="0"/>
+                    <TextBlock x:Name="WelcomeMessageText" Text="ДОБРО ПОЖАЛОВАТЬ"
+                               FontFamily="Segoe UI Semibold" FontSize="16"
+                               Foreground="#F5EFFA" HorizontalAlignment="Center"
+                               Opacity="0"/>
+                    <TextBlock Text="В ASSISTANT" FontFamily="Segoe UI" FontSize="12"
+                               FontWeight="SemiBold" Foreground="#A855F7"
+                               HorizontalAlignment="Center" Margin="0,7,0,0" Opacity="0"
+                               x:Name="WelcomeBrandText"/>
+                    <TextBlock x:Name="WelcomeUsernameText"
+                               Foreground="#9D91A8" FontSize="13"
+                               HorizontalAlignment="Center" Margin="0,24,0,0"
+                               Opacity="0"/>
+                </StackPanel>
+            </Grid>
+        </Grid>
     </Grid>
 </Window>
