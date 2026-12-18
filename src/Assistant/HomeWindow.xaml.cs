@@ -97,52 +97,111 @@ public partial class HomeWindow : Window
         if (width <= 1 || height <= 1 || history.Count < 2)
             return;
 
+        var values = history.ToArray();
+        var accent = (Color)ColorConverter.ConvertFromString(color);
+
         for (var row = 1; row <= 2; row++)
         {
-            var gridLine = new Line
+            canvas.Children.Add(new Line
             {
                 X1 = 0,
                 X2 = width,
                 Y1 = row * height / 3,
                 Y2 = row * height / 3,
-                Stroke = new SolidColorBrush(Color.FromArgb(28, 190, 150, 225)),
+                Stroke = new SolidColorBrush(Color.FromArgb(22, 190, 150, 225)),
                 StrokeThickness = 1,
-                StrokeDashArray = new DoubleCollection { 2, 4 }
-            };
-            canvas.Children.Add(gridLine);
+                StrokeDashArray = new DoubleCollection { 2, 5 }
+            });
         }
 
-        var values = history.ToArray();
-        var line = new Polyline
-        {
-            Stroke = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color)),
-            StrokeThickness = 2.2,
-            StrokeStartLineCap = PenLineCap.Round,
-            StrokeEndLineCap = PenLineCap.Round,
-            StrokeLineJoin = PenLineJoin.Round,
-            Points = new PointCollection()
-        };
-        var area = new PathFigure { StartPoint = new Point(0, height), IsClosed = true };
+        var points = new List<Point>(values.Length);
         for (var i = 0; i < values.Length; i++)
         {
             var pointX = i * width / (values.Length - 1);
-            var pointY = height - 4 - values[i] / 100d * (height - 8);
-            var point = new Point(pointX, pointY);
-            line.Points.Add(point);
-            area.Segments.Add(new LineSegment(point, true));
+            var pointY = height - 5 - values[i] / 100d * (height - 10);
+            points.Add(new Point(pointX, pointY));
         }
-        area.Segments.Add(new LineSegment(new Point(width, height), true));
 
-        var areaPath = new Path
+        var smoothFigure = new PathFigure { StartPoint = points[0], IsClosed = false };
+        for (var i = 0; i < points.Count - 1; i++)
         {
-            Data = new PathGeometry(new[] { area }),
+            var previous = points[Math.Max(0, i - 1)];
+            var current = points[i];
+            var next = points[i + 1];
+            var following = points[Math.Min(points.Count - 1, i + 2)];
+            var control1 = new Point(
+                current.X + (next.X - previous.X) / 6d,
+                current.Y + (next.Y - previous.Y) / 6d);
+            var control2 = new Point(
+                next.X - (following.X - current.X) / 6d,
+                next.Y - (following.Y - current.Y) / 6d);
+            smoothFigure.Segments.Add(new BezierSegment(control1, control2, next, true));
+        }
+
+        var glowGeometry = new PathGeometry(new[] { smoothFigure });
+        var glow = new System.Windows.Shapes.Path
+        {
+            Data = glowGeometry,
+            Stroke = new SolidColorBrush(Color.FromArgb(55, accent.R, accent.G, accent.B)),
+            StrokeThickness = 8,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            StrokeLineJoin = PenLineJoin.Round
+        };
+        var line = new System.Windows.Shapes.Path
+        {
+            Data = glowGeometry,
+            Stroke = new SolidColorBrush(accent),
+            StrokeThickness = 2.2,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            StrokeLineJoin = PenLineJoin.Round
+        };
+
+        var fillFigure = new PathFigure { StartPoint = new Point(points[0].X, height), IsClosed = true };
+        fillFigure.Segments.Add(new LineSegment(points[0], true));
+        foreach (var segment in smoothFigure.Segments)
+            fillFigure.Segments.Add(segment.Clone());
+        fillFigure.Segments.Add(new LineSegment(new Point(points[^1].X, height), true));
+
+        var fill = new System.Windows.Shapes.Path
+        {
+            Data = new PathGeometry(new[] { fillFigure }),
             Fill = new LinearGradientBrush(
-                Color.FromArgb(65, 168, 85, 247),
-                Color.FromArgb(0, 168, 85, 247),
+                Color.FromArgb(48, accent.R, accent.G, accent.B),
+                Color.FromArgb(0, accent.R, accent.G, accent.B),
                 new Point(0, 0), new Point(0, 1))
         };
-        canvas.Children.Add(areaPath);
+
+        var lastPoint = points[^1];
+        var pointHalo = new Ellipse
+        {
+            Width = 12,
+            Height = 12,
+            Fill = new SolidColorBrush(Color.FromArgb(45, accent.R, accent.G, accent.B))
+        };
+        Canvas.SetLeft(pointHalo, lastPoint.X - 6);
+        Canvas.SetTop(pointHalo, lastPoint.Y - 6);
+        var pointCore = new Ellipse
+        {
+            Width = 5,
+            Height = 5,
+            Fill = new SolidColorBrush(Color.FromRgb(245, 225, 255))
+        };
+        Canvas.SetLeft(pointCore, lastPoint.X - 2.5);
+        Canvas.SetTop(pointCore, lastPoint.Y - 2.5);
+
+        canvas.Children.Add(fill);
+        canvas.Children.Add(glow);
         canvas.Children.Add(line);
+        canvas.Children.Add(pointHalo);
+        canvas.Children.Add(pointCore);
+
+        var fade = new DoubleAnimation(0.55, 1, TimeSpan.FromMilliseconds(520))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        canvas.BeginAnimation(UIElement.OpacityProperty, fade);
     }
 
     private static string FormatPercent(double? value) => value.HasValue ? value.Value.ToString("0", CultureInfo.GetCultureInfo("ru-RU")) + "%" : "Н/Д";
