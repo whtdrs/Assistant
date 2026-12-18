@@ -79,9 +79,10 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <TextBlock Text="ASSISTANT" Height="38"
-                           FontFamily="Segoe UI" FontSize="21" FontWeight="ExtraBold"
-                           Foreground="#C084FC" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                <TextBlock Text="ASSISTANT" Margin="0,1,0,0"
+                           FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
+                           FontStretch="Expanded" Foreground="#D8B4FE"
+                           HorizontalAlignment="Left" VerticalAlignment="Center"/>
 
                 <TextBlock Grid.Row="2" Text="РАБОЧЕЕ ПРОСТРАНСТВО"
                            Foreground="#74687D" FontSize="10" FontWeight="SemiBold"
