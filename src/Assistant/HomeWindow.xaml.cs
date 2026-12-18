@@ -118,27 +118,27 @@ public partial class HomeWindow : Window
         }
 
         // Start the first glitch immediately; keep later cycles evenly spaced.
-        LogoBaseText.BeginAnimation(OpacityProperty, Track(
+        WelcomeLogoText.BeginAnimation(OpacityProperty, Track(
             (0, 0.18), (130, 0.92), (270, 0.28), (410, 0.88),
             (570, 0.42), (760, 1), (cycleDurationMs, 1)));
 
-        LogoTopTransform.BeginAnimation(TranslateTransform.XProperty, Track(
+        WelcomeLogoTopTransform.BeginAnimation(TranslateTransform.XProperty, Track(
             (0, -31), (130, 24), (270, -19), (410, 14),
             (570, -8), (760, 0), (cycleDurationMs, 0)));
-        LogoMiddleTransform.BeginAnimation(TranslateTransform.XProperty, Track(
+        WelcomeLogoMiddleTransform.BeginAnimation(TranslateTransform.XProperty, Track(
             (0, 28), (150, -26), (290, 20), (430, -15),
             (590, 9), (780, 0), (cycleDurationMs, 0)));
-        LogoBottomTransform.BeginAnimation(TranslateTransform.XProperty, Track(
+        WelcomeLogoBottomTransform.BeginAnimation(TranslateTransform.XProperty, Track(
             (0, -25), (170, 30), (310, -18), (450, 13),
             (610, -7), (800, 0), (cycleDurationMs, 0)));
 
-        LogoSliceTop.BeginAnimation(OpacityProperty, Track(
+        WelcomeLogoSliceTop.BeginAnimation(OpacityProperty, Track(
             (0, 1), (130, 0.18), (270, 0.95), (410, 0.12),
             (570, 0.82), (760, 0), (cycleDurationMs, 0)));
-        LogoSliceMiddle.BeginAnimation(OpacityProperty, Track(
+        WelcomeLogoSliceMiddle.BeginAnimation(OpacityProperty, Track(
             (0, 0.96), (150, 0.14), (290, 1), (430, 0.10),
             (590, 0.78), (780, 0), (cycleDurationMs, 0)));
-        LogoSliceBottom.BeginAnimation(OpacityProperty, Track(
+        WelcomeLogoSliceBottom.BeginAnimation(OpacityProperty, Track(
             (0, 1), (170, 0.16), (310, 0.92), (450, 0.12),
             (610, 0.84), (800, 0), (cycleDurationMs, 0)));
     }
