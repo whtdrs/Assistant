@@ -53,9 +53,7 @@ public partial class HomeWindow : Window
         });
         Fade(WelcomeAccentLine, 700, 500);
         Fade(WelcomeMessageText, 1050, 700);
-        Fade(WelcomeBrandText, 1300, 650);
         Fade(WelcomeUserPlate, 1650, 700);
-        Fade(WelcomeTaglineText, 1900, 600);
 
         var overlayFade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(850))
         {
