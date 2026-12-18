@@ -181,8 +181,7 @@
                                            TextWrapping="Wrap" Margin="0,14,0,14"/>
                                 <Grid Margin="0,0,0,5">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="ЗАГРУЗКА ПРОЦЕССОРА" Foreground="#82758D" FontSize="9" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="1" x:Name="CpuUsageText" Text="—" Foreground="#D8B4FE" FontSize="15" FontWeight="SemiBold"/>
+                                    <TextBlock Grid.Column="0" x:Name="CpuUsageText" Text="—" Foreground="#D8B4FE" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Left"/>
                                 </Grid>
                                 <Canvas x:Name="CpuChart" Height="66" Margin="0,3,0,0" ClipToBounds="True" IsHitTestVisible="False"/>
                             </StackPanel>
@@ -195,8 +194,7 @@
                                            TextWrapping="Wrap" Margin="0,14,0,14"/>
                                 <Grid Margin="0,0,0,5">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="ЗАГРУЗКА ВИДЕОКАРТЫ" Foreground="#82758D" FontSize="9" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="1" x:Name="GpuUsageText" Text="—" Foreground="#D8B4FE" FontSize="15" FontWeight="SemiBold"/>
+                                    <TextBlock Grid.Column="0" x:Name="GpuUsageText" Text="—" Foreground="#D8B4FE" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Left"/>
                                 </Grid>
                                 <Canvas x:Name="GpuChart" Height="66" Margin="0,3,0,0" ClipToBounds="True" IsHitTestVisible="False"/>
                             </StackPanel>
@@ -216,8 +214,7 @@
                                            Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold" Margin="0,14,0,14"/>
                                 <Grid Margin="0,0,0,5">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="ИСТОРИЯ ИСПОЛЬЗОВАНИЯ" Foreground="#82758D" FontSize="9" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="1" x:Name="RamUsageText" Text="—" Foreground="#D8B4FE" FontSize="15" FontWeight="SemiBold"/>
+                                    <TextBlock Grid.Column="0" x:Name="RamUsageText" Text="—" Foreground="#D8B4FE" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Left"/>
                                 </Grid>
                                 <Canvas x:Name="RamChart" Height="66" Margin="0,3,0,0" ClipToBounds="True" IsHitTestVisible="False"/>
                             </StackPanel>
@@ -245,10 +242,6 @@
         <Grid x:Name="WelcomeOverlay" Grid.ColumnSpan="2" Background="#000000" Panel.ZIndex="100" Opacity="1">
             <Grid ClipToBounds="True">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <TextBlock x:Name="WelcomeStatusText" Text="СЕАНС АВТОРИЗАЦИИ ПОДТВЕРЖДЁН"
-                               FontFamily="Segoe UI" FontSize="10" FontWeight="SemiBold"
-                               Foreground="#B78AE0" HorizontalAlignment="Center"
-                               Margin="0,0,0,25" Opacity="0"/>
                     <Grid x:Name="WelcomeLogoGlitchHost" Width="500" Height="86" ClipToBounds="True">
                         <TextBlock x:Name="WelcomeLogoText" Text="ASSISTANT"
                                    FontFamily="Segoe UI" FontSize="54" FontWeight="ExtraBold"
