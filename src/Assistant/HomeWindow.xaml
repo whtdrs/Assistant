@@ -49,10 +49,10 @@
 
         <Style x:Key="MetricCardStyle" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource DashboardSurface}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource DashboardBorder}"/>
+            <Setter Property="BorderBrush" Value="#38234C"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="15"/>
-            <Setter Property="Padding" Value="20"/>
+            <Setter Property="CornerRadius" Value="18"/>
+            <Setter Property="Padding" Value="22"/>
         </Style>
 
         <Style x:Key="SectionTitleStyle" TargetType="TextBlock">
@@ -161,17 +161,7 @@
                     <TextBlock Text="Состояние и характеристики этого компьютера"
                                Foreground="{StaticResource DashboardMuted}" FontSize="13" Margin="0,6,0,0"/>
                 </StackPanel>
-                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center"
-                            Orientation="Horizontal">
-                    <Border Background="#0C0911" BorderBrush="#30203E" BorderThickness="1"
-                            CornerRadius="18" Padding="12,7" Margin="0,0,18,0">
-                        <StackPanel Orientation="Horizontal">
-                            <Ellipse Width="7" Height="7" Fill="#A855F7" Margin="0,0,8,0"/>
-                            <TextBlock x:Name="SensorStatusText" Text="ДАТЧИКИ: ОЖИДАНИЕ" Foreground="#CBBBD8" FontSize="11"/>
-                        </StackPanel>
-                    </Border>
 
-                </StackPanel>
             </Grid>
 
             <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"
@@ -199,6 +189,7 @@
                                 <Grid Height="5" Margin="0,10,0,0">
                                     <Border Background="#1A1222" CornerRadius="3"/>
                                     <Border x:Name="CpuUsageBar" Background="#A855F7" CornerRadius="3" HorizontalAlignment="Left" Width="0"/>
+                                <Canvas x:Name="CpuChart" Height="48" Margin="0,15,0,0" ClipToBounds="True" IsHitTestVisible="False"/>
                                 </Grid>
                             </StackPanel>
                         </Border>
@@ -218,6 +209,7 @@
                                 <Grid Height="5" Margin="0,10,0,0">
                                     <Border Background="#1A1222" CornerRadius="3"/>
                                     <Border x:Name="GpuUsageBar" Background="#C084FC" CornerRadius="3" HorizontalAlignment="Left" Width="0"/>
+                                <Canvas x:Name="GpuChart" Height="48" Margin="0,15,0,0" ClipToBounds="True" IsHitTestVisible="False"/>
                                 </Grid>
                             </StackPanel>
                         </Border>
@@ -244,6 +236,7 @@
                                 <Grid Height="5" Margin="0,10,0,0">
                                     <Border Background="#1A1222" CornerRadius="3"/>
                                     <Border x:Name="RamUsageBar" Background="#A855F7" CornerRadius="3" HorizontalAlignment="Left" Width="0"/>
+                                <Canvas x:Name="RamChart" Height="48" Margin="0,15,0,0" ClipToBounds="True" IsHitTestVisible="False"/>
                                 </Grid>
                             </StackPanel>
                         </Border>
@@ -258,14 +251,13 @@
                                            Foreground="#A99EAF" FontSize="12"/>
                                 <TextBlock x:Name="DiskSummaryText" Text="Поиск накопителей..."
                                            Foreground="#CBBBD8" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                                <Canvas x:Name="DiskChart" Height="48" Margin="0,15,0,0" ClipToBounds="True" IsHitTestVisible="False"/>
                             </StackPanel>
                         </Border>
                     </Grid>
 
-                    <TextBlock Text="Показатели считываются непосредственно с этого устройства и не передаются в аккаунт."
+                    <TextBlock Text="Все показатели считываются локально с этого устройства."
                                Foreground="#71677A" FontSize="11" TextWrapping="Wrap" Margin="3,18,3,8"/>
-                    <TextBlock Text="Показатели будут считываться непосредственно с этого устройства. Они не являются общими данными аккаунта."
-                               Foreground="#71677A" FontSize="11" TextWrapping="Wrap" Margin="3,14,3,8"/>
                 </StackPanel>
             </ScrollViewer>
         </Grid>
