@@ -4,6 +4,9 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using System.Globalization;
+using System.Collections.Generic;
+using System.Windows.Controls;
+using System.Windows.Shapes;
 using System.Threading.Tasks;
 using Assistant.Services;
 
@@ -17,6 +20,10 @@ public partial class HomeWindow : Window
     private HardwareMonitorService? _hardwareMonitor;
     private readonly DispatcherTimer _sensorTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private bool _sensorReadInProgress;
+    private readonly Queue<double> _cpuHistory = new();
+    private readonly Queue<double> _gpuHistory = new();
+    private readonly Queue<double> _ramHistory = new();
+    private readonly Queue<double> _diskHistory = new();
 
     public HomeWindow(AuthSession session)
     {
@@ -35,7 +42,6 @@ public partial class HomeWindow : Window
 
     private async void StartHardwareMonitoring()
     {
-        SensorStatusText.Text = "ЗАПУСК ЛОКАЛЬНЫХ ДАТЧИКОВ";
         try
         {
             _hardwareMonitor = await Task.Run(() => new HardwareMonitorService());
@@ -45,7 +51,6 @@ public partial class HomeWindow : Window
         }
         catch
         {
-            SensorStatusText.Text = "ЧАСТЬ ДАТЧИКОВ НЕДОСТУПНА";
         }
     }
 
@@ -68,13 +73,56 @@ public partial class HomeWindow : Window
             DiskSummaryText.Text = snapshot.Disks.Count == 0
                 ? "Накопители не обнаружены"
                 : string.Join(Environment.NewLine, snapshot.Disks.Select(d => d.Name + " · " + FormatGb(d.FreeGb) + " свободно из " + FormatGb(d.TotalGb)));
-            SensorStatusText.Text = snapshot.CpuUsage.HasValue ? "ДАТЧИКИ АКТИВНЫ" : "ЧАСТЬ ДАННЫХ НЕДОСТУПНА";
+            UpdateChart(CpuChart, _cpuHistory, snapshot.CpuUsage, "#B56CFF");
+            UpdateChart(GpuChart, _gpuHistory, snapshot.GpuUsage, "#D0A0FF");
+            UpdateChart(RamChart, _ramHistory,
+                snapshot.RamTotalGb > 0 ? snapshot.RamUsedGb / snapshot.RamTotalGb * 100 : null, "#9B6BFF");
+            var diskTotal = snapshot.Disks.Sum(d => d.TotalGb);
+            var diskUsed = snapshot.Disks.Sum(d => Math.Max(0, d.TotalGb - d.FreeGb));
+            UpdateChart(DiskChart, _diskHistory, diskTotal > 0 ? diskUsed / diskTotal * 100 : null, "#C084FC");
+
         }
         catch
         {
-            SensorStatusText.Text = "ОШИБКА ЧТЕНИЯ ДАТЧИКОВ";
+
         }
         finally { _sensorReadInProgress = false; }
+    }
+
+    private static void UpdateChart(Canvas canvas, Queue<double> history, double? value, string color)
+    {
+        if (value.HasValue)
+        {
+            history.Enqueue(Math.Clamp(value.Value, 0, 100));
+            while (history.Count > 36)
+                history.Dequeue();
+        }
+
+        canvas.Children.Clear();
+        var width = canvas.ActualWidth;
+        var height = canvas.ActualHeight;
+        if (width <= 1 || height <= 1 || history.Count < 2)
+            return;
+
+        var points = history.ToArray();
+        var line = new Polyline
+        {
+            Stroke = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color)),
+            StrokeThickness = 2,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            StrokeLineJoin = PenLineJoin.Round,
+            Points = new PointCollection()
+        };
+
+        for (var i = 0; i < points.Length; i++)
+        {
+            var x = i * width / (points.Length - 1);
+            var y = height - 4 - points[i] / 100d * (height - 8);
+            line.Points.Add(new Point(x, y));
+        }
+
+        canvas.Children.Add(line);
     }
 
     private static string FormatPercent(double? value) => value.HasValue ? value.Value.ToString("0", CultureInfo.GetCultureInfo("ru-RU")) + "%" : "Н/Д";
