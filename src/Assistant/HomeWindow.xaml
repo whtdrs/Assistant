@@ -73,7 +73,7 @@
             <Grid Margin="20,22,18,20">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="28"/>
+                    <RowDefinition Height="18"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
@@ -84,14 +84,17 @@
                            FontStretch="Expanded" Foreground="#D8B4FE"
                            HorizontalAlignment="Left" VerticalAlignment="Center"/>
 
-                <TextBlock Grid.Row="2" Text="РАБОЧЕЕ ПРОСТРАНСТВО"
+                <Border Grid.Row="1" Height="1" Background="#21172A"
+                        VerticalAlignment="Center" Margin="0,0,0,0"/>
+
+                <TextBlock Grid.Row="2" Text="ВКЛАДКИ"
                            Foreground="#74687D" FontSize="10" FontWeight="SemiBold"
-                            Margin="2,0,0,12"/>
+                           Margin="2,0,0,12"/>
 
                 <StackPanel Grid.Row="3">
                     <Button Style="{StaticResource NavigationButtonStyle}" Background="#1B1028" Foreground="#E9D5FF">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="◈" FontSize="17" Foreground="#C084FC" Margin="0,0,13,0"/>
+                            <TextBlock Text="⌂" FontSize="19" Foreground="#C084FC" Margin="0,0,13,0"/>
                             <TextBlock Text="Главная" FontWeight="SemiBold"/>
                         </StackPanel>
                     </Button>
