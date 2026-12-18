@@ -62,6 +62,7 @@ public partial class HomeWindow : Window
             var snapshot = await _hardwareMonitor.ReadSnapshotAsync();
             CpuNameText.Text = snapshot.CpuName;
             GpuNameText.Text = snapshot.GpuName;
+            GpuMemoryText.Text = "Видеопамять: " + snapshot.GpuMemorySummary;
             CpuUsageText.Text = FormatPercent(snapshot.CpuUsage);
             GpuUsageText.Text = FormatPercent(snapshot.GpuUsage);
             RamSummaryText.Text = FormatGb(snapshot.RamTotalGb) + " | " + snapshot.MemoryType;
