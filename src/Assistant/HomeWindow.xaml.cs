@@ -104,24 +104,51 @@ public partial class HomeWindow : Window
         if (width <= 1 || height <= 1 || history.Count < 2)
             return;
 
-        var points = history.ToArray();
+        for (var row = 1; row <= 2; row++)
+        {
+            var gridLine = new Line
+            {
+                X1 = 0,
+                X2 = width,
+                Y1 = row * height / 3,
+                Y2 = row * height / 3,
+                Stroke = new SolidColorBrush(Color.FromArgb(28, 190, 150, 225)),
+                StrokeThickness = 1,
+                StrokeDashArray = new DoubleCollection { 2, 4 }
+            };
+            canvas.Children.Add(gridLine);
+        }
+
+        var values = history.ToArray();
         var line = new Polyline
         {
             Stroke = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color)),
-            StrokeThickness = 2,
+            StrokeThickness = 2.2,
             StrokeStartLineCap = PenLineCap.Round,
             StrokeEndLineCap = PenLineCap.Round,
             StrokeLineJoin = PenLineJoin.Round,
             Points = new PointCollection()
         };
-
-        for (var i = 0; i < points.Length; i++)
+        var area = new PathFigure { StartPoint = new Point(0, height), IsClosed = true };
+        for (var i = 0; i < values.Length; i++)
         {
-            var x = i * width / (points.Length - 1);
-            var y = height - 4 - points[i] / 100d * (height - 8);
-            line.Points.Add(new Point(x, y));
+            var pointX = i * width / (values.Length - 1);
+            var pointY = height - 4 - values[i] / 100d * (height - 8);
+            var point = new Point(pointX, pointY);
+            line.Points.Add(point);
+            area.Segments.Add(new LineSegment(point, true));
         }
+        area.Segments.Add(new LineSegment(new Point(width, height), true));
 
+        var areaPath = new Path
+        {
+            Data = new PathGeometry(new[] { area }),
+            Fill = new LinearGradientBrush(
+                Color.FromArgb(65, 168, 85, 247),
+                Color.FromArgb(0, 168, 85, 247),
+                new Point(0, 0), new Point(0, 1))
+        };
+        canvas.Children.Add(areaPath);
         canvas.Children.Add(line);
     }
 
