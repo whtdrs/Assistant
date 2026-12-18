@@ -167,7 +167,7 @@
                             CornerRadius="18" Padding="12,7" Margin="0,0,18,0">
                         <StackPanel Orientation="Horizontal">
                             <Ellipse Width="7" Height="7" Fill="#A855F7" Margin="0,0,8,0"/>
-                            <TextBlock Text="Локальный мониторинг" Foreground="#CBBBD8" FontSize="11"/>
+                            <TextBlock x:Name="SensorStatusText" Text="ДАТЧИКИ: ОЖИДАНИЕ" Foreground="#CBBBD8" FontSize="11"/>
                         </StackPanel>
                     </Border>
 
