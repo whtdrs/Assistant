@@ -23,7 +23,6 @@ public partial class HomeWindow : Window
     private readonly Queue<double> _cpuHistory = new();
     private readonly Queue<double> _gpuHistory = new();
     private readonly Queue<double> _ramHistory = new();
-    private readonly Queue<double> _diskHistory = new();
 
     public HomeWindow(AuthSession session)
     {
@@ -65,11 +64,8 @@ public partial class HomeWindow : Window
             GpuNameText.Text = snapshot.GpuName;
             CpuUsageText.Text = FormatPercent(snapshot.CpuUsage);
             GpuUsageText.Text = FormatPercent(snapshot.GpuUsage);
-            SetProgress(CpuUsageBar, snapshot.CpuUsage);
-            SetProgress(GpuUsageBar, snapshot.GpuUsage);
             RamSummaryText.Text = FormatGb(snapshot.RamTotalGb) + " | " + snapshot.MemoryType;
             RamUsageText.Text = FormatGb(snapshot.RamUsedGb) + " / " + FormatGb(snapshot.RamTotalGb);
-            SetProgress(RamUsageBar, snapshot.RamTotalGb > 0 ? snapshot.RamUsedGb / snapshot.RamTotalGb * 100 : null);
             DiskSummaryText.Text = snapshot.Disks.Count == 0
                 ? "Накопители не обнаружены"
                 : string.Join(Environment.NewLine, snapshot.Disks.Select(d => d.Name + " · " + FormatGb(d.FreeGb) + " свободно из " + FormatGb(d.TotalGb)));
@@ -77,9 +73,6 @@ public partial class HomeWindow : Window
             UpdateChart(GpuChart, _gpuHistory, snapshot.GpuUsage, "#D0A0FF");
             UpdateChart(RamChart, _ramHistory,
                 snapshot.RamTotalGb > 0 ? snapshot.RamUsedGb / snapshot.RamTotalGb * 100 : null, "#9B6BFF");
-            var diskTotal = snapshot.Disks.Sum(d => d.TotalGb);
-            var diskUsed = snapshot.Disks.Sum(d => Math.Max(0, d.TotalGb - d.FreeGb));
-            UpdateChart(DiskChart, _diskHistory, diskTotal > 0 ? diskUsed / diskTotal * 100 : null, "#C084FC");
 
         }
         catch
@@ -154,12 +147,6 @@ public partial class HomeWindow : Window
 
     private static string FormatPercent(double? value) => value.HasValue ? value.Value.ToString("0", CultureInfo.GetCultureInfo("ru-RU")) + "%" : "Н/Д";
     private static string FormatGb(double value) => value.ToString("0.0", CultureInfo.GetCultureInfo("ru-RU")) + " ГБ";
-
-    private static void SetProgress(System.Windows.Controls.Border bar, double? value)
-    {
-        var percentage = value.HasValue ? Math.Clamp(value.Value, 0, 100) : 0;
-        bar.Width = bar.Parent is FrameworkElement parent ? Math.Max(0, parent.ActualWidth * percentage / 100) : 0;
-    }
 
     private void PlayWelcomeSequence()
     {
