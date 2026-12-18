@@ -174,10 +174,9 @@ public sealed class HardwareMonitorService
 
             return (
                 string.Join(" / ", adapters.Select(adapter => adapter.Name)),
-                string.Join(" · ", adapters.Select(adapter =>
-                    adapter.Name + ": " + (adapter.MemoryBytes.HasValue
-                        ? FormatMemoryGb(adapter.MemoryBytes.Value)
-                        : "объём не определён"))));
+                string.Join(" · ", adapters.Select(adapter => adapter.MemoryBytes.HasValue
+                    ? FormatMemoryGb(adapter.MemoryBytes.Value)
+                    : "объём не определён")));
         }
         catch
         {
