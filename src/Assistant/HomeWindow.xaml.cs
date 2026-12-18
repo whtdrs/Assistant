@@ -23,6 +23,68 @@ public partial class HomeWindow : Window
     private void HomeWindow_Loaded(object sender, RoutedEventArgs e)
     {
         PlayLogoGlitchOnce();
+        PlayWelcomeSequence();
+    }
+
+    private void PlayWelcomeSequence()
+    {
+        WelcomeUsernameText.Text = _session.Username;
+
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var logoFade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(650))
+        {
+            BeginTime = TimeSpan.FromMilliseconds(120),
+            EasingFunction = ease
+        };
+        WelcomeLogoText.BeginAnimation(OpacityProperty, logoFade);
+
+        var logoScaleX = new DoubleAnimation(0.86, 1, TimeSpan.FromMilliseconds(850))
+        {
+            BeginTime = TimeSpan.FromMilliseconds(120),
+            EasingFunction = ease
+        };
+        var logoScaleY = new DoubleAnimation(0.86, 1, TimeSpan.FromMilliseconds(850))
+        {
+            BeginTime = TimeSpan.FromMilliseconds(120),
+            EasingFunction = ease
+        };
+        WelcomeLogoScale.BeginAnimation(ScaleTransform.ScaleXProperty, logoScaleX);
+        WelcomeLogoScale.BeginAnimation(ScaleTransform.ScaleYProperty, logoScaleY);
+
+        WelcomeAccentLine.BeginAnimation(WidthProperty, new DoubleAnimation(0, 180, TimeSpan.FromMilliseconds(600))
+        {
+            BeginTime = TimeSpan.FromMilliseconds(650),
+            EasingFunction = ease
+        });
+        WelcomeAccentLine.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(350))
+        {
+            BeginTime = TimeSpan.FromMilliseconds(650),
+            EasingFunction = ease
+        });
+
+        WelcomeMessageText.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(500))
+        {
+            BeginTime = TimeSpan.FromMilliseconds(950),
+            EasingFunction = ease
+        });
+        WelcomeBrandText.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(500))
+        {
+            BeginTime = TimeSpan.FromMilliseconds(1150),
+            EasingFunction = ease
+        });
+        WelcomeUsernameText.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(550))
+        {
+            BeginTime = TimeSpan.FromMilliseconds(1450),
+            EasingFunction = ease
+        });
+
+        var overlayFade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(700))
+        {
+            BeginTime = TimeSpan.FromMilliseconds(3100),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+        overlayFade.Completed += (_, _) => WelcomeOverlay.Visibility = Visibility.Collapsed;
+        WelcomeOverlay.BeginAnimation(OpacityProperty, overlayFade);
     }
 
     private void PlayLogoGlitchOnce()
