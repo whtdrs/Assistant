@@ -1265,6 +1265,13 @@
           <Button x:Name="TaskManagerPauseButton" Grid.Column="4" Content="Пауза" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerPause_Click"/>
           <Button x:Name="TaskManagerEndProcessButton" Grid.Column="6" Content="Завершить" Style="{StaticResource ProfileActionButtonStyle}" Click="EndTaskManagerProcess_Click" IsEnabled="False"/>
          </Grid>
+         <Border x:Name="TaskManagerConfirmPanel" Visibility="Collapsed" Background="#171020" BorderBrush="#6D28D9" BorderThickness="1" CornerRadius="9" Padding="10" Margin="0,0,0,10">
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+           <TextBlock x:Name="TaskManagerConfirmText" Text="Подтвердите завершение процесса." Foreground="#E9D5FF" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0"/>
+           <Button Grid.Column="1" Content="Подтвердить" Style="{StaticResource ProfileActionButtonStyle}" Click="ConfirmEndTaskManagerProcess_Click"/>
+           <Button Grid.Column="3" Content="Отмена" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="CancelEndTaskManagerProcess_Click"/>
+          </Grid>
+         </Border>
          <Grid Margin="0,0,0,10">
           <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <TextBox x:Name="TaskManagerSearchBox" Grid.Column="0" Height="34" VerticalContentAlignment="Center" Style="{StaticResource ProfileInputStyle}" Foreground="#F5EFFA" Background="#050407" BorderBrush="#352044" ToolTip="Поиск по имени процесса или PID" TextChanged="TaskManagerSearch_TextChanged"/>
