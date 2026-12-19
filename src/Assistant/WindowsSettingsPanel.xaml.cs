@@ -1580,34 +1580,36 @@ public partial class WindowsSettingsPanel : UserControl
 
         var succeeded = await RunOperationAsync(
             $"Устанавливаем TTL / Hop Limit = {value}...",
-            () => _service.SetTtlAsync(value),
+            async () =>
+            {
+                await _service.SetTtlAsync(value);
+                var actual = await _service.ReadSnapshotAsync();
+                if (actual.Ipv4Ttl != value || actual.Ipv6HopLimit != value)
+                    throw new InvalidOperationException("Windows не подтвердила одинаковые значения IPv4 TTL и IPv6 Hop Limit.");
+            },
             false);
-        if (succeeded)
-        {
-            var actual = await ReadCurrentStateAsync();
-            if (actual is not null && actual.Ipv4Ttl == value && actual.Ipv6HopLimit == value)
-                WindowsSettingsStatusText.Text = $"IPv4 TTL и IPv6 Hop Limit подтверждены: {value}.";
-            else
-                WindowsSettingsStatusText.Text = "Windows не подтвердила одинаковые значения IPv4 TTL и IPv6 Hop Limit.";
-        }
+
         await RefreshSnapshotAsync();
+        if (succeeded)
+            WindowsSettingsStatusText.Text = $"IPv4 TTL и IPv6 Hop Limit подтверждены: {value}.";
     }
 
     private async void RestoreTtl_Click(object sender, RoutedEventArgs e)
     {
         var succeeded = await RunOperationAsync(
             "Восстанавливаем системные значения TTL...",
-            _service.RestoreDefaultTtlAsync,
+            async () =>
+            {
+                await _service.RestoreDefaultTtlAsync();
+                var actual = await _service.ReadSnapshotAsync();
+                if (actual.Ipv4Ttl != 128 || actual.Ipv6HopLimit != 128)
+                    throw new InvalidOperationException("Windows не подтвердила системные значения IPv4 TTL и IPv6 Hop Limit.");
+            },
             false);
-        if (succeeded)
-        {
-            var actual = await ReadCurrentStateAsync();
-            if (actual is not null && actual.Ipv4Ttl == 128 && actual.Ipv6HopLimit == 128)
-                WindowsSettingsStatusText.Text = "Системные значения TTL / Hop Limit восстановлены и проверены.";
-            else
-                WindowsSettingsStatusText.Text = "Windows не подтвердила системные значения TTL / Hop Limit.";
-        }
+
         await RefreshSnapshotAsync();
+        if (succeeded)
+            WindowsSettingsStatusText.Text = "Системные значения TTL / Hop Limit восстановлены и проверены.";
     }
 
     private async void RefreshUwpApps_Click(object sender, RoutedEventArgs e) =>
