@@ -472,7 +472,7 @@ if (Test-Path -LiteralPath $path -ErrorAction Stop) {
 
     public Task SetHyperVAsync(bool enabled) => RunElevatedPowerShellAsync(@"
 $featureName = 'Microsoft-Hyper-V-All'
-if ($enabled) {
+if ($false) {
     $result = Enable-WindowsOptionalFeature -Online -FeatureName $featureName -All -NoRestart -ErrorAction Stop
     $state = [string](Get-WindowsOptionalFeature -Online -FeatureName $featureName -ErrorAction Stop).State
     if ($state -eq 'EnablePending' -or $result.RestartNeeded) { exit 3010 }
