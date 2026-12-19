@@ -1533,6 +1533,12 @@ public partial class WindowsSettingsPanel : UserControl
         if (_shutdownOperationBusy)
             return;
 
+        if (_shutdownCountdownTimer is not null)
+        {
+            WindowsSettingsStatusText.Text = "Сначала отмените текущее расписание, затем создайте новое.";
+            return;
+        }
+
         if (!int.TryParse(ShutdownHoursInput.Text, out var hours) ||
             !int.TryParse(ShutdownMinutesInput.Text, out var minutes) ||
             hours < 0 || hours > 168 || minutes < 0 || minutes > 59)
