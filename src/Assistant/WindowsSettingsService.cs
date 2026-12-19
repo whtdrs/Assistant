@@ -2321,6 +2321,124 @@ if ($verify -contains '" + begin + @"' -or $verify -contains '" + end + @"') {
         return RunElevatedPowerShellAsync(script);
     }
 
+
+    private const string DisallowRunPolicyPath = @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer";
+    private const string DisallowRunSubKeyName = "DisallowRun";
+    private const string AssistantDisallowRunMarker = "AssistantDisallowRunCreated";
+    private const string AssistantDisallowRunPrefix = "Assistant_";
+
+    private static readonly HashSet<string> ProtectedBlockedProcessNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "assistant.exe", "explorer.exe", "system", "system idle process", "idle", "dwm.exe",
+        "csrss.exe", "wininit.exe", "services.exe", "lsass.exe", "winlogon.exe", "smss.exe",
+        "svchost.exe", "taskmgr.exe", "cmd.exe", "powershell.exe", "pwsh.exe", "regedit.exe",
+        "mmc.exe", "conhost.exe", "userinit.exe", "logonui.exe", "sihost.exe",
+        "startmenuexperiencehost.exe", "shellexperiencehost.exe", "runtimebroker.exe",
+        "searchhost.exe", "applicationframehost.exe", "fontdrvhost.exe", "spoolsv.exe"
+    };
+
+    public Task<IReadOnlyList<string>> ReadAssistantBlockedProcessesAsync() => Task.Run<IReadOnlyList<string>>(() =>
+    {
+        using var parent = Registry.CurrentUser.OpenSubKey(DisallowRunPolicyPath, writable: false);
+        using var rules = parent?.OpenSubKey(DisallowRunSubKeyName, writable: false);
+        if (rules is null)
+            return Array.Empty<string>();
+
+        var result = new List<string>();
+        foreach (var valueName in rules.GetValueNames().Where(name => name.StartsWith(AssistantDisallowRunPrefix, StringComparison.OrdinalIgnoreCase)))
+        {
+            if (rules.GetValueKind(valueName) != RegistryValueKind.String ||
+                rules.GetValue(valueName) is not string processName ||
+                !Regex.IsMatch(processName, @"^[A-Za-z0-9][A-Za-z0-9._-]{0,126}\.exe$", RegexOptions.IgnoreCase))
+                throw new InvalidOperationException("Одна из записей блокировки Assistant имеет неизвестный формат.");
+            result.Add(processName.ToLowerInvariant());
+        }
+
+        return result.OrderBy(name => name, StringComparer.Ordinal).ToArray();
+    });
+
+    public async Task SetAssistantBlockedProcessesAsync(string input)
+    {
+        var requested = Regex.Split(input ?? string.Empty, @"[,;\s]+")
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Select(value => value.Trim().ToLowerInvariant())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(value => value, StringComparer.Ordinal)
+            .ToArray();
+
+        foreach (var processName in requested)
+        {
+            if (!Regex.IsMatch(processName, @"^[a-z0-9][a-z0-9._-]{0,126}\.exe$", RegexOptions.IgnoreCase))
+                throw new ArgumentException("Указывайте только имена файлов вида application.exe без пути.", nameof(input));
+            if (ProtectedBlockedProcessNames.Contains(processName))
+                throw new ArgumentException("Запрещено блокировать системный процесс или компонент Assistant: " + processName, nameof(input));
+        }
+
+        await Task.Run(() =>
+        {
+            using var parent = Registry.CurrentUser.CreateSubKey(DisallowRunPolicyPath, writable: true)
+                ?? throw new InvalidOperationException("Не удалось открыть пользовательскую политику Проводника.");
+            var policyValue = parent.GetValue(DisallowRunSubKeyName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            var markerValue = parent.GetValue(AssistantDisallowRunMarker, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            var createdPolicy = markerValue is int marker && marker == 1;
+
+            if (requested.Length > 0)
+            {
+                if (policyValue is null)
+                {
+                    parent.SetValue(DisallowRunSubKeyName, 1, RegistryValueKind.DWord);
+                    parent.SetValue(AssistantDisallowRunMarker, 1, RegistryValueKind.DWord);
+                    createdPolicy = true;
+                }
+                else if (parent.GetValueKind(DisallowRunSubKeyName) != RegistryValueKind.DWord ||
+                         policyValue is not int enabled || enabled != 1)
+                {
+                    throw new InvalidOperationException("В Windows уже задана другая политика DisallowRun. Assistant не будет перезаписывать её.");
+                }
+            }
+
+            using var rules = parent.CreateSubKey(DisallowRunSubKeyName, writable: true);
+            if (rules is null)
+                throw new InvalidOperationException("Не удалось открыть список DisallowRun.");
+
+            var previous = rules.GetValueNames()
+                .Where(name => name.StartsWith(AssistantDisallowRunPrefix, StringComparison.OrdinalIgnoreCase))
+                .ToDictionary(name => name, name => Convert.ToString(rules.GetValue(name)) ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+
+            try
+            {
+                foreach (var name in previous.Keys)
+                    rules.DeleteValue(name, throwOnMissingValue: false);
+
+                for (var index = 0; index < requested.Length; index++)
+                    rules.SetValue(AssistantDisallowRunPrefix + (index + 1).ToString("D3"), requested[index], RegistryValueKind.String);
+            }
+            catch
+            {
+                foreach (var name in rules.GetValueNames()
+                    .Where(name => name.StartsWith(AssistantDisallowRunPrefix, StringComparison.OrdinalIgnoreCase)).ToArray())
+                    rules.DeleteValue(name, throwOnMissingValue: false);
+                foreach (var entry in previous)
+                    rules.SetValue(entry.Key, entry.Value, RegistryValueKind.String);
+                throw;
+            }
+
+            if (requested.Length == 0)
+            {
+                var remaining = rules.GetValueNames().Length;
+                if (remaining == 0 && createdPolicy)
+                {
+                    parent.DeleteValue(DisallowRunSubKeyName, throwOnMissingValue: false);
+                    parent.DeleteValue(AssistantDisallowRunMarker, throwOnMissingValue: false);
+                }
+            }
+        });
+
+        var actual = await ReadAssistantBlockedProcessesAsync();
+        if (!actual.OrderBy(value => value, StringComparer.Ordinal).SequenceEqual(requested, StringComparer.Ordinal))
+            throw new InvalidOperationException("Список блокировки не совпадает с фактическими записями реестра.");
+    }
+
     public Task<IReadOnlyList<TaskManagerProcessSnapshot>> ReadTaskManagerProcessesAsync()
     {
         return Task.Run<IReadOnlyList<TaskManagerProcessSnapshot>>(() =>
