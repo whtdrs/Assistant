@@ -362,6 +362,34 @@ Remove-ItemProperty -Path $path -Name TargetReleaseVersionInfo -ErrorAction Sile
         @"Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' -Name DefaultTTL -ErrorAction SilentlyContinue; " +
         @"Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DefaultHopLimit -ErrorAction SilentlyContinue");
 
+    public async Task<bool> GetStickyKeysEnabledAsync()
+    {
+        const string script = @"
+$flags = (Get-ItemProperty -Path 'HKCU:\Control Panel\Accessibility\StickyKeys' -Name Flags -ErrorAction SilentlyContinue).Flags
+if ($null -eq $flags) { 'False' } else { ([int]$flags -band 1) -eq 1 }
+";
+        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var enabled) && enabled;
+    }
+
+    public Task SetStickyKeysEnabledAsync(bool enabled)
+    {
+        var flags = enabled ? "511" : "506";
+        var script = $"New-Item -Path 'HKCU:\\Control Panel\\Accessibility\\StickyKeys' -Force | Out-Null; Set-ItemProperty -Path 'HKCU:\\Control Panel\\Accessibility\\StickyKeys' -Name Flags -Value '{flags}'";
+        return RunPowerShellAsync(script);
+    }
+
+    public async Task<bool> GetHibernationEnabledAsync()
+    {
+        const string script = @"
+$value = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' -Name HibernateEnabled -ErrorAction SilentlyContinue).HibernateEnabled
+$value -eq 1
+";
+        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var enabled) && enabled;
+    }
+
+    public Task SetHibernationEnabledAsync(bool enabled) =>
+        RunElevatedPowerShellAsync(enabled ? "powercfg.exe /hibernate on" : "powercfg.exe /hibernate off");
+
     public Task RunSfcAsync() => RunElevatedPowerShellAsync("sfc.exe /scannow");
 
     public Task RunDismRestoreHealthAsync() => RunElevatedPowerShellAsync(
