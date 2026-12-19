@@ -1025,11 +1025,14 @@ else { throw ('Windows вернула неизвестное состояние 
     {
         const string keyPath = @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32";
         using var key = Registry.CurrentUser.OpenSubKey(keyPath, writable: false);
-        if (key is null)
+        if (key is null || !key.GetValueNames().Contains(string.Empty))
             return Task.FromResult(false);
 
-        return Task.FromResult(
-            string.Equals(key.GetValue(string.Empty) as string, string.Empty, StringComparison.Ordinal));
+        if (key.GetValueKind(string.Empty) != RegistryValueKind.String ||
+            key.GetValue(string.Empty) is not string value)
+            throw new InvalidOperationException("В реестре сохранено некорректное состояние классического контекстного меню.");
+
+        return Task.FromResult(value.Length == 0);
     }
 
     public Task SetClassicContextMenuEnabledAsync(bool enabled)
