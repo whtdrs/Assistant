@@ -761,6 +761,8 @@ public partial class WindowsSettingsPanel : UserControl
         RegisterResourceGraph("gpu-memory", ResourceGpuMemoryCanvas, ResourceGpuMemoryLine, 100);
         RegisterResourceGraph("gpu-temperature", ResourceGpuTemperatureCanvas, ResourceGpuTemperatureLine, 110);
         RegisterResourceGraph("gpu-power", ResourceGpuPowerCanvas, ResourceGpuPowerLine, 0);
+        RegisterResourceGraph("gpu-clock", ResourceGpuClockCanvas, ResourceGpuClockLine, 0);
+        RegisterResourceGraph("gpu-encoder", ResourceGpuEncoderCanvas, ResourceGpuEncoderLine, 100);
         RegisterResourceGraph("ram", ResourceRamCanvas, ResourceRamLine, 100);
         RegisterResourceGraph("network-download", ResourceNetworkDownloadCanvas, ResourceNetworkDownloadLine, 0);
         RegisterResourceGraph("network-upload", ResourceNetworkUploadCanvas, ResourceNetworkUploadLine, 0);
@@ -837,6 +839,8 @@ public partial class WindowsSettingsPanel : UserControl
             ResourceGpuMemoryValue.Text = gpu?.MemoryLoadPercent is double gpuMemory ? FormatResourcePercent(gpuMemory) : "н/д";
             ResourceGpuTemperatureValue.Text = gpu?.TemperatureC is double gpuTemp ? $"{gpuTemp:0} °C" : "н/д";
             ResourceGpuPowerValue.Text = gpu?.PowerWatts is double gpuPower ? $"{gpuPower:0.0} Вт" : "н/д";
+            ResourceGpuClockValue.Text = gpu?.ClockMhz is double gpuClock ? FormatResourceClock(gpuClock) : "н/д";
+            ResourceGpuEncoderValue.Text = FormatResourcePercent(gpu?.EncoderLoadPercent);
             ResourceGpuSensorStatusText.Text = gpu is null
                 ? "LibreHardwareMonitor не обнаружил доступную видеокарту."
                 : new[] { gpu.LoadPercent, gpu.MemoryLoadPercent, gpu.TemperatureC, gpu.PowerWatts }.All(value => !value.HasValue)
@@ -869,6 +873,8 @@ public partial class WindowsSettingsPanel : UserControl
             AddResourceGraphSample("gpu-memory", gpu?.MemoryLoadPercent);
             AddResourceGraphSample("gpu-temperature", gpu?.TemperatureC);
             AddResourceGraphSample("gpu-power", gpu?.PowerWatts);
+            AddResourceGraphSample("gpu-clock", gpu?.ClockMhz);
+            AddResourceGraphSample("gpu-encoder", gpu?.EncoderLoadPercent);
             AddResourceGraphSample("ram", ramPercent);
             AddResourceGraphSample("network-download", downloadMbps);
             AddResourceGraphSample("network-upload", uploadMbps);
@@ -957,7 +963,7 @@ public partial class WindowsSettingsPanel : UserControl
     private void ResourceGpuCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_resourceSelectorsUpdating) return;
-        ClearResourceGraphs("gpu-load", "gpu-memory", "gpu-temperature", "gpu-power");
+        ClearResourceGraphs("gpu-load", "gpu-memory", "gpu-temperature", "gpu-power", "gpu-clock", "gpu-encoder");
         _ = RefreshResourceMonitorAsync();
     }
 
