@@ -454,7 +454,7 @@ $explorer -ne 'Off'
 
     public Task<string> GetSelectionColorHexAsync()
     {
-        using var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\\Colors", writable: false);
+        using var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Colors", writable: false);
         var raw = key?.GetValue("Hilight") as string;
         if (string.IsNullOrWhiteSpace(raw))
             return Task.FromResult("#0078D7");
@@ -478,7 +478,7 @@ $explorer -ne 'Off'
         var green = Convert.ToByte(hexColor.Substring(3, 2), 16);
         var blue = Convert.ToByte(hexColor.Substring(5, 2), 16);
 
-        using var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\\Colors", writable: true)
+        using var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\Colors", writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть настройки цветов Windows.");
         key.SetValue("Hilight", $"{red} {green} {blue}", RegistryValueKind.String);
 
