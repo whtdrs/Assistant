@@ -362,6 +362,23 @@ Remove-ItemProperty -Path $path -Name TargetReleaseVersionInfo -ErrorAction Sile
         @"Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' -Name DefaultTTL -ErrorAction SilentlyContinue; " +
         @"Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DefaultHopLimit -ErrorAction SilentlyContinue");
 
+    public Task RunSfcAsync() => RunElevatedPowerShellAsync("sfc.exe /scannow");
+
+    public Task RunDismRestoreHealthAsync() => RunElevatedPowerShellAsync(
+        "dism.exe /Online /Cleanup-Image /RestoreHealth");
+
+    public async Task CleanupUserTempAsync()
+    {
+        const string script = @"
+$tempPath = [System.IO.Path]::GetTempPath()
+if (Test-Path -LiteralPath $tempPath) {
+    Get-ChildItem -LiteralPath $tempPath -Force -ErrorAction SilentlyContinue |
+        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+}
+";
+        await RunPowerShellAsync(script);
+    }
+
     public Task CleanupWinSxsAsync() => RunElevatedPowerShellAsync(
         "dism.exe /Online /Cleanup-Image /StartComponentCleanup");
 
