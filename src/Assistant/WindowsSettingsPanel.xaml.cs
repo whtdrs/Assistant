@@ -1270,7 +1270,10 @@ public partial class WindowsSettingsPanel : UserControl
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning) != MessageBoxResult.Yes)
         {
+            // Prevent the Unchecked event from interpreting the rollback as a user request.
+            toggle.IsEnabled = false;
             toggle.IsChecked = false;
+            toggle.IsEnabled = !_operationInProgress;
             return;
         }
 
