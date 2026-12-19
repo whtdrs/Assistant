@@ -826,7 +826,7 @@ public partial class WindowsSettingsPanel : UserControl
             SetQuickVisibility(QuickTaskbarExtrasCheck, await _service.GetTaskViewAndWidgetsHiddenAsync());
             SetQuickVisibility(QuickSearchAdsCheck, await _service.GetSearchAdsDisabledAsync());
             SetQuickVisibility(QuickClipboardCheck, await _service.GetClipboardHistoryEnabledAsync());
-            SetQuickVisibility(QuickContextDelayCheck, await _service.GetContextMenuDelayAsync() == 50);
+            SetQuickVisibility(QuickContextDelayCheck, await _service.GetContextMenuDelayAsync() == 0);
             SetQuickVisibility(QuickChkdskCheck, await _service.GetChkdskTimeoutIs60Async());
             SetQuickVisibility(QuickVerboseCheck, await _service.GetVerboseStatusEnabledAsync());
             SetQuickVisibility(QuickEndTaskCheck, await _service.GetTaskbarEndTaskEnabledAsync());
@@ -1030,9 +1030,9 @@ public partial class WindowsSettingsPanel : UserControl
                     await _service.SetClipboardHistoryEnabledAsync(true);
                 return await _service.GetClipboardHistoryEnabledAsync();
             case "ContextMenuDelay":
-                if (await _service.GetContextMenuDelayAsync() != 50)
+                if (await _service.GetContextMenuDelayAsync() != 0)
                     await _service.SetContextMenuDelayAsync(true);
-                return await _service.GetContextMenuDelayAsync() == 50;
+                return await _service.GetContextMenuDelayAsync() == 0;
             case "ChkdskTimeout":
                 if (!await _service.GetChkdskTimeoutIs60Async())
                     await _service.SetChkdskTimeoutIs60Async(true);
