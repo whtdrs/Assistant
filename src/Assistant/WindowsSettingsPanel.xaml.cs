@@ -1065,22 +1065,25 @@ public partial class WindowsSettingsPanel : UserControl
     {
         StickyKeysToggle.IsEnabled = false;
         HibernationToggle.IsEnabled = false;
+        StickyKeysToggle.IsChecked = null;
+        HibernationToggle.IsChecked = null;
         try
         {
             var stickyEnabled = await _service.GetStickyKeysEnabledAsync();
+            var hibernationEnabled = await _service.GetHibernationEnabledAsync();
             StickyKeysToggle.IsChecked = stickyEnabled;
             StickyKeysStatusText.Text = stickyEnabled ? "Состояние: включено" : "Состояние: отключено";
-            StickyKeysToggle.IsEnabled = !_operationInProgress;
-
-            var hibernationEnabled = await _service.GetHibernationEnabledAsync();
             HibernationToggle.IsChecked = hibernationEnabled;
             HibernationStatusText.Text = hibernationEnabled ? "Состояние: включена" : "Состояние: отключена";
+            StickyKeysToggle.IsEnabled = !_operationInProgress;
             HibernationToggle.IsEnabled = !_operationInProgress;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            StickyKeysStatusText.Text = "Не удалось прочитать состояние";
-            HibernationStatusText.Text = "Не удалось прочитать состояние";
+            StickyKeysToggle.IsChecked = null;
+            HibernationToggle.IsChecked = null;
+            StickyKeysStatusText.Text = "Не удалось достоверно прочитать состояние: " + exception.Message;
+            HibernationStatusText.Text = "Не удалось достоверно прочитать состояние: " + exception.Message;
         }
     }
 
@@ -1116,22 +1119,25 @@ public partial class WindowsSettingsPanel : UserControl
     {
         BingSearchToggle.IsEnabled = false;
         ChkdskTimeoutToggle.IsEnabled = false;
+        BingSearchToggle.IsChecked = null;
+        ChkdskTimeoutToggle.IsChecked = null;
         try
         {
             var bingDisabled = await _service.GetBingSearchDisabledAsync();
+            var timeoutIs60 = await _service.GetChkdskTimeoutIs60Async();
             BingSearchToggle.IsChecked = bingDisabled;
             BingSearchStatusText.Text = bingDisabled ? "Веб-поиск отключён" : "Веб-поиск включён";
-            BingSearchToggle.IsEnabled = !_operationInProgress;
-
-            var timeoutIs60 = await _service.GetChkdskTimeoutIs60Async();
             ChkdskTimeoutToggle.IsChecked = timeoutIs60;
             ChkdskTimeoutStatusText.Text = timeoutIs60 ? "Таймаут: 60 секунд" : "Другое значение или не задан";
+            BingSearchToggle.IsEnabled = !_operationInProgress;
             ChkdskTimeoutToggle.IsEnabled = !_operationInProgress;
         }
-        catch
+        catch (Exception exception)
         {
-            BingSearchStatusText.Text = "Не удалось прочитать состояние";
-            ChkdskTimeoutStatusText.Text = "Не удалось прочитать состояние";
+            BingSearchToggle.IsChecked = null;
+            ChkdskTimeoutToggle.IsChecked = null;
+            BingSearchStatusText.Text = "Не удалось достоверно прочитать состояние: " + exception.Message;
+            ChkdskTimeoutStatusText.Text = "Не удалось достоверно прочитать состояние: " + exception.Message;
         }
     }
 
