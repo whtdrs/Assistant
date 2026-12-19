@@ -89,16 +89,22 @@ public partial class WindowsSettingsPanel : UserControl
                 : "Ограничение включено: Windows " + state.TargetReleaseVersion;
             UpdateVersionStatusText.Text = serviceStatus + " " + targetStatus;
 
+            TargetWindowsVersionCombo.SelectedIndex = -1;
             if (!string.IsNullOrWhiteSpace(state.TargetReleaseVersion))
             {
+                var matchedTarget = false;
                 foreach (ComboBoxItem item in TargetWindowsVersionCombo.Items)
                 {
                     if (string.Equals(item.Tag?.ToString(), state.TargetReleaseVersion, StringComparison.OrdinalIgnoreCase))
                     {
                         TargetWindowsVersionCombo.SelectedItem = item;
+                        matchedTarget = true;
                         break;
                     }
                 }
+
+                if (!matchedTarget)
+                    UpdateVersionStatusText.Text += " Установлен нестандартный целевой выпуск; он показан выше, но отсутствует в списке.";
             }
             else
             {
