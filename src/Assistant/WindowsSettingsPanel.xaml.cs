@@ -24,7 +24,6 @@ public partial class WindowsSettingsPanel : UserControl
     private bool _cpuBenchmarkRunning;
     private bool _systemRatingRunning;
     private double? _lastSingleCpuBenchmarkScore;
-    private DiskBenchmarkResult? _lastDiskBenchmarkResult;
     private bool _resourceSelectorsUpdating;
     private bool _resourceNetworkDetailsVisible;
     private ResourceNetworkAdapter? _lastResourceNetworkAdapter;
@@ -1024,7 +1023,6 @@ public partial class WindowsSettingsPanel : UserControl
             if (DiskBenchmarkDriveCombo.SelectedValue is not string driveRoot)
                 throw new InvalidOperationException("Сначала выберите диск для тестирования.");
             var result = await _service.MeasureDriveSpeedAsync(driveRoot);
-            _lastDiskBenchmarkResult = result;
             SystemDiskBenchmarkStatusText.Text =
                 $"{result.Drive} · запись {result.WriteMegabytesPerSecond:N1} МБ/с · чтение {result.ReadMegabytesPerSecond:N1} МБ/с. Временный файл удалён.";
         }
@@ -1156,7 +1154,6 @@ public partial class WindowsSettingsPanel : UserControl
                 ?? throw new InvalidOperationException("Не удалось определить системный диск.");
             SystemRatingStatusText.Text = "Измеряем скорость системного накопителя (временный файл 128 МБ)...";
             var disk = await _service.MeasureDriveSpeedAsync(systemRoot);
-            _lastDiskBenchmarkResult = disk;
             var diskType = await _service.ReadSystemDiskTypeInfoAsync();
 
             if (PcHardwareInfoItems.ItemsSource is not IEnumerable<PcInfoEntry> source)
