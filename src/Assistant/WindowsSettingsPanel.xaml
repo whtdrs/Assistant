@@ -855,7 +855,7 @@
            <CheckBox x:Name="QuickHyperVCheck" Content="Отключить Hyper-V" Tag="DisableHyperV" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
            <CheckBox x:Name="QuickBitLockerAutoCheck" Content="Запретить автошифрование BitLocker" Tag="PreventBitLockerAutoEncryption" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
           </UniformGrid>
-         </StackPanel>formGrid>
+         </StackPanel>
          <StackPanel Orientation="Horizontal">
           <Button Content="Применить выбранное" Style="{StaticResource ProfileActionButtonStyle}" Click="ApplyRareSettings_Click" Margin="0,0,8,0"/>
           <Button Content="Снять все галочки" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ClearRareSettings_Click"/>
