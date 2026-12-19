@@ -155,13 +155,13 @@
                            Margin="2,0,0,12"/>
 
                 <StackPanel Grid.Row="3">
-                    <Button Style="{StaticResource NavigationButtonStyle}" Background="#1B1028" Foreground="#E9D5FF" Click="Dashboard_Click">
+                    <Button x:Name="DashboardNavigationButton" Style="{StaticResource NavigationButtonStyle}" Background="#1B1028" Foreground="#E9D5FF" Click="Dashboard_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="⌂" FontSize="19" Foreground="#C084FC" Margin="0,0,13,0"/>
                             <TextBlock Text="Главная" FontWeight="SemiBold"/>
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource NavigationButtonStyle}" Click="WindowsSettings_Click">
+                    <Button x:Name="WindowsSettingsNavigationButton" Style="{StaticResource NavigationButtonStyle}" Click="WindowsSettings_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="⚙" FontSize="16" Foreground="#C084FC" Margin="1,0,14,0"/>
                             <TextBlock Text="Настройка Windows" FontWeight="SemiBold"/>
