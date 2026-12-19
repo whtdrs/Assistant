@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+
+namespace Assistant;
+
+public sealed record WindowsSettingsSnapshot(
+    bool HyperVEnabled,
+    bool VbsEnabled,
+    bool IndexingEnabled,
+    int? Ipv4Ttl,
+    int? Ipv6HopLimit);
+
+public sealed record UwpAppEntry(string Name, string PackageFullName);
+
+public sealed class WindowsSettingsService
+{
+    public async Task<WindowsSettingsSnapshot> ReadSnapshotAsync()
+    {
+        const string script = @"
+$hyperV = ((Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -ErrorAction SilentlyContinue).State -eq 'Enabled')
+$vbsValue = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard' -Name EnableVirtualizationBasedSecurity -ErrorAction SilentlyContinue).EnableVirtualizationBasedSecurity
+$vbs = ($vbsValue -eq 1)
+$indexing = ((Get-Service -Name WSearch -ErrorAction SilentlyContinue).Status -eq 'Running')
+$ttl = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' -Name DefaultTTL -ErrorAction SilentlyContinue).DefaultTTL
+$hop = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DefaultHopLimit -ErrorAction SilentlyContinue).DefaultHopLimit
+$ttlText = if ($null -eq $ttl) { '128' } else { [string]$ttl }
+$hopText = if ($null -eq $hop) { '128' } else { [string]$hop }
+'{0}|{1}|{2}|{3}|{4}' -f $hyperV,$vbs,$indexing,$ttlText,$hopText
+";
+        var output = await RunPowerShellAsync(script);
+        var values = output.Trim().Split('|');
+        if (values.Length != 5)
+            throw new InvalidOperationException("Не удалось прочитать состояние компонентов Windows.");
+
+        return new WindowsSettingsSnapshot(
+            bool.TryParse(values[0], out var hyperV) && hyperV,
+            bool.TryParse(values[1], out var vbs) && vbs,
+            bool.TryParse(values[2], out var indexing) && indexing,
+            int.TryParse(values[3], out var ttl) ? ttl : null,
+            int.TryParse(values[4], out var hop) ? hop : null);
+    }
+
+    public async Task<IReadOnlyList<UwpAppEntry>> GetUwpAppsAsync()
+    {
+        const string script = "Get-AppxPackage -AllUsers | Select-Object Name, PackageFullName | Sort-Object Name -Unique | ConvertTo-Json -Compress";
+        var output = await RunPowerShellAsync(script);
+        if (string.IsNullOrWhiteSpace(output))
+            return Array.Empty<UwpAppEntry>();
+
+        using var document = JsonDocument.Parse(output);
+        var entries = new List<UwpAppEntry>();
+        var elements = document.RootElement.ValueKind == JsonValueKind.Array
+            ? document.RootElement.EnumerateArray().ToArray()
+            : new[] { document.RootElement };
+
+        foreach (var item in elements)
+        {
+            var name = item.TryGetProperty("Name", out var nameElement) ? nameElement.GetString() : null;
+            var fullName = item.TryGetProperty("PackageFullName", out var fullNameElement) ? fullNameElement.GetString() : null;
+            if (!string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(fullName))
+                entries.Add(new UwpAppEntry(name, fullName));
+        }
+
+        return entries.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    public Task SetHyperVAsync(bool enabled) => RunElevatedPowerShellAsync(enabled
+        ? "dism.exe /Online /Enable-Feature /FeatureName:Microsoft-Hyper-V-All /All /NoRestart"
+        : "dism.exe /Online /Disable-Feature /FeatureName:Microsoft-Hyper-V-All /NoRestart");
+
+    public Task SetVbsAsync(bool enabled) => RunElevatedPowerShellAsync(
+        "$path = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'; " +
+        "New-Item -Path $path -Force | Out-Null; " +
+        $"New-ItemProperty -Path $path -Name EnableVirtualizationBasedSecurity -PropertyType DWord -Value {(enabled ? 1 : 0)} -Force | Out-Null");
+
+    public Task SetIndexingAsync(bool enabled) => RunElevatedPowerShellAsync(enabled
+        ? "Set-Service -Name WSearch -StartupType Automatic; Start-Service -Name WSearch"
+        : "Stop-Service -Name WSearch -Force -ErrorAction SilentlyContinue; Set-Service -Name WSearch -StartupType Disabled");
+
+    public Task SetTtlAsync(int value)
+    {
+        if (value is < 1 or > 255)
+            throw new ArgumentOutOfRangeException(nameof(value), "TTL должен быть в диапазоне от 1 до 255.");
+
+        var script =
+            "$v = " + value + "; " +
+            "$p4 = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters'; " +
+            "$p6 = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters'; " +
+            "New-Item -Path $p4 -Force | Out-Null; New-Item -Path $p6 -Force | Out-Null; " +
+            "New-ItemProperty -Path $p4 -Name DefaultTTL -PropertyType DWord -Value $v -Force | Out-Null; " +
+            "New-ItemProperty -Path $p6 -Name DefaultHopLimit -PropertyType DWord -Value $v -Force | Out-Null";
+        return RunElevatedPowerShellAsync(script);
+    }
+
+    public Task RestoreDefaultTtlAsync() => RunElevatedPowerShellAsync(
+        "Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' -Name DefaultTTL -ErrorAction SilentlyContinue; " +
+        "Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DefaultHopLimit -ErrorAction SilentlyContinue");
+
+    public Task CleanupWinSxsAsync() => RunElevatedPowerShellAsync(
+        "dism.exe /Online /Cleanup-Image /StartComponentCleanup");
+
+    public Task RemoveUwpAppAsync(string packageName)
+    {
+        if (!Regex.IsMatch(packageName, "^[A-Za-z0-9._-]+$"))
+            throw new ArgumentException("Некорректное имя UWP-пакета.", nameof(packageName));
+
+        var script =
+            $"Get-AppxPackage -AllUsers -Name '{packageName}' | Remove-AppxPackage -AllUsers -ErrorAction Stop; " +
+            $"Get-AppxProvisionedPackage -Online | Where-Object DisplayName -eq '{packageName}' | " +
+            "Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Out-Null";
+        return RunElevatedPowerShellAsync(script);
+    }
+
+    private static async Task<string> RunPowerShellAsync(string script)
+    {
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}",
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("Не удалось запустить PowerShell.");
+        var outputTask = process.StandardOutput.ReadToEndAsync();
+        var errorTask = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        var output = await outputTask;
+        var error = await errorTask;
+
+        if (process.ExitCode != 0)
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
+                ? "Команда PowerShell завершилась с ошибкой."
+                : error.Trim());
+
+        return output;
+    }
+
+    private static async Task RunElevatedPowerShellAsync(string script)
+    {
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            Arguments = $"-NoProfile -ExecutionPolicy Bypass -EncodedCommand {encoded}",
+            UseShellExecute = true,
+            Verb = "runas",
+            WindowStyle = ProcessWindowStyle.Hidden
+        };
+
+        try
+        {
+            using var process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("Не удалось запустить процесс с правами администратора.");
+            await process.WaitForExitAsync();
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException($"Операция завершилась с кодом {process.ExitCode}.");
+        }
+        catch (Win32Exception exception) when (exception.NativeErrorCode == 1223)
+        {
+            throw new OperationCanceledException("Запрос прав администратора был отменён.");
+        }
+    }
+}
