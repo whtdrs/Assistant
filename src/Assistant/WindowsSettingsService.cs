@@ -458,7 +458,11 @@ $value -eq 1
 $value = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name EnableLUA -ErrorAction SilentlyContinue).EnableLUA
 if ($null -eq $value) { 'True' } else { $value -eq 1 }
 ";
-        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var enabled) && enabled;
+        var output = (await RunPowerShellAsync(script)).Trim();
+        if (!bool.TryParse(output, out var enabled))
+            throw new InvalidOperationException("PowerShell вернул некорректное состояние подробных системных сообщений.");
+
+        return enabled;
     }
 
     public Task SetUacEnabledAsync(bool enabled)
@@ -688,8 +692,15 @@ $explorer -ne 'Off'
             @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", writable: false);
         var apps = key?.GetValue("AppsUseLightTheme", 1);
         var system = key?.GetValue("SystemUsesLightTheme", 1);
-        return Task.FromResult(apps is int appValue && appValue == 0 &&
-                               system is int systemValue && systemValue == 0);
+
+        if (apps is not int appValue || system is not int systemValue ||
+            appValue is not (0 or 1) || systemValue is not (0 or 1))
+            throw new InvalidOperationException("Windows вернула некорректные значения параметров темы.");
+
+        if (appValue != systemValue)
+            throw new InvalidOperationException("Тема приложений и тема Windows настроены по-разному; единое состояние определить нельзя.");
+
+        return Task.FromResult(appValue == 0);
     }
 
     public Task SetDarkThemeEnabledAsync(bool enabled)
