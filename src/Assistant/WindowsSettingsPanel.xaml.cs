@@ -287,7 +287,6 @@ public partial class WindowsSettingsPanel : UserControl
             ConfirmFileDeleteButton.IsChecked = state.ConfirmFileDelete;
             foreach (var toggle in toggles)
                 toggle.IsEnabled = !_operationInProgress;
-            ExplorerStatusText.Text = "Состояния прочитаны из текущих настроек Windows.";
         }
         catch (Exception exception)
         {
