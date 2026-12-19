@@ -78,6 +78,7 @@ public partial class WindowsSettingsPanel : UserControl
             HideFrequentFoldersButton.IsChecked = state.HideFrequentFolders;
             HideRecentFilesButton.IsChecked = state.HideRecentFiles;
             UseItemCheckBoxesButton.IsChecked = state.UseItemCheckBoxes;
+            ConfirmFileDeleteButton.IsChecked = state.ConfirmFileDelete;
         }
         catch (Exception exception)
         {
@@ -101,6 +102,7 @@ public partial class WindowsSettingsPanel : UserControl
                 "ShowFrequent" => state.HideFrequentFolders,
                 "ShowRecent" => state.HideRecentFiles,
                 "AutoCheckSelect" => state.UseItemCheckBoxes,
+                "ConfirmFileDelete" => state.ConfirmFileDelete,
                 _ => throw new ArgumentOutOfRangeException(nameof(setting))
             };
 
