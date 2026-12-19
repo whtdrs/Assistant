@@ -41,6 +41,7 @@ public partial class WindowsSettingsPanel : UserControl
         Loaded += async (_, _) =>
         {
             LoadRemovedUwpPackages();
+            await RefreshNewObjectNameTemplateAsync();
             RefreshExplorerTweakState();
             RefreshWindowsInfo();
             await RefreshSnapshotAsync();
@@ -435,6 +436,65 @@ public partial class WindowsSettingsPanel : UserControl
         {
             await refreshState();
             toggle.IsEnabled = !_operationInProgress;
+        }
+    }
+
+    private async Task RefreshNewObjectNameTemplateAsync()
+    {
+        try
+        {
+            NewObjectNameTemplateInput.Text = await _service.GetNewObjectNameTemplateAsync() ?? string.Empty;
+            NewObjectNameTemplateStatusText.Text = string.IsNullOrWhiteSpace(NewObjectNameTemplateInput.Text)
+                ? "Используется стандартное именование Windows."
+                : "Сохранённый шаблон загружен.";
+        }
+        catch (Exception exception)
+        {
+            NewObjectNameTemplateStatusText.Text = "Не удалось прочитать шаблон: " + exception.Message;
+        }
+    }
+
+    private async void ApplyNewObjectNameTemplate_Click(object sender, RoutedEventArgs e)
+    {
+        var template = NewObjectNameTemplateInput.Text.Trim();
+        if (string.IsNullOrWhiteSpace(template))
+        {
+            NewObjectNameTemplateStatusText.Text = "Введи шаблон или нажми «По умолчанию».";
+            return;
+        }
+
+        try
+        {
+            await _service.SetNewObjectNameTemplateAsync(template);
+            var actual = await _service.GetNewObjectNameTemplateAsync();
+            if (!string.Equals(actual, template, StringComparison.Ordinal))
+                throw new InvalidOperationException("Windows вернула другое значение шаблона.");
+
+            NewObjectNameTemplateStatusText.Text = "Шаблон сохранён и проверен. Новые объекты будут использовать его.";
+        }
+        catch (Exception exception)
+        {
+            NewObjectNameTemplateStatusText.Text = "Не удалось применить шаблон: " + exception.Message;
+            await RefreshNewObjectNameTemplateAsync();
+        }
+    }
+
+    private async void ResetNewObjectNameTemplate_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await _service.SetNewObjectNameTemplateAsync(null);
+            var actual = await _service.GetNewObjectNameTemplateAsync();
+            if (actual is not null)
+                throw new InvalidOperationException("Windows не подтвердила сброс шаблона.");
+
+            NewObjectNameTemplateInput.Text = string.Empty;
+            NewObjectNameTemplateStatusText.Text = "Восстановлено стандартное именование Windows.";
+        }
+        catch (Exception exception)
+        {
+            NewObjectNameTemplateStatusText.Text = "Не удалось восстановить значение: " + exception.Message;
+            await RefreshNewObjectNameTemplateAsync();
         }
     }
 
