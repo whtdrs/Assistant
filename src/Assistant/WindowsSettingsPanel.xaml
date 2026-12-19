@@ -1175,6 +1175,19 @@
          </Grid>
         </StackPanel>
        </Border>
+      <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,12">
+       <StackPanel>
+        <TextBlock Text="ТЕСТ ПРОЦЕССОРА" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+        <TextBlock Text="Однопоточная и многопоточная производительность" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,4"/>
+        <TextBlock Text="Каждый тест длится 10 секунд и выполняет одинаковую вычислительную нагрузку. Во время теста процессор будет загружен; закройте тяжёлые фоновые задачи и обеспечьте охлаждение." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
+        <WrapPanel>
+         <Button x:Name="CpuBenchmarkSingleButton" Content="Однопоточный тест" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="CpuBenchmarkSingle_Click" Margin="0,0,8,8"/>
+         <Button x:Name="CpuBenchmarkMultiButton" Content="Многопоточный тест" Style="{StaticResource ProfileActionButtonStyle}" Click="CpuBenchmarkMulti_Click" Margin="0,0,0,8"/>
+        </WrapPanel>
+        <TextBlock x:Name="CpuBenchmarkResultText" Text="Тест ещё не запускался." Foreground="#E9D5FF" FontSize="14" FontWeight="SemiBold" Margin="0,3,0,0"/>
+        <TextBlock x:Name="CpuBenchmarkStatusText" Text="Результаты являются внутренним сравнительным показателем Assistant, а не универсальным рейтингом процессоров." Foreground="#74687D" FontSize="10" TextWrapping="Wrap" Margin="0,6,0,0"/>
+       </StackPanel>
+      </Border>
       </StackPanel>
       <StackPanel x:Name="MaintenancePage" Visibility="Collapsed">
        <TextBlock Text="Очистка и обслуживание" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
