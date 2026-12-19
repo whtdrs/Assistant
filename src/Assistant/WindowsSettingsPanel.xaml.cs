@@ -1455,8 +1455,8 @@ public partial class WindowsSettingsPanel : UserControl
             var autoEncryptionPrevented = await _service.GetAutomaticDeviceEncryptionPreventedAsync();
             BitLockerAutoToggle.IsChecked = autoEncryptionPrevented;
             BitLockerAutoStatusText.Text = autoEncryptionPrevented
-                ? "Автоматическое шифрование запрещено политикой"
-                : "Автоматическое шифрование не запрещено";
+                ? "Политика запрещает автоматическое шифрование; уже зашифрованные диски не затрагиваются"
+                : "Политика запрета автоматического шифрования не установлена";
             BitLockerAutoToggle.IsEnabled = !_operationInProgress;
         }
         catch (Exception exception)
@@ -1482,6 +1482,18 @@ public partial class WindowsSettingsPanel : UserControl
         if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool disable)
             return;
 
+        if (disable && MessageBox.Show(
+            "Отключение UAC снижает защиту системы и может позволить приложениям вносить изменения без обычного подтверждения. Для применения потребуется перезагрузка Windows. Продолжить?",
+            "Безопасность Windows",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning) != MessageBoxResult.Yes)
+        {
+            toggle.IsEnabled = false;
+            toggle.IsChecked = false;
+            toggle.IsEnabled = !_operationInProgress;
+            return;
+        }
+
         await ApplyAndVerifyToggleAsync(
             toggle, "Изменяем контроль учётных записей...",
             () => _service.SetUacEnabledAsync(!disable),
@@ -1495,6 +1507,18 @@ public partial class WindowsSettingsPanel : UserControl
     {
         if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool disable)
             return;
+
+        if (disable && MessageBox.Show(
+            "Отключение Microsoft Defender SmartScreen ослабит защиту от фишинговых сайтов, вредоносных загрузок и потенциально опасных приложений. Продолжить?",
+            "Безопасность Windows",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning) != MessageBoxResult.Yes)
+        {
+            toggle.IsEnabled = false;
+            toggle.IsChecked = false;
+            toggle.IsEnabled = !_operationInProgress;
+            return;
+        }
 
         await ApplyAndVerifyToggleAsync(
             toggle, "Изменяем настройки SmartScreen...",
@@ -1553,14 +1577,26 @@ public partial class WindowsSettingsPanel : UserControl
         if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool prevent)
             return;
 
+        if (prevent && MessageBox.Show(
+            "Эта политика запрещает автоматическое шифрование устройства при поддерживаемом сценарии настройки. Она не расшифровывает уже зашифрованные диски и может снизить защиту данных на устройстве. Продолжить?",
+            "Шифрование устройства BitLocker",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning) != MessageBoxResult.Yes)
+        {
+            toggle.IsEnabled = false;
+            toggle.IsChecked = false;
+            toggle.IsEnabled = !_operationInProgress;
+            return;
+        }
+
         await ApplyAndVerifyToggleAsync(
-            toggle, "Изменяем запрет автоматического шифрования...",
+            toggle, "Изменяем политику автоматического шифрования...",
             () => _service.SetAutomaticDeviceEncryptionPreventedAsync(prevent),
             () => _service.GetAutomaticDeviceEncryptionPreventedAsync(),
             prevent,
             () => BitLockerAutoStatusText.Text = prevent
-                ? "Автоматическое шифрование будет предотвращено"
-                : "Запрет автоматического шифрования снят",
+                ? "Политика запрета автоматического шифрования включена; существующие данные не расшифровываются"
+                : "Политика запрета автоматического шифрования снята",
             RefreshSecuritySwitchesAsync);
     }
 
