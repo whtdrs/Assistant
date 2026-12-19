@@ -1036,7 +1036,27 @@
          </StackPanel>
         </StackPanel>
        </Border>
-       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="14" Margin="0,0,0,10">
+               <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="14" Margin="0,0,0,10">
+         <StackPanel>
+          <TextBlock Text="Редактор локальной групповой политики" Foreground="#F5EFFA" FontSize="14" FontWeight="SemiBold"/>
+          <TextBlock Text="Открывает gpedit.msc, если он установлен. На Windows Home можно установить только уже имеющиеся локальные пакеты Windows через DISM; загрузка сторонних файлов не выполняется." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,10"/>
+          <WrapPanel>
+           <Button Content="Открыть редактор" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="OpenGroupPolicyEditor_Click" Margin="0,0,8,0"/>
+           <Button Content="Установить компоненты" Style="{StaticResource ProfileActionButtonStyle}" Click="ShowGroupPolicyInstallConfirm_Click"/>
+          </WrapPanel>
+          <Border x:Name="GroupPolicyInstallConfirmPanel" Visibility="Collapsed" Background="#171020" BorderBrush="#6D28D9" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,0">
+           <StackPanel>
+            <TextBlock Text="Установка изменяет состав системных пакетов Windows. Компонент может быть недоступен в локальном хранилище; операция не скачивает пакеты и может потребовать перезагрузку. Продолжить?" Foreground="#E9D5FF" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <WrapPanel>
+             <Button Content="Подтвердить установку" Style="{StaticResource ProfileActionButtonStyle}" Click="ConfirmGroupPolicyInstall_Click" Margin="0,0,8,0"/>
+             <Button Content="Отмена" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="CancelGroupPolicyInstall_Click"/>
+            </WrapPanel>
+           </StackPanel>
+          </Border>
+          <TextBlock x:Name="GroupPolicyStatusText" Text="Состояние редактора не проверено." Foreground="#A99EAF" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
+         </StackPanel>
+        </Border>
+<Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="14" Margin="0,0,0,10">
         <StackPanel>
          <TextBlock Text="Отключить окно Xbox DVR (ms-gamingoverlay)" Foreground="#F5EFFA" FontSize="14" FontWeight="SemiBold"/>
          <TextBlock Text="Отключает Game DVR и захват игр для текущего пользователя. Может повлиять на запись клипов и игровые функции." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,10"/>
