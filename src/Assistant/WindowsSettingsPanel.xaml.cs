@@ -300,18 +300,46 @@ public partial class WindowsSettingsPanel : UserControl
                 : new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#BFB4C9"));
         }
 
+        // Re-read the actual Windows values whenever a category is opened.
+        // This keeps the UI synchronized with changes made outside Assistant.
+        if (category == "Explorer")
+            RefreshExplorerTweakState();
+
         if (category == "Update")
             _ = RefreshWindowsUpdateStateAsync();
 
         if (category == "System")
         {
+            _ = RefreshSnapshotAsync();
             _ = RefreshTempOccupiedSizeAsync();
             _ = RefreshAccessibilityAndPowerStateAsync();
             _ = RefreshBingAndChkdskStateAsync();
             _ = RefreshSecuritySwitchesAsync();
         }
 
-        if (category == "Uwp" && UwpAppsList.ItemsSource is null)
+        if (category == "Personalization")
+        {
+            _ = RefreshNewObjectNameTemplateAsync();
+            _ = RefreshSelectionColorAsync();
+            _ = RefreshTaskbarEndTaskAsync();
+            _ = RefreshClassicContextMenuAsync();
+            _ = RefreshContextMenuDelayAsync();
+            _ = RefreshLockScreenBlurAsync();
+            _ = RefreshTransparencyAsync();
+            _ = RefreshDarkThemeAsync();
+            _ = RefreshVerboseStatusAsync();
+            _ = RefreshSmallTaskbarAsync();
+            _ = RefreshBootLogoAsync();
+            _ = RefreshBootAnimationAsync();
+        }
+
+        if (category == "Quick" || category == "Advanced")
+            _ = RefreshSnapshotAsync();
+
+        if (category == "WindowsInfo")
+            RefreshWindowsInfo();
+
+        if (category == "Uwp")
             _ = RefreshUwpAppsAsync();
     }
 
