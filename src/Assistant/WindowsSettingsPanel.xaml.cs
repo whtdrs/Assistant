@@ -276,7 +276,10 @@ public partial class WindowsSettingsPanel : UserControl
             _ = RefreshWindowsUpdateStateAsync();
 
         if (category == "System")
+        {
             _ = RefreshTempOccupiedSizeAsync();
+            _ = RefreshAccessibilityAndPowerStateAsync();
+        }
 
         if (category == "Uwp" && UwpAppsList.ItemsSource is null)
             _ = RefreshUwpAppsAsync();
@@ -379,6 +382,74 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async void RunDism_Click(object sender, RoutedEventArgs e) =>
         await RunOperationAsync("Запускается восстановление образа Windows через DISM. Операция может занять продолжительное время...", _service.RunDismRestoreHealthAsync, false);
+
+    private async Task RefreshAccessibilityAndPowerStateAsync()
+    {
+        StickyKeysToggle.IsEnabled = false;
+        HibernationToggle.IsEnabled = false;
+        try
+        {
+            var stickyEnabled = await _service.GetStickyKeysEnabledAsync();
+            StickyKeysToggle.IsChecked = stickyEnabled;
+            StickyKeysStatusText.Text = stickyEnabled ? "Состояние: включено" : "Состояние: отключено";
+            StickyKeysToggle.IsEnabled = !_operationInProgress;
+
+            var hibernationEnabled = await _service.GetHibernationEnabledAsync();
+            HibernationToggle.IsChecked = hibernationEnabled;
+            HibernationStatusText.Text = hibernationEnabled ? "Состояние: включена" : "Состояние: отключена";
+            HibernationToggle.IsEnabled = !_operationInProgress;
+        }
+        catch (Exception)
+        {
+            StickyKeysStatusText.Text = "Не удалось прочитать состояние";
+            HibernationStatusText.Text = "Не удалось прочитать состояние";
+        }
+    }
+
+    private async void StickyKeysToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool enabled)
+            return;
+
+        toggle.IsEnabled = false;
+        try
+        {
+            await _service.SetStickyKeysEnabledAsync(enabled);
+            StickyKeysStatusText.Text = enabled ? "Состояние: включено" : "Состояние: отключено";
+        }
+        catch (Exception exception)
+        {
+            StickyKeysStatusText.Text = "Не удалось изменить настройку";
+            WindowsSettingsStatusText.Text = exception.Message;
+            await RefreshAccessibilityAndPowerStateAsync();
+        }
+        finally
+        {
+            toggle.IsEnabled = !_operationInProgress;
+        }
+    }
+
+    private async void HibernationToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool enabled)
+            return;
+
+        toggle.IsEnabled = false;
+        try
+        {
+            await _service.SetHibernationEnabledAsync(enabled);
+            HibernationStatusText.Text = enabled ? "Состояние: включена" : "Состояние: отключена";
+        }
+        catch (Exception exception)
+        {
+            WindowsSettingsStatusText.Text = exception.Message;
+            await RefreshAccessibilityAndPowerStateAsync();
+        }
+        finally
+        {
+            toggle.IsEnabled = !_operationInProgress;
+        }
+    }
 
     private async void CleanupTemp_Click(object sender, RoutedEventArgs e)
     {
