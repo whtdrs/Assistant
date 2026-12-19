@@ -36,7 +36,7 @@ public sealed class WindowsSettingsService
 {
     public ExplorerTweakState ReadExplorerTweakState()
     {
-        using var key = Registry.CurrentUser.OpenSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced");
+        using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced");
         using var desktopKey = Registry.CurrentUser.OpenSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel");
         var hidden = Convert.ToInt32(key?.GetValue("Hidden", 2) ?? 2) == 1;
         var hideExtensions = Convert.ToInt32(key?.GetValue("HideFileExt", 1) ?? 1) == 0;
@@ -49,7 +49,7 @@ public sealed class WindowsSettingsService
 
     public void SetExplorerTweak(string setting, bool enabled)
     {
-        const string advancedPath = @"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced";
+        const string advancedPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
         using var key = Registry.CurrentUser.CreateSubKey(advancedPath, true)
             ?? throw new InvalidOperationException("Не удалось открыть пользовательские настройки Проводника.");
         switch (setting)
