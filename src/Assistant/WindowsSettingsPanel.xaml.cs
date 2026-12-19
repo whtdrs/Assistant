@@ -1141,7 +1141,7 @@ public partial class WindowsSettingsPanel : UserControl
         CpuBenchmarkMultiButton.IsEnabled = false;
         SystemDiskBenchmarkButton.IsEnabled = false;
         SystemRatingButton.IsEnabled = false;
-        SystemDiskBenchmarkStatusText.Text = "Тестирует системный том: запись и чтение временного файла 128 МБ...";
+        SystemDiskBenchmarkStatusText.Text = "Тестирует выбранный диск: запись и чтение временного файла 128 МБ...";
         try
         {
             if (DiskBenchmarkDriveCombo.SelectedValue is not string driveRoot)
