@@ -1288,9 +1288,10 @@
            <ComboBoxItem Content="Любой объём памяти" Tag="0"/>
            <ComboBoxItem Content="От 50 МБ" Tag="52428800"/>
            <ComboBoxItem Content="От 100 МБ" Tag="104857600"/>
-           <ComboBoxItem Content="От 250 МБ" Tag="262144000"/>
+           <ComboBoxItem Content="От 300 МБ" Tag="314572800"/>
            <ComboBoxItem Content="От 500 МБ" Tag="524288000"/>
            <ComboBoxItem Content="От 1 ГБ" Tag="1073741824"/>
+           <ComboBoxItem Content="От 2 ГБ" Tag="2147483648"/>
           </ComboBox>
           <CheckBox x:Name="TaskManagerGroupProcessesCheck" Grid.Column="4" Content="Группировать" Foreground="#BFB4C9" VerticalAlignment="Center" Checked="TaskManagerFilters_Changed" Unchecked="TaskManagerFilters_Changed"/>
          </Grid>
