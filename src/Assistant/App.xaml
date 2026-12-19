@@ -255,43 +255,7 @@
             </Setter>
         </Style>
 
-        <!-- High-contrast Assistant scrollbar: visible track and a wide violet thumb. -->
-        <LinearGradientBrush x:Key="AssistantScrollThumbBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#A855F7" Offset="0"/>
-            <GradientStop Color="#7C3AED" Offset="1"/>
-        </LinearGradientBrush>
-
-        <Style x:Key="AssistantScrollBarThumbStyle" TargetType="{x:Type Thumb}">
-            <Setter Property="MinHeight" Value="48"/>
-            <Setter Property="MinWidth" Value="10"/>
-            <Setter Property="Background" Value="{StaticResource AssistantScrollThumbBrush}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="{x:Type Thumb}">
-                        <Border x:Name="ThumbSurface"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="#C084FC"
-                                BorderThickness="1"
-                                CornerRadius="6"
-                                Margin="2"/>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ThumbSurface" Property="Background" Value="#C084FC"/>
-                                <Setter TargetName="ThumbSurface" Property="BorderBrush" Value="#E9D5FF"/>
-                            </Trigger>
-                            <Trigger Property="IsDragging" Value="True">
-                                <Setter TargetName="ThumbSurface" Property="Background" Value="#E9D5FF"/>
-                                <Setter TargetName="ThumbSurface" Property="BorderBrush" Value="#FFFFFF"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="ThumbSurface" Property="Opacity" Value="0.35"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
+        <!-- Minimal floating scrollbar: no rail, only a violet capsule. -->
         <Style x:Key="AssistantScrollBarPageButtonStyle" TargetType="{x:Type RepeatButton}">
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="IsTabStop" Value="False"/>
@@ -307,24 +271,46 @@
             </Setter>
         </Style>
 
+        <Style x:Key="AssistantScrollBarThumbStyle" TargetType="{x:Type Thumb}">
+            <Setter Property="MinHeight" Value="36"/>
+            <Setter Property="MinWidth" Value="6"/>
+            <Setter Property="Background" Value="#8B5CF6"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Thumb}">
+                        <Border x:Name="ThumbSurface"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="5"
+                                Margin="1,2"/>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ThumbSurface" Property="Background" Value="#C084FC"/>
+                            </Trigger>
+                            <Trigger Property="IsDragging" Value="True">
+                                <Setter TargetName="ThumbSurface" Property="Background" Value="#E9D5FF"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ThumbSurface" Property="Opacity" Value="0.25"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style TargetType="{x:Type ScrollBar}">
-            <Setter Property="Width" Value="16"/>
-            <Setter Property="Margin" Value="3,2,2,2"/>
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="Margin" Value="2,2,1,2"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type ScrollBar}">
                         <Grid Background="Transparent">
-                            <Border Background="#100A18"
-                                    BorderBrush="#352044"
-                                    BorderThickness="1"
-                                    CornerRadius="7"
-                                    Margin="1"/>
                             <Track x:Name="PART_Track"
                                    Orientation="{TemplateBinding Orientation}"
                                    IsDirectionReversed="True"
-                                   Margin="0,2">
+                                   Margin="0">
                                 <Track.DecreaseRepeatButton>
                                     <RepeatButton x:Name="PageDecreaseButton"
                                                   Command="{x:Static ScrollBar.PageUpCommand}"
@@ -353,8 +339,8 @@
             <Style.Triggers>
                 <Trigger Property="Orientation" Value="Horizontal">
                     <Setter Property="Width" Value="Auto"/>
-                    <Setter Property="Height" Value="16"/>
-                    <Setter Property="Margin" Value="2,3,2,2"/>
+                    <Setter Property="Height" Value="10"/>
+                    <Setter Property="Margin" Value="2,1,2,1"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
