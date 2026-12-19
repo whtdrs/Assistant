@@ -17,6 +17,29 @@ public sealed class ProfileService
         Timeout = TimeSpan.FromSeconds(30)
     };
 
+    public async Task<byte[]?> DownloadAvatarAsync(
+        AuthSession session,
+        CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(
+            HttpMethod.Get,
+            $"/storage/v1/object/avatars/{Uri.EscapeDataString(session.UserId)}/avatar",
+            session);
+
+        using var response = await Http.SendAsync(request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            return null;
+
+        var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            var body = System.Text.Encoding.UTF8.GetString(bytes);
+            EnsureSuccess(response.StatusCode, body);
+        }
+
+        return bytes;
+    }
+
     public async Task<string?> GetAvatarPathAsync(AuthSession session, CancellationToken cancellationToken = default)
     {
         using var request = CreateRequest(
@@ -127,6 +150,8 @@ public sealed class ProfileService
         if (contentType is not ("image/png" or "image/jpeg"))
             throw new ProfileServiceException("Поддерживаются только изображения PNG и JPEG.");
 
+        // Every account has one stable Storage object key. x-upsert replaces the existing
+        // object in place, so changing an avatar cannot leave older unused files behind.
         using (var upload = CreateRequest(
             HttpMethod.Put,
             $"/storage/v1/object/avatars/{Uri.EscapeDataString(session.UserId)}/avatar",
