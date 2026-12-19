@@ -138,11 +138,11 @@
                         <TextBlock Text="Список пакетов, обнаруженных в системе. Удаление может затронуть встроенные приложения Windows." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12"/>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                             <Button Content="Обновить список" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="RefreshUwpApps_Click" Margin="0,0,8,0"/>
-                            <Button Content="Удалить выбранное" Style="{StaticResource ProfileActionButtonStyle}" Click="RemoveSelectedUwpApp_Click"/>
+                            <Button x:Name="RemoveSelectedUwpAppButton" Content="Удалить выбранное" Style="{StaticResource ProfileActionButtonStyle}" IsEnabled="False" Click="RemoveSelectedUwpApp_Click"/>
                         </StackPanel>
                         <ListBox x:Name="UwpAppsList" Height="190" Background="#050407" Foreground="#E9D5FF"
                                  BorderBrush="#352044" BorderThickness="1" Padding="6"
-                                 DisplayMemberPath="Name" SelectionMode="Single"/>
+                                 DisplayMemberPath="DisplayName" SelectionMode="Single" SelectionChanged="UwpAppsList_SelectionChanged"/>
                         <TextBlock x:Name="UwpStatusText" Text="Нажмите «Обновить список», чтобы получить перечень приложений." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
                     </StackPanel>
                 </Border>
