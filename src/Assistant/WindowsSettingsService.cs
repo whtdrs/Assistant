@@ -132,6 +132,9 @@ public sealed class WindowsSettingsService
     private static readonly string WindowsUpdatePauseBackupPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Assistant", "WindowsSettings", "windows-update-pause-backup.json");
+    private static readonly string WindowsUpdateDisableBackupPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Assistant", "WindowsSettings", "windows-update-disable-backup.json");
     private static readonly string HideNonRemovableFoldersBackupDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Assistant", "WindowsSettings", "non-removable-folders-backup");
@@ -1053,6 +1056,8 @@ $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue
             throw new InvalidOperationException("Windows вернула некорректное состояние параметров Windows Update.");
         }
 
+        updateDisabled = updateDisabled || File.Exists(WindowsUpdateDisableBackupPath);
+
         return new WindowsUpdateSnapshot(
             updateDisabled,
             updateServiceRunning,
@@ -1196,41 +1201,171 @@ foreach ($name in @(" + names + @")) {
     }
 
 
-    public Task SetWindowsUpdateDisabledAsync(bool disabled) => RunElevatedPowerShellAsync(disabled
-        ? @"
-$initial = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
-if ($initial.State -ne 'Stopped') { Stop-Service -Name wuauserv -Force -ErrorAction Stop }
+    public bool HasWindowsUpdateDisableBackup() => File.Exists(WindowsUpdateDisableBackupPath);
+
+    public async Task SetWindowsUpdateDisabledAsync(bool disabled)
+    {
+        if (!disabled)
+        {
+            if (File.Exists(WindowsUpdateDisableBackupPath))
+            {
+                await RestoreWindowsUpdateDisabledAsync();
+                return;
+            }
+
+            await RunElevatedPowerShellAsync(@"
+Set-Service -Name wuauserv -StartupType Manual -ErrorAction Stop
+$service = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
+if ($service.State -ne 'Running') { Start-Service -Name wuauserv -ErrorAction Stop }
+$deadline = (Get-Date).AddSeconds(30)
+do {
+    $service = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
+    if ($service.State -eq 'Running' -and $service.StartMode -eq 'Manual') { break }
+    if ($service.State -notin @('Start Pending', 'Running')) { throw ('Не удалось запустить Windows Update: ' + $service.State) }
+    Start-Sleep -Milliseconds 500
+} while ((Get-Date) -lt $deadline)
+if ($service.State -ne 'Running' -or $service.StartMode -ne 'Manual') { throw 'Windows Update не перешла в режим Manual/Running.' }
+");
+            return;
+        }
+
+        if (File.Exists(WindowsUpdateDisableBackupPath))
+            throw new InvalidOperationException("Windows Update уже отключена Assistant. Сначала восстановите исходные параметры.");
+
+        var backupPath = WindowsUpdateDisableBackupPath.Replace("'", "''");
+        var script = "$backupPath = '" + backupPath + @"'
+if (Test-Path -LiteralPath $backupPath) { throw 'Резервная копия Windows Update уже существует.' }
+$items = @(
+    @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'; Name = 'DoNotConnectToWindowsUpdateInternetLocations' },
+    @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'; Name = 'DisableWindowsUpdateAccess' },
+    @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'; Name = 'DisableDualScan' },
+    @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'; Name = 'NoAutoUpdate' }
+)
+$saved = @()
+foreach ($item in $items) {
+    $key = Get-ItemProperty -LiteralPath $item.Path -ErrorAction SilentlyContinue
+    $property = if ($null -eq $key) { $null } else { $key.PSObject.Properties[$item.Name] }
+    $saved += [pscustomobject]@{
+        Path = $item.Path
+        Name = $item.Name
+        Exists = ($null -ne $property)
+        Value = if ($null -ne $property) { [int]$property.Value } else { 0 }
+    }
+}
+$service = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
+$document = [pscustomobject]@{
+    Registry = $saved
+    ServiceStartMode = [string]$service.StartMode
+    ServiceState = [string]$service.State
+}
+New-Item -ItemType Directory -Path (Split-Path -Parent $backupPath) -Force -ErrorAction Stop | Out-Null
+ConvertTo-Json -InputObject $document -Depth 6 | Set-Content -LiteralPath $backupPath -Encoding UTF8 -ErrorAction Stop
+
+$wuPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+$auPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
+New-Item -Path $wuPath -Force -ErrorAction Stop | Out-Null
+New-Item -Path $auPath -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -Path $wuPath -Name 'DoNotConnectToWindowsUpdateInternetLocations' -PropertyType DWord -Value 1 -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -Path $wuPath -Name 'DisableWindowsUpdateAccess' -PropertyType DWord -Value 1 -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -Path $wuPath -Name 'DisableDualScan' -PropertyType DWord -Value 1 -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -Path $auPath -Name 'NoAutoUpdate' -PropertyType DWord -Value 1 -Force -ErrorAction Stop | Out-Null
+if ($service.State -ne 'Stopped') { Stop-Service -Name wuauserv -Force -ErrorAction Stop }
 Set-Service -Name wuauserv -StartupType Disabled -ErrorAction Stop
 $deadline = (Get-Date).AddSeconds(30)
 do {
     $service = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
     if ($service.State -eq 'Stopped' -and $service.StartMode -eq 'Disabled') { break }
-    if ($service.State -notin @('Stop Pending', 'Stopped')) {
-        throw ('Не удалось остановить Windows Update. Состояние: ' + $service.State)
-    }
+    if ($service.State -notin @('Stop Pending', 'Stopped')) { throw ('Не удалось остановить Windows Update: ' + $service.State) }
     Start-Sleep -Milliseconds 500
 } while ((Get-Date) -lt $deadline)
-if ($service.State -ne 'Stopped' -or $service.StartMode -ne 'Disabled') {
-    throw ('Windows Update не перешла в требуемое состояние. State=' + $service.State + '; StartMode=' + $service.StartMode)
+if ($service.State -ne 'Stopped' -or $service.StartMode -ne 'Disabled') { throw 'Windows Update не перешла в режим Disabled/Stopped.' }
+foreach ($item in $items) {
+    $actual = (Get-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop).$($item.Name)
+    if ([int]$actual -ne 1) { throw ('Windows не подтвердила политику ' + $item.Name) }
 }
-"
-        : @"
-Set-Service -Name wuauserv -StartupType Manual -ErrorAction Stop
-$initial = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
-if ($initial.State -ne 'Running') { Start-Service -Name wuauserv -ErrorAction Stop }
+";
+        try
+        {
+            await RunElevatedPowerShellAsync(script);
+            if (!File.Exists(WindowsUpdateDisableBackupPath))
+                throw new InvalidOperationException("Резервная копия Windows Update не найдена после применения настроек.");
+            var snapshot = await ReadWindowsUpdateSnapshotAsync();
+            if (!snapshot.UpdateDisabled || snapshot.UpdateServiceRunning || snapshot.UpdateServiceStartMode != "Disabled")
+                throw new InvalidOperationException("Windows не подтвердила отключение службы Windows Update.");
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception applyException)
+        {
+            try
+            {
+                if (File.Exists(WindowsUpdateDisableBackupPath))
+                    await RestoreWindowsUpdateDisabledAsync();
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException("Не удалось отключить Windows Update и подтвердить восстановление исходных параметров. Резервная копия сохранена.", applyException, rollbackException);
+            }
+            throw;
+        }
+    }
+
+    private async Task RestoreWindowsUpdateDisabledAsync()
+    {
+        if (!File.Exists(WindowsUpdateDisableBackupPath))
+            throw new InvalidOperationException("Резервная копия Windows Update не найдена.");
+        var backupPath = WindowsUpdateDisableBackupPath.Replace("'", "''");
+        var script = "$backupPath = '" + backupPath + @"'
+$document = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+foreach ($item in $document.Registry) {
+    if ($item.Exists) {
+        New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null
+        New-ItemProperty -Path $item.Path -Name $item.Name -PropertyType DWord -Value ([int]$item.Value) -Force -ErrorAction Stop | Out-Null
+    } else {
+        $key = Get-ItemProperty -LiteralPath $item.Path -ErrorAction SilentlyContinue
+        if ($null -ne $key -and $key.PSObject.Properties.Name -contains $item.Name) {
+            Remove-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop
+        }
+    }
+}
+$startupType = switch ([string]$document.ServiceStartMode) {
+    'Auto' { 'Automatic' }
+    'Manual' { 'Manual' }
+    'Disabled' { 'Disabled' }
+    default { throw ('Неизвестный исходный режим запуска wuauserv: ' + $document.ServiceStartMode) }
+}
+Set-Service -Name wuauserv -StartupType $startupType -ErrorAction Stop
+$service = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
+if ($document.ServiceState -eq 'Running' -and $service.State -ne 'Running') {
+    Start-Service -Name wuauserv -ErrorAction Stop
+} elseif ($document.ServiceState -eq 'Stopped' -and $service.State -ne 'Stopped') {
+    Stop-Service -Name wuauserv -Force -ErrorAction Stop
+}
 $deadline = (Get-Date).AddSeconds(30)
 do {
     $service = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
-    if ($service.State -eq 'Running' -and $service.StartMode -eq 'Manual') { break }
-    if ($service.State -notin @('Start Pending', 'Running')) {
-        throw ('Не удалось запустить Windows Update. Состояние: ' + $service.State)
-    }
+    $stateMatches = [string]$service.State -eq [string]$document.ServiceState
+    $modeMatches = [string]$service.StartMode -eq [string]$document.ServiceStartMode
+    if ($stateMatches -and $modeMatches) { break }
     Start-Sleep -Milliseconds 500
 } while ((Get-Date) -lt $deadline)
-if ($service.State -ne 'Running' -or $service.StartMode -ne 'Manual') {
-    throw ('Windows Update не перешла в требуемое состояние. State=' + $service.State + '; StartMode=' + $service.StartMode)
+if (-not $stateMatches -or -not $modeMatches) { throw 'Windows не подтвердила восстановление службы Windows Update.' }
+foreach ($item in $document.Registry) {
+    $key = Get-ItemProperty -LiteralPath $item.Path -ErrorAction SilentlyContinue
+    $property = if ($null -eq $key) { $null } else { $key.PSObject.Properties[$item.Name] }
+    if ($item.Exists -and ($null -eq $property -or [int]$property.Value -ne [int]$item.Value)) { throw ('Не восстановлена политика ' + $item.Name) }
+    if (-not $item.Exists -and $null -ne $property) { throw ('Политика ' + $item.Name + ' должна отсутствовать после восстановления.') }
 }
-");
+Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
+";
+        await RunElevatedPowerShellAsync(script);
+        if (File.Exists(WindowsUpdateDisableBackupPath))
+            throw new InvalidOperationException("Резервная копия Windows Update не удалена после восстановления.");
+    }
+
+
 
     public Task<long> GetWindowsUpdateCacheSizeAsync() => GetWindowsUpdateCacheSizeCoreAsync();
 
