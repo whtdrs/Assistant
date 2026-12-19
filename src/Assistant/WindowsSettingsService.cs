@@ -534,6 +534,64 @@ $explorer -ne 'Off'
         return Task.CompletedTask;
     }
 
+    public Task<bool> GetClassicContextMenuEnabledAsync()
+    {
+        const string keyPath = @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32";
+        using var key = Registry.CurrentUser.OpenSubKey(keyPath, writable: false);
+        if (key is null)
+            return Task.FromResult(false);
+
+        return Task.FromResult(
+            key.GetValueKind(string.Empty) == RegistryValueKind.String &&
+            string.Equals(key.GetValue(string.Empty) as string, string.Empty, StringComparison.Ordinal));
+    }
+
+    public Task SetClassicContextMenuEnabledAsync(bool enabled)
+    {
+        const string clsidPath = @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}";
+        const string inprocPath = clsidPath + @"\InprocServer32";
+        if (enabled)
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(inprocPath, writable: true)
+                ?? throw new InvalidOperationException("Не удалось создать параметр классического контекстного меню.");
+            key.SetValue(string.Empty, string.Empty, RegistryValueKind.String);
+        }
+        else
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(inprocPath, writable: false);
+            if (key is not null &&
+                key.GetValueKind(string.Empty) == RegistryValueKind.String &&
+                string.Equals(key.GetValue(string.Empty) as string, string.Empty, StringComparison.Ordinal))
+            {
+                Registry.CurrentUser.DeleteSubKeyTree(clsidPath, throwOnMissingSubKey: false);
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<int> GetContextMenuDelayAsync()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop", writable: false);
+        var raw = key?.GetValue("MenuShowDelay")?.ToString();
+        if (string.IsNullOrWhiteSpace(raw))
+            return Task.FromResult(400);
+
+        if (!int.TryParse(raw, System.Globalization.NumberStyles.Integer,
+            System.Globalization.CultureInfo.InvariantCulture, out var delay) || delay < 0)
+            throw new InvalidOperationException("В Windows сохранено некорректное значение MenuShowDelay.");
+
+        return Task.FromResult(delay);
+    }
+
+    public Task SetContextMenuDelayAsync(bool removeDelay)
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\Desktop", writable: true)
+            ?? throw new InvalidOperationException("Не удалось открыть настройки рабочего стола Windows.");
+        key.SetValue("MenuShowDelay", removeDelay ? "0" : "400", RegistryValueKind.String);
+        return Task.CompletedTask;
+    }
+
     public Task<bool> GetTaskbarEndTaskEnabledAsync()
     {
         using var key = Registry.CurrentUser.OpenSubKey(
