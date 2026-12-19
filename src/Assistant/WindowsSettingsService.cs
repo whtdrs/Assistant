@@ -1347,18 +1347,57 @@ $display = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07
             numbers[4], numbers[5], File.Exists(PowerTimerBackupPath));
     }
 
-    public Task SetProcessorLimitAsync(int percent)
+    public async Task SetProcessorLimitAsync(int percent)
     {
         if (percent is < 10 or > 100)
             throw new ArgumentOutOfRangeException(nameof(percent), "Процент должен быть от 10 до 100.");
 
+        var before = await ReadPerformanceSnapshotAsync();
+        try
+        {
+            await SetProcessorLimitValuesAsync(percent, percent);
+            var actual = await ReadPerformanceSnapshotAsync();
+            if (actual.ProcessorAcPercent != percent || actual.ProcessorDcPercent != percent)
+                throw new InvalidOperationException("Windows не подтвердила новое ограничение процессора для обоих режимов питания.");
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception applyException)
+        {
+            try
+            {
+                await SetProcessorLimitValuesAsync(before.ProcessorAcPercent, before.ProcessorDcPercent);
+                var restored = await ReadPerformanceSnapshotAsync();
+                if (restored.ProcessorAcPercent != before.ProcessorAcPercent ||
+                    restored.ProcessorDcPercent != before.ProcessorDcPercent)
+                    throw new InvalidOperationException("Windows не подтвердила восстановление исходных ограничений процессора.");
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException(
+                    "Не удалось применить ограничение процессора, а автоматическое восстановление исходных значений не подтверждено.",
+                    applyException, rollbackException);
+            }
+
+            throw;
+        }
+    }
+
+    private static Task SetProcessorLimitValuesAsync(int acPercent, int dcPercent)
+    {
+        if (acPercent is < 1 or > 100 || dcPercent is < 1 or > 100)
+            throw new ArgumentOutOfRangeException(nameof(acPercent), "Исходные значения процессора вне допустимого диапазона.");
+
         const string subgroup = "54533251-82be-4824-96c1-47b60b740d00";
         const string setting = "bc5038f7-23e0-4960-96da-33abaf5935ec";
-        var value = percent.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var ac = acPercent.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var dc = dcPercent.ToString(System.Globalization.CultureInfo.InvariantCulture);
         return RunElevatedPowerShellAsync(
-            $"powercfg.exe /setacvalueindex SCHEME_CURRENT {subgroup} {setting} {value}; " +
+            $"powercfg.exe /setacvalueindex SCHEME_CURRENT {subgroup} {setting} {ac}; " +
             $"if ($LASTEXITCODE -ne 0) {{ throw 'Не удалось задать ограничение процессора для сети.' }}; " +
-            $"powercfg.exe /setdcvalueindex SCHEME_CURRENT {subgroup} {setting} {value}; " +
+            $"powercfg.exe /setdcvalueindex SCHEME_CURRENT {subgroup} {setting} {dc}; " +
             $"if ($LASTEXITCODE -ne 0) {{ throw 'Не удалось задать ограничение процессора для батареи.' }}; " +
             "powercfg.exe /setactive SCHEME_CURRENT; if ($LASTEXITCODE -ne 0) { throw 'Не удалось активировать схему электропитания.' }");
     }
@@ -1383,6 +1422,9 @@ $display = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07
         try
         {
             await SetPowerTimersAsync(0, 0, 0, 0);
+            var applied = await ReadPerformanceSnapshotAsync();
+            if (!applied.AllPowerTimersDisabled)
+                throw new InvalidOperationException("Windows не подтвердила отключение всех таймеров сна и дисплея.");
         }
         catch (OperationCanceledException)
         {
@@ -1536,8 +1578,18 @@ if ($verify | Where-Object { $_ -match '^\s*hypervisorlaunchtype\s+' }) {
         if (!Regex.IsMatch(packageName, "^[A-Za-z0-9._-]+$"))
             throw new ArgumentException("Некорректное имя UWP-пакета.", nameof(packageName));
 
-        var script =
-            $"Get-AppxPackage -Name '{packageName}' | Remove-AppxPackage -ErrorAction Stop";
+        var script = $@"
+$packages = @(Get-AppxPackage -Name '{packageName}' -ErrorAction Stop |
+    Where-Object {{ $_.Name -eq '{packageName}' }})
+if ($packages.Count -eq 0) {{
+    throw 'Установленный пакет не найден для текущего пользователя.'
+}}
+$packages | Remove-AppxPackage -ErrorAction Stop
+$remaining = @(Get-AppxPackage -Name '{packageName}' -ErrorAction Stop |
+    Where-Object {{ $_.Name -eq '{packageName}' }})
+if ($remaining.Count -gt 0) {{
+    throw ('Пакет не удалён. Осталось экземпляров: ' + $remaining.Count)
+}}";
         return RunElevatedPowerShellAsync(script);
     }
 
