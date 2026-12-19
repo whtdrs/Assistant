@@ -839,9 +839,17 @@ foreach ($entry in $values.GetEnumerator()) {
         try
         {
             await RunElevatedPowerShellAsync(script);
-            var state = ReadWindowsUpdatePauseStateAsync().Result;
+            var state = await ReadWindowsUpdatePauseStateAsync();
             if (!state.PauseUntil.HasValue || state.PauseUntil.Value < now.AddDays(34) || state.PauseUntil.Value > now.AddDays(36))
                 throw new InvalidOperationException("Windows не подтвердила приостановку обновлений на 35 дней.");
+            using var verifyKey = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings", writable: false);
+            foreach (var name in WindowsUpdatePauseValueNames)
+            {
+                var expected = name.EndsWith("StartTime", StringComparison.OrdinalIgnoreCase) ? start : end;
+                var actual = Convert.ToString(verifyKey?.GetValue(name));
+                if (!string.Equals(actual, expected, StringComparison.Ordinal))
+                    throw new InvalidOperationException("Windows не подтвердила параметр " + name + ".");
+            }
         }
         catch (Exception applyException)
         {
