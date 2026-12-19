@@ -110,6 +110,7 @@ public partial class WindowsSettingsPanel : UserControl
             await RefreshWindowsInfoAsync();
             await RefreshOneDriveStatusAsync();
             await RefreshSnapshotAsync();
+            RefreshHyperVForceState();
         };
     }
 
@@ -1008,6 +1009,8 @@ public partial class WindowsSettingsPanel : UserControl
             _ = RefreshUwpAppsAsync();
             _ = RefreshOneDriveStatusAsync();
         }
+        if (category == "Advanced")
+            RefreshHyperVForceState();
     }
 
 
@@ -2535,11 +2538,54 @@ public partial class WindowsSettingsPanel : UserControl
     private async void DisableXboxDvr_Click(object sender, RoutedEventArgs e) =>
         await RunComponentActionAsync("Отключаем Xbox Game DVR для текущего пользователя...", _service.DisableXboxDvrAsync, XboxDvrStatusText, "Параметры Game DVR отключены и проверены.");
 
-    private async void ForceDisableHyperV_Click(object sender, RoutedEventArgs e) =>
-        await RunComponentActionAsync("Принудительно отключаем Hyper-V и запуск гипервизора...", _service.ForceDisableHyperVAsync, ForceHyperVStatusText, "Компонент Hyper-V отключён, BCD установлен в hypervisorlaunchtype Off. Требуется перезагрузка.");
+    private void RefreshHyperVForceState()
+    {
+        var hasBackup = _service.HasHyperVForceDisableBackup();
+        ForceDisableHyperVButton.IsEnabled = !hasBackup && !_operationInProgress;
+        RestoreHyperVButton.IsEnabled = !_operationInProgress;
+        if (ForceHyperVStatusText.Text == "Состояние не проверено.")
+            ForceHyperVStatusText.Text = hasBackup
+                ? "Исходная конфигурация сохранена; доступно полное восстановление."
+                : "Резервная копия отсутствует.";
+    }
 
-    private async void RestoreHyperV_Click(object sender, RoutedEventArgs e) =>
-        await RunComponentActionAsync("Восстанавливаем стандартный запуск гипервизора...", _service.RestoreHyperVStartupAsync, ForceHyperVStatusText, "Параметр запуска гипервизора удалён из BCD. Если Hyper-V был отключён, включите его в разделе «Система и восстановление». Перезагрузка может потребоваться.");
+    private void ForceDisableHyperV_Click(object sender, RoutedEventArgs e)
+    {
+        if (_operationInProgress || _service.HasHyperVForceDisableBackup())
+            return;
+        ForceHyperVConfirmationPanel.Visibility = Visibility.Visible;
+    }
+
+    private void CancelForceDisableHyperV_Click(object sender, RoutedEventArgs e) =>
+        ForceHyperVConfirmationPanel.Visibility = Visibility.Collapsed;
+
+    private async void ConfirmForceDisableHyperV_Click(object sender, RoutedEventArgs e)
+    {
+        if (_operationInProgress || _service.HasHyperVForceDisableBackup())
+            return;
+        ForceHyperVConfirmationPanel.Visibility = Visibility.Collapsed;
+        await RunComponentActionAsync(
+            "Принудительно отключаем Hyper-V и запуск гипервизора...",
+            _service.ForceDisableHyperVAsync,
+            ForceHyperVStatusText,
+            "Компонент Hyper-V отключён, BCD установлен в hypervisorlaunchtype Off. Требуется перезагрузка.");
+        RefreshHyperVForceState();
+    }
+
+    private async void RestoreHyperV_Click(object sender, RoutedEventArgs e)
+    {
+        if (_operationInProgress)
+            return;
+        var hasBackup = _service.HasHyperVForceDisableBackup();
+        await RunComponentActionAsync(
+            "Восстанавливаем исходное состояние Hyper-V и BCD...",
+            _service.RestoreHyperVStartupAsync,
+            ForceHyperVStatusText,
+            hasBackup
+                ? "Исходное состояние компонента Hyper-V и значение BCD восстановлены."
+                : "Явный параметр hypervisorlaunchtype удалён из BCD.");
+        RefreshHyperVForceState();
+    }
 
     private async Task RunComponentActionAsync(string progress, Func<Task> action, TextBlock status, string success)
     {
