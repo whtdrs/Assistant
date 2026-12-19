@@ -451,6 +451,29 @@ $explorer -ne 'Off'
         return RunElevatedPowerShellAsync(script);
     }
 
+    public async Task<int?> GetDiagnosticDataPolicyLevelAsync()
+    {
+        const string script = @"
+$machine = (Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection' -Name AllowTelemetry -ErrorAction SilentlyContinue).AllowTelemetry
+$user = (Get-ItemProperty -Path 'HKCU:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection' -Name AllowTelemetry -ErrorAction SilentlyContinue).AllowTelemetry
+$levels = @()
+if ($null -ne $machine) { $levels += [int]$machine }
+if ($null -ne $user) { $levels += [int]$user }
+if ($levels.Count -eq 0) { 'UNCONFIGURED' } else { ($levels | Measure-Object -Minimum).Minimum }
+";
+        var output = (await RunPowerShellAsync(script)).Trim();
+        return int.TryParse(output, out var level) ? level : null;
+    }
+
+    public Task SetRequiredDiagnosticDataOnlyAsync(bool enabled)
+    {
+        const string path = "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection";
+        var script = enabled
+            ? $"New-Item -Path '{path}' -Force | Out-Null; Set-ItemProperty -Path '{path}' -Name AllowTelemetry -Type DWord -Value 1"
+            : $"if (Test-Path '{path}') {{ Remove-ItemProperty -Path '{path}' -Name AllowTelemetry -ErrorAction SilentlyContinue }}";
+        return RunElevatedPowerShellAsync(script);
+    }
+
     public async Task<bool> GetBingSearchDisabledAsync()
     {
         const string script = @"
