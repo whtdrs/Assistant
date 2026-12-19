@@ -621,20 +621,26 @@ return entries;
                             var deviceId = Convert.ToString(drive["DeviceID"]) ?? string.Empty;
                             if (!string.IsNullOrWhiteSpace(index))
                             {
-                                using var typeSearcher = new ManagementObjectSearcher(
-                                    @"root\Microsoft\Windows\Storage",
-                                    $"SELECT MediaType, BusType FROM MSFT_PhysicalDisk WHERE DeviceId='{index}'");
-                                using var physicalDisks = typeSearcher.Get();
-                                foreach (ManagementObject physicalDisk in physicalDisks)
+                                try
                                 {
-                                    using (physicalDisk)
+                                    using var typeSearcher = new ManagementObjectSearcher(
+                                        @"root\Microsoft\Windows\Storage",
+                                        $"SELECT MediaType, BusType FROM MSFT_PhysicalDisk WHERE DeviceId='{index}'");
+                                    using var physicalDisks = typeSearcher.Get();
+                                    foreach (ManagementObject physicalDisk in physicalDisks)
                                     {
-                                        var busType = Convert.ToInt32(physicalDisk["BusType"] ?? 0);
-                                        var mediaType = Convert.ToInt32(physicalDisk["MediaType"] ?? 0);
-                                        var result = Classify(busType, mediaType, model, mediaText, deviceId);
-                                        if (result.DisplayName != "Тип не определён")
-                                            return result;
+                                        using (physicalDisk)
+                                        {
+                                            var busType = Convert.ToInt32(physicalDisk["BusType"] ?? 0);
+                                            var mediaType = Convert.ToInt32(physicalDisk["MediaType"] ?? 0);
+                                            var result = Classify(busType, mediaType, model, mediaText, deviceId);
+                                            if (result.DisplayName != "Тип не определён")
+                                                return result;
+                                        }
                                     }
+                                }
+                                catch
+                                {
                                 }
                             }
 
