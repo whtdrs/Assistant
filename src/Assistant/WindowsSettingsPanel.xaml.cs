@@ -512,18 +512,14 @@ public partial class WindowsSettingsPanel : UserControl
     {
         if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool enabled)
             return;
-        toggle.IsEnabled = false;
-        try
-        {
-            await _service.SetChkdskTimeoutIs60Async(enabled);
-            ChkdskTimeoutStatusText.Text = enabled ? "Таймаут: 60 секунд" : "Таймаут: значение Windows по умолчанию";
-        }
-        catch (Exception exception)
-        {
-            WindowsSettingsStatusText.Text = exception.Message;
-            await RefreshBingAndChkdskStateAsync();
-        }
-        finally { toggle.IsEnabled = !_operationInProgress; }
+
+        await ApplyAndVerifyToggleAsync(
+            toggle, "Применяем таймаут CHKDSK...",
+            () => _service.SetChkdskTimeoutIs60Async(enabled),
+            () => _service.GetChkdskTimeoutIs60Async(),
+            enabled,
+            () => ChkdskTimeoutStatusText.Text = enabled ? "Таймаут: 60 секунд" : "Таймаут: значение Windows по умолчанию",
+            RefreshBingAndChkdskStateAsync);
     }
 
     private async Task RefreshSecuritySwitchesAsync()
@@ -569,36 +565,28 @@ public partial class WindowsSettingsPanel : UserControl
     {
         if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool disable)
             return;
-        toggle.IsEnabled = false;
-        try
-        {
-            await _service.SetUacEnabledAsync(!disable);
-            UacStatusText.Text = disable ? "UAC будет отключён после перезагрузки" : "UAC будет включён после перезагрузки";
-        }
-        catch (Exception exception)
-        {
-            WindowsSettingsStatusText.Text = exception.Message;
-            await RefreshSecuritySwitchesAsync();
-        }
-        finally { toggle.IsEnabled = !_operationInProgress; }
+
+        await ApplyAndVerifyToggleAsync(
+            toggle, "Изменяем контроль учётных записей...",
+            () => _service.SetUacEnabledAsync(!disable),
+            () => _service.GetUacEnabledAsync(),
+            !disable,
+            () => UacStatusText.Text = disable ? "UAC будет отключён после перезагрузки" : "UAC будет включён после перезагрузки",
+            RefreshSecuritySwitchesAsync);
     }
 
     private async void SmartScreenToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool disable)
             return;
-        toggle.IsEnabled = false;
-        try
-        {
-            await _service.SetSmartScreenEnabledAsync(!disable);
-            SmartScreenStatusText.Text = disable ? "SmartScreen отключён" : "SmartScreen включён";
-        }
-        catch (Exception exception)
-        {
-            WindowsSettingsStatusText.Text = exception.Message;
-            await RefreshSecuritySwitchesAsync();
-        }
-        finally { toggle.IsEnabled = !_operationInProgress; }
+
+        await ApplyAndVerifyToggleAsync(
+            toggle, "Изменяем настройки SmartScreen...",
+            () => _service.SetSmartScreenEnabledAsync(!disable),
+            () => _service.GetSmartScreenEnabledAsync(),
+            !disable,
+            () => SmartScreenStatusText.Text = disable ? "SmartScreen отключён" : "SmartScreen включён",
+            RefreshSecuritySwitchesAsync);
     }
 
     private async void MemoryIntegrityToggle_Changed(object sender, RoutedEventArgs e)
@@ -636,20 +624,16 @@ public partial class WindowsSettingsPanel : UserControl
     {
         if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool prevent)
             return;
-        toggle.IsEnabled = false;
-        try
-        {
-            await _service.SetAutomaticDeviceEncryptionPreventedAsync(prevent);
-            BitLockerAutoStatusText.Text = prevent
+
+        await ApplyAndVerifyToggleAsync(
+            toggle, "Изменяем запрет автоматического шифрования...",
+            () => _service.SetAutomaticDeviceEncryptionPreventedAsync(prevent),
+            () => _service.GetAutomaticDeviceEncryptionPreventedAsync(),
+            prevent,
+            () => BitLockerAutoStatusText.Text = prevent
                 ? "Автоматическое шифрование будет предотвращено"
-                : "Запрет автоматического шифрования снят";
-        }
-        catch (Exception exception)
-        {
-            WindowsSettingsStatusText.Text = exception.Message;
-            await RefreshSecuritySwitchesAsync();
-        }
-        finally { toggle.IsEnabled = !_operationInProgress; }
+                : "Запрет автоматического шифрования снят",
+            RefreshSecuritySwitchesAsync);
     }
 
     private async void CleanupTemp_Click(object sender, RoutedEventArgs e)
