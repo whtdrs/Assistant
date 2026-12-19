@@ -455,13 +455,15 @@ $running = @($deviceGuard.SecurityServicesRunning) -contains 2
         var json = (await RunPowerShellAsync(script)).Trim();
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
+        if (!root.TryGetProperty("Configured", out var configured) ||
+            configured.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            throw new InvalidOperationException("Windows не вернула достоверное состояние конфигурации целостности памяти.");
+
         var runningState = root.TryGetProperty("Running", out var running)
             && running.ValueKind is JsonValueKind.True or JsonValueKind.False
                 ? running.GetBoolean()
                 : (bool?)null;
-        return new MemoryIntegrityState(
-            root.TryGetProperty("Configured", out var configured) && configured.GetBoolean(),
-            runningState);
+        return new MemoryIntegrityState(configured.GetBoolean(), runningState);
     }
 
     public Task SetMemoryIntegrityEnabledAsync(bool enabled)
