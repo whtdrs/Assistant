@@ -233,7 +233,7 @@
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                   StrokeLineJoin="Round" Fill="Transparent"/>
                             <Path Data="M8,8 H15 M12.2,5.2 L15,8 L12.2,10.8"
-                                  Stroke="#FF5278" StrokeThickness="1.45"
+                                  Stroke="#B56CFF" StrokeThickness="1.45"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                   StrokeLineJoin="Round" Fill="Transparent"/>
                         </Grid>
