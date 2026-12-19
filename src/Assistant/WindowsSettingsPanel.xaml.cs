@@ -639,6 +639,11 @@ public partial class WindowsSettingsPanel : UserControl
         {
             WindowsSettingsStatusText.Text = exception.Message;
         }
+        catch (WindowsRestartRequiredException exception)
+        {
+            WindowsSettingsStatusText.Text = exception.Message + $" (код {exception.ExitCode}).";
+            succeeded = true;
+        }
         catch (Exception exception)
         {
             WindowsSettingsStatusText.Text = "Операция не выполнена: " + exception.Message;
