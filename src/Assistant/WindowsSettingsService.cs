@@ -443,6 +443,9 @@ if ($service.State -ne 'Running' -or $service.StartMode -ne 'Manual') {
     public Task ClearWindowsUpdateCacheAsync() => RunElevatedPowerShellAsync(@"
 $service = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
 if ($null -eq $service) { throw 'Служба Windows Update не найдена.' }
+if ($service.State -notin @('Running', 'Stopped')) {
+    throw ('Очистка кэша отменена: служба Windows Update находится в переходном или неподдерживаемом состоянии: ' + $service.State)
+}
 $wasRunning = $service.State -eq 'Running'
 $operationError = $null
 $restoreError = $null
