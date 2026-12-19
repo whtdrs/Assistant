@@ -1440,7 +1440,9 @@ public partial class WindowsSettingsPanel : UserControl
 
             var smartScreenEnabled = await _service.GetSmartScreenEnabledAsync();
             SmartScreenToggle.IsChecked = !smartScreenEnabled;
-            SmartScreenStatusText.Text = smartScreenEnabled ? "SmartScreen включён" : "SmartScreen отключён";
+            SmartScreenStatusText.Text = smartScreenEnabled
+                ? "Политика SmartScreen включена в конфигурации Windows."
+                : "Политика SmartScreen отключена в конфигурации Windows. Активность механизма отдельно не подтверждается.";
             SmartScreenToggle.IsEnabled = !_operationInProgress;
 
             var memoryIntegrity = await _service.GetMemoryIntegrityStateAsync();
@@ -1529,7 +1531,9 @@ public partial class WindowsSettingsPanel : UserControl
             () => _service.SetSmartScreenEnabledAsync(!disable),
             () => _service.GetSmartScreenEnabledAsync(),
             !disable,
-            () => SmartScreenStatusText.Text = disable ? "SmartScreen отключён" : "SmartScreen включён",
+            () => SmartScreenStatusText.Text = disable
+                ? "Политика SmartScreen отключена в конфигурации Windows. Активность механизма отдельно не подтверждается."
+                : "Политика SmartScreen включена в конфигурации Windows.",
             RefreshSecuritySwitchesAsync);
     }
 
