@@ -484,6 +484,18 @@
          </StackPanel>
         </Border>
        </Grid>
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,14,0,0">
+        <Grid>
+         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+         <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
+          <TextBlock Text="WINDOWS SEARCH" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+          <TextBlock Text="Индексирование дисков и файлов" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
+          <TextBlock Text="Управляет службой Windows Search. При отключении поиск по содержимому и индексируемым расположениям может работать медленнее. Состояние конфигурации службы и её текущая работа проверяются отдельно." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
+          <TextBlock x:Name="IndexingStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" TextWrapping="Wrap" Margin="0,9,0,0"/>
+         </StackPanel>
+         <Button x:Name="IndexingToggleButton" Grid.Column="1" Content="Проверка..." Style="{StaticResource ProfileActionButtonStyle}" VerticalAlignment="Center" Click="ToggleIndexing_Click"/>
+        </Grid>
+       </Border>
        <Grid Margin="0,14,0,0">
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <Border Grid.Column="0" Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17">
