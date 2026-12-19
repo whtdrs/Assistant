@@ -1860,9 +1860,12 @@ public partial class WindowsSettingsPanel : UserControl
     private async Task RefreshPagingFileStateAsync()
     {
         PagingFileStatusText.Text = "Читаем конфигурацию файла подкачки...";
+        DisablePagingFileButton.IsEnabled = false;
+        RestorePagingFileButton.IsEnabled = false;
         try
         {
             var state = await _service.ReadPagingFileStateAsync();
+            var hasBackup = _service.HasPagingFileBackup;
             PagingFileStatusText.Text = state switch
             {
                 "AUTOMATIC" => "Файл подкачки управляется Windows автоматически.",
@@ -1870,10 +1873,16 @@ public partial class WindowsSettingsPanel : UserControl
                 "CUSTOM" => "Используется пользовательская конфигурация файла подкачки.",
                 _ => "Неизвестное состояние файла подкачки: " + state
             };
+            if (hasBackup)
+                PagingFileStatusText.Text += " Резервная копия исходной конфигурации Assistant доступна.";
+            DisablePagingFileButton.IsEnabled = !_operationInProgress && !hasBackup && state is "AUTOMATIC" or "CUSTOM";
+            RestorePagingFileButton.IsEnabled = !_operationInProgress && hasBackup;
         }
         catch (Exception exception)
         {
             PagingFileStatusText.Text = "Не удалось прочитать состояние файла подкачки: " + exception.Message;
+            DisablePagingFileButton.IsEnabled = false;
+            RestorePagingFileButton.IsEnabled = false;
         }
     }
 
