@@ -403,7 +403,9 @@ public sealed class ResourceMonitorService : IDisposable
             try
             {
                 result.Add(new ResourceCpuThreadSnapshot(
-                    "Поток " + (int.TryParse(entry.Key, out var index) ? index + 1 : entry.Key),
+                    "Поток " + (int.TryParse(entry.Key, out var index)
+                        ? (index + 1).ToString(CultureInfo.InvariantCulture)
+                        : entry.Key),
                     ClampPercent(entry.Value.NextValue())));
             }
             catch
