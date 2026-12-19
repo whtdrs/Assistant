@@ -40,8 +40,56 @@ public partial class WindowsSettingsPanel : UserControl
         Loaded += async (_, _) =>
         {
             LoadRemovedUwpPackages();
+            RefreshExplorerTweakState();
             await RefreshSnapshotAsync();
         };
+    }
+
+    private void RefreshExplorerTweakState()
+    {
+        try
+        {
+            var state = _service.ReadExplorerTweakState();
+            ShowHiddenFilesButton.Content = state.ShowHiddenFiles ? "Выключить" : "Включить";
+            ShowFileExtensionsButton.Content = state.ShowFileExtensions ? "Выключить" : "Включить";
+            OpenThisPcButton.Content = state.OpenThisPc ? "Выключить" : "Включить";
+            HideFrequentFoldersButton.Content = state.HideFrequentFolders ? "Выключить" : "Включить";
+            HideRecentFilesButton.Content = state.HideRecentFiles ? "Выключить" : "Включить";
+            UseItemCheckBoxesButton.Content = state.UseItemCheckBoxes ? "Выключить" : "Включить";
+        }
+        catch (Exception exception)
+        {
+            ExplorerStatusText.Text = "Не удалось прочитать параметры Проводника: " + exception.Message;
+        }
+    }
+
+    private void ExplorerTweak_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.Tag is not string setting)
+            return;
+
+        try
+        {
+            var state = _service.ReadExplorerTweakState();
+            var current = setting switch
+            {
+                "Hidden" => state.ShowHiddenFiles,
+                "HideFileExt" => state.ShowFileExtensions,
+                "LaunchTo" => state.OpenThisPc,
+                "ShowFrequent" => state.HideFrequentFolders,
+                "ShowRecent" => state.HideRecentFiles,
+                "AutoCheckSelect" => state.UseItemCheckBoxes,
+                _ => throw new ArgumentOutOfRangeException(nameof(setting))
+            };
+
+            _service.SetExplorerTweak(setting, !current);
+            RefreshExplorerTweakState();
+            ExplorerStatusText.Text = "Настройка сохранена. Для некоторых изменений может потребоваться перезапуск Проводника.";
+        }
+        catch (Exception exception)
+        {
+            ExplorerStatusText.Text = "Не удалось изменить настройку: " + exception.Message;
+        }
     }
 
     private void CategoryButton_Click(object sender, RoutedEventArgs e)
