@@ -2444,7 +2444,7 @@ public partial class WindowsSettingsPanel : UserControl
 
         var terminated = await RunOperationAsync(
             $"Завершаем процесс {selected.Name} (PID {selected.ProcessId})...",
-            () => _service.TerminateTaskManagerProcessAsync(selected.ProcessId),
+            () => _service.TerminateTaskManagerProcessAsync(selected.ProcessId, selected.Name),
             false);
 
         if (terminated)
