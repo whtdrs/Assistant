@@ -612,14 +612,14 @@ $explorer -ne 'Off'
     public Task<bool> GetLockScreenBlurDisabledAsync()
     {
         using var key = Registry.LocalMachine.OpenSubKey(
-            @"SOFTWARE\\Policies\\Microsoft\\Windows\\System", writable: false);
+            @"SOFTWARE\Policies\Microsoft\Windows\System", writable: false);
         var value = key?.GetValue("DisableAcrylicBackgroundOnLogon");
         return Task.FromResult(value is int number && number == 1);
     }
 
     public Task SetLockScreenBlurDisabledAsync(bool disabled)
     {
-        const string keyPath = @"HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System";
+        const string keyPath = @"HKLM:\SOFTWARE\Policies\Microsoft\Windows\System";
         const string valueName = "DisableAcrylicBackgroundOnLogon";
         var script = disabled
             ? $"New-Item -Path '{keyPath}' -Force | Out-Null; New-ItemProperty -Path '{keyPath}' -Name '{valueName}' -PropertyType DWord -Value 1 -Force | Out-Null"
@@ -630,7 +630,7 @@ $explorer -ne 'Off'
     public Task<bool> GetTransparencyEnabledAsync()
     {
         using var key = Registry.CurrentUser.OpenSubKey(
-            @"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", writable: false);
+            @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", writable: false);
         var value = key?.GetValue("EnableTransparency", 1);
         return Task.FromResult(value is int number && number != 0);
     }
