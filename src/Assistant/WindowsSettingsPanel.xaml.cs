@@ -19,6 +19,7 @@ public partial class WindowsSettingsPanel : UserControl
     private readonly ResourceMonitorService _resourceMonitor = new();
     private System.Windows.Threading.DispatcherTimer? _resourceMonitorTimer;
     private bool _resourceMonitorRefreshInProgress;
+    private bool _resourceMonitorPaused;
     private bool _resourceSelectorsUpdating;
     private bool _resourceNetworkDetailsVisible;
     private ResourceNetworkAdapter? _lastResourceNetworkAdapter;
@@ -715,8 +716,11 @@ public partial class WindowsSettingsPanel : UserControl
         if (category == "Performance")
         {
             _ = RefreshPerformanceStateAsync();
-            _resourceMonitorTimer?.Start();
-            _ = RefreshResourceMonitorAsync();
+            if (!_resourceMonitorPaused)
+            {
+                _resourceMonitorTimer?.Start();
+                _ = RefreshResourceMonitorAsync();
+            }
         }
         else
         {
@@ -819,6 +823,22 @@ public partial class WindowsSettingsPanel : UserControl
         ResourceCpuThreadsUnavailableText.Visibility = showThreads && ResourceCpuThreadsList.Items.Count == 0
             ? Visibility.Visible
             : Visibility.Collapsed;
+    }
+
+    private void ResourceMonitorPause_Click(object sender, RoutedEventArgs e)
+    {
+        _resourceMonitorPaused = !_resourceMonitorPaused;
+        ResourceMonitorPauseButton.Content = _resourceMonitorPaused ? "Продолжить" : "Пауза";
+        if (_resourceMonitorPaused)
+        {
+            _resourceMonitorTimer?.Stop();
+            ResourceMonitorStatusText.Text = "Мониторинг приостановлен. Последние значения сохранены на экране.";
+        }
+        else if (PerformancePage.Visibility == Visibility.Visible)
+        {
+            _resourceMonitorTimer?.Start();
+            _ = RefreshResourceMonitorAsync();
+        }
     }
 
     private void ResourceMonitorSection_Click(object sender, RoutedEventArgs e)
