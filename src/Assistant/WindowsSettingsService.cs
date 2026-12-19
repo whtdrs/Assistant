@@ -1383,20 +1383,21 @@ if ($LASTEXITCODE -ne 0 -or ($actual | Where-Object { $_ -match '^\s*hypervisorl
     public async Task<WindowsPerformanceSnapshot> ReadPerformanceSnapshotAsync()
     {
         const string script = @"
-$active = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes' -Name ActivePowerScheme -ErrorAction Stop).ActivePowerScheme
-$root = 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes\' + $active
-function Read-Index($subgroup, $setting, $name) {
-  $path = Join-Path (Join-Path $root $subgroup) $setting
-  $value = (Get-ItemProperty -Path $path -Name $name -ErrorAction Stop).$name
-  return [int]$value
+function Read-Index($subgroup, $setting) {
+  $query = & powercfg.exe /query SCHEME_CURRENT $subgroup $setting 2>&1
+  if ($LASTEXITCODE -ne 0) { throw ('powercfg /query failed for ' + $subgroup + '/' + $setting + ': ' + ($query -join ' ')) }
+  $text = $query -join "`n"
+  $ac = [regex]::Match($text, '(?im)^\s*Current AC Power Setting Index:\s*0x([0-9a-f]+)')
+  $dc = [regex]::Match($text, '(?im)^\s*Current DC Power Setting Index:\s*0x([0-9a-f]+)')
+  if (-not $ac.Success -or -not $dc.Success) {
+    throw ('Could not parse AC/DC values returned by powercfg for ' + $subgroup + '/' + $setting + ': ' + $text)
+  }
+  return @([Convert]::ToInt64($ac.Groups[1].Value, 16), [Convert]::ToInt64($dc.Groups[1].Value, 16))
 }
-$processorAc = Read-Index '54533251-82be-4824-96c1-47b60b740d00' 'bc5038f7-23e0-4960-96da-33abaf5935ec' 'ACSettingIndex'
-$processorDc = Read-Index '54533251-82be-4824-96c1-47b60b740d00' 'bc5038f7-23e0-4960-96da-33abaf5935ec' 'DCSettingIndex'
-$sleepAc = Read-Index '238c9fa8-0aad-41ed-83f4-97be242c8f20' '29f6c1db-86da-48c5-9fdb-f2b67b1f44da' 'ACSettingIndex'
-$sleepDc = Read-Index '238c9fa8-0aad-41ed-83f4-97be242c8f20' '29f6c1db-86da-48c5-9fdb-f2b67b1f44da' 'DCSettingIndex'
-$displayAc = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e' 'ACSettingIndex'
-$displayDc = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e' 'DCSettingIndex'
-'{0}|{1}|{2}|{3}|{4}|{5}' -f $processorAc,$processorDc,$sleepAc,$sleepDc,$displayAc,$displayDc
+$processor = Read-Index '54533251-82be-4824-96c1-47b60b740d00' 'bc5038f7-23e0-4960-96da-33abaf5935ec'
+$sleep = Read-Index '238c9fa8-0aad-41ed-83f4-97be242c8f20' '29f6c1db-86da-48c5-9fdb-f2b67b1f44da'
+$display = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e'
+'{0}|{1}|{2}|{3}|{4}|{5}' -f $processor[0],$processor[1],$sleep[0],$sleep[1],$display[0],$display[1]
 ";
         var output = (await RunPowerShellAsync(script)).Trim();
         var values = output.Split('|');
