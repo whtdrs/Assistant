@@ -43,6 +43,7 @@ public sealed record WindowsPerformanceSnapshot(
 
 public sealed record WindowsSettingsSnapshot(
     bool HyperVEnabled,
+    bool HyperVRestartPending,
     bool VbsEnabled,
     bool VbsRunning,
     bool IndexingEnabled,
@@ -216,6 +217,20 @@ public sealed class WindowsSettingsService
         const string script = @"
 $hyperVFeature = Get-CimInstance -ClassName Win32_OptionalFeature -Filter ""Name='Microsoft-Hyper-V-All'"" -ErrorAction Stop
 $hyperV = ($null -ne $hyperVFeature -and $hyperVFeature.InstallState -eq 1)
+$hyperVRestartPending = $false
+if ($null -ne $hyperVFeature) {
+    $optionalFeature = Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -ErrorAction Stop
+    $hyperVState = [string]$optionalFeature.State
+    if ($hyperVState -in @('EnablePending', 'DisablePending')) {
+        $hyperVRestartPending = $true
+    } elseif ($hyperVState -eq 'Enabled') {
+        $hyperV = $true
+    } elseif ($hyperVState -in @('Disabled', 'DisabledWithPayloadRemoved')) {
+        $hyperV = $false
+    } else {
+        throw ('Windows вернула неизвестное состояние компонента Hyper-V: ' + $hyperVState)
+    }
+}
 $deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
 if ($null -eq $deviceGuard) { throw 'Windows не вернула состояние Device Guard / VBS.' }
 $vbsStatus = [int]$deviceGuard.VirtualizationBasedSecurityStatus
@@ -250,23 +265,24 @@ $ttl = Get-OptionalRegistryDword 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\
 $hop = Get-OptionalRegistryDword 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' 'DefaultHopLimit' 128 0 255
 $ttlText = [string]$ttl
 $hopText = [string]$hop
-'{0}|{1}|{2}|{3}|{4}|{5}|{6}' -f $hyperV,$vbs,$vbsRunning,$indexing,$indexingRunning,$ttlText,$hopText
+'{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}' -f $hyperV,$hyperVRestartPending,$vbs,$vbsRunning,$indexing,$indexingRunning,$ttlText,$hopText
 ";
         var output = await RunPowerShellAsync(script);
         var values = output.Trim().Split('|');
-        if (values.Length != 7)
+        if (values.Length != 8)
             throw new InvalidOperationException("Не удалось прочитать состояние компонентов Windows.");
 
         var hyperV = ParseBooleanOutput(values[0], "Hyper-V");
-        var vbs = ParseBooleanOutput(values[1], "конфигурация VBS");
-        var vbsRunning = ParseBooleanOutput(values[2], "активность VBS");
-        var indexing = ParseBooleanOutput(values[3], "служба индексирования");
-        var indexingRunning = ParseBooleanOutput(values[4], "работа службы индексирования");
-        if (!int.TryParse(values[5], out var ttl) || ttl is < 1 or > 255 ||
-            !int.TryParse(values[6], out var hop) || hop is < 0 or > 255)
+        var hyperVRestartPending = ParseBooleanOutput(values[1], "ожидание перезагрузки Hyper-V");
+        var vbs = ParseBooleanOutput(values[2], "конфигурация VBS");
+        var vbsRunning = ParseBooleanOutput(values[3], "активность VBS");
+        var indexing = ParseBooleanOutput(values[4], "служба индексирования");
+        var indexingRunning = ParseBooleanOutput(values[5], "работа службы индексирования");
+        if (!int.TryParse(values[6], out var ttl) || ttl is < 1 or > 255 ||
+            !int.TryParse(values[7], out var hop) || hop is < 0 or > 255)
             throw new InvalidOperationException("Windows вернула некорректные значения IPv4 TTL или IPv6 Hop Limit.");
 
-        return new WindowsSettingsSnapshot(hyperV, vbs, vbsRunning, indexing, indexingRunning, ttl, hop);
+        return new WindowsSettingsSnapshot(hyperV, hyperVRestartPending, vbs, vbsRunning, indexing, indexingRunning, ttl, hop);
     }
 
     public async Task<WindowsUpdateSnapshot> ReadWindowsUpdateSnapshotAsync()
@@ -454,9 +470,20 @@ if (Test-Path -LiteralPath $path -ErrorAction Stop) {
         return entries.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
-    public Task SetHyperVAsync(bool enabled) => RunElevatedPowerShellAsync(enabled
-        ? "dism.exe /Online /Enable-Feature /FeatureName:Microsoft-Hyper-V-All /All /NoRestart"
-        : "dism.exe /Online /Disable-Feature /FeatureName:Microsoft-Hyper-V-All /NoRestart");
+    public Task SetHyperVAsync(bool enabled) => RunElevatedPowerShellAsync(@"
+$featureName = 'Microsoft-Hyper-V-All'
+if ($enabled) {
+    $result = Enable-WindowsOptionalFeature -Online -FeatureName $featureName -All -NoRestart -ErrorAction Stop
+    $state = [string](Get-WindowsOptionalFeature -Online -FeatureName $featureName -ErrorAction Stop).State
+    if ($state -eq 'EnablePending' -or $result.RestartNeeded) { exit 3010 }
+    if ($state -ne 'Enabled') { throw ('Hyper-V не включён. Состояние: ' + $state) }
+} else {
+    $result = Disable-WindowsOptionalFeature -Online -FeatureName $featureName -NoRestart -ErrorAction Stop
+    $state = [string](Get-WindowsOptionalFeature -Online -FeatureName $featureName -ErrorAction Stop).State
+    if ($state -eq 'DisablePending' -or $result.RestartNeeded) { exit 3010 }
+    if ($state -ne 'Disabled') { throw ('Hyper-V не отключён. Состояние: ' + $state) }
+}
+");
 
     public Task SetVbsAsync(bool enabled) => RunElevatedPowerShellAsync(
         @"$path = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'; " +
@@ -1281,14 +1308,16 @@ $display = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07
             "powercfg.exe /setactive SCHEME_CURRENT; if ($LASTEXITCODE -ne 0) { throw 'Не удалось активировать схему электропитания.' }");
     }
     public Task InstallDirectPlayAsync() => RunElevatedPowerShellAsync(@"
-Enable-WindowsOptionalFeature -Online -FeatureName DirectPlay -All -NoRestart -ErrorAction Stop | Out-Null
-$state = (Get-WindowsOptionalFeature -Online -FeatureName DirectPlay -ErrorAction Stop).State
+$result = Enable-WindowsOptionalFeature -Online -FeatureName DirectPlay -All -NoRestart -ErrorAction Stop
+$state = [string](Get-WindowsOptionalFeature -Online -FeatureName DirectPlay -ErrorAction Stop).State
+if ($state -eq 'EnablePending' -or $result.RestartNeeded) { exit 3010 }
 if ($state -ne 'Enabled') { throw ('DirectPlay не включён. Состояние: ' + $state) }
 ");
 
     public Task InstallNetFx3Async() => RunElevatedPowerShellAsync(@"
-Enable-WindowsOptionalFeature -Online -FeatureName NetFx3 -All -NoRestart -ErrorAction Stop | Out-Null
-$state = (Get-WindowsOptionalFeature -Online -FeatureName NetFx3 -ErrorAction Stop).State
+$result = Enable-WindowsOptionalFeature -Online -FeatureName NetFx3 -All -NoRestart -ErrorAction Stop
+$state = [string](Get-WindowsOptionalFeature -Online -FeatureName NetFx3 -ErrorAction Stop).State
+if ($state -eq 'EnablePending' -or $result.RestartNeeded) { exit 3010 }
 if ($state -ne 'Enabled') { throw ('.NET Framework 3.5 не включён. Состояние: ' + $state) }
 ");
 
@@ -1331,13 +1360,18 @@ if ($a -ne 0 -or $b -ne 0) { throw 'Windows не подтвердила откл
 ");
 
     public Task ForceDisableHyperVAsync() => RunElevatedPowerShellAsync(@"
-Disable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -NoRestart -ErrorAction Stop | Out-Null
+$result = Disable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -NoRestart -ErrorAction Stop
 & bcdedit.exe /set '{current}' hypervisorlaunchtype Off
 if ($LASTEXITCODE -ne 0) { throw 'Не удалось установить hypervisorlaunchtype Off в BCD.' }
-$feature = (Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -ErrorAction Stop).State
+$feature = [string](Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -ErrorAction Stop).State
 $bcd = (& bcdedit.exe /enum '{current}' 2>&1 | Out-String)
-if ($feature -ne 'Disabled' -or $bcd -notmatch 'hypervisorlaunchtype\s+Off') {
-  throw ('Не подтверждено отключение Hyper-V. Feature=' + $feature + '; BCD=' + $bcd)
+if ($LASTEXITCODE -ne 0) { throw ('Не удалось проверить BCD после изменения: ' + $bcd) }
+if ($bcd -notmatch 'hypervisorlaunchtype\s+Off') {
+  throw ('Не подтверждено отключение запуска гипервизора в BCD: ' + $bcd)
+}
+if ($feature -eq 'DisablePending' -or $result.RestartNeeded) { exit 3010 }
+if ($feature -ne 'Disabled') {
+  throw ('Не подтверждено отключение Hyper-V. Состояние компонента: ' + $feature)
 }
 ");
 
