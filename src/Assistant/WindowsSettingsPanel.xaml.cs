@@ -193,7 +193,13 @@ public partial class WindowsSettingsPanel : UserControl
     {
         var cleared = await RunOperationAsync("Снимаем ограничение целевого выпуска Windows...", _service.ClearTargetReleaseVersionAsync, false);
         if (cleared)
-            UpdateVersionStatusText.Text = "Ограничение целевого выпуска снято. Windows Update снова может предлагать доступные версии.";
+        {
+            var state = await ReadWindowsUpdateStateAsync();
+            if (state?.TargetReleaseVersion is null)
+                UpdateVersionStatusText.Text = "Ограничение целевого выпуска снято и проверено.";
+            else
+                WindowsSettingsStatusText.Text = "Windows не подтвердила снятие ограничения целевого выпуска.";
+        }
         await RefreshWindowsUpdateStateAsync();
     }
 
@@ -205,7 +211,13 @@ public partial class WindowsSettingsPanel : UserControl
         var applied = await RunOperationAsync("Устанавливаем целевой выпуск Windows " + version + "...",
             () => _service.SetTargetReleaseVersionAsync(version), false);
         if (applied)
-            UpdateVersionStatusText.Text = "Целевой выпуск Windows " + version + " задан. Ограничение не откатывает уже установленную версию.";
+        {
+            var state = await ReadWindowsUpdateStateAsync();
+            if (string.Equals(state?.TargetReleaseVersion, version, StringComparison.OrdinalIgnoreCase))
+                UpdateVersionStatusText.Text = "Целевой выпуск Windows " + version + " задан и проверен. Ограничение не откатывает уже установленную версию.";
+            else
+                WindowsSettingsStatusText.Text = "Windows не подтвердила целевой выпуск " + version + ".";
+        }
         await RefreshWindowsUpdateStateAsync();
     }
 
