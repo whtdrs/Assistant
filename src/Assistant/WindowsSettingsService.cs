@@ -451,6 +451,36 @@ $explorer -ne 'Off'
         return RunElevatedPowerShellAsync(script);
     }
 
+    public Task<string?> GetNewObjectNameTemplateAsync()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(
+            @"Software\Microsoft\Windows\CurrentVersion\Explorer\NamingTemplates",
+            writable: false);
+        return Task.FromResult(key?.GetValue("RenameNameTemplate") as string);
+    }
+
+    public Task SetNewObjectNameTemplateAsync(string? template)
+    {
+        const string subKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\NamingTemplates";
+        if (template is null)
+        {
+            using var existingKey = Registry.CurrentUser.OpenSubKey(subKeyPath, writable: true);
+            existingKey?.DeleteValue("RenameNameTemplate", throwOnMissingValue: false);
+            return Task.CompletedTask;
+        }
+
+        if (string.IsNullOrWhiteSpace(template))
+            throw new ArgumentException("Шаблон имени не может быть пустым.", nameof(template));
+
+        if (template.IndexOfAny(['\\', '/', '?', ':', '*', '"', '>', '<', '|']) >= 0)
+            throw new ArgumentException("Шаблон содержит символы, запрещённые в именах файлов и папок.", nameof(template));
+
+        using var key = Registry.CurrentUser.CreateSubKey(subKeyPath, writable: true)
+            ?? throw new InvalidOperationException("Не удалось открыть раздел шаблонов именования Проводника.");
+        key.SetValue("RenameNameTemplate", template, RegistryValueKind.String);
+        return Task.CompletedTask;
+    }
+
     public Task<bool> GetBingSearchDisabledAsync()
     {
         using var key = Registry.CurrentUser.OpenSubKey(
