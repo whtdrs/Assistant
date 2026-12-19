@@ -77,6 +77,14 @@ public sealed class WindowsSettingsService
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Assistant", "power-timer-backup.json");
 
+    private static bool ParseBooleanOutput(string output, string settingName)
+    {
+        if (!bool.TryParse(output.Trim(), out var value))
+            throw new InvalidOperationException($"Не удалось достоверно прочитать состояние: {settingName}.");
+
+        return value;
+    }
+
     public WindowsInfoSnapshot ReadWindowsInfo()
     {
         using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")
@@ -211,13 +219,15 @@ $hopText = if ($null -eq $hop) { '128' } else { [string]$hop }
         if (values.Length != 6)
             throw new InvalidOperationException("Не удалось прочитать состояние компонентов Windows.");
 
-        return new WindowsSettingsSnapshot(
-            bool.TryParse(values[0], out var hyperV) && hyperV,
-            bool.TryParse(values[1], out var vbs) && vbs,
-            bool.TryParse(values[2], out var indexing) && indexing,
-            bool.TryParse(values[3], out var indexingRunning) && indexingRunning,
-            int.TryParse(values[4], out var ttl) ? ttl : null,
-            int.TryParse(values[5], out var hop) ? hop : null);
+        var hyperV = ParseBooleanOutput(values[0], "Hyper-V");
+        var vbs = ParseBooleanOutput(values[1], "VBS");
+        var indexing = ParseBooleanOutput(values[2], "служба индексирования");
+        var indexingRunning = ParseBooleanOutput(values[3], "работа службы индексирования");
+        if (!int.TryParse(values[4], out var ttl) || ttl is < 1 or > 255 ||
+            !int.TryParse(values[5], out var hop) || hop is < 0 or > 255)
+            throw new InvalidOperationException("Windows вернула некорректные значения IPv4 TTL или IPv6 Hop Limit.");
+
+        return new WindowsSettingsSnapshot(hyperV, vbs, indexing, indexingRunning, ttl, hop);
     }
 
     public async Task<WindowsUpdateSnapshot> ReadWindowsUpdateSnapshotAsync()
@@ -440,7 +450,7 @@ $running = if ($null -eq $deviceGuard) { $null } else { @($deviceGuard.SecurityS
 $value = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\BitLocker' -Name PreventDeviceEncryption -ErrorAction SilentlyContinue).PreventDeviceEncryption
 $value -eq 1
 ";
-        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var prevented) && prevented;
+        return ParseBooleanOutput(await RunPowerShellAsync(script), "автошифрование устройства");
     }
 
     public Task SetAutomaticDeviceEncryptionPreventedAsync(bool prevented)
@@ -480,7 +490,7 @@ if ($null -ne $policy) { $policy -eq 1; return }
 $explorer = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' -Name SmartScreenEnabled -ErrorAction SilentlyContinue).SmartScreenEnabled
 $explorer -ne 'Off'
 ";
-        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var enabled) && enabled;
+        return ParseBooleanOutput(await RunPowerShellAsync(script), "параметр Windows");
     }
 
     public Task SetSmartScreenEnabledAsync(bool enabled)
@@ -753,7 +763,7 @@ if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
 $match = $output | Where-Object { $_ -match '^\s*bootuxdisabled\s+(Yes|On)\s*$' }
 if ($match) { 'True' } else { 'False' }
 """;
-        return bool.TryParse((await RunElevatedPowerShellWithOutputAsync(script)).Trim(), out var disabled) && disabled;
+        return ParseBooleanOutput(await RunElevatedPowerShellWithOutputAsync(script), "параметр загрузки Windows");
     }
 
     public async Task<bool> SetBootLogoDisabledAsync(bool disabled)
@@ -778,7 +788,7 @@ $match = $output | Where-Object { $_ -match '^\s*bootuxdisabled\s+(Yes|On)\s*$' 
 if ($match) { 'True' } else { 'False' }
 """;
         var actual = await RunElevatedPowerShellWithOutputAsync(script + Environment.NewLine + verify);
-        return bool.TryParse(actual.Trim(), out var result) && result;
+        return ParseBooleanOutput(actual, "проверка параметра загрузки Windows");
     }
 
     public async Task<bool> GetBootAnimationDisabledAsync()
@@ -789,7 +799,7 @@ if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
 $match = $output | Where-Object { $_ -match '^\s*quietboot\s+(Yes|On)\s*$' }
 if ($match) { 'True' } else { 'False' }
 """;
-        return bool.TryParse((await RunElevatedPowerShellWithOutputAsync(script)).Trim(), out var disabled) && disabled;
+        return ParseBooleanOutput(await RunElevatedPowerShellWithOutputAsync(script), "параметр загрузки Windows");
     }
 
     public async Task<bool> SetBootAnimationDisabledAsync(bool disabled)
@@ -814,7 +824,7 @@ $match = $output | Where-Object { $_ -match '^\s*quietboot\s+(Yes|On)\s*$' }
 if ($match) { 'True' } else { 'False' }
 """;
         var actual = await RunElevatedPowerShellWithOutputAsync(script + Environment.NewLine + verify);
-        return bool.TryParse(actual.Trim(), out var result) && result;
+        return ParseBooleanOutput(actual, "проверка параметра загрузки Windows");
     }
 
     public async Task<bool> GetVerboseStatusEnabledAsync()
@@ -823,7 +833,7 @@ if ($match) { 'True' } else { 'False' }
 $value = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name VerboseStatus -ErrorAction SilentlyContinue).VerboseStatus
 $value -eq 1
 ";
-        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var enabled) && enabled;
+        return ParseBooleanOutput(await RunPowerShellAsync(script), "параметр Windows");
     }
 
     public Task SetVerboseStatusEnabledAsync(bool enabled)
@@ -846,7 +856,12 @@ $value -eq 1
             @"Software\Policies\Microsoft\Windows\Explorer",
             writable: false);
         var value = key?.GetValue("DisableSearchBoxSuggestions");
-        return Task.FromResult(value is int number && number == 1);
+        if (value is null)
+            return Task.FromResult(false);
+        if (value is not int number || number is not (0 or 1))
+            throw new InvalidOperationException("В реестре сохранено некорректное значение Bing Search.");
+
+        return Task.FromResult(number == 1);
     }
 
     public Task SetBingSearchDisabledAsync(bool disabled)
@@ -864,7 +879,7 @@ $value -eq 1
 $value = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name AutoChkTimeOut -ErrorAction SilentlyContinue).AutoChkTimeOut
 $value -eq 60
 ";
-        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var is60) && is60;
+        return ParseBooleanOutput(await RunPowerShellAsync(script), "таймаут CHKDSK");
     }
 
     public Task SetChkdskTimeoutIs60Async(bool enabled)
@@ -882,7 +897,7 @@ $value -eq 60
 $flags = (Get-ItemProperty -Path 'HKCU:\Control Panel\Accessibility\StickyKeys' -Name Flags -ErrorAction SilentlyContinue).Flags
 if ($null -eq $flags) { 'False' } else { ([int]$flags -band 1) -eq 1 }
 ";
-        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var enabled) && enabled;
+        return ParseBooleanOutput(await RunPowerShellAsync(script), "параметр Windows");
     }
 
     public Task SetStickyKeysEnabledAsync(bool enabled)
@@ -898,7 +913,7 @@ if ($null -eq $flags) { 'False' } else { ([int]$flags -band 1) -eq 1 }
 $value = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' -Name HibernateEnabled -ErrorAction SilentlyContinue).HibernateEnabled
 $value -eq 1
 ";
-        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var enabled) && enabled;
+        return ParseBooleanOutput(await RunPowerShellAsync(script), "параметр Windows");
     }
 
     public Task SetHibernationEnabledAsync(bool enabled) =>
