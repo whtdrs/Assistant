@@ -135,6 +135,9 @@ public sealed class WindowsSettingsService
     private static readonly string HideNonRemovableFoldersBackupDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Assistant", "WindowsSettings", "non-removable-folders-backup");
+    private static readonly string VbsConfigurationBackupPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Assistant", "WindowsSettings", "vbs-configuration-backup.json");
 
     private static bool ParseBooleanOutput(string output, string settingName)
     {
@@ -1430,10 +1433,130 @@ if (" + (enabled ? "$true" : "$false") + @") {
 }
 ");
 
-    public Task SetVbsAsync(bool enabled) => RunElevatedPowerShellAsync(
-        @"$path = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'; " +
-        "New-Item -Path $path -Force | Out-Null; " +
-        $"New-ItemProperty -Path $path -Name EnableVirtualizationBasedSecurity -PropertyType DWord -Value {(enabled ? 1 : 0)} -Force | Out-Null");
+
+    public bool HasVbsConfigurationBackup() => File.Exists(VbsConfigurationBackupPath);
+
+    public async Task SetVbsAsync(bool enabled)
+    {
+        var backupPath = VbsConfigurationBackupPath.Replace("'", "''");
+        var backupScript = "$backupPath = '" + backupPath + @"'
+if (-not (Test-Path -LiteralPath $backupPath)) {
+    $items = @(
+        @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'; Name = 'EnableVirtualizationBasedSecurity' },
+        @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'; Name = 'RequirePlatformSecurityFeatures' },
+        @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'; Name = 'RequireMicrosoftSignedBootChain' },
+        @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'; Name = 'KernelDMAProtection' },
+        @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa'; Name = 'LsaCfgFlags' },
+        @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'; Name = 'Enabled' }
+    )
+    $saved = @()
+    foreach ($item in $items) {
+        $key = Get-ItemProperty -LiteralPath $item.Path -ErrorAction SilentlyContinue
+        $property = if ($null -eq $key) { $null } else { $key.PSObject.Properties[$item.Name] }
+        $saved += [pscustomobject]@{
+            Path = $item.Path
+            Name = $item.Name
+            Exists = ($null -ne $property)
+            Value = if ($null -ne $property) { [int]$property.Value } else { 0 }
+        }
+    }
+    $bcd = & bcdedit.exe /enum '{current}' 2>&1
+    if ($LASTEXITCODE -ne 0) { throw ('Не удалось сохранить BCD: ' + ($bcd -join ' ')) }
+    $bcdMatch = [regex]::Match(($bcd -join [Environment]::NewLine), '(?im)^\s*hypervisorlaunchtype\s+(\S+)\s*$')
+    $document = [pscustomobject]@{
+        Registry = $saved
+        BcdExists = $bcdMatch.Success
+        BcdValue = if ($bcdMatch.Success) { $bcdMatch.Groups[1].Value } else { '' }
+    }
+    New-Item -ItemType Directory -Path (Split-Path -Parent $backupPath) -Force -ErrorAction Stop | Out-Null
+    ConvertTo-Json -InputObject $document -Depth 6 | Set-Content -LiteralPath $backupPath -Encoding UTF8 -ErrorAction Stop
+}
+";
+        await RunElevatedPowerShellAsync(backupScript);
+
+        var enableValue = enabled ? 1 : 0;
+        var platformValue = enabled ? 3 : 0;
+        var signedBootValue = enabled ? 1 : 0;
+        var dmaValue = enabled ? 1 : 0;
+        var lsaValue = enabled ? 1 : 0;
+        var hvciValue = enabled ? 1 : 0;
+        var hypervisor = enabled ? "auto" : "off";
+        var applyScript = "$values = @(\n" +
+            "    @{ Path = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard'; Name = 'EnableVirtualizationBasedSecurity'; Value = " + enableValue + " },\n" +
+            "    @{ Path = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard'; Name = 'RequirePlatformSecurityFeatures'; Value = " + platformValue + " },\n" +
+            "    @{ Path = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard'; Name = 'RequireMicrosoftSignedBootChain'; Value = " + signedBootValue + " },\n" +
+            "    @{ Path = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard'; Name = 'KernelDMAProtection'; Value = " + dmaValue + " },\n" +
+            "    @{ Path = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Lsa'; Name = 'LsaCfgFlags'; Value = " + lsaValue + " },\n" +
+            "    @{ Path = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity'; Name = 'Enabled'; Value = " + hvciValue + " }\n" +
+            ")\n" +
+            "foreach ($item in $values) { New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null; New-ItemProperty -Path $item.Path -Name $item.Name -PropertyType DWord -Value $item.Value -Force -ErrorAction Stop | Out-Null }\n" +
+            "& bcdedit.exe /set '{current}' hypervisorlaunchtype " + hypervisor + " 2>&1 | Out-Null\n" +
+            "if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить hypervisorlaunchtype.' }\n" +
+            "$bcd = & bcdedit.exe /enum '{current}' 2>&1\n" +
+            "if ($LASTEXITCODE -ne 0 -or ($bcd -join [Environment]::NewLine) -notmatch ('(?im)^\\s*hypervisorlaunchtype\\s+' + [regex]::Escape('" + hypervisor + "') + '\\s*$')) { throw 'Windows не подтвердила hypervisorlaunchtype.' }\n" +
+            "foreach ($item in $values) { $actual = (Get-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop).$($item.Name); if ([int]$actual -ne $item.Value) { throw ('Windows не подтвердила ' + $item.Name) } }\n";
+        try
+        {
+            await RunElevatedPowerShellAsync(applyScript);
+        }
+        catch (Exception applyException)
+        {
+            try
+            {
+                await RestoreVbsConfigurationAsync();
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException("Не удалось изменить VBS и подтвердить восстановление исходной конфигурации. Резервная копия сохранена.", applyException, rollbackException);
+            }
+            throw;
+        }
+    }
+
+    public async Task RestoreVbsConfigurationAsync()
+    {
+        if (!File.Exists(VbsConfigurationBackupPath))
+            throw new InvalidOperationException("Резервная копия конфигурации VBS не найдена.");
+        var backupPath = VbsConfigurationBackupPath.Replace("'", "''");
+        var script = "$backupPath = '" + backupPath + @"'
+$document = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+foreach ($item in $document.Registry) {
+    if ($item.Exists) {
+        New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null
+        New-ItemProperty -Path $item.Path -Name $item.Name -PropertyType DWord -Value ([int]$item.Value) -Force -ErrorAction Stop | Out-Null
+    } else {
+        $key = Get-ItemProperty -LiteralPath $item.Path -ErrorAction SilentlyContinue
+        if ($null -ne $key -and $key.PSObject.Properties.Name -contains $item.Name) {
+            Remove-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop
+        }
+    }
+}
+if ($document.BcdExists) {
+    & bcdedit.exe /set '{current}' hypervisorlaunchtype ([string]$document.BcdValue) 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить hypervisorlaunchtype.' }
+} else {
+    & bcdedit.exe /deletevalue '{current}' hypervisorlaunchtype 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось удалить ранее отсутствовавший hypervisorlaunchtype.' }
+}
+$verifyBcd = & bcdedit.exe /enum '{current}' 2>&1
+if ($LASTEXITCODE -ne 0) { throw 'Не удалось проверить восстановление BCD.' }
+$verifyMatch = [regex]::Match(($verifyBcd -join [Environment]::NewLine), '(?im)^\s*hypervisorlaunchtype\s+(\S+)\s*$')
+if ($document.BcdExists -and (-not $verifyMatch.Success -or $verifyMatch.Groups[1].Value -ne [string]$document.BcdValue)) { throw 'Windows не подтвердила восстановление hypervisorlaunchtype.' }
+if (-not $document.BcdExists -and $verifyMatch.Success) { throw 'hypervisorlaunchtype должен отсутствовать после восстановления.' }
+foreach ($item in $document.Registry) {
+    $key = Get-ItemProperty -LiteralPath $item.Path -ErrorAction SilentlyContinue
+    $property = if ($null -eq $key) { $null } else { $key.PSObject.Properties[$item.Name] }
+    if ($item.Exists -and ($null -eq $property -or [int]$property.Value -ne [int]$item.Value)) { throw ('Windows не подтвердила восстановление ' + $item.Name) }
+    if (-not $item.Exists -and $null -ne $property) { throw ('Параметр ' + $item.Name + ' должен отсутствовать после восстановления.') }
+}
+Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
+";
+        await RunElevatedPowerShellAsync(script);
+        if (File.Exists(VbsConfigurationBackupPath))
+            throw new InvalidOperationException("Резервная копия VBS не удалена после восстановления.");
+    }
+
+
 
     public Task SetIndexingAsync(bool enabled) => RunElevatedPowerShellAsync(enabled
         ? @"
