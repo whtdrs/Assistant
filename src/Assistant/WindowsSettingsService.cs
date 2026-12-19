@@ -942,9 +942,10 @@ foreach ($extension in @('.jpg','.jpeg','.png','.bmp','.dib','.tif','.tiff','.wd
 }
 $app = 'HKLM:\SOFTWARE\Classes\Applications\photoviewer.dll\shell\open\command'
 New-Item -Path $app -Force | Out-Null
-New-ItemProperty -Path $app -Name '(default)' -PropertyType String -Value '"%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll", ImageView_Fullscreen %1' -Force | Out-Null
+Set-Item -Path $app -Value '"%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll", ImageView_Fullscreen %1'
 $actual = Get-ItemProperty -Path $base -Name '.jpg' -ErrorAction Stop
-if ($actual.'.jpg' -ne 'PhotoViewer.FileAssoc.Tiff') { throw 'Не удалось зарегистрировать Windows Photo Viewer.' }
+$command = (Get-Item -Path $app).GetValue('')
+if ($actual.'.jpg' -ne 'PhotoViewer.FileAssoc.Tiff' -or [string]::IsNullOrWhiteSpace($command)) { throw 'Не удалось зарегистрировать Windows Photo Viewer.' }
 """);
 
     public Task EnablePowerShellScriptsAsync() => RunPowerShellAsync("""
