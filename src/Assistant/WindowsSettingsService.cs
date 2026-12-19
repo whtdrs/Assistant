@@ -464,8 +464,8 @@ $value -eq 1
     {
         const string path = "HKCU:\\Software\\Policies\\Microsoft\\Windows\\Explorer";
         var script = disabled
-            ? $"New-Item -Path '{path}' -Force | Out-Null; New-ItemProperty -Path '{path}' -Name DisableSearchBoxSuggestions -PropertyType DWord -Value 1 -Force | Out-Null"
-            : $"if (Test-Path '{path}') {{ Remove-ItemProperty -Path '{path}' -Name DisableSearchBoxSuggestions -ErrorAction SilentlyContinue }}";
+            ? $"if (-not (Test-Path -LiteralPath '{path}')) {{ New-Item -Path '{path}' -Force | Out-Null }}; New-ItemProperty -LiteralPath '{path}' -Name DisableSearchBoxSuggestions -PropertyType DWord -Value 1 -Force | Out-Null"
+            : $"if (Test-Path -LiteralPath '{path}') {{ Remove-ItemProperty -LiteralPath '{path}' -Name DisableSearchBoxSuggestions -ErrorAction SilentlyContinue }}";
         return RunPowerShellAsync(script);
     }
 
