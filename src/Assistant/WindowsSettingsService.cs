@@ -18,14 +18,14 @@ public sealed record MemoryIntegrityState(bool Configured, bool? Running);
 public sealed record WindowsPerformanceSnapshot(
     int ProcessorAcPercent,
     int ProcessorDcPercent,
-    int SleepAcMinutes,
-    int SleepDcMinutes,
-    int DisplayAcMinutes,
-    int DisplayDcMinutes,
+    int SleepAcSeconds,
+    int SleepDcSeconds,
+    int DisplayAcSeconds,
+    int DisplayDcSeconds,
     bool HasSavedPowerTimerBackup)
 {
     public bool AllPowerTimersDisabled =>
-        SleepAcMinutes == 0 && SleepDcMinutes == 0 && DisplayAcMinutes == 0 && DisplayDcMinutes == 0;
+        SleepAcSeconds == 0 && SleepDcSeconds == 0 && DisplayAcSeconds == 0 && DisplayDcSeconds == 0;
 }
 
 public sealed record WindowsSettingsSnapshot(
@@ -993,8 +993,8 @@ $display = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07
         Directory.CreateDirectory(directory);
         var backup = new[]
         {
-            current.SleepAcMinutes, current.SleepDcMinutes,
-            current.DisplayAcMinutes, current.DisplayDcMinutes
+            current.SleepAcSeconds, current.SleepDcSeconds,
+            current.DisplayAcSeconds, current.DisplayDcSeconds
         };
         var tempPath = PowerTimerBackupPath + ".tmp";
         await File.WriteAllTextAsync(tempPath, JsonSerializer.Serialize(backup));
@@ -1014,13 +1014,13 @@ $display = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07
             try
             {
                 await SetPowerTimersAsync(
-                    current.SleepAcMinutes, current.SleepDcMinutes,
-                    current.DisplayAcMinutes, current.DisplayDcMinutes);
+                    current.SleepAcSeconds, current.SleepDcSeconds,
+                    current.DisplayAcSeconds, current.DisplayDcSeconds);
                 var restored = await ReadPerformanceSnapshotAsync();
-                if (restored.SleepAcMinutes != current.SleepAcMinutes ||
-                    restored.SleepDcMinutes != current.SleepDcMinutes ||
-                    restored.DisplayAcMinutes != current.DisplayAcMinutes ||
-                    restored.DisplayDcMinutes != current.DisplayDcMinutes)
+                if (restored.SleepAcSeconds != current.SleepAcSeconds ||
+                    restored.SleepDcSeconds != current.SleepDcSeconds ||
+                    restored.DisplayAcSeconds != current.DisplayAcSeconds ||
+                    restored.DisplayDcSeconds != current.DisplayDcSeconds)
                     throw new InvalidOperationException("Windows не подтвердила возврат исходных таймеров.");
                 File.Delete(PowerTimerBackupPath);
             }
@@ -1046,8 +1046,8 @@ $display = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07
 
         await SetPowerTimersAsync(backup[0], backup[1], backup[2], backup[3]);
         var actual = await ReadPerformanceSnapshotAsync();
-        if (actual.SleepAcMinutes != backup[0] || actual.SleepDcMinutes != backup[1] ||
-            actual.DisplayAcMinutes != backup[2] || actual.DisplayDcMinutes != backup[3])
+        if (actual.SleepAcSeconds != backup[0] || actual.SleepDcSeconds != backup[1] ||
+            actual.DisplayAcSeconds != backup[2] || actual.DisplayDcSeconds != backup[3])
             throw new InvalidOperationException("Windows не подтвердила восстановление всех сохранённых таймеров.");
 
         File.Delete(PowerTimerBackupPath);
