@@ -61,7 +61,7 @@ public sealed record WindowsUpdateSnapshot(
     long CacheSizeBytes,
     string? TargetReleaseVersion);
 
-public sealed record TaskManagerProcessSnapshot(int ProcessId, string Name, long MemoryBytes, TimeSpan? CpuTime, bool CanTerminate);
+public sealed record TaskManagerProcessSnapshot(int ProcessId, string Name, long MemoryBytes, TimeSpan? CpuTime, bool CanTerminate, bool? IsResponding);
 
 public sealed record UwpAppEntry(string Name, string PackageFullName, bool IsInstalled = true)
 {
@@ -2462,6 +2462,7 @@ if ($verify -contains '" + begin + @"' -or $verify -contains '" + end + @"') {
                     var name = process.ProcessName;
                     long memoryBytes = 0;
                     TimeSpan? cpuTime = null;
+                    bool? isResponding = null;
 
                     try { memoryBytes = process.WorkingSet64; }
                     catch (Win32Exception) { }
@@ -2471,12 +2472,19 @@ if ($verify -contains '" + begin + @"' -or $verify -contains '" + end + @"') {
                     catch (Win32Exception) { }
                     catch (InvalidOperationException) { }
 
+                    try
+                    {
+                        isResponding = process.MainWindowHandle == IntPtr.Zero || process.Responding;
+                    }
+                    catch (Win32Exception) { }
+                    catch (InvalidOperationException) { }
+
                     var canTerminate = processId > 4 &&
                         processId != Environment.ProcessId &&
                         !TaskManagerProtectedProcessNames.Contains(name);
 
                     result.Add(new TaskManagerProcessSnapshot(
-                        processId, name, memoryBytes, cpuTime, canTerminate));
+                        processId, name, memoryBytes, cpuTime, canTerminate, isResponding));
                 }
                 catch (InvalidOperationException)
                 {
