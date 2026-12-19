@@ -1064,7 +1064,7 @@
          <TextBlock Text="МОНИТОР РЕСУРСОВ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
          <TextBlock Text="Мониторинг оборудования в реальном времени" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,7,0,3"/>
          <TextBlock x:Name="ResourceMonitorStatusText" Text="Ожидание первого измерения..." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
-         <UniformGrid Columns="5" Margin="0,0,0,12">
+         <UniformGrid x:Name="ResourceMonitorSectionButtons" Columns="5" Margin="0,0,0,12">
           <Button Content="Процессор" Tag="Cpu" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ResourceMonitorSection_Click" Margin="0,0,5,0"/>
           <Button Content="Видеокарта" Tag="Gpu" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ResourceMonitorSection_Click" Margin="0,0,5,0"/>
           <Button Content="ОЗУ" Tag="Ram" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ResourceMonitorSection_Click" Margin="0,0,5,0"/>
