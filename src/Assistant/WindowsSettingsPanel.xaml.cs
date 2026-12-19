@@ -669,16 +669,6 @@ public partial class WindowsSettingsPanel : UserControl
             enabled => _service.SetIndexingAsync(enabled),
             "служба индексирования");
 
-    private async Task<WindowsSettingsSnapshot?> ReadCurrentStateAsync()
-    {
-        try { return await _service.ReadSnapshotAsync(); }
-        catch (Exception exception)
-        {
-            WindowsSettingsStatusText.Text = "Не удалось определить текущее состояние: " + exception.Message;
-            return null;
-        }
-    }
-
     private async Task RunVerifiedSnapshotToggleAsync(
         string progress,
         Func<WindowsSettingsSnapshot, bool> readValue,
