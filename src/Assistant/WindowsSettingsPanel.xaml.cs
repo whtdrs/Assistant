@@ -100,7 +100,7 @@ public partial class WindowsSettingsPanel : UserControl
             await RefreshVerboseStatusAsync();
             await RefreshSmallTaskbarAsync();
             RefreshExplorerTweakState();
-            RefreshWindowsInfo();
+            await RefreshWindowsInfoAsync();
             await RefreshSnapshotAsync();
         };
     }
@@ -332,6 +332,22 @@ public partial class WindowsSettingsPanel : UserControl
         await RefreshWindowsUpdateStateAsync();
     }
 
+    private async Task RefreshWindowsInfoAsync()
+    {
+        RefreshWindowsInfo();
+        PcHardwareInfoStatusText.Text = "Считываем характеристики оборудования...";
+        PcHardwareInfoItems.ItemsSource = null;
+        try
+        {
+            PcHardwareInfoItems.ItemsSource = await _service.ReadPcHardwareInfoAsync();
+            PcHardwareInfoStatusText.Text = "Данные получены через WMI. Недоступные поля отмечены отдельно; объём VRAM WMI может ограничивать.";
+        }
+        catch (Exception exception)
+        {
+            PcHardwareInfoStatusText.Text = "Не удалось получить характеристики оборудования: " + exception.Message;
+        }
+    }
+
     private void RefreshWindowsInfo()
     {
         try
@@ -544,7 +560,7 @@ public partial class WindowsSettingsPanel : UserControl
         await RefreshBlockedProcessesAsync();
     }
 
-    private void RefreshWindowsInfo_Click(object sender, RoutedEventArgs e) => RefreshWindowsInfo();
+    private async void RefreshWindowsInfo_Click(object sender, RoutedEventArgs e) => await RefreshWindowsInfoAsync();
 
     private void RefreshExplorerTweakState()
     {
@@ -740,7 +756,7 @@ public partial class WindowsSettingsPanel : UserControl
         }
 
         if (category == "WindowsInfo")
-            RefreshWindowsInfo();
+            _ = RefreshWindowsInfoAsync();
 
         if (category == "Maintenance")
             _ = RefreshMaintenanceSizesAsync();
