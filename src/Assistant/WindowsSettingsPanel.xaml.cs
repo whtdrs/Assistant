@@ -1112,7 +1112,7 @@ public partial class WindowsSettingsPanel : UserControl
         try
         {
             var drives = DriveInfo.GetDrives()
-                .Where(drive => drive.IsReady && drive.DriveType is DriveType.Fixed or DriveType.Removable)
+                .Where(drive => drive.IsReady && (drive.DriveType is DriveType.Fixed or DriveType.Removable))
                 .Select(drive => new DiskBenchmarkDriveOption(
                     string.IsNullOrWhiteSpace(drive.VolumeLabel) ? drive.Name : $"{drive.Name} — {drive.VolumeLabel}",
                     drive.RootDirectory.FullName))
