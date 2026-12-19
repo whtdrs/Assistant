@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using System.Threading.Tasks;
 
@@ -450,6 +451,58 @@ $explorer -ne 'Off'
             : $"New-Item -Path '{policyPath}' -Force | Out-Null; Set-ItemProperty -Path '{policyPath}' -Name EnableSmartScreen -Type DWord -Value 0; Set-ItemProperty -Path '{policyPath}' -Name ShellSmartScreenLevel -Value 'Off'; Set-ItemProperty -Path '{explorerPath}' -Name SmartScreenEnabled -Value 'Off'";
         return RunElevatedPowerShellAsync(script);
     }
+
+    public Task<string> GetSelectionColorHexAsync()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\\Colors", writable: false);
+        var raw = key?.GetValue("Hilight") as string;
+        if (string.IsNullOrWhiteSpace(raw))
+            return Task.FromResult("#0078D7");
+
+        var parts = raw.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 3 ||
+            !byte.TryParse(parts[0], out var red) ||
+            !byte.TryParse(parts[1], out var green) ||
+            !byte.TryParse(parts[2], out var blue))
+            throw new InvalidOperationException("В реестре сохранён некорректный цвет выделения.");
+
+        return Task.FromResult($"#{red:X2}{green:X2}{blue:X2}");
+    }
+
+    public Task SetSelectionColorHexAsync(string hexColor)
+    {
+        if (hexColor is null || !Regex.IsMatch(hexColor, "^#[0-9A-Fa-f]{6}$"))
+            throw new ArgumentException("Цвет должен быть указан в формате #RRGGBB.", nameof(hexColor));
+
+        var red = Convert.ToByte(hexColor.Substring(1, 2), 16);
+        var green = Convert.ToByte(hexColor.Substring(3, 2), 16);
+        var blue = Convert.ToByte(hexColor.Substring(5, 2), 16);
+
+        using var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\\Colors", writable: true)
+            ?? throw new InvalidOperationException("Не удалось открыть настройки цветов Windows.");
+        key.SetValue("Hilight", $"{red} {green} {blue}", RegistryValueKind.String);
+
+        SendMessageTimeout(
+            new IntPtr(0xFFFF),
+            0x001A,
+            UIntPtr.Zero,
+            "Control Panel\\Colors",
+            0x0002,
+            5000,
+            out _);
+
+        return Task.CompletedTask;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = false)]
+    private static extern IntPtr SendMessageTimeout(
+        IntPtr hWnd,
+        uint message,
+        UIntPtr wParam,
+        string lParam,
+        uint flags,
+        uint timeout,
+        out UIntPtr result);
 
     public Task<string?> GetNewObjectNameTemplateAsync()
     {
