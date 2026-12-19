@@ -203,7 +203,8 @@ $hopText = if ($null -eq $hop) { '128' } else { [string]$hop }
 $wu = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
 $driver = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -Name ExcludeWUDriversInQualityUpdate -ErrorAction SilentlyContinue).ExcludeWUDriversInQualityUpdate
 $reserved = Get-WindowsReservedStorageState -ErrorAction Stop
-$reservedState = $reserved.State -eq 'Disabled'
+if ($null -eq $reserved -or $null -eq $reserved.ReservedStorageState) { throw 'Windows не вернула состояние Reserved Storage.' }
+$reservedState = [string]$reserved.ReservedStorageState -eq 'Disabled'
 $policy = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -ErrorAction SilentlyContinue
 $target = if ($policy.TargetReleaseVersion -eq 1 -and -not [string]::IsNullOrWhiteSpace([string]$policy.TargetReleaseVersionInfo)) { [string]$policy.TargetReleaseVersionInfo } else { '' }
 '{0}|{1}|{2}|{3}' -f ($wu.StartMode -eq 'Disabled'),($driver -eq 1),$reservedState,$target
