@@ -44,6 +44,8 @@ public partial class WindowsSettingsPanel : UserControl
             await RefreshNewObjectNameTemplateAsync();
             await RefreshSelectionColorAsync();
             await RefreshTaskbarEndTaskAsync();
+            await RefreshClassicContextMenuAsync();
+            await RefreshContextMenuDelayAsync();
             RefreshExplorerTweakState();
             RefreshWindowsInfo();
             await RefreshSnapshotAsync();
@@ -470,6 +472,93 @@ public partial class WindowsSettingsPanel : UserControl
         catch (Exception exception)
         {
             TaskbarEndTaskStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+        }
+    }
+
+    private async Task RefreshClassicContextMenuAsync()
+    {
+        try
+        {
+            var enabled = await _service.GetClassicContextMenuEnabledAsync();
+            ClassicContextMenuToggle.IsChecked = enabled;
+            ClassicContextMenuStatusText.Text = enabled
+                ? "Состояние: включено. Перезапусти Проводник, чтобы применить меню."
+                : "Состояние: отключено.";
+        }
+        catch (Exception exception)
+        {
+            ClassicContextMenuStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+        }
+    }
+
+    private async void ClassicContextMenuToggle_Click(object sender, RoutedEventArgs e)
+    {
+        var requestedState = ClassicContextMenuToggle.IsChecked == true;
+        ClassicContextMenuToggle.IsEnabled = false;
+        try
+        {
+            await _service.SetClassicContextMenuEnabledAsync(requestedState);
+            var actualState = await _service.GetClassicContextMenuEnabledAsync();
+            if (actualState != requestedState)
+                throw new InvalidOperationException("Windows не подтвердила изменение классического контекстного меню.");
+
+            ClassicContextMenuToggle.IsChecked = actualState;
+            ClassicContextMenuStatusText.Text = actualState
+                ? "Параметр сохранён и проверен. Перезапусти Проводник для применения."
+                : "Классическое меню отключено и проверено. Перезапусти Проводник для применения.";
+        }
+        catch (Exception exception)
+        {
+            await RefreshClassicContextMenuAsync();
+            ClassicContextMenuStatusText.Text = "Не удалось изменить настройку: " + exception.Message;
+        }
+        finally
+        {
+            ClassicContextMenuToggle.IsEnabled = true;
+        }
+    }
+
+    private async Task RefreshContextMenuDelayAsync()
+    {
+        try
+        {
+            var delay = await _service.GetContextMenuDelayAsync();
+            ContextMenuDelayToggle.IsChecked = delay == 0;
+            ContextMenuDelayStatusText.Text = delay == 0
+                ? "Состояние: задержка отключена (0 мс)."
+                : "Текущая задержка: " + delay.ToString(System.Globalization.CultureInfo.InvariantCulture) + " мс.";
+        }
+        catch (Exception exception)
+        {
+            ContextMenuDelayStatusText.Text = "Не удалось прочитать задержку: " + exception.Message;
+        }
+    }
+
+    private async void ContextMenuDelayToggle_Click(object sender, RoutedEventArgs e)
+    {
+        var requestedState = ContextMenuDelayToggle.IsChecked == true;
+        ContextMenuDelayToggle.IsEnabled = false;
+        try
+        {
+            await _service.SetContextMenuDelayAsync(requestedState);
+            var actualDelay = await _service.GetContextMenuDelayAsync();
+            var actualState = actualDelay == 0;
+            if (actualState != requestedState)
+                throw new InvalidOperationException("Windows не подтвердила значение MenuShowDelay.");
+
+            ContextMenuDelayToggle.IsChecked = actualState;
+            ContextMenuDelayStatusText.Text = actualState
+                ? "Задержка установлена в 0 мс и проверена."
+                : "Стандартная задержка Windows (400 мс) восстановлена и проверена.";
+        }
+        catch (Exception exception)
+        {
+            await RefreshContextMenuDelayAsync();
+            ContextMenuDelayStatusText.Text = "Не удалось изменить задержку: " + exception.Message;
+        }
+        finally
+        {
+            ContextMenuDelayToggle.IsEnabled = true;
         }
     }
 
