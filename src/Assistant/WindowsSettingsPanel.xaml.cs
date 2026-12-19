@@ -2776,7 +2776,8 @@ public partial class WindowsSettingsPanel : UserControl
     private void ApplyTaskManagerFilters()
     {
         if (TaskManagerProcessesList is null || TaskManagerSearchBox is null ||
-            TaskManagerMemoryFilterCombo is null || TaskManagerGroupProcessesCheck is null)
+            TaskManagerMemoryFilterCombo is null || TaskManagerGroupProcessesCheck is null ||
+            TaskManagerOnlyNotRespondingCheck is null)
             return;
 
         var query = TaskManagerSearchBox.Text.Trim();
