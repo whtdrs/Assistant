@@ -2081,9 +2081,12 @@ $list = & powercfg.exe /list 2>&1
 if ($LASTEXITCODE -ne 0) { throw ('Не удалось перечислить схемы: ' + ($list -join ' ')) }
 $ultimateGuid = $null
 foreach ($line in $list) {
-    if ($line -match '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})' -and $line -match 'Ultimate Performance') {
-        $ultimateGuid = $Matches[1]
-        break
+    if ($line -match '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})') {
+        $candidateGuid = $Matches[1]
+        if ($line -match 'Ultimate Performance|Максимальная производительность') {
+            $ultimateGuid = $candidateGuid
+            break
+        }
     }
 }
 if ($ultimateGuid -and $activeMatch.Value -eq $ultimateGuid) { 'True' } else { 'False' }
@@ -2111,9 +2114,12 @@ $list = & powercfg.exe /list 2>&1
 if ($LASTEXITCODE -ne 0) { throw ('Не удалось перечислить схемы: ' + ($list -join ' ')) }
 $target = $null
 foreach ($line in $list) {
-    if ($line -match '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})' -and $line -match 'Ultimate Performance') {
-        $target = $Matches[1]
-        break
+    if ($line -match '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})') {
+        $candidateGuid = $Matches[1]
+        if ($line -match 'Ultimate Performance|Максимальная производительность') {
+            $target = $candidateGuid
+            break
+        }
     }
 }
 if (-not $target) {
