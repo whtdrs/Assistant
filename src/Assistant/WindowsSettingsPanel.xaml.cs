@@ -11,7 +11,7 @@ using Assistant.Services;
 
 namespace Assistant;
 
-public sealed record TaskManagerProcessView(int ProcessId, string Name, string CpuText, string MemoryText, long MemoryBytes, bool CanTerminate, bool? IsResponding);
+public sealed record TaskManagerProcessView(int ProcessId, string Name, string CpuText, string MemoryText, long MemoryBytes, bool CanTerminate, bool? IsResponding, bool IsHiddenByDefault);
 
 public partial class WindowsSettingsPanel : UserControl
 {
@@ -2750,7 +2750,7 @@ public partial class WindowsSettingsPanel : UserControl
 
                 var memoryText = process.MemoryBytes > 0 ? FormatBytes(process.MemoryBytes) : "н/д";
                 views.Add(new TaskManagerProcessView(
-                    process.ProcessId, process.Name, cpuText, memoryText, process.MemoryBytes, process.CanTerminate, process.IsResponding));
+                    process.ProcessId, process.Name, cpuText, memoryText, process.MemoryBytes, process.CanTerminate, process.IsResponding, process.IsHiddenByDefault));
             }
 
             var activeIds = processes.Select(process => process.ProcessId).ToHashSet();
@@ -2778,7 +2778,7 @@ public partial class WindowsSettingsPanel : UserControl
     {
         if (TaskManagerProcessesList is null || TaskManagerSearchBox is null ||
             TaskManagerMemoryFilterCombo is null || TaskManagerGroupProcessesCheck is null ||
-            TaskManagerOnlyNotRespondingCheck is null)
+            TaskManagerOnlyNotRespondingCheck is null || TaskManagerShowHiddenProcessesCheck is null)
             return;
 
         var query = TaskManagerSearchBox.Text.Trim();
@@ -2791,6 +2791,7 @@ public partial class WindowsSettingsPanel : UserControl
         var filtered = _taskManagerLastProcesses
             .Where(process => !_taskManagerExcludedNames.Contains(process.Name))
             .Where(process => process.MemoryBytes >= minimumMemory)
+            .Where(process => TaskManagerShowHiddenProcessesCheck.IsChecked == true || !process.IsHiddenByDefault)
             .Where(process => TaskManagerOnlyNotRespondingCheck.IsChecked != true || process.IsResponding == false)
             .Where(process => string.IsNullOrWhiteSpace(query) ||
                 process.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
