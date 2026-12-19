@@ -1112,7 +1112,7 @@ public partial class WindowsSettingsPanel : UserControl
         try
         {
             var drives = DriveInfo.GetDrives()
-                .Where(drive => drive.IsReady && drive.DriveType == DriveType.Fixed)
+                .Where(drive => drive.IsReady && drive.DriveType is DriveType.Fixed or DriveType.Removable)
                 .Select(drive => new DiskBenchmarkDriveOption(
                     string.IsNullOrWhiteSpace(drive.VolumeLabel) ? drive.Name : $"{drive.Name} — {drive.VolumeLabel}",
                     drive.RootDirectory.FullName))
@@ -1121,8 +1121,8 @@ public partial class WindowsSettingsPanel : UserControl
             DiskBenchmarkDriveCombo.SelectedIndex = drives.Length > 0 ? 0 : -1;
             SystemDiskBenchmarkButton.IsEnabled = drives.Length > 0 && !_cpuBenchmarkRunning && !_systemRatingRunning;
             SystemDiskBenchmarkStatusText.Text = drives.Length > 0
-                ? "Выберите локальный диск для теста."
-                : "Не найдено доступных локальных фиксированных дисков.";
+                ? "Выберите диск или USB-накопитель для теста."
+                : "Не найдено доступных локальных дисков или USB-накопителей.";
         }
         catch (Exception exception)
         {
