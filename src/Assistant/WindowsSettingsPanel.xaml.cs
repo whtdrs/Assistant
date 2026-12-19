@@ -1204,7 +1204,8 @@ public partial class WindowsSettingsPanel : UserControl
             storageScore = Math.Clamp(storageScore, 0, 10);
             var totalScore = (cpuScore + ramScore + gpuScore + storageScore) / 4d;
 
-            SystemRatingCpuText.Text = $"CPU — {cpuScore:0.0} / 10 · {Entry("Процессор")}";
+            var cpuName = Entry("Процессор");
+            SystemRatingCpuText.Text = $"CPU — {cpuScore:0.0} / 10 · {cpuName}";
             SystemRatingRamText.Text = $"ОЗУ — {ramScore:0.0} / 10 · {ramGb:0.##} ГБ {ramType}";
             SystemRatingGpuText.Text = $"GPU — {gpuScore:0.0} / 10 · {gpuVramGb:0.##} ГБ VRAM по WMI";
             SystemRatingStorageText.Text = $"Накопитель — {storageScore:0.0} / 10 · {diskType.DisplayName}; запись {disk.WriteMegabytesPerSecond:0} МБ/с, чтение {disk.ReadMegabytesPerSecond:0} МБ/с";
