@@ -804,6 +804,20 @@ public partial class WindowsSettingsPanel : UserControl
         }), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
+    private void ResourceCpuViewCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ResourceCpuLoadCanvas is null || ResourceCpuThreadsList is null)
+            return;
+
+        var showThreads = ResourceCpuViewCombo.SelectedItem is ComboBoxItem item &&
+            string.Equals(item.Tag?.ToString(), "Threads", StringComparison.Ordinal);
+        ResourceCpuLoadCanvas.Visibility = showThreads ? Visibility.Collapsed : Visibility.Visible;
+        ResourceCpuThreadsList.Visibility = showThreads ? Visibility.Visible : Visibility.Collapsed;
+        ResourceCpuThreadsUnavailableText.Visibility = showThreads && ResourceCpuThreadsList.Items.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
     private void ResourceMonitorSection_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button button && button.Tag is string section)
@@ -832,6 +846,10 @@ public partial class WindowsSettingsPanel : UserControl
 
             ResourceCpuNameText.Text = snapshot.CpuName;
             ResourceCpuLoadValue.Text = FormatResourcePercent(snapshot.CpuLoadPercent);
+            ResourceCpuThreadsList.ItemsSource = snapshot.CpuThreads;
+            ResourceCpuThreadsUnavailableText.Visibility = snapshot.CpuThreads.Count == 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
             ResourceCpuClockValue.Text = snapshot.CpuClockMhz is double clock ? FormatResourceClock(clock) : "н/д";
             ResourceCpuTemperatureValue.Text = snapshot.CpuTemperatureC is double cpuTemp ? $"{cpuTemp:0} °C" : "н/д";
             ResourceCpuPowerValue.Text = snapshot.CpuPowerWatts is double cpuPower ? $"{cpuPower:0.0} Вт" : "н/д";
