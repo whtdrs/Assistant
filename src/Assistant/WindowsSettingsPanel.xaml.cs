@@ -76,6 +76,9 @@ public partial class WindowsSettingsPanel : UserControl
             ShowHiddenFilesButton.IsChecked = state.ShowHiddenFiles;
             ShowFileExtensionsButton.IsChecked = state.ShowFileExtensions;
             OpenThisPcButton.IsChecked = state.OpenThisPc;
+            HideGalleryButton.IsChecked = state.HideGallery;
+            ShowThisPcDesktopIconButton.IsChecked = state.ShowThisPcDesktopIcon;
+            RemoveShortcutSuffixButton.IsChecked = state.RemoveShortcutSuffix;
             HideFrequentFoldersButton.IsChecked = state.HideFrequentFolders;
             HideRecentFilesButton.IsChecked = state.HideRecentFiles;
             UseItemCheckBoxesButton.IsChecked = state.UseItemCheckBoxes;
@@ -100,6 +103,9 @@ public partial class WindowsSettingsPanel : UserControl
                 "Hidden" => state.ShowHiddenFiles,
                 "HideFileExt" => state.ShowFileExtensions,
                 "LaunchTo" => state.OpenThisPc,
+                "HideGallery" => state.HideGallery,
+                "ShowThisPcDesktopIcon" => state.ShowThisPcDesktopIcon,
+                "RemoveShortcutSuffix" => state.RemoveShortcutSuffix,
                 "ShowFrequent" => state.HideFrequentFolders,
                 "ShowRecent" => state.HideRecentFiles,
                 "AutoCheckSelect" => state.UseItemCheckBoxes,
