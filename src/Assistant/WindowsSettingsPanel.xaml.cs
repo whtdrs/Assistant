@@ -1729,6 +1729,52 @@ public partial class WindowsSettingsPanel : UserControl
             WindowsSettingsStatusText.Text = "Системные значения TTL / Hop Limit восстановлены и проверены.";
     }
 
+    private async void EnableLegacyBootMenu_Click(object sender, RoutedEventArgs e)
+    {
+        var changed = await RunOperationAsync(
+            "Включаем классическое меню загрузки...",
+            () => _service.SetLegacyBootMenuAsync(true),
+            false);
+        LegacyBootMenuStatusText.Text = changed
+            ? "Legacy задано в BCD. Требуется перезагрузка."
+            : "Не удалось изменить BCD. Проверьте сообщение выше.";
+    }
+
+    private async void DisableLegacyBootMenu_Click(object sender, RoutedEventArgs e)
+    {
+        var changed = await RunOperationAsync(
+            "Возвращаем стандартное меню загрузки...",
+            () => _service.SetLegacyBootMenuAsync(false),
+            false);
+        LegacyBootMenuStatusText.Text = changed
+            ? "Standard задано в BCD. Требуется перезагрузка."
+            : "Не удалось изменить BCD. Проверьте сообщение выше.";
+    }
+
+    private async void BlockDomain_Click(object sender, RoutedEventArgs e)
+    {
+        var domain = BlockedDomainInput.Text.Trim();
+        var changed = await RunOperationAsync(
+            "Добавляем домен в системный hosts-файл...",
+            () => _service.BlockDomainAsync(domain),
+            false);
+        DomainBlockStatusText.Text = changed
+            ? $"Домен {domain} добавлен в hosts. Может потребоваться очистка DNS-кэша."
+            : "Домен не заблокирован. Проверьте сообщение выше.";
+    }
+
+    private async void UnblockDomain_Click(object sender, RoutedEventArgs e)
+    {
+        var domain = BlockedDomainInput.Text.Trim();
+        var changed = await RunOperationAsync(
+            "Удаляем блокировку домена Assistant...",
+            () => _service.UnblockDomainAsync(domain),
+            false);
+        DomainBlockStatusText.Text = changed
+            ? $"Блокировка {domain} удалена из hosts."
+            : "Блокировка не изменена. Проверьте сообщение выше.";
+    }
+
     private async void RefreshUwpApps_Click(object sender, RoutedEventArgs e) =>
         await RefreshUwpAppsAsync();
 
