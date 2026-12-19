@@ -335,6 +335,72 @@ public partial class WindowsSettingsPanel : UserControl
         await RefreshWindowsUpdateStateAsync();
     }
 
+    private string BuildPcInformationReport()
+    {
+        var lines = new List<string>
+        {
+            "Assistant — отчёт о системе",
+            "Дата: " + DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz"),
+            "Windows: " + WindowsProductValue.Text,
+            "Редакция: " + WindowsEditionValue.Text,
+            "Версия: " + WindowsVersionValue.Text,
+            "Сборка: " + WindowsBuildValue.Text,
+            "Архитектура: " + WindowsArchitectureValue.Text,
+            "Дата установки: " + WindowsInstallDateValue.Text,
+            string.Empty,
+            "ХАРАКТЕРИСТИКИ ОБОРУДОВАНИЯ"
+        };
+        if (PcHardwareInfoItems.ItemsSource is IEnumerable<PcInfoEntry> entries)
+        {
+            foreach (var entry in entries)
+            {
+                lines.Add(entry.Title + ":");
+                lines.Add(entry.Value);
+                lines.Add(string.Empty);
+            }
+        }
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    private void CopyPcInformation_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var report = BuildPcInformationReport();
+            if (string.IsNullOrWhiteSpace(report))
+                throw new InvalidOperationException("Сведения ещё не загружены.");
+            Clipboard.SetText(report);
+            PcHardwareInfoStatusText.Text = "Отчёт о Windows и оборудовании скопирован в буфер обмена.";
+        }
+        catch (Exception exception)
+        {
+            PcHardwareInfoStatusText.Text = "Не удалось скопировать сведения: " + exception.Message;
+        }
+    }
+
+    private void SavePcInformation_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var dialog = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "Сохранить сведения о компьютере",
+                Filter = "Текстовый файл (*.txt)|*.txt",
+                FileName = "Assistant-PC-info.txt",
+                AddExtension = true,
+                DefaultExt = ".txt"
+            };
+            if (dialog.ShowDialog(Window.GetWindow(this)) != true)
+                return;
+            File.WriteAllText(dialog.FileName, BuildPcInformationReport(), new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            PcHardwareInfoStatusText.Text = "Отчёт сохранён: " + dialog.FileName;
+        }
+        catch (Exception exception)
+        {
+            PcHardwareInfoStatusText.Text = "Не удалось сохранить отчёт: " + exception.Message;
+        }
+    }
+
     private async Task RefreshWindowsInfoAsync()
     {
         RefreshWindowsInfo();
