@@ -452,8 +452,8 @@ public partial class WindowsSettingsPanel : UserControl
                 ? "Значение синхронизировано с Windows."
                 : "Для сети и батареи заданы разные значения. Ползунок показывает значение для сети; применение установит выбранный процент для обоих режимов.";
             DisablePowerTimersToggle.IsChecked = state.AllPowerTimersDisabled;
-            PowerTimersStatusText.Text = $"Сон: сеть {FormatPowerTimeout(state.SleepAcMinutes)}, батарея {FormatPowerTimeout(state.SleepDcMinutes)}. " +
-                $"Дисплей: сеть {FormatPowerTimeout(state.DisplayAcMinutes)}, батарея {FormatPowerTimeout(state.DisplayDcMinutes)}.";
+            PowerTimersStatusText.Text = $"Сон: сеть {FormatPowerTimeout(state.SleepAcSeconds)}, батарея {FormatPowerTimeout(state.SleepDcSeconds)}. " +
+                $"Дисплей: сеть {FormatPowerTimeout(state.DisplayAcSeconds)}, батарея {FormatPowerTimeout(state.DisplayDcSeconds)}.";
             if (state.AllPowerTimersDisabled && !state.HasSavedPowerTimerBackup)
                 PowerTimersStatusText.Text += " Исходные значения Assistant не сохранены; восстановление автоматическим переключателем недоступно.";
             ProcessorLimitSlider.IsEnabled = !_performanceOperationInProgress;
