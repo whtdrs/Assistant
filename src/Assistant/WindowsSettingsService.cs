@@ -427,7 +427,7 @@ if ($null -eq $value) { 'True' } else { $value -eq 1 }
     public Task SetUacEnabledAsync(bool enabled)
     {
         var value = enabled ? 1 : 0;
-        const string path = "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System";
+        const string path = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System";
         return RunElevatedPowerShellAsync($"Set-ItemProperty -Path '{path}' -Name EnableLUA -Type DWord -Value {value}");
     }
 
@@ -670,7 +670,7 @@ $explorer -ne 'Off'
     public async Task<bool> GetVerboseStatusEnabledAsync()
     {
         const string script = @"
-$value = (Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System' -Name VerboseStatus -ErrorAction SilentlyContinue).VerboseStatus
+$value = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name VerboseStatus -ErrorAction SilentlyContinue).VerboseStatus
 $value -eq 1
 ";
         return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var enabled) && enabled;
@@ -678,7 +678,7 @@ $value -eq 1
 
     public Task SetVerboseStatusEnabledAsync(bool enabled)
     {
-        const string path = @"HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System";
+        const string path = @"HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System";
         var script = enabled
             ? $"New-Item -Path '{path}' -Force | Out-Null; New-ItemProperty -Path '{path}' -Name VerboseStatus -PropertyType DWord -Value 1 -Force | Out-Null"
             : $"if (Test-Path '{path}') {{ Remove-ItemProperty -Path '{path}' -Name VerboseStatus -ErrorAction SilentlyContinue }}";
