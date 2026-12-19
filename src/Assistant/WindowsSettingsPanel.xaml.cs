@@ -20,6 +20,7 @@ public partial class WindowsSettingsPanel : UserControl
     private System.Windows.Threading.DispatcherTimer? _resourceMonitorTimer;
     private bool _resourceMonitorRefreshInProgress;
     private bool _resourceMonitorPaused;
+    private bool _cpuBenchmarkRunning;
     private bool _resourceSelectorsUpdating;
     private bool _resourceNetworkDetailsVisible;
     private ResourceNetworkAdapter? _lastResourceNetworkAdapter;
@@ -864,6 +865,84 @@ public partial class WindowsSettingsPanel : UserControl
         if (sender is Button button && button.Tag is string section)
             SetResourceMonitorSection(section);
     }
+
+    private async Task RunCpuBenchmarkAsync(bool multithreaded)
+    {
+        if (_cpuBenchmarkRunning) return;
+        _cpuBenchmarkRunning = true;
+        CpuBenchmarkSingleButton.IsEnabled = false;
+        CpuBenchmarkMultiButton.IsEnabled = false;
+        CpuBenchmarkResultText.Text = "Выполняется тест...";
+        CpuBenchmarkStatusText.Text = "Измерение длится 10 секунд. Во время теста загрузка процессора будет высокой.";
+        try
+        {
+            var result = await Task.Run(() =>
+            {
+                const int durationSeconds = 10;
+                var stopwatch = Stopwatch.StartNew();
+                long totalOperations = 0;
+                if (multithreaded)
+                {
+                    var threadCount = Math.Max(1, Environment.ProcessorCount);
+                    Parallel.For(0, threadCount, new ParallelOptions { MaxDegreeOfParallelism = threadCount }, worker =>
+                    {
+                        double a = 1.000001 + worker * 0.00001, b = 1.000002 + worker * 0.00002;
+                        long state = 1234567 + worker, operations = 0;
+                        while (stopwatch.Elapsed.TotalSeconds < durationSeconds)
+                        {
+                            for (var i = 0; i < 50_000; i++)
+                            {
+                                a = Math.Sin(a) * Math.Cos(b) + Math.Sqrt(Math.Abs(a + b));
+                                b = a * 0.999999 + b * 0.000001;
+                                state = unchecked(state * 1664525 + 1013904223);
+                                operations += 3;
+                            }
+                        }
+                        System.Threading.Interlocked.Add(ref totalOperations, operations);
+                        GC.KeepAlive(a + b + state);
+                    });
+                }
+                else
+                {
+                    double a = 1.000001, b = 1.000002;
+                    long state = 1234567;
+                    while (stopwatch.Elapsed.TotalSeconds < durationSeconds)
+                    {
+                        for (var i = 0; i < 50_000; i++)
+                        {
+                            a = Math.Sin(a) * Math.Cos(b) + Math.Sqrt(Math.Abs(a + b));
+                            b = a * 0.999999 + b * 0.000001;
+                            state = unchecked(state * 1664525 + 1013904223);
+                            totalOperations += 3;
+                        }
+                    }
+                    GC.KeepAlive(a + b + state);
+                }
+                stopwatch.Stop();
+                var score = totalOperations / Math.Max(stopwatch.Elapsed.TotalSeconds, 0.001) / 100_000d;
+                return (score, stopwatch.Elapsed);
+            });
+            CpuBenchmarkResultText.Text = (multithreaded ? "Многопоточный" : "Однопоточный") + $": {result.score:N0} условных единиц";
+            CpuBenchmarkStatusText.Text = $"Завершено за {result.Elapsed.TotalSeconds:N1} с. Результат зависит от температуры, энергоплана, фоновой нагрузки и питания; сравнивайте тесты в одинаковых условиях.";
+        }
+        catch (Exception exception)
+        {
+            CpuBenchmarkResultText.Text = "Тест не завершён.";
+            CpuBenchmarkStatusText.Text = "Ошибка бенчмарка: " + exception.Message;
+        }
+        finally
+        {
+            _cpuBenchmarkRunning = false;
+            CpuBenchmarkSingleButton.IsEnabled = true;
+            CpuBenchmarkMultiButton.IsEnabled = true;
+        }
+    }
+
+    private async void CpuBenchmarkSingle_Click(object sender, RoutedEventArgs e) =>
+        await RunCpuBenchmarkAsync(multithreaded: false);
+
+    private async void CpuBenchmarkMulti_Click(object sender, RoutedEventArgs e) =>
+        await RunCpuBenchmarkAsync(multithreaded: true);
 
     private async Task RefreshResourceMonitorAsync()
     {
