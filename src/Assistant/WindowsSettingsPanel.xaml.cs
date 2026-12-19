@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using System.IO;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,12 +12,15 @@ public partial class WindowsSettingsPanel : UserControl
 {
     private readonly WindowsSettingsService _service = new();
     private bool _operationInProgress;
+    private readonly HashSet<string> _removedUwpPackages = new(StringComparer.OrdinalIgnoreCase);
+    private string RemovedPackagesFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant", "removed-uwp-packages.txt");
 
     public WindowsSettingsPanel()
     {
         InitializeComponent();
         Loaded += async (_, _) =>
         {
+            LoadRemovedUwpPackages();
             await RefreshSnapshotAsync();
             await RefreshUwpAppsAsync();
         };
@@ -37,10 +42,10 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
-    private async Task RunOperationAsync(string progress, Func<Task> operation, bool refreshState = true)
+    private async Task<bool> RunOperationAsync(string progress, Func<Task> operation, bool refreshState = true)
     {
         if (_operationInProgress)
-            return;
+            return false;
 
         _operationInProgress = true;
         WindowsSettingsStatusText.Text = progress;
@@ -50,14 +55,17 @@ public partial class WindowsSettingsPanel : UserControl
             WindowsSettingsStatusText.Text = "Команда завершилась успешно.";
             if (refreshState)
                 await RefreshSnapshotAsync();
+            return true;
         }
         catch (OperationCanceledException exception)
         {
             WindowsSettingsStatusText.Text = exception.Message;
+            return false;
         }
         catch (Exception exception)
         {
             WindowsSettingsStatusText.Text = "Операция не выполнена: " + exception.Message;
+            return false;
         }
         finally
         {
@@ -108,11 +116,19 @@ public partial class WindowsSettingsPanel : UserControl
         UwpStatusText.Text = "Получаем список пакетов...";
         try
         {
-            var apps = await _service.GetUwpAppsAsync();
+            var installedApps = await _service.GetUwpAppsAsync();
+            var installedNames = installedApps.Select(app => app.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            _removedUwpPackages.ExceptWith(installedNames);
+            SaveRemovedUwpPackages();
+            var removedApps = _removedUwpPackages
+                .Where(name => !installedNames.Contains(name))
+                .Select(name => new UwpAppEntry(name, string.Empty, false));
+            var apps = installedApps.Concat(removedApps)
+                .OrderBy(app => app.Name, StringComparer.OrdinalIgnoreCase).ToArray();
             UwpAppsList.ItemsSource = apps;
-            UwpStatusText.Text = apps.Count == 0
+            UwpStatusText.Text = apps.Length == 0
                 ? "Пакеты не найдены."
-                : $"Найдено пакетов: {apps.Count}. Выберите приложение для удаления.";
+                : $"Найдено установленных: {installedApps.Count}. Уже удалено: {apps.Length - installedApps.Count}.";
         }
         catch (Exception exception)
         {
@@ -122,17 +138,52 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async void RemoveSelectedUwpApp_Click(object sender, RoutedEventArgs e)
     {
-        if (UwpAppsList.SelectedItem is not UwpAppEntry selected)
+        if (UwpAppsList.SelectedItem is not UwpAppEntry selected || !selected.IsInstalled)
         {
-            UwpStatusText.Text = "Сначала выберите приложение в списке.";
+            UwpStatusText.Text = "Выберите установленное приложение. Уже удалённые элементы недоступны для повторного удаления.";
             return;
         }
 
-        await RunOperationAsync(
+        var removed = await RunOperationAsync(
             $"Удаляем пакет {selected.Name}...",
             () => _service.RemoveUwpAppAsync(selected.Name),
             false);
 
+        if (removed)
+            _removedUwpPackages.Add(selected.Name);
+
         await RefreshUwpAppsAsync();
+    }
+
+    private void UwpAppsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        RemoveSelectedUwpAppButton.IsEnabled = UwpAppsList.SelectedItem is UwpAppEntry selected && selected.IsInstalled && !_operationInProgress;
+    }
+
+    private void LoadRemovedUwpPackages()
+    {
+        try
+        {
+            if (File.Exists(RemovedPackagesFile))
+                _removedUwpPackages.UnionWith(File.ReadAllLines(RemovedPackagesFile).Where(line => !string.IsNullOrWhiteSpace(line)));
+        }
+        catch
+        {
+            UwpStatusText.Text = "Не удалось загрузить историю удалённых приложений.";
+        }
+    }
+
+    private void SaveRemovedUwpPackages()
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(RemovedPackagesFile)!;
+            Directory.CreateDirectory(directory);
+            File.WriteAllLines(RemovedPackagesFile, _removedUwpPackages.OrderBy(name => name, StringComparer.OrdinalIgnoreCase));
+        }
+        catch
+        {
+            UwpStatusText.Text = "Не удалось сохранить историю удалённых приложений.";
+        }
     }
 }
