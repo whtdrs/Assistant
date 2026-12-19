@@ -1107,6 +1107,13 @@ public partial class WindowsSettingsPanel : UserControl
             SetResourceMonitorSection(section);
     }
 
+    private void RefreshDiskBenchmarkDrives_Click(object sender, RoutedEventArgs e)
+    {
+        if (_cpuBenchmarkRunning || _systemRatingRunning || _operationInProgress)
+            return;
+        LoadDiskBenchmarkDrives();
+    }
+
     private void LoadDiskBenchmarkDrives()
     {
         try
@@ -1120,6 +1127,7 @@ public partial class WindowsSettingsPanel : UserControl
             DiskBenchmarkDriveCombo.ItemsSource = drives;
             DiskBenchmarkDriveCombo.SelectedIndex = drives.Length > 0 ? 0 : -1;
             SystemDiskBenchmarkButton.IsEnabled = drives.Length > 0 && !_cpuBenchmarkRunning && !_systemRatingRunning;
+            DiskBenchmarkDriveRefreshButton.IsEnabled = !_cpuBenchmarkRunning && !_systemRatingRunning && !_operationInProgress;
             SystemDiskBenchmarkStatusText.Text = drives.Length > 0
                 ? "Выберите диск или USB-накопитель для теста."
                 : "Не найдено доступных локальных дисков или USB-накопителей.";
@@ -1127,6 +1135,7 @@ public partial class WindowsSettingsPanel : UserControl
         catch (Exception exception)
         {
             SystemDiskBenchmarkButton.IsEnabled = false;
+            DiskBenchmarkDriveRefreshButton.IsEnabled = !_cpuBenchmarkRunning && !_systemRatingRunning && !_operationInProgress;
             SystemDiskBenchmarkStatusText.Text = "Не удалось получить список дисков: " + exception.Message;
         }
     }
