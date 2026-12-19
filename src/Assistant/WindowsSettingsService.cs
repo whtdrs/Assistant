@@ -459,12 +459,12 @@ $featureName = 'Microsoft-Hyper-V-All'
 if (" + (enabled ? "$true" : "$false") + @") {
     $result = Enable-WindowsOptionalFeature -Online -FeatureName $featureName -All -NoRestart -ErrorAction Stop
     $state = [string](Get-WindowsOptionalFeature -Online -FeatureName $featureName -ErrorAction Stop).State
-    if ($state -eq 'EnablePending' -or $result.RestartNeeded) { exit 3010 }
+    if ($state -eq 'EnablePending') { exit 3010 }
     if ($state -ne 'Enabled') { throw ('Hyper-V не включён. Состояние: ' + $state) }
 } else {
     $result = Disable-WindowsOptionalFeature -Online -FeatureName $featureName -NoRestart -ErrorAction Stop
     $state = [string](Get-WindowsOptionalFeature -Online -FeatureName $featureName -ErrorAction Stop).State
-    if ($state -eq 'DisablePending' -or $result.RestartNeeded) { exit 3010 }
+    if ($state -eq 'DisablePending') { exit 3010 }
     if ($state -ne 'Disabled') { throw ('Hyper-V не отключён. Состояние: ' + $state) }
 }
 ");
@@ -1294,14 +1294,14 @@ $display = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07
     public Task InstallDirectPlayAsync() => RunElevatedPowerShellAsync(@"
 $result = Enable-WindowsOptionalFeature -Online -FeatureName DirectPlay -All -NoRestart -ErrorAction Stop
 $state = [string](Get-WindowsOptionalFeature -Online -FeatureName DirectPlay -ErrorAction Stop).State
-if ($state -eq 'EnablePending' -or $result.RestartNeeded) { exit 3010 }
+if ($state -eq 'EnablePending') { exit 3010 }
 if ($state -ne 'Enabled') { throw ('DirectPlay не включён. Состояние: ' + $state) }
 ");
 
     public Task InstallNetFx3Async() => RunElevatedPowerShellAsync(@"
 $result = Enable-WindowsOptionalFeature -Online -FeatureName NetFx3 -All -NoRestart -ErrorAction Stop
 $state = [string](Get-WindowsOptionalFeature -Online -FeatureName NetFx3 -ErrorAction Stop).State
-if ($state -eq 'EnablePending' -or $result.RestartNeeded) { exit 3010 }
+if ($state -eq 'EnablePending') { exit 3010 }
 if ($state -ne 'Enabled') { throw ('.NET Framework 3.5 не включён. Состояние: ' + $state) }
 ");
 
@@ -1353,7 +1353,7 @@ if ($LASTEXITCODE -ne 0) { throw ('Не удалось проверить BCD п
 if ($bcd -notmatch 'hypervisorlaunchtype\s+Off') {
   throw ('Не подтверждено отключение запуска гипервизора в BCD: ' + $bcd)
 }
-if ($feature -eq 'DisablePending' -or $result.RestartNeeded) { exit 3010 }
+if ($feature -eq 'DisablePending') { exit 3010 }
 if ($feature -ne 'Disabled') {
   throw ('Не подтверждено отключение Hyper-V. Состояние компонента: ' + $feature)
 }
