@@ -459,6 +459,61 @@ public partial class WindowsSettingsPanel : UserControl
         await RefreshHiddenDrivesAsync();
     }
 
+
+    private async Task RefreshBlockedProcessesAsync()
+    {
+        BlockedProcessInput.IsEnabled = false;
+        BlockedProcessesStatusText.Text = "Читаем собственные правила Assistant...";
+        try
+        {
+            var processes = await _service.ReadAssistantBlockedProcessesAsync();
+            BlockedProcessInput.Text = string.Join(Environment.NewLine, processes);
+            BlockedProcessesStatusText.Text = processes.Count == 0
+                ? "Собственные ограничения Assistant не настроены."
+                : "Ограничено запусков: " + processes.Count + ". " + string.Join(", ", processes);
+        }
+        catch (Exception exception)
+        {
+            BlockedProcessInput.Clear();
+            BlockedProcessesStatusText.Text = "Не удалось прочитать правила: " + exception.Message;
+        }
+        finally
+        {
+            BlockedProcessInput.IsEnabled = !_operationInProgress;
+        }
+    }
+
+    private async void ApplyBlockedProcesses_Click(object sender, RoutedEventArgs e)
+    {
+        var input = BlockedProcessInput.Text;
+        var completed = await RunOperationAsync("Применяем список блокировки запуска приложений...", async () =>
+        {
+            await _service.SetAssistantBlockedProcessesAsync(input);
+            var actual = await _service.ReadAssistantBlockedProcessesAsync();
+            var expected = System.Text.RegularExpressions.Regex.Split(input ?? string.Empty, @"[,;\s]+")
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Select(value => value.Trim().ToLowerInvariant()).Distinct().OrderBy(value => value, StringComparer.Ordinal).ToArray();
+            if (!actual.OrderBy(value => value, StringComparer.Ordinal).SequenceEqual(expected, StringComparer.Ordinal))
+                throw new InvalidOperationException("Windows не подтвердила полный список ограничений.");
+        }, false);
+        if (completed)
+            BlockedProcessesStatusText.Text = "Список сохранён и перечитан из реестра. Правило применяется к запуску через оболочку Windows.";
+        await RefreshBlockedProcessesAsync();
+    }
+
+    private async void ClearBlockedProcesses_Click(object sender, RoutedEventArgs e)
+    {
+        var completed = await RunOperationAsync("Снимаем собственные ограничения запуска приложений...", async () =>
+        {
+            await _service.SetAssistantBlockedProcessesAsync(string.Empty);
+            if ((await _service.ReadAssistantBlockedProcessesAsync()).Count != 0)
+                throw new InvalidOperationException("Собственные записи Assistant остались в реестре.");
+        }, false);
+        if (completed)
+            BlockedProcessesStatusText.Text = "Собственные ограничения Assistant сняты. Чужие правила не изменялись.";
+        await RefreshBlockedProcessesAsync();
+    }
+
     private void RefreshWindowsInfo_Click(object sender, RoutedEventArgs e) => RefreshWindowsInfo();
 
     private void RefreshExplorerTweakState()
@@ -626,6 +681,7 @@ public partial class WindowsSettingsPanel : UserControl
         {
             _ = RefreshSnapshotAsync();
             _ = RefreshPagingFileStateAsync();
+            _ = RefreshBlockedProcessesAsync();
         }
 
         if (category == "Performance")
