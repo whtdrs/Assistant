@@ -641,6 +641,7 @@ $explorer -ne 'Off'
             @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть параметры визуальных эффектов Windows.");
         key.SetValue("EnableTransparency", enabled ? 1 : 0, RegistryValueKind.DWord);
+        NotifyPersonalizationChanged();
         return Task.CompletedTask;
     }
 
@@ -662,7 +663,31 @@ $explorer -ne 'Off'
         var value = enabled ? 0 : 1;
         key.SetValue("AppsUseLightTheme", value, RegistryValueKind.DWord);
         key.SetValue("SystemUsesLightTheme", value, RegistryValueKind.DWord);
+        NotifyPersonalizationChanged();
         return Task.CompletedTask;
+    }
+
+    public async Task<bool> GetVerboseStatusEnabledAsync()
+    {
+        const string script = @"
+$value = (Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System' -Name VerboseStatus -ErrorAction SilentlyContinue).VerboseStatus
+$value -eq 1
+";
+        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var enabled) && enabled;
+    }
+
+    public Task SetVerboseStatusEnabledAsync(bool enabled)
+    {
+        const string path = @"HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System";
+        var script = enabled
+            ? $"New-Item -Path '{path}' -Force | Out-Null; New-ItemProperty -Path '{path}' -Name VerboseStatus -PropertyType DWord -Value 1 -Force | Out-Null"
+            : $"if (Test-Path '{path}') {{ Remove-ItemProperty -Path '{path}' -Name VerboseStatus -ErrorAction SilentlyContinue }}";
+        return RunElevatedPowerShellAsync(script);
+    }
+
+    private static void NotifyPersonalizationChanged()
+    {
+        SendMessageTimeout(new IntPtr(0xFFFF), 0x001A, UIntPtr.Zero, "ImmersiveColorSet", 0x0002, 5000, out _);
     }
 
     public Task<bool> GetBingSearchDisabledAsync()
