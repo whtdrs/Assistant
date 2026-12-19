@@ -871,6 +871,9 @@ public partial class WindowsSettingsPanel : UserControl
         if (_cpuBenchmarkRunning)
             return;
 
+        _cpuBenchmarkRunning = true;
+        CpuBenchmarkSingleButton.IsEnabled = false;
+        CpuBenchmarkMultiButton.IsEnabled = false;
         SystemDiskBenchmarkButton.IsEnabled = false;
         SystemDiskBenchmarkStatusText.Text = "Тестирует системный том: запись и чтение временного файла 128 МБ...";
         try
@@ -885,6 +888,9 @@ public partial class WindowsSettingsPanel : UserControl
         }
         finally
         {
+            _cpuBenchmarkRunning = false;
+            CpuBenchmarkSingleButton.IsEnabled = true;
+            CpuBenchmarkMultiButton.IsEnabled = true;
             SystemDiskBenchmarkButton.IsEnabled = true;
         }
     }
