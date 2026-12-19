@@ -468,11 +468,7 @@ $value -eq 1
 $value = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name EnableLUA -ErrorAction SilentlyContinue).EnableLUA
 if ($null -eq $value) { 'True' } else { $value -eq 1 }
 ";
-        var output = (await RunPowerShellAsync(script)).Trim();
-        if (!bool.TryParse(output, out var enabled))
-            throw new InvalidOperationException("PowerShell вернул некорректное состояние подробных системных сообщений.");
-
-        return enabled;
+        return ParseBooleanOutput(await RunPowerShellAsync(script), "состояние UAC");
     }
 
     public Task SetUacEnabledAsync(bool enabled)
@@ -648,7 +644,12 @@ $explorer -ne 'Off'
             @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings",
             writable: false);
         var value = key?.GetValue("TaskbarEndTask");
-        return Task.FromResult(value is int number && number == 1);
+        if (value is null)
+            return Task.FromResult(false);
+        if (value is not int number || number is not (0 or 1))
+            throw new InvalidOperationException("В реестре сохранено некорректное состояние команды «Завершить задачу».");
+
+        return Task.FromResult(number == 1);
     }
 
     public Task SetTaskbarEndTaskEnabledAsync(bool enabled)
@@ -665,7 +666,12 @@ $explorer -ne 'Off'
         using var key = Registry.LocalMachine.OpenSubKey(
             @"SOFTWARE\Policies\Microsoft\Windows\System", writable: false);
         var value = key?.GetValue("DisableAcrylicBackgroundOnLogon");
-        return Task.FromResult(value is int number && number == 1);
+        if (value is null)
+            return Task.FromResult(false);
+        if (value is not int number || number is not (0 or 1))
+            throw new InvalidOperationException("В реестре сохранено некорректное состояние размытия экрана входа.");
+
+        return Task.FromResult(number == 1);
     }
 
     public Task SetLockScreenBlurDisabledAsync(bool disabled)
@@ -683,7 +689,10 @@ $explorer -ne 'Off'
         using var key = Registry.CurrentUser.OpenSubKey(
             @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", writable: false);
         var value = key?.GetValue("EnableTransparency", 1);
-        return Task.FromResult(value is int number && number != 0);
+        if (value is not int number || number is not (0 or 1))
+            throw new InvalidOperationException("В реестре сохранено некорректное состояние прозрачности.");
+
+        return Task.FromResult(number == 1);
     }
 
     public Task SetTransparencyEnabledAsync(bool enabled)
@@ -741,7 +750,13 @@ $explorer -ne 'Off'
     {
         using var key = Registry.CurrentUser.OpenSubKey(
             @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", writable: false);
-        return Task.FromResult(key?.GetValue("TaskbarSize") is int value && value == 1);
+        var value = key?.GetValue("TaskbarSize");
+        if (value is null)
+            return Task.FromResult(false);
+        if (value is not int number || number is not (0 or 1))
+            throw new InvalidOperationException("В реестре сохранено некорректное состояние размера панели задач.");
+
+        return Task.FromResult(number == 1);
     }
 
     public async Task SetSmallTaskbarEnabledAsync(bool enabled)
@@ -833,7 +848,7 @@ if ($match) { 'True' } else { 'False' }
 $value = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name VerboseStatus -ErrorAction SilentlyContinue).VerboseStatus
 $value -eq 1
 ";
-        return ParseBooleanOutput(await RunPowerShellAsync(script), "параметр Windows");
+        return ParseBooleanOutput(await RunPowerShellAsync(script), "подробные системные сообщения");
     }
 
     public Task SetVerboseStatusEnabledAsync(bool enabled)
@@ -897,7 +912,7 @@ $value -eq 60
 $flags = (Get-ItemProperty -Path 'HKCU:\Control Panel\Accessibility\StickyKeys' -Name Flags -ErrorAction SilentlyContinue).Flags
 if ($null -eq $flags) { 'False' } else { ([int]$flags -band 1) -eq 1 }
 ";
-        return ParseBooleanOutput(await RunPowerShellAsync(script), "параметр Windows");
+        return ParseBooleanOutput(await RunPowerShellAsync(script), "залипание клавиш");
     }
 
     public Task SetStickyKeysEnabledAsync(bool enabled)
@@ -913,7 +928,7 @@ if ($null -eq $flags) { 'False' } else { ([int]$flags -band 1) -eq 1 }
 $value = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' -Name HibernateEnabled -ErrorAction SilentlyContinue).HibernateEnabled
 $value -eq 1
 ";
-        return ParseBooleanOutput(await RunPowerShellAsync(script), "параметр Windows");
+        return ParseBooleanOutput(await RunPowerShellAsync(script), "гибернация");
     }
 
     public Task SetHibernationEnabledAsync(bool enabled) =>
