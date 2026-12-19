@@ -1433,6 +1433,21 @@
        </Border>
        <Button Content="Обновить сведения" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" Margin="0,14,0,0" Click="RefreshWindowsInfo_Click"/>
       </StackPanel>
+       <TextBlock Text="Регион и безопасность Windows" Foreground="#F5EFFA" FontSize="18" FontWeight="SemiBold" Margin="0,22,0,10"/>
+       <ItemsControl x:Name="WindowsEnvironmentInfoItems">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+         <DataTemplate>
+          <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,8,8">
+           <StackPanel>
+            <TextBlock Text="{Binding Title}" Foreground="#A78BFA" FontSize="10" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding Value}" Foreground="#F5EFFA" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"/>
+           </StackPanel>
+          </Border>
+         </DataTemplate>
+        </ItemsControl.ItemTemplate>
+       </ItemsControl>
+       <TextBlock x:Name="WindowsEnvironmentInfoStatusText" Text="Сведения о регионе и защите ещё не загружены." Foreground="#74687D" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,0"/>
        <TextBlock Text="Характеристики компьютера" Foreground="#F5EFFA" FontSize="18" FontWeight="SemiBold" Margin="0,22,0,10"/>
        <TextBlock Text="Процессор, память, видеокарты, материнская плата, BIOS, TPM и накопители." Foreground="#9D91A8" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
        <ItemsControl x:Name="PcHardwareInfoItems">
