@@ -93,6 +93,7 @@ public partial class HomeWindow : Window
         SettingsAvatarEllipse.Fill = avatarFill;
         SidebarAvatarFallbackText.Visibility = image is null ? Visibility.Visible : Visibility.Collapsed;
         SettingsAvatarFallbackText.Visibility = image is null ? Visibility.Visible : Visibility.Collapsed;
+        RemoveAvatarButton.IsEnabled = image is not null;
     }
 
     private async Task EnsureFreshSessionAsync()
