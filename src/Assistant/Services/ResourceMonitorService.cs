@@ -13,7 +13,7 @@ namespace Assistant.Services;
 
 public sealed record ResourceGpuSnapshot(
     string Id, string DisplayName, double? LoadPercent, double? MemoryLoadPercent,
-    double? TemperatureC, double? PowerWatts, double? ClockMhz, double? EncoderLoadPercent);
+    double? TemperatureC, double? PowerWatts, double? ClockMhz, double? EncoderLoadPercent, double? MemoryUsedBytes);
 
 public sealed record ResourceNetworkAdapter(
     string Id, string DisplayName, long BytesReceived, long BytesSent, string Ipv4Address, string MacAddress);
@@ -180,10 +180,87 @@ public sealed class ResourceMonitorService : IDisposable
                 Positive(ReadSensor(hardware, SensorType.Temperature, "GPU Core", "GPU")),
                 Positive(ReadSensor(hardware, SensorType.Power, "GPU Package", "GPU Core", "GPU")),
                 Positive(ReadSensor(hardware, SensorType.Clock, "GPU Core", "Core")),
-                ClampPercent(ReadSensor(hardware, SensorType.Load, "Video Engine", "Encoder", "Video Encode"))));
+                ClampPercent(ReadSensor(hardware, SensorType.Load, "Video Engine", "Encoder", "Video Encode")),
+                null));
+        }
+
+        var fallback = ReadGpuWmiFallback();
+        if (result.Count == 0 && (fallback.CoreLoad.HasValue || fallback.EncoderLoad.HasValue || fallback.MemoryUsedBytes.HasValue))
+        {
+            result.Add(new ResourceGpuSnapshot(
+                "wmi-gpu", "Видеокарта (датчики Windows)",
+                ClampPercent(fallback.CoreLoad), null, null, null, null,
+                ClampPercent(fallback.EncoderLoad), fallback.MemoryUsedBytes));
+        }
+        else if (result.Count > 0)
+        {
+            var first = result[0];
+            result[0] = first with
+            {
+                LoadPercent = first.LoadPercent ?? ClampPercent(fallback.CoreLoad),
+                EncoderLoadPercent = first.EncoderLoadPercent ?? ClampPercent(fallback.EncoderLoad),
+                MemoryUsedBytes = fallback.MemoryUsedBytes
+            };
         }
 
         return result;
+    }
+
+    private static (double? CoreLoad, double? EncoderLoad, double? MemoryUsedBytes) ReadGpuWmiFallback()
+    {
+        double core = 0;
+        double encoder = 0;
+        var hasCore = false;
+        var hasEncoder = false;
+        double? memoryUsed = null;
+
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                "SELECT Name, UtilizationPercentage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine");
+            foreach (ManagementObject item in searcher.Get())
+            {
+                using (item)
+                {
+                    var name = Convert.ToString(item["Name"], CultureInfo.InvariantCulture) ?? string.Empty;
+                    if (!double.TryParse(Convert.ToString(item["UtilizationPercentage"], CultureInfo.InvariantCulture),
+                        NumberStyles.Any, CultureInfo.InvariantCulture, out var value))
+                        continue;
+
+                    if (name.Contains("engtype_3D", StringComparison.OrdinalIgnoreCase))
+                    {
+                        core += value;
+                        hasCore = true;
+                    }
+                    else if (name.Contains("engtype_Video", StringComparison.OrdinalIgnoreCase))
+                    {
+                        encoder += value;
+                        hasEncoder = true;
+                    }
+                }
+            }
+        }
+        catch { }
+
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                "SELECT DedicatedUsage, SharedUsage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory");
+            foreach (ManagementObject item in searcher.Get())
+            {
+                using (item)
+                {
+                    var dedicated = Convert.ToDouble(item["DedicatedUsage"] ?? 0, CultureInfo.InvariantCulture);
+                    var shared = Convert.ToDouble(item["SharedUsage"] ?? 0, CultureInfo.InvariantCulture);
+                    var total = dedicated + shared;
+                    if (total > (memoryUsed ?? 0))
+                        memoryUsed = total;
+                }
+            }
+        }
+        catch { }
+
+        return (hasCore ? core : null, hasEncoder ? encoder : null, memoryUsed);
     }
 
     private static double? ReadSensor(IHardware? hardware, SensorType sensorType, params string[] preferredNames)
@@ -274,7 +351,43 @@ public sealed class ResourceMonitorService : IDisposable
             }
         }
 
+        return result.Count > 0 ? result : ReadDisksFromWmi();
+    }
+
+    private static IReadOnlyList<ResourceDiskSnapshot> ReadDisksFromWmi()
+    {
+        var result = new List<ResourceDiskSnapshot>();
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                "SELECT Name, PercentDiskTime, DiskReadBytesPersec, DiskWriteBytesPersec FROM Win32_PerfFormattedData_PerfDisk_PhysicalDisk");
+            foreach (ManagementObject item in searcher.Get())
+            {
+                using (item)
+                {
+                    var name = Convert.ToString(item["Name"], CultureInfo.InvariantCulture);
+                    if (string.IsNullOrWhiteSpace(name))
+                        continue;
+
+                    double? active = TryReadWmiNumber(item["PercentDiskTime"]);
+                    double? read = TryReadWmiNumber(item["DiskReadBytesPersec"]);
+                    double? write = TryReadWmiNumber(item["DiskWriteBytesPersec"]);
+                    result.Add(new ResourceDiskSnapshot(name, name,
+                        ClampPercent(active), read, write));
+                }
+            }
+        }
+        catch { }
         return result;
+    }
+
+    private static double? TryReadWmiNumber(object? raw)
+    {
+        if (raw is null) return null;
+        return double.TryParse(Convert.ToString(raw, CultureInfo.InvariantCulture),
+            NumberStyles.Any, CultureInfo.InvariantCulture, out var value) && double.IsFinite(value)
+            ? Math.Max(0, value)
+            : null;
     }
 
     private static IReadOnlyList<ResourceNetworkAdapter> ReadNetworkAdapters()
