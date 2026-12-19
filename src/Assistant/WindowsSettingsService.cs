@@ -538,6 +538,60 @@ return entries;
 
     public Task<SystemDiskTypeInfo> ReadSystemDiskTypeInfoAsync() => Task.Run(() =>
     {
+        static SystemDiskTypeInfo Classify(int busType, int mediaType, string name, string mediaText, string deviceId)
+        {
+            var label = busType switch
+            {
+                8 => "RAID",
+                17 => "NVMe SSD",
+                10 => "SAS",
+                1 => "SCSI",
+                2 or 3 => mediaType == 4 ? "IDE SSD" : "IDE HDD",
+                11 => mediaType == 4 ? "SATA SSD" : "SATA HDD",
+                7 => "USB",
+                12 or 13 => "SD",
+                14 => "Virtual Disk",
+                16 => "Storage Spaces",
+                _ => mediaType switch
+                {
+                    5 => "NVMe SSD",
+                    4 => "SSD",
+                    3 => "HDD",
+                    _ => string.Empty
+                }
+            };
+
+            if (string.IsNullOrWhiteSpace(label))
+            {
+                var fallback = (name + " " + mediaText + " " + deviceId).ToLowerInvariant();
+                if (new[] { "raid", "adaptec", "aacraid", "megaraid", "smart array", "perc", "lsi", "broadcom", "areca", "3ware" }.Any(fallback.Contains))
+                    label = "RAID";
+                else if (fallback.Contains("nvme", StringComparison.Ordinal))
+                    label = "NVMe SSD";
+                else if (fallback.Contains("sas", StringComparison.Ordinal))
+                    label = "SAS";
+                else if (fallback.Contains("scsi", StringComparison.Ordinal))
+                    label = "SCSI";
+                else if (fallback.Contains("ide", StringComparison.Ordinal) || fallback.Contains("atapi", StringComparison.Ordinal) || fallback.Contains(" ata", StringComparison.Ordinal))
+                    label = "IDE";
+                else if (fallback.Contains("sd card", StringComparison.Ordinal) || fallback.Contains("sdcard", StringComparison.Ordinal) || fallback.Contains("mmc", StringComparison.Ordinal))
+                    label = "SD";
+                else if (fallback.Contains("storage spaces", StringComparison.Ordinal) || fallback.Contains("storage space", StringComparison.Ordinal))
+                    label = "Storage Spaces";
+                else if (fallback.Contains("usb", StringComparison.Ordinal))
+                    label = "USB";
+                else if (fallback.Contains("ssd", StringComparison.Ordinal) || fallback.Contains("solid", StringComparison.Ordinal))
+                    label = "SSD";
+                else if (fallback.Contains("hdd", StringComparison.Ordinal) || fallback.Contains("hard disk", StringComparison.Ordinal) ||
+                    mediaText.Contains("Fixed hard disk", StringComparison.OrdinalIgnoreCase))
+                    label = "HDD";
+            }
+
+            var bonus = label.Equals("NVMe SSD", StringComparison.OrdinalIgnoreCase) ? 2d :
+                label.Contains("SSD", StringComparison.OrdinalIgnoreCase) ? 1d : 0d;
+            return new SystemDiskTypeInfo(bonus, string.IsNullOrWhiteSpace(label) ? "Тип не определён" : label);
+        }
+
         try
         {
             var systemDrive = Path.GetPathRoot(Environment.SystemDirectory)?.TrimEnd('\\');
@@ -562,26 +616,31 @@ return entries;
                         using (drive)
                         {
                             var index = Convert.ToString(drive["Index"]);
-                            if (string.IsNullOrWhiteSpace(index))
-                                continue;
-                            using var typeSearcher = new ManagementObjectSearcher(
-                                @"root\Microsoft\Windows\Storage",
-                                $"SELECT MediaType, BusType FROM MSFT_PhysicalDisk WHERE DeviceId='{index}'");
-                            using var physicalDisks = typeSearcher.Get();
-                            foreach (ManagementObject physicalDisk in physicalDisks)
+                            var model = Convert.ToString(drive["Model"]) ?? string.Empty;
+                            var mediaText = Convert.ToString(drive["MediaType"]) ?? string.Empty;
+                            var deviceId = Convert.ToString(drive["DeviceID"]) ?? string.Empty;
+                            if (!string.IsNullOrWhiteSpace(index))
                             {
-                                using (physicalDisk)
+                                using var typeSearcher = new ManagementObjectSearcher(
+                                    @"root\Microsoft\Windows\Storage",
+                                    $"SELECT MediaType, BusType FROM MSFT_PhysicalDisk WHERE DeviceId='{index}'");
+                                using var physicalDisks = typeSearcher.Get();
+                                foreach (ManagementObject physicalDisk in physicalDisks)
                                 {
-                                    var busType = Convert.ToInt32(physicalDisk["BusType"] ?? 0);
-                                    var mediaType = Convert.ToInt32(physicalDisk["MediaType"] ?? 0);
-                                    if (busType == 17)
-                                        return new SystemDiskTypeInfo(2, "NVMe SSD");
-                                    if (mediaType == 4)
-                                        return new SystemDiskTypeInfo(1, "SSD");
-                                    if (mediaType == 3)
-                                        return new SystemDiskTypeInfo(0, "HDD");
+                                    using (physicalDisk)
+                                    {
+                                        var busType = Convert.ToInt32(physicalDisk["BusType"] ?? 0);
+                                        var mediaType = Convert.ToInt32(physicalDisk["MediaType"] ?? 0);
+                                        var result = Classify(busType, mediaType, model, mediaText, deviceId);
+                                        if (result.DisplayName != "Тип не определён")
+                                            return result;
+                                    }
                                 }
                             }
+
+                            var fallbackResult = Classify(0, 0, model, mediaText, deviceId);
+                            if (fallbackResult.DisplayName != "Тип не определён")
+                                return fallbackResult;
                         }
                     }
                 }
