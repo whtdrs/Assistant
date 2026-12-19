@@ -221,7 +221,11 @@ $hyperVRestartPending = $false
 if ($null -ne $hyperVFeature) {
     $optionalFeature = Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -ErrorAction Stop
     $hyperVState = [string]$optionalFeature.State
-    if ($hyperVState -in @('EnablePending', 'DisablePending')) {
+    if ($hyperVState -eq 'EnablePending') {
+        $hyperV = $true
+        $hyperVRestartPending = $true
+    } elseif ($hyperVState -eq 'DisablePending') {
+        $hyperV = $false
         $hyperVRestartPending = $true
     } elseif ($hyperVState -eq 'Enabled') {
         $hyperV = $true
