@@ -23,6 +23,7 @@ public partial class WindowsSettingsPanel : UserControl
     private bool _resourceMonitorPaused;
     private bool _cpuBenchmarkRunning;
     private bool _systemRatingRunning;
+    private bool? _pendingHideNonRemovableFoldersState;
     private double? _lastSingleCpuBenchmarkScore;
     private bool _resourceSelectorsUpdating;
     private bool _resourceNetworkDetailsVisible;
@@ -723,14 +724,43 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
-    private async void HideNonRemovableFolders_Click(object sender, RoutedEventArgs e)
+    private void HideNonRemovableFolders_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not ToggleButton button || _operationInProgress)
             return;
 
-        var expected = button.IsChecked == true;
+        try
+        {
+            var desired = button.IsChecked == true;
+            var current = _service.ReadExplorerTweakState().HideNonRemovableFolders;
+            if (desired == current)
+                return;
+            _pendingHideNonRemovableFoldersState = desired;
+            button.IsChecked = current;
+            HideNonRemovableFoldersConfirmationPanel.Visibility = Visibility.Visible;
+        }
+        catch (Exception exception)
+        {
+            ExplorerStatusText.Text = "Не удалось определить текущее состояние системных папок: " + exception.Message;
+            RefreshExplorerTweakState();
+        }
+    }
+
+    private void CancelHideNonRemovableFolders_Click(object sender, RoutedEventArgs e)
+    {
+        _pendingHideNonRemovableFoldersState = null;
+        HideNonRemovableFoldersConfirmationPanel.Visibility = Visibility.Collapsed;
+        RefreshExplorerTweakState();
+    }
+
+    private async void ConfirmHideNonRemovableFolders_Click(object sender, RoutedEventArgs e)
+    {
+        if (_pendingHideNonRemovableFoldersState is not bool expected || _operationInProgress)
+            return;
+        _pendingHideNonRemovableFoldersState = null;
+        HideNonRemovableFoldersConfirmationPanel.Visibility = Visibility.Collapsed;
         _operationInProgress = true;
-        button.IsEnabled = false;
+        HideNonRemovableFoldersButton.IsEnabled = false;
         try
         {
             await _service.SetNonRemovableFoldersHiddenAsync(expected);
