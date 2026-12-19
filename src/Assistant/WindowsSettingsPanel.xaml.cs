@@ -406,6 +406,59 @@ public partial class WindowsSettingsPanel : UserControl
             BatteryReportStatusText.Text = "Не удалось создать или открыть отчёт. Подробности указаны в статусе операции.";
     }
 
+
+    private async Task RefreshHiddenDrivesAsync()
+    {
+        HiddenDriveLettersInput.IsEnabled = false;
+        DriveMaskStatusText.Text = "Читаем пользовательскую политику NoDrives...";
+        try
+        {
+            var letters = await _service.ReadHiddenDriveLettersAsync();
+            HiddenDriveLettersInput.Text = letters;
+            DriveMaskStatusText.Text = string.IsNullOrEmpty(letters)
+                ? "Скрытые диски не настроены."
+                : "Скрыты в Проводнике: " + string.Join(", ", letters.ToCharArray()) + ". Диски остаются доступными по прямому пути.";
+        }
+        catch (Exception exception)
+        {
+            HiddenDriveLettersInput.Clear();
+            DriveMaskStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+        }
+        finally
+        {
+            HiddenDriveLettersInput.IsEnabled = !_operationInProgress;
+        }
+    }
+
+    private async void ApplyHiddenDrives_Click(object sender, RoutedEventArgs e)
+    {
+        var letters = HiddenDriveLettersInput.Text;
+        var completed = await RunOperationAsync("Применяем список скрытых дисков...", async () =>
+        {
+            await _service.SetHiddenDriveLettersAsync(letters);
+            var actual = await _service.ReadHiddenDriveLettersAsync();
+            var expected = new string(letters.Where(char.IsLetter).Select(char.ToUpperInvariant).Distinct().OrderBy(ch => ch).ToArray());
+            if (!string.Equals(actual, expected, StringComparison.Ordinal))
+                throw new InvalidOperationException("Windows сохранила другой набор скрытых дисков.");
+        }, false);
+        if (completed)
+            DriveMaskStatusText.Text = "Политика проверена. Для обновления отображения может потребоваться перезапустить Проводник или выйти из системы.";
+        await RefreshHiddenDrivesAsync();
+    }
+
+    private async void RestoreHiddenDrives_Click(object sender, RoutedEventArgs e)
+    {
+        var completed = await RunOperationAsync("Снимаем ограничение отображения дисков...", async () =>
+        {
+            await _service.SetHiddenDriveLettersAsync(string.Empty);
+            if (!string.IsNullOrEmpty(await _service.ReadHiddenDriveLettersAsync()))
+                throw new InvalidOperationException("Windows не подтвердила восстановление отображения дисков.");
+        }, false);
+        if (completed)
+            DriveMaskStatusText.Text = "Ограничение снято. Для обновления отображения может потребоваться перезапустить Проводник или выйти из системы.";
+        await RefreshHiddenDrivesAsync();
+    }
+
     private void RefreshWindowsInfo_Click(object sender, RoutedEventArgs e) => RefreshWindowsInfo();
 
     private void RefreshExplorerTweakState()
@@ -534,7 +587,10 @@ public partial class WindowsSettingsPanel : UserControl
         // Re-read the actual Windows values whenever a category is opened.
         // This keeps the UI synchronized with changes made outside Assistant.
         if (category == "Explorer")
+        {
             RefreshExplorerTweakState();
+            _ = RefreshHiddenDrivesAsync();
+        }
 
         if (category == "Update")
             _ = RefreshWindowsUpdateStateAsync();
