@@ -1875,7 +1875,7 @@ public partial class WindowsSettingsPanel : UserControl
             };
             if (hasBackup)
                 PagingFileStatusText.Text += " Резервная копия исходной конфигурации Assistant доступна.";
-            DisablePagingFileButton.IsEnabled = !_operationInProgress && !hasBackup && state is "AUTOMATIC" or "CUSTOM";
+            DisablePagingFileButton.IsEnabled = !_operationInProgress && !hasBackup && (state is "AUTOMATIC" or "CUSTOM");
             RestorePagingFileButton.IsEnabled = !_operationInProgress && hasBackup;
         }
         catch (Exception exception)
