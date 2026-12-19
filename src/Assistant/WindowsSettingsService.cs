@@ -27,6 +27,9 @@ public sealed record ExplorerTweakState(
     bool ShowHiddenFiles,
     bool ShowFileExtensions,
     bool OpenThisPc,
+    bool HideGallery,
+    bool ShowThisPcDesktopIcon,
+    bool RemoveShortcutSuffix,
     bool HideFrequentFolders,
     bool HideRecentFiles,
     bool UseItemCheckBoxes,
@@ -63,33 +66,96 @@ public sealed class WindowsSettingsService
 
     public ExplorerTweakState ReadExplorerTweakState()
     {
-        using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced");
-        using var desktopKey = Registry.CurrentUser.OpenSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel");
+        const string advancedPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
+        const string policiesPath = @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer";
+        const string galleryPath = @"Software\Classes\CLSID\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}";
+        const string desktopIconsPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel";
+        const string namingTemplatesPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\NamingTemplates";
+
+        using var key = Registry.CurrentUser.OpenSubKey(advancedPath);
+        using var policiesKey = Registry.CurrentUser.OpenSubKey(policiesPath);
+        using var galleryKey = Registry.CurrentUser.OpenSubKey(galleryPath);
+        using var desktopIconsKey = Registry.CurrentUser.OpenSubKey(desktopIconsPath);
+        using var namingTemplatesKey = Registry.CurrentUser.OpenSubKey(namingTemplatesPath);
+
         var hidden = Convert.ToInt32(key?.GetValue("Hidden", 2) ?? 2) == 1;
         var hideExtensions = Convert.ToInt32(key?.GetValue("HideFileExt", 1) ?? 1) == 0;
         var launchTo = Convert.ToInt32(key?.GetValue("LaunchTo", 2) ?? 2) == 1;
+        var hideGallery = Convert.ToInt32(galleryKey?.GetValue("System.IsPinnedToNameSpaceTree", 1) ?? 1) == 0;
+        const string thisPcClsid = "{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
+        var showThisPc = Convert.ToInt32(desktopIconsKey?.GetValue(thisPcClsid, 1) ?? 1) == 0;
+        var shortcutTemplate = Convert.ToString(namingTemplatesKey?.GetValue("ShortcutNameTemplate"));
+        var removeShortcutSuffix = string.Equals(shortcutTemplate?.Trim('"'), "%s.lnk", StringComparison.OrdinalIgnoreCase);
         var hideFrequent = Convert.ToInt32(key?.GetValue("ShowFrequent", 1) ?? 1) == 0;
-        var hideRecent = Convert.ToInt32(key?.GetValue("ShowRecent", 1) ?? 1) == 0;
+        var hideRecent = Convert.ToInt32(policiesKey?.GetValue("NoRecentDocsHistory", 0) ?? 0) == 1;
         var checkBoxes = Convert.ToInt32(key?.GetValue("AutoCheckSelect", 0) ?? 0) == 1;
-        var confirmDelete = Convert.ToInt32(key?.GetValue("ConfirmFileDelete", 0) ?? 0) == 1;
-        return new ExplorerTweakState(hidden, hideExtensions, launchTo, hideFrequent, hideRecent, checkBoxes, confirmDelete);
+        var confirmDelete = Convert.ToInt32(policiesKey?.GetValue("ConfirmFileDelete", 0) ?? 0) == 1;
+
+        return new ExplorerTweakState(hidden, hideExtensions, launchTo, hideGallery, showThisPc,
+            removeShortcutSuffix, hideFrequent, hideRecent, checkBoxes, confirmDelete);
     }
 
     public void SetExplorerTweak(string setting, bool enabled)
     {
         const string advancedPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
-        using var key = Registry.CurrentUser.CreateSubKey(advancedPath, true)
-            ?? throw new InvalidOperationException("Не удалось открыть пользовательские настройки Проводника.");
+        const string policiesPath = @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer";
+        const string galleryPath = @"Software\Classes\CLSID\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}";
+        const string desktopIconsPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel";
+        const string namingTemplatesPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\NamingTemplates";
+        const string thisPcClsid = "{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
+
         switch (setting)
         {
-            case "Hidden": key.SetValue("Hidden", enabled ? 1 : 2, RegistryValueKind.DWord); break;
-            case "HideFileExt": key.SetValue("HideFileExt", enabled ? 0 : 1, RegistryValueKind.DWord); break;
-            case "LaunchTo": key.SetValue("LaunchTo", enabled ? 1 : 2, RegistryValueKind.DWord); break;
-            case "ShowFrequent": key.SetValue("ShowFrequent", enabled ? 0 : 1, RegistryValueKind.DWord); break;
-            case "ShowRecent": key.SetValue("ShowRecent", enabled ? 0 : 1, RegistryValueKind.DWord); break;
-            case "AutoCheckSelect": key.SetValue("AutoCheckSelect", enabled ? 1 : 0, RegistryValueKind.DWord); break;
-            case "ConfirmFileDelete": key.SetValue("ConfirmFileDelete", enabled ? 1 : 0, RegistryValueKind.DWord); break;
-            default: throw new ArgumentOutOfRangeException(nameof(setting), "Неизвестная настройка Проводника.");
+            case "Hidden":
+            case "HideFileExt":
+            case "LaunchTo":
+            case "ShowFrequent":
+            case "AutoCheckSelect":
+                using (var key = Registry.CurrentUser.CreateSubKey(advancedPath, true)
+                    ?? throw new InvalidOperationException("Не удалось открыть пользовательские настройки Проводника."))
+                {
+                    switch (setting)
+                    {
+                        case "Hidden": key.SetValue("Hidden", enabled ? 1 : 2, RegistryValueKind.DWord); break;
+                        case "HideFileExt": key.SetValue("HideFileExt", enabled ? 0 : 1, RegistryValueKind.DWord); break;
+                        case "LaunchTo": key.SetValue("LaunchTo", enabled ? 1 : 2, RegistryValueKind.DWord); break;
+                        case "ShowFrequent": key.SetValue("ShowFrequent", enabled ? 0 : 1, RegistryValueKind.DWord); break;
+                        case "AutoCheckSelect": key.SetValue("AutoCheckSelect", enabled ? 1 : 0, RegistryValueKind.DWord); break;
+                    }
+                }
+                break;
+            case "HideGallery":
+                using (var key = Registry.CurrentUser.CreateSubKey(galleryPath, true)
+                    ?? throw new InvalidOperationException("Не удалось изменить видимость раздела «Галерея»."))
+                    key.SetValue("System.IsPinnedToNameSpaceTree", enabled ? 0 : 1, RegistryValueKind.DWord);
+                break;
+            case "ShowThisPcDesktopIcon":
+                using (var key = Registry.CurrentUser.CreateSubKey(desktopIconsPath, true)
+                    ?? throw new InvalidOperationException("Не удалось изменить значки рабочего стола."))
+                    key.SetValue(thisPcClsid, enabled ? 0 : 1, RegistryValueKind.DWord);
+                break;
+            case "RemoveShortcutSuffix":
+                using (var key = Registry.CurrentUser.CreateSubKey(namingTemplatesPath, true)
+                    ?? throw new InvalidOperationException("Не удалось изменить шаблон имени ярлыка."))
+                {
+                    if (enabled)
+                        key.SetValue("ShortcutNameTemplate", "%s.lnk", RegistryValueKind.String);
+                    else
+                        key.DeleteValue("ShortcutNameTemplate", false);
+                }
+                break;
+            case "ShowRecent":
+                using (var key = Registry.CurrentUser.CreateSubKey(policiesPath, true)
+                    ?? throw new InvalidOperationException("Не удалось изменить историю недавних документов."))
+                    key.SetValue("NoRecentDocsHistory", enabled ? 1 : 0, RegistryValueKind.DWord);
+                break;
+            case "ConfirmFileDelete":
+                using (var key = Registry.CurrentUser.CreateSubKey(policiesPath, true)
+                    ?? throw new InvalidOperationException("Не удалось изменить подтверждение удаления файлов."))
+                    key.SetValue("ConfirmFileDelete", enabled ? 1 : 0, RegistryValueKind.DWord);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(setting), "Неизвестная настройка Проводника.");
         }
     }
 
