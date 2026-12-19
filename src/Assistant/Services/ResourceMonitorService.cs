@@ -84,8 +84,7 @@ public sealed class ResourceMonitorService : IDisposable
             var memoryRead = GlobalMemoryStatusEx(ref memory);
             var ramTotal = memoryRead ? memory.TotalPhysical : 0;
             var ramUsed = memoryRead ? memory.TotalPhysical - Math.Min(memory.TotalPhysical, memory.AvailablePhysical) : 0;
-            var pageTotal = memoryRead ? memory.TotalPageFile : 0;
-            var pageUsed = memoryRead ? memory.TotalPageFile - Math.Min(memory.TotalPageFile, memory.AvailablePageFile) : 0;
+            var (pageTotal, pageUsed) = ReadPageFileUsage();
 
             var gpus = ReadGpus();
             var networks = ReadNetworkAdapters();
@@ -298,6 +297,29 @@ public sealed class ResourceMonitorService : IDisposable
     {
         try { return _cpuUsageCounter?.NextValue(); }
         catch { return null; }
+    }
+
+    private static (ulong TotalBytes, ulong UsedBytes) ReadPageFileUsage()
+    {
+        ulong totalBytes = 0;
+        ulong usedBytes = 0;
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                "SELECT AllocatedBaseSize, CurrentUsage FROM Win32_PageFileUsage");
+            foreach (ManagementObject item in searcher.Get())
+            {
+                using (item)
+                {
+                    if (ulong.TryParse(Convert.ToString(item["AllocatedBaseSize"], CultureInfo.InvariantCulture), out var allocatedMb))
+                        totalBytes += allocatedMb * 1024UL * 1024UL;
+                    if (ulong.TryParse(Convert.ToString(item["CurrentUsage"], CultureInfo.InvariantCulture), out var currentMb))
+                        usedBytes += currentMb * 1024UL * 1024UL;
+                }
+            }
+        }
+        catch { }
+        return (totalBytes, usedBytes);
     }
 
     private static double? ReadCpuUsageWmi()
