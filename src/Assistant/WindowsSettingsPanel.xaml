@@ -630,9 +630,10 @@
           <TextBlock Text="ЗАГРУЗЧИК WINDOWS" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
           <TextBlock Text="Выключить логотип Windows при загрузке" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6"/>
           <TextBlock Text="Отключает графику загрузки, включая логотип, индикатор и сообщения. Изменяет BCD и требует прав администратора. Перед применением рекомендуется приостановить BitLocker и сохранить ключ восстановления." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
-          <TextBlock x:Name="BootLogoStatusText" Text="Загрузка текущего состояния..." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
+          <TextBlock x:Name="BootLogoStatusText" Text="Нажмите «Проверить состояние» для чтения BCD. Потребуются права администратора." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
+          <Button Content="Проверить состояние (UAC)" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" Margin="0,10,0,0" Click="CheckBootLogoState_Click"/>
          </StackPanel>
-         <ToggleButton x:Name="BootLogoToggle" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource ExplorerSwitchStyle}" Click="BootLogoToggle_Click"/>
+         <ToggleButton x:Name="BootLogoToggle" Grid.Column="1" VerticalAlignment="Center" IsEnabled="False" Style="{StaticResource ExplorerSwitchStyle}" Click="BootLogoToggle_Click"/>
         </Grid>
        </Border>
        <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,14,0,0">
@@ -642,9 +643,10 @@
           <TextBlock Text="ЗАГРУЗЧИК WINDOWS" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
           <TextBlock Text="Выключить анимацию загрузки" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6"/>
           <TextBlock Text="Использует статичное изображение вместо стандартного экрана и анимации загрузки. Отдельно от отключения всей графики загрузчика. Изменяет BCD и требует прав администратора." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
-          <TextBlock x:Name="BootAnimationStatusText" Text="Загрузка текущего состояния..." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
+          <TextBlock x:Name="BootAnimationStatusText" Text="Нажмите «Проверить состояние» для чтения BCD. Потребуются права администратора." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
+          <Button Content="Проверить состояние (UAC)" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" Margin="0,10,0,0" Click="CheckBootAnimationState_Click"/>
          </StackPanel>
-         <ToggleButton x:Name="BootAnimationToggle" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource ExplorerSwitchStyle}" Click="BootAnimationToggle_Click"/>
+         <ToggleButton x:Name="BootAnimationToggle" Grid.Column="1" VerticalAlignment="Center" IsEnabled="False" Style="{StaticResource ExplorerSwitchStyle}" Click="BootAnimationToggle_Click"/>
         </Grid>
        </Border>
       </StackPanel>
