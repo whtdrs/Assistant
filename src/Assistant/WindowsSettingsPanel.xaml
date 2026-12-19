@@ -418,7 +418,7 @@
          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <StackPanel>
            <TextBlock Text="BING WEB SEARCH" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-           <TextBlock Text="Онлайн-поиск через Bing" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
+           <TextBlock Text="Отключить онлайн-поиск через Bing" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
            <TextBlock Text="Отключает веб-подсказки и поиск результатов из интернета в поиске Windows. Локальный поиск приложений и файлов остаётся доступен." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
            <TextBlock x:Name="BingSearchStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" Margin="0,9,0,0"/>
           </StackPanel>
@@ -441,7 +441,7 @@
         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
          <StackPanel>
           <TextBlock Text="MEMORY INTEGRITY / HVCI" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-          <TextBlock Text="Целостность памяти (изоляция ядра)" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
+          <TextBlock Text="Отключить целостность памяти (изоляцию ядра)" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
           <TextBlock Text="Изменяет настройку целостности кода под защитой гипервизора. Отключение уменьшает защиту ядра Windows. После изменения требуется перезагрузка; фактическое состояние проверяется отдельно." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
           <TextBlock x:Name="MemoryIntegrityStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" Margin="0,9,0,0"/>
          </StackPanel>
@@ -452,7 +452,7 @@
         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
          <StackPanel>
           <TextBlock Text="BITLOCKER DEVICE ENCRYPTION" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-          <TextBlock Text="Автоматическое шифрование устройства" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
+          <TextBlock Text="Запретить автоматическое шифрование устройства" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
           <TextBlock Text="Запрещает автоматический запуск шифрования устройства на поддерживаемых компьютерах. Не расшифровывает уже зашифрованные диски и не отключает действующую защиту BitLocker." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
           <TextBlock x:Name="BitLockerAutoStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" Margin="0,9,0,0"/>
          </StackPanel>
@@ -465,7 +465,7 @@
          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <StackPanel>
            <TextBlock Text="USER ACCOUNT CONTROL" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-           <TextBlock Text="Контроль учётных записей (UAC)" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
+           <TextBlock Text="Отключить контроль учётных записей (UAC)" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
            <TextBlock Text="Отключение UAC снижает защиту от несанкционированных изменений. Изменение требует перезагрузки Windows." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
            <TextBlock x:Name="UacStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" Margin="0,9,0,0"/>
           </StackPanel>
@@ -476,7 +476,7 @@
          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <StackPanel>
            <TextBlock Text="MICROSOFT DEFENDER SMARTSCREEN" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-           <TextBlock Text="Microsoft Defender SmartScreen" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
+           <TextBlock Text="Отключить Microsoft Defender SmartScreen" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
            <TextBlock Text="Отключение ослабляет проверку приложений и файлов на основе репутации. Для полного применения может потребоваться перезапуск." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
            <TextBlock x:Name="SmartScreenStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" Margin="0,9,0,0"/>
           </StackPanel>
