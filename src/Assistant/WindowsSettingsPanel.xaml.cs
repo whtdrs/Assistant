@@ -24,6 +24,7 @@ public partial class WindowsSettingsPanel : UserControl
     private bool _cpuBenchmarkRunning;
     private bool _systemRatingRunning;
     private bool? _pendingHideNonRemovableFoldersState;
+    private bool _pendingWindowsUpdateDisableConfirmation;
     private double? _lastSingleCpuBenchmarkScore;
     private bool _resourceSelectorsUpdating;
     private bool _resourceNetworkDetailsVisible;
@@ -239,7 +240,55 @@ public partial class WindowsSettingsPanel : UserControl
             toggle.Tag is not string setting || _operationInProgress)
             return;
 
-        var restoredOriginalDisabled = false;
+        if (setting == "UpdateDisabled")
+        {
+            try
+            {
+                var state = await _service.ReadWindowsUpdateSnapshotAsync();
+                var desired = toggle.IsChecked == true;
+                if (desired == state.UpdateDisabled)
+                {
+                    toggle.IsChecked = state.UpdateDisabled;
+                    return;
+                }
+                if (desired)
+                {
+                    toggle.IsChecked = state.UpdateDisabled;
+                    _pendingWindowsUpdateDisableConfirmation = true;
+                    WindowsUpdateDisableConfirmationPanel.Visibility = Visibility.Visible;
+                    return;
+                }
+            }
+            catch (Exception exception)
+            {
+                WindowsSettingsStatusText.Text = "Не удалось проверить состояние Windows Update: " + exception.Message;
+                await RefreshWindowsUpdateStateAsync();
+                return;
+            }
+        }
+
+        await ApplyWindowsUpdateToggleAsync(toggle, setting, toggle.IsChecked == true);
+    }
+
+    private void CancelWindowsUpdateDisable_Click(object sender, RoutedEventArgs e)
+    {
+        _pendingWindowsUpdateDisableConfirmation = false;
+        WindowsUpdateDisableConfirmationPanel.Visibility = Visibility.Collapsed;
+        _ = RefreshWindowsUpdateStateAsync();
+    }
+
+    private async void ConfirmWindowsUpdateDisable_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_pendingWindowsUpdateDisableConfirmation || _operationInProgress)
+            return;
+        _pendingWindowsUpdateDisableConfirmation = false;
+        WindowsUpdateDisableConfirmationPanel.Visibility = Visibility.Collapsed;
+        await ApplyWindowsUpdateToggleAsync(DisableWindowsUpdateToggle, "UpdateDisabled", desired: true);
+    }
+
+    private async Task ApplyWindowsUpdateToggleAsync(ToggleButton toggle, string setting, bool desired)
+    {
+        var restoredOriginalRestrictions = false;
         var operationSucceeded = await RunOperationAsync(
             "Применяем настройку Windows Update...",
             async () =>
@@ -252,18 +301,19 @@ public partial class WindowsSettingsPanel : UserControl
                     "ReservedStorageDisabled" => state.ReservedStorageDisabled,
                     _ => throw new ArgumentOutOfRangeException(nameof(setting))
                 };
-                var expected = !current;
+                if (current == desired)
+                    return;
 
                 switch (setting)
                 {
                     case "UpdateDisabled":
-                        await _service.SetWindowsUpdateDisabledAsync(expected);
+                        await _service.SetWindowsUpdateDisabledAsync(desired);
                         break;
                     case "DriverUpdatesDisabled":
-                        await _service.SetDriverUpdatesDisabledAsync(expected);
+                        await _service.SetDriverUpdatesDisabledAsync(desired);
                         break;
                     case "ReservedStorageDisabled":
-                        await _service.SetReservedStorageDisabledAsync(expected);
+                        await _service.SetReservedStorageDisabledAsync(desired);
                         break;
                 }
 
@@ -277,15 +327,15 @@ public partial class WindowsSettingsPanel : UserControl
                 };
                 if (setting == "UpdateDisabled" && updated.UpdateServicePending)
                     throw new InvalidOperationException("Служба Windows Update ещё меняет состояние. Дождитесь завершения перехода и повторите проверку.");
-                restoredOriginalDisabled = setting == "UpdateDisabled" && !expected &&
+                restoredOriginalRestrictions = setting == "UpdateDisabled" && !desired &&
                     !_service.HasWindowsUpdateDisableBackup() && updated.UpdateDisabled;
-                if (actual != expected && !restoredOriginalDisabled)
+                if (actual != desired && !restoredOriginalRestrictions)
                     throw new InvalidOperationException("Windows не подтвердила ожидаемое состояние параметра Windows Update.");
             },
             false);
 
         await RefreshWindowsUpdateStateAsync();
-        if (restoredOriginalDisabled)
+        if (restoredOriginalRestrictions)
             WindowsSettingsStatusText.Text = "Исходные параметры Windows Update восстановлены. Ограничения, которые существовали до изменения Assistant, сохранены.";
         else if (!operationSucceeded)
             WindowsSettingsStatusText.Text = "Настройка Windows Update не подтверждена. Интерфейс обновлён по фактическому состоянию.";
