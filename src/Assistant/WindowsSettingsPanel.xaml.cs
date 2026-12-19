@@ -59,16 +59,26 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async Task RefreshWindowsUpdateStateAsync()
     {
+        DisableWindowsUpdateToggle.IsEnabled = false;
+        DisableDriverUpdatesToggle.IsEnabled = false;
+        DisableReservedStorageToggle.IsEnabled = false;
+        DisableWindowsUpdateToggle.IsChecked = null;
+        DisableDriverUpdatesToggle.IsChecked = null;
+        DisableReservedStorageToggle.IsChecked = null;
+
         try
         {
             var state = await _service.ReadWindowsUpdateSnapshotAsync();
             DisableWindowsUpdateToggle.IsChecked = state.UpdateDisabled;
             DisableDriverUpdatesToggle.IsChecked = state.DriverUpdatesDisabled;
             DisableReservedStorageToggle.IsChecked = state.ReservedStorageDisabled;
-            UpdateCacheSizeText.Text = "Размер кэша: подсчёт...";
+            DisableWindowsUpdateToggle.IsEnabled = !_operationInProgress;
+            DisableDriverUpdatesToggle.IsEnabled = !_operationInProgress;
+            DisableReservedStorageToggle.IsEnabled = !_operationInProgress;
             UpdateVersionStatusText.Text = string.IsNullOrWhiteSpace(state.TargetReleaseVersion)
                 ? "Целевой выпуск не задан."
                 : "Ограничение включено: Windows " + state.TargetReleaseVersion;
+
             if (!string.IsNullOrWhiteSpace(state.TargetReleaseVersion))
             {
                 foreach (ComboBoxItem item in TargetWindowsVersionCombo.Items)
@@ -80,14 +90,22 @@ public partial class WindowsSettingsPanel : UserControl
                     }
                 }
             }
+            else
+            {
+                TargetWindowsVersionCombo.SelectedIndex = 0;
+            }
 
+            UpdateCacheSizeText.Text = "Размер кэша: подсчёт...";
             var cacheSize = await _service.GetWindowsUpdateCacheSizeAsync();
             UpdateCacheSizeText.Text = "Размер кэша: " + FormatBytes(cacheSize);
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            UpdateVersionStatusText.Text = "Не удалось прочитать параметры Windows Update. Проверьте права доступа и состояние службы.";
+            UpdateVersionStatusText.Text = "Не удалось достоверно прочитать параметры Windows Update: " + exception.Message;
             UpdateCacheSizeText.Text = "Размер кэша: недоступен";
+            DisableWindowsUpdateToggle.IsChecked = null;
+            DisableDriverUpdatesToggle.IsChecked = null;
+            DisableReservedStorageToggle.IsChecked = null;
         }
     }
 
@@ -452,6 +470,7 @@ public partial class WindowsSettingsPanel : UserControl
         if (_operationInProgress)
             return;
 
+        _operationInProgress = true;
         toggle.IsEnabled = false;
         WindowsSettingsStatusText.Text = progress;
         try
@@ -470,8 +489,8 @@ public partial class WindowsSettingsPanel : UserControl
         }
         finally
         {
+            _operationInProgress = false;
             await refreshState();
-            toggle.IsEnabled = !_operationInProgress;
         }
     }
 
