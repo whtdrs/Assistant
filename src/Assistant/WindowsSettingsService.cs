@@ -1332,11 +1332,14 @@ $saved = @()
 foreach ($item in $items) {
     $key = Get-ItemProperty -LiteralPath $item.Path -ErrorAction SilentlyContinue
     $property = if ($null -eq $key) { $null } else { $key.PSObject.Properties[$item.Name] }
+    $exists = $null -ne $property
+    $value = 0
+    if ($exists) { $value = [int]$property.Value }
     $saved += [pscustomobject]@{
         Path = $item.Path
         Name = $item.Name
-        Exists = ($null -ne $property)
-        Value = if ($null -ne $property) { [int]$property.Value } else { 0 }
+        Exists = $exists
+        Value = $value
     }
 }
 $service = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
@@ -1697,20 +1700,25 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
     foreach ($item in $items) {
         $key = Get-ItemProperty -LiteralPath $item.Path -ErrorAction SilentlyContinue
         $property = if ($null -eq $key) { $null } else { $key.PSObject.Properties[$item.Name] }
+        $exists = $null -ne $property
+        $value = 0
+        if ($exists) { $value = [int]$property.Value }
         $saved += [pscustomobject]@{
             Path = $item.Path
             Name = $item.Name
-            Exists = ($null -ne $property)
-            Value = if ($null -ne $property) { [int]$property.Value } else { 0 }
+            Exists = $exists
+            Value = $value
         }
     }
     $bcd = & bcdedit.exe /enum '{current}' 2>&1
     if ($LASTEXITCODE -ne 0) { throw ('Не удалось сохранить BCD: ' + ($bcd -join ' ')) }
     $bcdMatch = [regex]::Match(($bcd -join [Environment]::NewLine), '(?im)^\s*hypervisorlaunchtype\s+(\S+)\s*$')
+    $bcdValue = ''
+    if ($bcdMatch.Success) { $bcdValue = $bcdMatch.Groups[1].Value }
     $document = [pscustomobject]@{
         Registry = $saved
         BcdExists = $bcdMatch.Success
-        BcdValue = if ($bcdMatch.Success) { $bcdMatch.Groups[1].Value } else { '' }
+        BcdValue = $bcdValue
     }
     New-Item -ItemType Directory -Path (Split-Path -Parent $backupPath) -Force -ErrorAction Stop | Out-Null
     ConvertTo-Json -InputObject $document -Depth 6 | Set-Content -LiteralPath $backupPath -Encoding UTF8 -ErrorAction Stop
