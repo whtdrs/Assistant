@@ -700,13 +700,43 @@
       </StackPanel>
       <StackPanel x:Name="QuickPage" Visibility="Collapsed">
        <TextBlock Text="Быстрая настройка Windows" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
-       <TextBlock Text="Часто используемые системные переключатели." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,18"/>
+       <TextBlock Text="Выберите параметры и примените их одним действием. Каждое изменение проверяется по фактическому состоянию Windows." Foreground="#9D91A8" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,18"/>
+       <Border Background="#0B0810" BorderBrush="#6D28D9" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,0,0,14">
+        <StackPanel>
+         <TextBlock Text="ПОПУЛЯРНЫЕ НАСТРОЙКИ" Foreground="#C4B5FD" FontSize="10" FontWeight="Bold"/>
+         <TextBlock Text="Повседневные настройки Проводника и рабочего стола" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,5,0,6"/>
+         <TextBlock Text="Отметьте нужные пункты. «Активировать всё» применит только выбранные настройки из этого раздела." Foreground="#9D91A8" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
+         <UniformGrid Columns="2" Rows="3" Margin="0,0,0,12">
+          <CheckBox x:Name="QuickShowHiddenCheck" Content="Показывать скрытые файлы" Tag="Hidden" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickShowExtensionsCheck" Content="Показывать расширения файлов" Tag="HideFileExt" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickThisPcCheck" Content="Открывать «Этот компьютер»" Tag="LaunchTo" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickShortcutSuffixCheck" Content="Убирать «-ярлык» у ярлыков" Tag="RemoveShortcutSuffix" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickItemChecksCheck" Content="Использовать галочки выбора" Tag="AutoCheckSelect" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickDeleteConfirmCheck" Content="Подтверждать удаление файлов" Tag="ConfirmFileDelete" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+         </UniformGrid>
+         <StackPanel Orientation="Horizontal">
+          <Button Content="Активировать всё" Style="{StaticResource ProfileActionButtonStyle}" Click="ApplyPopularSettings_Click" Margin="0,0,8,0"/>
+          <Button Content="Снять все галочки" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ClearPopularSettings_Click"/>
+         </StackPanel>
+         <TextBlock x:Name="PopularSettingsStatusText" Text="Состояние настроек проверяется при открытии раздела." Foreground="#A99EAF" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
+        </StackPanel>
+       </Border>
        <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17">
         <StackPanel>
-         <TextBlock Text="ИНДЕКСИРОВАНИЕ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-         <TextBlock Text="Служба Windows Search" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6"/>
-         <TextBlock x:Name="IndexingStatusText" Text="Проверка состояния..." Foreground="#BFB4C9" FontSize="12" Margin="0,0,0,12"/>
-         <Button x:Name="IndexingToggleButton" Content="Проверка..." Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="ToggleIndexing_Click"/>
+         <TextBlock Text="РЕДКО ИСПОЛЬЗУЕМЫЕ ФУНКЦИИ" Foreground="#C4B5FD" FontSize="10" FontWeight="Bold"/>
+         <TextBlock Text="Дополнительные параметры Windows" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,5,0,6"/>
+         <TextBlock Text="Эти функции вынесены отдельно и не затрагиваются массовой активацией популярных настроек." Foreground="#9D91A8" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
+         <UniformGrid Columns="2" Rows="2" Margin="0,0,0,12">
+          <CheckBox x:Name="QuickHideGalleryCheck" Content="Скрыть раздел «Галерея»" Tag="HideGallery" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickHideFrequentCheck" Content="Скрыть часто используемые папки" Tag="ShowFrequent" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickHideRecentCheck" Content="Скрыть недавние файлы" Tag="ShowRecent" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickIndexingCheck" Content="Отключить индексирование Windows" Tag="Indexing" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+         </UniformGrid>
+         <StackPanel Orientation="Horizontal">
+          <Button Content="Применить выбранное" Style="{StaticResource ProfileActionButtonStyle}" Click="ApplyRareSettings_Click" Margin="0,0,8,0"/>
+          <Button Content="Снять все галочки" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ClearRareSettings_Click"/>
+         </StackPanel>
+         <TextBlock x:Name="RareSettingsStatusText" Text="Редкие функции применяются отдельно." Foreground="#A99EAF" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
         </StackPanel>
        </Border>
       </StackPanel>
