@@ -1253,6 +1253,8 @@ foreach ($item in $items) {
     }
 }
 $service = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
+if ($service.State -notin @('Running', 'Stopped')) { throw ('Служба Windows Update сейчас меняет состояние: ' + $service.State + '. Повторите позже.') }
+if ($service.StartMode -notin @('Auto', 'Manual', 'Disabled')) { throw ('Неподдерживаемый исходный режим запуска wuauserv: ' + $service.StartMode) }
 $document = [pscustomobject]@{
     Registry = $saved
     ServiceStartMode = [string]$service.StartMode
