@@ -484,7 +484,7 @@ public partial class WindowsSettingsPanel : UserControl
             _ = RefreshUwpAppsAsync();
     }
 
-    private bool _performanceOperationInProgress;
+    private bool _operationInProgress;
 
     private async Task RefreshPerformanceStateAsync()
     {
@@ -508,8 +508,8 @@ public partial class WindowsSettingsPanel : UserControl
                 $"Дисплей: сеть {FormatPowerTimeout(state.DisplayAcSeconds)}, батарея {FormatPowerTimeout(state.DisplayDcSeconds)}.";
             if (state.AllPowerTimersDisabled && !state.HasSavedPowerTimerBackup)
                 PowerTimersStatusText.Text += " Исходные значения Assistant не сохранены; восстановление автоматическим переключателем недоступно.";
-            ProcessorLimitSlider.IsEnabled = !_performanceOperationInProgress;
-            DisablePowerTimersToggle.IsEnabled = !_performanceOperationInProgress;
+            ProcessorLimitSlider.IsEnabled = !_operationInProgress;
+            DisablePowerTimersToggle.IsEnabled = !_operationInProgress;
         }
         catch (Exception exception)
         {
@@ -541,10 +541,10 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async Task ApplyProcessorLimitAsync(int percent)
     {
-        if (_performanceOperationInProgress || percent is < 10 or > 100)
+        if (_operationInProgress || percent is < 10 or > 100)
             return;
 
-        _performanceOperationInProgress = true;
+        _operationInProgress = true;
         ProcessorLimitSlider.IsEnabled = false;
         DisablePowerTimersToggle.IsEnabled = false;
         ProcessorLimitStatusText.Text = $"Применяем {percent}% для сети и батареи...";
@@ -564,7 +564,7 @@ public partial class WindowsSettingsPanel : UserControl
         }
         finally
         {
-            _performanceOperationInProgress = false;
+            _operationInProgress = false;
             await RefreshPerformanceStateAsync();
             if (operationStatus is not null)
                 ProcessorLimitStatusText.Text = operationStatus;
@@ -573,10 +573,10 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async void DisablePowerTimers_Click(object sender, RoutedEventArgs e)
     {
-        if (_performanceOperationInProgress || DisablePowerTimersToggle.IsChecked is not bool requestedState)
+        if (_operationInProgress || DisablePowerTimersToggle.IsChecked is not bool requestedState)
             return;
 
-        _performanceOperationInProgress = true;
+        _operationInProgress = true;
         ProcessorLimitSlider.IsEnabled = false;
         DisablePowerTimersToggle.IsEnabled = false;
         string? operationStatus = null;
@@ -605,7 +605,7 @@ public partial class WindowsSettingsPanel : UserControl
         }
         finally
         {
-            _performanceOperationInProgress = false;
+            _operationInProgress = false;
             await RefreshPerformanceStateAsync();
             if (operationStatus is not null)
                 PowerTimersStatusText.Text = operationStatus;
