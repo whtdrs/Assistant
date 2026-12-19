@@ -20,6 +20,8 @@ public partial class WindowsSettingsPanel : UserControl
     private System.Windows.Threading.DispatcherTimer? _resourceMonitorTimer;
     private bool _resourceMonitorRefreshInProgress;
     private bool _resourceSelectorsUpdating;
+    private bool _resourceNetworkDetailsVisible;
+    private ResourceNetworkAdapter? _lastResourceNetworkAdapter;
     private string _resourceMonitorSection = "Cpu";
     private string _resourceGpuIds = string.Empty;
     private string _resourceNetworkIds = string.Empty;
@@ -881,9 +883,8 @@ public partial class WindowsSettingsPanel : UserControl
             var (downloadMbps, uploadMbps) = ReadResourceNetworkRates(network);
             ResourceNetworkDownloadValue.Text = FormatResourceNetworkRate(downloadMbps);
             ResourceNetworkUploadValue.Text = FormatResourceNetworkRate(uploadMbps);
-            ResourceNetworkDetailsText.Text = network is null
-                ? "Сетевые адаптеры не обнаружены."
-                : $"IPv4: {network.Ipv4Address} · MAC: {network.MacAddress}";
+            _lastResourceNetworkAdapter = network;
+            UpdateResourceNetworkDetails();
 
             ResourceDiskActiveValue.Text = disk?.ActivePercent is double active ? FormatResourcePercent(active) : "н/д";
             ResourceDiskReadValue.Text = disk?.ReadBytesPerSecond is double read ? FormatResourceSpeed(read) : "н/д";
@@ -982,6 +983,22 @@ public partial class WindowsSettingsPanel : UserControl
         return seconds <= 0
             ? (0, 0)
             : (receivedDelta * 8d / seconds / 1_000_000d, sentDelta * 8d / seconds / 1_000_000d);
+    }
+
+    private void ResourceNetworkPrivacy_Click(object sender, RoutedEventArgs e)
+    {
+        _resourceNetworkDetailsVisible = !_resourceNetworkDetailsVisible;
+        UpdateResourceNetworkDetails();
+    }
+
+    private void UpdateResourceNetworkDetails()
+    {
+        ResourceNetworkPrivacyButton.Content = _resourceNetworkDetailsVisible ? "Скрыть" : "Показать";
+        ResourceNetworkDetailsText.Text = !_resourceNetworkDetailsVisible
+            ? "Сведения адаптера скрыты."
+            : _lastResourceNetworkAdapter is null
+                ? "Сетевые адаптеры не обнаружены."
+                : $"IPv4: {_lastResourceNetworkAdapter.Ipv4Address} · MAC: {_lastResourceNetworkAdapter.MacAddress}";
     }
 
     private void ResourceGpuCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
