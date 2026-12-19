@@ -3590,19 +3590,43 @@ if ($verify -contains '" + begin + @"' -or $verify -contains '" + end + @"') {
             throw new ArgumentException("Некорректное имя UWP-пакета.", nameof(packageName));
 
         var script = $@"
-$packages = @(Get-AppxPackage -Name '{packageName}' -ErrorAction Stop |
+$packages = @(Get-AppxPackage -AllUsers -Name '{packageName}' -ErrorAction Stop |
     Where-Object {{ $_.Name -eq '{packageName}' }})
 if ($packages.Count -eq 0) {{
-    throw 'Установленный пакет не найден для текущего пользователя.'
+    throw 'Установленный пакет не найден ни для одного пользователя.'
 }}
-$packages | Remove-AppxPackage -ErrorAction Stop
-$remaining = @(Get-AppxPackage -Name '{packageName}' -ErrorAction Stop |
+foreach ($package in $packages) {{
+    Remove-AppxPackage -Package $package.PackageFullName -AllUsers -ErrorAction Stop
+}}
+$remaining = @(Get-AppxPackage -AllUsers -Name '{packageName}' -ErrorAction Stop |
     Where-Object {{ $_.Name -eq '{packageName}' }})
 if ($remaining.Count -gt 0) {{
-    throw ('Пакет не удалён. Осталось экземпляров: ' + $remaining.Count)
+    throw ('Пакет не удалён для всех пользователей. Осталось экземпляров: ' + $remaining.Count)
 }}";
         return RunElevatedPowerShellAsync(script);
     }
+
+    public Task UninstallOneDriveAsync() => RunElevatedPowerShellAsync(@"
+$setupCandidates = @(
+    (Join-Path $env:SystemRoot 'SysWOW64\OneDriveSetup.exe'),
+    (Join-Path $env:SystemRoot 'System32\OneDriveSetup.exe'),
+    (Join-Path $env:LocalAppData 'Microsoft\OneDrive\Update\OneDriveSetup.exe')
+)
+$setup = $setupCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if (-not $setup) {
+    throw 'Не найден OneDriveSetup.exe. Клиент OneDrive не удалён.'
+}
+Stop-Process -Name OneDrive -Force -ErrorAction SilentlyContinue
+$process = Start-Process -FilePath $setup -ArgumentList '/uninstall' -Wait -PassThru -ErrorAction Stop
+if ($process.ExitCode -ne 0) {
+    throw ('Удаление OneDrive завершилось с кодом ' + $process.ExitCode)
+}
+Start-Sleep -Seconds 2
+if (Get-Process -Name OneDrive -ErrorAction SilentlyContinue) {
+    throw 'Процесс OneDrive всё ещё работает после удаления.'
+}
+");
+
 
     public Task ScheduleShutdownAsync(int seconds, bool restart)
     {
