@@ -321,11 +321,15 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         const int totalMegabytes = 128;
         var normalizedRoot = Path.GetFullPath(driveRoot);
         var drive = DriveInfo.GetDrives().FirstOrDefault(candidate =>
-            candidate.IsReady && candidate.DriveType == DriveType.Fixed &&
+            candidate.IsReady && candidate.DriveType is DriveType.Fixed or DriveType.Removable &&
             string.Equals(Path.GetFullPath(candidate.Name), normalizedRoot, StringComparison.OrdinalIgnoreCase))
-            ?? throw new InvalidOperationException("Выберите доступный локальный фиксированный диск.");
+            ?? throw new InvalidOperationException("Выберите доступный локальный диск или USB-накопитель.");
         var root = drive.RootDirectory.FullName;
-        var path = Path.Combine(root, "Assistant-disk-benchmark-" + Guid.NewGuid().ToString("N") + ".tmp");
+        var userTemp = Path.GetFullPath(Path.GetTempPath());
+        var targetDirectory = string.Equals(Path.GetPathRoot(userTemp), root, StringComparison.OrdinalIgnoreCase)
+            ? userTemp
+            : root;
+        var path = Path.Combine(targetDirectory, "Assistant-disk-benchmark-" + Guid.NewGuid().ToString("N") + ".tmp");
         var requiredBytes = (long)totalMegabytes * bufferSize;
         if (drive.AvailableFreeSpace < requiredBytes * 2)
             throw new InvalidOperationException("На выбранном диске недостаточно свободного места для безопасного теста (требуется не менее 256 МБ).");
