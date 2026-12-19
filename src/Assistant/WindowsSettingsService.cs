@@ -1128,7 +1128,7 @@ else { throw ('Windows вернула неизвестное состояние 
     {
         using var key = Registry.CurrentUser.OpenSubKey(
             @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", writable: false);
-        var value = key?.GetValue("EnableTransparency", 1);
+        var value = key?.GetValue("EnableTransparency", 1) ?? 1;
         if (value is not int number || number is not (0 or 1))
             throw new InvalidOperationException("В реестре сохранено некорректное состояние прозрачности.");
 
@@ -1149,8 +1149,8 @@ else { throw ('Windows вернула неизвестное состояние 
     {
         using var key = Registry.CurrentUser.OpenSubKey(
             @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", writable: false);
-        var apps = key?.GetValue("AppsUseLightTheme", 1);
-        var system = key?.GetValue("SystemUsesLightTheme", 1);
+        var apps = key?.GetValue("AppsUseLightTheme", 1) ?? 1;
+        var system = key?.GetValue("SystemUsesLightTheme", 1) ?? 1;
 
         if (apps is not int appValue || system is not int systemValue ||
             appValue is not (0 or 1) || systemValue is not (0 or 1))
