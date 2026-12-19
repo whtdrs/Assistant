@@ -765,7 +765,7 @@
        <Expander Header="Редко используемые функции" Style="{StaticResource QuickSectionExpanderStyle}" IsExpanded="False">
         <StackPanel>
          <TextBlock Text="Дополнительные параметры Windows. Они не затрагиваются массовой активацией популярных настроек." Foreground="#9D91A8" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
-         <UniformGrid Columns="2" Rows="5" Margin="0,0,0,12">
+         <UniformGrid Columns="2" Rows="8" Margin="0,0,0,12">
           <CheckBox x:Name="QuickHideGalleryCheck" Content="Скрыть раздел «Галерея»" Tag="HideGallery" Foreground="#E9D5FF" Margin="0,7,10,7"/>
           <CheckBox x:Name="QuickHideFrequentCheck" Content="Скрыть часто используемые папки" Tag="ShowFrequent" Foreground="#E9D5FF" Margin="0,7,10,7"/>
           <CheckBox x:Name="QuickHideRecentCheck" Content="Скрыть недавние файлы" Tag="ShowRecent" Foreground="#E9D5FF" Margin="0,7,10,7"/>
@@ -776,6 +776,12 @@
           <CheckBox x:Name="QuickBingSearchCheck" Content="Отключить онлайн-поиск Bing" Tag="BingSearch" Foreground="#E9D5FF" Margin="0,7,10,7"/>
           <CheckBox x:Name="QuickStickyKeysCheck" Content="Отключить залипание клавиш" Tag="StickyKeys" Foreground="#E9D5FF" Margin="0,7,10,7"/>
           <CheckBox x:Name="QuickHibernationCheck" Content="Отключить гибернацию" Tag="Hibernation" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickUacCheck" Content="Отключить контроль учётных записей" Tag="DisableUac" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickSmartScreenCheck" Content="Отключить SmartScreen" Tag="DisableSmartScreen" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickMemoryIntegrityCheck" Content="Отключить целостность памяти" Tag="DisableMemoryIntegrity" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickVbsCheck" Content="Отключить VBS" Tag="DisableVbs" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickHyperVCheck" Content="Отключить Hyper-V" Tag="DisableHyperV" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickBitLockerAutoCheck" Content="Запретить автошифрование BitLocker" Tag="PreventBitLockerAutoEncryption" Foreground="#E9D5FF" Margin="0,7,10,7"/>
          </UniformGrid>
          <StackPanel Orientation="Horizontal">
           <Button Content="Применить выбранное" Style="{StaticResource ProfileActionButtonStyle}" Click="ApplyRareSettings_Click" Margin="0,0,8,0"/>
