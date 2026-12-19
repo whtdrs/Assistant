@@ -32,6 +32,7 @@ public sealed class WindowsRestartRequiredException : Exception
 public sealed record MemoryIntegrityState(bool Configured, bool? Running);
 public sealed record UltimatePerformancePlanState(bool IsActive, bool HasPreviousPlanBackup);
 public sealed record AdvancedBootOptionsState(bool? Enabled, bool HasBackup);
+public sealed record WindowsUpdatePauseState(DateTimeOffset? PauseUntil, bool HasBackup);
 
 public sealed record WindowsPerformanceSnapshot(
     int ProcessorAcPercent,
@@ -126,6 +127,9 @@ public sealed class WindowsSettingsService
     private static readonly string AdvancedBootOptionsBackupPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Assistant", "WindowsSettings", "advanced-boot-options-backup.txt");
+    private static readonly string WindowsUpdatePauseBackupPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Assistant", "WindowsSettings", "windows-update-pause-backup.json");
 
     private static bool ParseBooleanOutput(string output, string settingName)
     {
@@ -774,22 +778,122 @@ $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue
             string.IsNullOrWhiteSpace(values[7]) ? null : values[7].Trim());
     }
 
-    public Task PauseWindowsUpdateAsync() => RunElevatedPowerShellAsync(@"
-$initial = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
-if ($initial.State -ne 'Stopped') { Stop-Service -Name wuauserv -Force -ErrorAction Stop }
-$deadline = (Get-Date).AddSeconds(30)
-do {
-    $service = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
-    if ($service.State -eq 'Stopped') { break }
-    if ($service.State -notin @('Stop Pending', 'Running')) {
-        throw ('Служба Windows Update перешла в неожиданное состояние: ' + $service.State)
+
+    private static readonly string[] WindowsUpdatePauseValueNames =
+    [
+        "PauseUpdatesStartTime",
+        "PauseUpdatesExpiryTime",
+        "PauseFeatureUpdatesStartTime",
+        "PauseFeatureUpdatesEndTime",
+        "PauseQualityUpdatesStartTime",
+        "PauseQualityUpdatesEndTime"
+    ];
+
+    public Task<WindowsUpdatePauseState> ReadWindowsUpdatePauseStateAsync()
+    {
+        using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings", writable: false);
+        var raw = Convert.ToString(key?.GetValue("PauseUpdatesExpiryTime"));
+        DateTimeOffset? pauseUntil = DateTimeOffset.TryParse(
+            raw,
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal,
+            out var parsed) ? parsed : null;
+        return Task.FromResult(new WindowsUpdatePauseState(pauseUntil, File.Exists(WindowsUpdatePauseBackupPath)));
     }
-    Start-Sleep -Milliseconds 500
-} while ((Get-Date) -lt $deadline)
-if ($service.State -ne 'Stopped') {
-    throw ('Истекло время ожидания остановки Windows Update. Текущее состояние: ' + $service.State)
+
+    public async Task PauseWindowsUpdateAsync()
+    {
+        if (File.Exists(WindowsUpdatePauseBackupPath))
+            throw new InvalidOperationException("Сначала восстановите предыдущие параметры приостановки Windows Update.");
+
+        var previous = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        using (var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings", writable: false))
+        {
+            foreach (var name in WindowsUpdatePauseValueNames)
+                previous[name] = Convert.ToString(key?.GetValue(name));
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(WindowsUpdatePauseBackupPath)!);
+        await File.WriteAllTextAsync(WindowsUpdatePauseBackupPath, JsonSerializer.Serialize(previous));
+
+        var now = DateTimeOffset.UtcNow;
+        var start = now.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+        var end = now.AddDays(35).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+        const string registryPath = @"HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings";
+        var script = "$path = '" + registryPath + @"'
+New-Item -Path $path -Force -ErrorAction Stop | Out-Null
+$start = '" + start + @"'
+$end = '" + end + @"'
+$values = @{
+    PauseUpdatesStartTime = $start
+    PauseUpdatesExpiryTime = $end
+    PauseFeatureUpdatesStartTime = $start
+    PauseFeatureUpdatesEndTime = $end
+    PauseQualityUpdatesStartTime = $start
+    PauseQualityUpdatesEndTime = $end
 }
-");
+foreach ($entry in $values.GetEnumerator()) {
+    New-ItemProperty -Path $path -Name $entry.Key -PropertyType String -Value $entry.Value -Force -ErrorAction Stop | Out-Null
+}
+";
+        try
+        {
+            await RunElevatedPowerShellAsync(script);
+            var state = ReadWindowsUpdatePauseStateAsync().Result;
+            if (!state.PauseUntil.HasValue || state.PauseUntil.Value < now.AddDays(34) || state.PauseUntil.Value > now.AddDays(36))
+                throw new InvalidOperationException("Windows не подтвердила приостановку обновлений на 35 дней.");
+        }
+        catch (Exception applyException)
+        {
+            try
+            {
+                await RestoreWindowsUpdatePauseAsync();
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException("Не удалось приостановить обновления и подтвердить восстановление исходных параметров. Резервная копия сохранена.", applyException, rollbackException);
+            }
+            throw;
+        }
+    }
+
+    public async Task RestoreWindowsUpdatePauseAsync()
+    {
+        if (!File.Exists(WindowsUpdatePauseBackupPath))
+            throw new InvalidOperationException("Резервная копия параметров Windows Update не найдена.");
+        var backupJson = await File.ReadAllTextAsync(WindowsUpdatePauseBackupPath);
+        var backup = JsonSerializer.Deserialize<Dictionary<string, string?>>(backupJson)
+            ?? throw new InvalidOperationException("Резервная копия параметров Windows Update повреждена.");
+        var backupPath = WindowsUpdatePauseBackupPath.Replace("'", "''");
+        var names = string.Join(", ", WindowsUpdatePauseValueNames.Select(name => "'" + name + "'"));
+        var script = "$backupPath = '" + backupPath + @"'
+$path = 'HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+$backup = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+foreach ($name in @(" + names + @")) {
+    $entry = $backup.PSObject.Properties[$name]
+    if ($null -eq $entry -or $null -eq $entry.Value) {
+        $current = Get-ItemProperty -LiteralPath $path -ErrorAction Stop
+        if ($current.PSObject.Properties.Name -contains $name) {
+            Remove-ItemProperty -LiteralPath $path -Name $name -ErrorAction Stop
+        }
+    } else {
+        New-ItemProperty -Path $path -Name $name -PropertyType String -Value ([string]$entry.Value) -Force -ErrorAction Stop | Out-Null
+    }
+}
+";
+        await RunElevatedPowerShellAsync(script);
+
+        using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings", writable: false);
+        foreach (var name in WindowsUpdatePauseValueNames)
+        {
+            backup.TryGetValue(name, out var expected);
+            var actual = Convert.ToString(key?.GetValue(name));
+            if (!string.Equals(actual, expected, StringComparison.Ordinal))
+                throw new InvalidOperationException("Windows не подтвердила восстановление параметра " + name + ". Резервная копия сохранена.");
+        }
+        File.Delete(WindowsUpdatePauseBackupPath);
+    }
+
 
     public Task SetWindowsUpdateDisabledAsync(bool disabled) => RunElevatedPowerShellAsync(disabled
         ? @"
