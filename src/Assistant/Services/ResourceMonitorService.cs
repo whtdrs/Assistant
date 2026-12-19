@@ -75,7 +75,7 @@ public sealed class ResourceMonitorService : IDisposable
             if (!cpuLoad.HasValue)
                 cpuLoad = ReadCpuCounter();
 
-            var cpuClock = ReadSensor(cpu, SensorType.Clock, "Core Average", "CPU Core", "Core");
+            var cpuClock = ReadSensor(cpu, SensorType.Clock, "Core Average", "CPU Core", "Core") ?? ReadCpuClockWmi();
             var cpuTemperature = ReadSensor(cpu, SensorType.Temperature, "CPU Package", "CPU Die", "Core Average", "Core");
             var cpuPower = ReadSensor(cpu, SensorType.Power, "CPU Package", "Package", "CPU");
 
@@ -297,6 +297,26 @@ public sealed class ResourceMonitorService : IDisposable
     private double? ReadCpuCounter()
     {
         try { return _cpuUsageCounter?.NextValue(); }
+        catch { return null; }
+    }
+
+    private static double? ReadCpuClockWmi()
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher("SELECT CurrentClockSpeed FROM Win32_Processor");
+            var values = new List<double>();
+            foreach (ManagementObject item in searcher.Get())
+            {
+                using (item)
+                {
+                    if (double.TryParse(Convert.ToString(item["CurrentClockSpeed"], CultureInfo.InvariantCulture),
+                        NumberStyles.Any, CultureInfo.InvariantCulture, out var value) && value > 0)
+                        values.Add(value);
+                }
+            }
+            return values.Count > 0 ? values.Average() : null;
+        }
         catch { return null; }
     }
 
