@@ -1476,7 +1476,7 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
         var platformValue = enabled ? 3 : 0;
         var signedBootValue = enabled ? 1 : 0;
         var dmaValue = enabled ? 1 : 0;
-        var lsaValue = enabled ? 1 : 0;
+        var lsaValue = enabled ? 2 : 0; // Enable Credential Guard without a UEFI lock so the saved configuration remains reversible.
         var hvciValue = enabled ? 1 : 0;
         var hypervisor = enabled ? "auto" : "off";
         var applyScript = "$values = @(\n" +
