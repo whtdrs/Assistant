@@ -509,7 +509,17 @@
           <TextBlock Text="Безопасность на основе виртуализации" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6" TextWrapping="Wrap"/>
           <TextBlock x:Name="VbsStatusText" Text="Проверка состояния..." Foreground="#BFB4C9" FontSize="12" Margin="0,0,0,12"/>
           <Button x:Name="VbsToggleButton" Content="Проверка..." Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="ToggleVbs_Click"/>
-          <TextBlock Text="Отключение снижает защиту Windows. Может потребоваться перезагрузка." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
+          <Button x:Name="RestoreVbsConfigurationButton" Content="Восстановить исходные параметры" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" Margin="0,8,0,0" IsEnabled="False" Click="RestoreVbsConfiguration_Click"/>
+          <Border x:Name="VbsConfirmationPanel" Visibility="Collapsed" Background="#171020" BorderBrush="#8B5CF6" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,0">
+           <StackPanel>
+            <TextBlock Text="Отключение изменит шесть параметров реестра и hypervisorlaunchtype, включая Credential Guard, Memory Integrity и Kernel DMA Protection. Это снижает защиту Windows и может отключить WSL2, Hyper-V и Windows Sandbox. Исходные значения сохраняются для восстановления. Продолжить?" Foreground="#E9D5FF" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <WrapPanel>
+             <Button Content="Подтвердить отключение" Style="{StaticResource ProfileActionButtonStyle}" Click="ConfirmVbsDisable_Click" Margin="0,0,8,0"/>
+             <Button Content="Отмена" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="CancelVbsDisable_Click"/>
+            </WrapPanel>
+           </StackPanel>
+          </Border>
+          <TextBlock Text="Изменения затрагивают несколько компонентов безопасности и требуют перезагрузки. Резервная копия исходных значений доступна для восстановления." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
          </StackPanel>
         </Border>
        </Grid>
