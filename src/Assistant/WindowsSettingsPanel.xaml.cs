@@ -68,6 +68,7 @@ public partial class WindowsSettingsPanel : UserControl
         DisableWindowsUpdateToggle.IsEnabled = false;
         DisableDriverUpdatesToggle.IsEnabled = false;
         DisableReservedStorageToggle.IsEnabled = false;
+        PauseWindowsUpdateButton.IsEnabled = false;
         DisableWindowsUpdateToggle.IsChecked = null;
         DisableDriverUpdatesToggle.IsChecked = null;
         DisableReservedStorageToggle.IsChecked = null;
@@ -81,6 +82,8 @@ public partial class WindowsSettingsPanel : UserControl
             DisableWindowsUpdateToggle.IsEnabled = !_operationInProgress && !state.UpdateServicePending;
             DisableDriverUpdatesToggle.IsEnabled = !_operationInProgress;
             DisableReservedStorageToggle.IsEnabled = !_operationInProgress;
+            PauseWindowsUpdateButton.IsEnabled = !_operationInProgress &&
+                !state.UpdateServicePending && state.UpdateServiceState != "Stopped";
             var serviceStatus = state.UpdateServicePending
                 ? state.UpdateServiceState switch
                 {
@@ -146,6 +149,7 @@ public partial class WindowsSettingsPanel : UserControl
             DisableWindowsUpdateToggle.IsChecked = null;
             DisableDriverUpdatesToggle.IsChecked = null;
             DisableReservedStorageToggle.IsChecked = null;
+            PauseWindowsUpdateButton.IsEnabled = false;
         }
     }
 
