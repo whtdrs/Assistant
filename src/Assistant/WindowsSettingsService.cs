@@ -601,15 +601,29 @@ if (Test-Path -LiteralPath $tempPath) {
         if (process.ExitCode != 0)
         {
             var cleanError = error;
-            var clixmlStart = cleanError.IndexOf("<Objs", StringComparison.OrdinalIgnoreCase);
-            if (clixmlStart >= 0)
-                cleanError = cleanError[..clixmlStart];
-            cleanError = cleanError.Trim();
-            var firstLine = cleanError.Split(new[] { "\r", "\n" }, StringSplitOptions.RemoveEmptyEntries)
+            var clixmlError = Regex.Match(
+                cleanError,
+                @"<S S=""""Error"""">(?<message>.*?)</S>",
+                RegexOptions.IgnoreCase | RegexOptions.Singleline);
+
+            if (clixmlError.Success)
+            {
+                cleanError = System.Net.WebUtility.HtmlDecode(clixmlError.Groups["message"].Value);
+            }
+            else
+            {
+                var clixmlStart = cleanError.IndexOf("#< CLIXML", StringComparison.OrdinalIgnoreCase);
+                if (clixmlStart >= 0)
+                    cleanError = cleanError[..clixmlStart];
+
+                cleanError = cleanError.Trim();
+            }
+
+            var firstLine = cleanError.Split(new[] { "\\r", "\\n" }, StringSplitOptions.RemoveEmptyEntries)
                 .FirstOrDefault(line => !string.IsNullOrWhiteSpace(line));
             throw new InvalidOperationException(string.IsNullOrWhiteSpace(firstLine)
                 ? "Команда PowerShell не выполнена. Проверьте права администратора и доступность компонента Windows."
-                : firstLine.Trim()); 
+                : firstLine.Trim());
         }
 
         return output;
