@@ -1079,14 +1079,17 @@ if ($state -ne 'Enabled') { throw ('.NET Framework 3.5 не включён. Со
 ");
 
     public Task EnablePhotoViewerAsync() => RunElevatedPowerShellAsync(@"
-$base = 'HKLM:\\SOFTWARE\\Microsoft\\Windows Photo Viewer\\Capabilities\\FileAssociations'
+$base = 'HKLM:\SOFTWARE\Microsoft\Windows Photo Viewer\Capabilities\FileAssociations'
 New-Item -Path $base -Force | Out-Null
-foreach ($extension in @('.jpg','.jpeg','.png','.bmp','.gif','.tif','.tiff')) {
+$extensions = @('.jpg','.jpeg','.png','.bmp','.gif','.tif','.tiff')
+foreach ($extension in $extensions) {
   New-ItemProperty -Path $base -Name $extension -Value 'PhotoViewer.FileAssoc.Tiff' -PropertyType String -Force | Out-Null
 }
-$missing = @('.jpg','.jpeg','.png','.bmp','.gif','.tif','.tiff' | Where-Object {
-  (Get-ItemProperty -Path $base -Name $_ -ErrorAction SilentlyContinue).$_ -ne 'PhotoViewer.FileAssoc.Tiff'
-})
+$missing = @()
+foreach ($extension in $extensions) {
+  $actual = (Get-ItemProperty -Path $base -Name $extension -ErrorAction SilentlyContinue).$extension
+  if ($actual -ne 'PhotoViewer.FileAssoc.Tiff') { $missing += $extension }
+}
 if ($missing.Count -gt 0) { throw ('Не удалось зарегистрировать расширения: ' + ($missing -join ', ')) }
 ");
 
@@ -1097,15 +1100,14 @@ if ($actual -ne 'RemoteSigned') { throw ('ExecutionPolicy не подтверж�
 ");
 
     public Task DisableXboxDvrAsync() => RunPowerShellAsync(@"
-$paths = @(
-  'HKCU:\\System\\GameConfigStore',
-  'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\GameDVR'
-)
-foreach ($path in $paths) { New-Item -Path $path -Force | Out-Null }
-New-ItemProperty -Path $paths[0] -Name 'GameDVR_Enabled' -Value 0 -PropertyType DWord -Force | Out-Null
-New-ItemProperty -Path $paths[1] -Name 'AppCaptureEnabled' -Value 0 -PropertyType DWord -Force | Out-Null
-$a = (Get-ItemProperty -Path $paths[0] -Name 'GameDVR_Enabled').GameDVR_Enabled
-$b = (Get-ItemProperty -Path $paths[1] -Name 'AppCaptureEnabled').AppCaptureEnabled
+$gameConfig = 'HKCU:\System\GameConfigStore'
+$gameDvr = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\GameDVR'
+New-Item -Path $gameConfig -Force | Out-Null
+New-Item -Path $gameDvr -Force | Out-Null
+New-ItemProperty -Path $gameConfig -Name 'GameDVR_Enabled' -Value 0 -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path $gameDvr -Name 'AppCaptureEnabled' -Value 0 -PropertyType DWord -Force | Out-Null
+$a = (Get-ItemProperty -Path $gameConfig -Name 'GameDVR_Enabled').GameDVR_Enabled
+$b = (Get-ItemProperty -Path $gameDvr -Name 'AppCaptureEnabled').AppCaptureEnabled
 if ($a -ne 0 -or $b -ne 0) { throw 'Windows не подтвердила отключение Game DVR.' }
 ");
 
@@ -1115,191 +1117,7 @@ Disable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -NoRes
 if ($LASTEXITCODE -ne 0) { throw 'Не удалось установить hypervisorlaunchtype Off в BCD.' }
 $feature = (Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -ErrorAction Stop).State
 $bcd = (& bcdedit.exe /enum '{current}' 2>&1 | Out-String)
-if ($feature -ne 'Disabled' -or $bcd -notmatch '(?im)^\\s*hypervisorlaunchtype\\s+Off\\s*
-        "dism.exe /Online /Cleanup-Image /StartComponentCleanup");
-
-    public Task RemoveUwpAppAsync(string packageName)
-    {
-        if (!Regex.IsMatch(packageName, "^[A-Za-z0-9._-]+$"))
-            throw new ArgumentException("Некорректное имя UWP-пакета.", nameof(packageName));
-
-        var script =
-            $"Get-AppxPackage -Name '{packageName}' | Remove-AppxPackage -ErrorAction Stop";
-        return RunElevatedPowerShellAsync(script);
-    }
-
-    public Task ScheduleShutdownAsync(int seconds, bool restart)
-    {
-        if (seconds < 60 || seconds > 7 * 24 * 60 * 60)
-            throw new ArgumentOutOfRangeException(nameof(seconds), "Таймер должен быть в диапазоне от 1 минуты до 7 дней.");
-
-        return RunShutdownCommandAsync(false, restart ? "/r" : "/s", "/t", seconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            "/c", "Запланированное действие Assistant");
-    }
-
-    public Task CancelScheduledShutdownAsync() => RunShutdownCommandAsync(true, "/a");
-
-    private static async Task RunShutdownCommandAsync(bool ignoreNoPendingShutdown, params string[] arguments)
-    {
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = "shutdown.exe",
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
-
-        foreach (var argument in arguments)
-            startInfo.ArgumentList.Add(argument);
-
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Не удалось запустить системную команду shutdown.exe.");
-
-        var outputTask = process.StandardOutput.ReadToEndAsync();
-        var errorTask = process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        var output = await outputTask;
-        var error = await errorTask;
-
-        if (process.ExitCode == 1116 && ignoreNoPendingShutdown)
-            return;
-
-        if (process.ExitCode != 0)
-        {
-            var details = string.Join(" ", new[] { error, output }.Where(value => !string.IsNullOrWhiteSpace(value))).Trim();
-            throw new InvalidOperationException(string.IsNullOrWhiteSpace(details)
-                ? $"Команда Windows завершилась с кодом {process.ExitCode}."
-                : details);
-        }
-    }
-
-    private static async Task<string> RunPowerShellAsync(string script)
-    {
-        script = "$ErrorActionPreference = 'Stop'; " + script;
-        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = "powershell.exe",
-            Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}",
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true
-        };
-
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Не удалось запустить PowerShell.");
-        var outputTask = process.StandardOutput.ReadToEndAsync();
-        var errorTask = process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        var output = await outputTask;
-        var error = await errorTask;
-
-        if (process.ExitCode != 0)
-        {
-            var cleanError = error;
-            var clixmlError = Regex.Match(
-                cleanError,
-                @"<S S=""Error"">(?<message>.*?)</S>",
-                RegexOptions.IgnoreCase | RegexOptions.Singleline);
-
-            if (clixmlError.Success)
-            {
-                cleanError = System.Net.WebUtility.HtmlDecode(clixmlError.Groups["message"].Value);
-            }
-            else
-            {
-                var clixmlStart = cleanError.IndexOf("#< CLIXML", StringComparison.OrdinalIgnoreCase);
-                if (clixmlStart >= 0)
-                    cleanError = cleanError[..clixmlStart];
-
-                cleanError = cleanError.Trim();
-            }
-
-            var firstLine = cleanError.Split(new[] { "\r", "\n" }, StringSplitOptions.RemoveEmptyEntries)
-                .FirstOrDefault(line => !string.IsNullOrWhiteSpace(line));
-            throw new InvalidOperationException(string.IsNullOrWhiteSpace(firstLine)
-                ? "Команда PowerShell не выполнена. Проверьте права администратора и доступность компонента Windows."
-                : firstLine.Trim());
-        }
-
-        return output;
-    }
-
-    private static async Task RunElevatedPowerShellAsync(string script)
-    {
-        script = "$ErrorActionPreference = 'Stop'; " + script +
-            "; if ($LASTEXITCODE -ne $null -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }";
-        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = "powershell.exe",
-            Arguments = $"-NoProfile -ExecutionPolicy Bypass -EncodedCommand {encoded}",
-            UseShellExecute = true,
-            Verb = "runas",
-            WindowStyle = ProcessWindowStyle.Hidden
-        };
-
-        try
-        {
-            using var process = Process.Start(startInfo)
-                ?? throw new InvalidOperationException("Не удалось запустить процесс с правами администратора.");
-            await process.WaitForExitAsync();
-            if (process.ExitCode != 0)
-                throw new InvalidOperationException($"Операция завершилась с кодом {process.ExitCode}.");
-        }
-        catch (Win32Exception exception) when (exception.NativeErrorCode == 1223)
-        {
-            throw new OperationCanceledException("Запрос прав администратора был отменён.");
-        }
-    }
-    private static async Task<string> RunElevatedPowerShellWithOutputAsync(string script)
-    {
-        var outputPath = Path.Combine(Path.GetTempPath(), $"assistant-bcd-{Guid.NewGuid():N}.txt");
-        var escapedOutputPath = outputPath.Replace("'", "''");
-        script = "$ErrorActionPreference = 'Stop'; $captured = & { " + script +
-            " }; $captured | Out-File -LiteralPath '" + escapedOutputPath + "' -Encoding Unicode -Force";
-        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = "powershell.exe",
-            Arguments = $"-NoProfile -ExecutionPolicy Bypass -EncodedCommand {encoded}",
-            UseShellExecute = true,
-            Verb = "runas",
-            WindowStyle = ProcessWindowStyle.Hidden
-        };
-
-        try
-        {
-            using var process = Process.Start(startInfo)
-                ?? throw new InvalidOperationException("Не удалось запустить процесс с правами администратора.");
-            await process.WaitForExitAsync();
-            if (process.ExitCode != 0)
-                throw new InvalidOperationException($"Операция завершилась с кодом {process.ExitCode}.");
-            if (!File.Exists(outputPath))
-                throw new InvalidOperationException("Не удалось получить подтверждение от BCDEdit.");
-
-            return await File.ReadAllTextAsync(outputPath, Encoding.Unicode);
-        }
-        catch (Win32Exception exception) when (exception.NativeErrorCode == 1223)
-        {
-            throw new OperationCanceledException("Запрос прав администратора был отменён.");
-        }
-        finally
-        {
-            try
-            {
-                if (File.Exists(outputPath))
-                    File.Delete(outputPath);
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
-        }
-    }
-
-}
-) {
+if ($feature -ne 'Disabled' -or $bcd -notmatch 'hypervisorlaunchtype\s+Off') {
   throw ('Не подтверждено отключение Hyper-V. Feature=' + $feature + '; BCD=' + $bcd)
 }
 ");
@@ -1308,7 +1126,7 @@ if ($feature -ne 'Disabled' -or $bcd -notmatch '(?im)^\\s*hypervisorlaunchtype\\
 & bcdedit.exe /deletevalue '{current}' hypervisorlaunchtype
 if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 1) { throw 'Не удалось восстановить стандартное значение hypervisorlaunchtype.' }
 $bcd = (& bcdedit.exe /enum '{current}' 2>&1 | Out-String)
-if ($bcd -match '(?im)^\\s*hypervisorlaunchtype\\s+') {
+if ($bcd -match 'hypervisorlaunchtype\s+') {
   throw 'Параметр hypervisorlaunchtype всё ещё присутствует в BCD.'
 }
 ");
