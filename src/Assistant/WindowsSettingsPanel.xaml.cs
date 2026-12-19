@@ -32,8 +32,14 @@ public partial class WindowsSettingsPanel : UserControl
         {
             var state = await _service.ReadSnapshotAsync();
             HyperVStatusText.Text = state.HyperVEnabled ? "Состояние: включён" : "Состояние: отключён";
+            HyperVToggleButton.Content = state.HyperVEnabled ? "Выключить" : "Включить";
+            HyperVToggleButton.IsEnabled = !_operationInProgress;
             VbsStatusText.Text = state.VbsEnabled ? "Состояние: включена" : "Состояние: отключена";
+            VbsToggleButton.Content = state.VbsEnabled ? "Выключить" : "Включить";
+            VbsToggleButton.IsEnabled = !_operationInProgress;
             IndexingStatusText.Text = state.IndexingEnabled ? "Служба работает" : "Служба остановлена";
+            IndexingToggleButton.Content = state.IndexingEnabled ? "Выключить" : "Включить";
+            IndexingToggleButton.IsEnabled = !_operationInProgress;
             TtlStatusText.Text = $"IPv4 TTL: {state.Ipv4Ttl?.ToString() ?? "н/д"}   ·   IPv6 Hop Limit: {state.Ipv6HopLimit?.ToString() ?? "н/д"}";
         }
         catch (Exception exception)
@@ -73,23 +79,39 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
-    private async void DisableHyperV_Click(object sender, RoutedEventArgs e) =>
-        await RunOperationAsync("Отключаем Hyper-V...", () => _service.SetHyperVAsync(false));
+    private async void ToggleHyperV_Click(object sender, RoutedEventArgs e)
+    {
+        var state = await ReadCurrentStateAsync();
+        if (state is null) return;
+        await RunOperationAsync(state.HyperVEnabled ? "Отключаем Hyper-V..." : "Включаем Hyper-V...",
+            () => _service.SetHyperVAsync(!state.HyperVEnabled));
+    }
 
-    private async void EnableHyperV_Click(object sender, RoutedEventArgs e) =>
-        await RunOperationAsync("Включаем Hyper-V...", () => _service.SetHyperVAsync(true));
+    private async void ToggleVbs_Click(object sender, RoutedEventArgs e)
+    {
+        var state = await ReadCurrentStateAsync();
+        if (state is null) return;
+        await RunOperationAsync(state.VbsEnabled ? "Отключаем VBS..." : "Включаем VBS...",
+            () => _service.SetVbsAsync(!state.VbsEnabled));
+    }
 
-    private async void DisableVbs_Click(object sender, RoutedEventArgs e) =>
-        await RunOperationAsync("Отключаем VBS...", () => _service.SetVbsAsync(false));
+    private async void ToggleIndexing_Click(object sender, RoutedEventArgs e)
+    {
+        var state = await ReadCurrentStateAsync();
+        if (state is null) return;
+        await RunOperationAsync(state.IndexingEnabled ? "Отключаем индексирование..." : "Включаем индексирование...",
+            () => _service.SetIndexingAsync(!state.IndexingEnabled));
+    }
 
-    private async void EnableVbs_Click(object sender, RoutedEventArgs e) =>
-        await RunOperationAsync("Включаем VBS...", () => _service.SetVbsAsync(true));
-
-    private async void DisableIndexing_Click(object sender, RoutedEventArgs e) =>
-        await RunOperationAsync("Отключаем индексирование...", () => _service.SetIndexingAsync(false));
-
-    private async void EnableIndexing_Click(object sender, RoutedEventArgs e) =>
-        await RunOperationAsync("Включаем индексирование...", () => _service.SetIndexingAsync(true));
+    private async Task<WindowsSettingsSnapshot?> ReadCurrentStateAsync()
+    {
+        try { return await _service.ReadSnapshotAsync(); }
+        catch (Exception exception)
+        {
+            WindowsSettingsStatusText.Text = "Не удалось определить текущее состояние: " + exception.Message;
+            return null;
+        }
+    }
 
     private async void CleanupWinSxs_Click(object sender, RoutedEventArgs e) =>
         await RunOperationAsync("Выполняется очистка хранилища компонентов DISM...", _service.CleanupWinSxsAsync, false);
