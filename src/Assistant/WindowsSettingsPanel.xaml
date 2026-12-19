@@ -193,6 +193,10 @@
        <Trigger Property="IsMouseOver" Value="True">
         <Setter TargetName="CheckBorder" Property="BorderBrush" Value="#A78BFA"/>
        </Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True">
+        <Setter TargetName="CheckBorder" Property="BorderBrush" Value="#C4B5FD"/>
+        <Setter TargetName="CheckBorder" Property="BorderThickness" Value="2"/>
+       </Trigger>
        <Trigger Property="IsEnabled" Value="False">
         <Setter TargetName="CheckBorder" Property="Opacity" Value="0.45"/>
         <Setter Property="Foreground" Value="#74687D"/>
