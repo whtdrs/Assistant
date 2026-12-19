@@ -61,6 +61,8 @@ public sealed record WindowsUpdateSnapshot(
     long CacheSizeBytes,
     string? TargetReleaseVersion);
 
+public sealed record TaskManagerProcessSnapshot(int ProcessId, string Name, long MemoryBytes, TimeSpan? CpuTime, bool CanTerminate);
+
 public sealed record UwpAppEntry(string Name, string PackageFullName, bool IsInstalled = true)
 {
     public string DisplayName => IsInstalled ? Name : Name + " — уже удалено";
@@ -1907,6 +1909,87 @@ if ($verify -contains '" + begin + @"' -or $verify -contains '" + end + @"') {
 }
 ";
         return RunElevatedPowerShellAsync(script);
+    }
+
+    public Task<IReadOnlyList<TaskManagerProcessSnapshot>> ReadTaskManagerProcessesAsync()
+    {
+        return Task.Run<IReadOnlyList<TaskManagerProcessSnapshot>>(() =>
+        {
+            var protectedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "System", "Idle", "Registry", "smss", "csrss", "wininit", "services",
+                "lsass", "winlogon", "svchost", "Secure System", "Memory Compression"
+            };
+            var result = new List<TaskManagerProcessSnapshot>();
+
+            foreach (var process in Process.GetProcesses())
+            {
+                try
+                {
+                    var processId = process.Id;
+                    var name = process.ProcessName;
+                    long memoryBytes = 0;
+                    TimeSpan? cpuTime = null;
+
+                    try { memoryBytes = process.WorkingSet64; }
+                    catch (Win32Exception) { }
+                    catch (InvalidOperationException) { }
+
+                    try { cpuTime = process.TotalProcessorTime; }
+                    catch (Win32Exception) { }
+                    catch (InvalidOperationException) { }
+
+                    var canTerminate = processId > 4 &&
+                        processId != Environment.ProcessId &&
+                        !protectedNames.Contains(name);
+
+                    result.Add(new TaskManagerProcessSnapshot(
+                        processId, name, memoryBytes, cpuTime, canTerminate));
+                }
+                catch (InvalidOperationException)
+                {
+                    // A process can exit while the snapshot is being collected.
+                }
+                catch (Win32Exception)
+                {
+                    // Some protected processes intentionally deny inspection.
+                }
+                finally
+                {
+                    process.Dispose();
+                }
+            }
+
+            return result
+                .OrderByDescending(process => process.MemoryBytes)
+                .ThenBy(process => process.Name, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        });
+    }
+
+    public async Task TerminateTaskManagerProcessAsync(int processId)
+    {
+        if (processId <= 4 || processId == Environment.ProcessId)
+            throw new InvalidOperationException("Завершение системного процесса или самого Assistant запрещено.");
+
+        using var process = Process.GetProcessById(processId);
+        var protectedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "System", "Idle", "Registry", "smss", "csrss", "wininit", "services",
+            "lsass", "winlogon", "svchost", "Secure System", "Memory Compression"
+        };
+
+        if (protectedNames.Contains(process.ProcessName))
+            throw new InvalidOperationException("Этот системный процесс защищён от завершения.");
+
+        if (process.HasExited)
+            return;
+
+        process.Kill(entireProcessTree: false);
+        await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(8));
+
+        if (!process.HasExited)
+            throw new InvalidOperationException("Windows не подтвердила завершение процесса.");
     }
 
     public Task RemoveUwpAppAsync(string packageName)
