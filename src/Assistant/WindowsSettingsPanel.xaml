@@ -1297,7 +1297,7 @@
        <StackPanel>
         <TextBlock Text="ТЕСТ СИСТЕМНОГО НАКОПИТЕЛЯ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
         <TextBlock Text="Последовательная скорость чтения и записи" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,4"/>
-        <TextBlock Text="Создаёт временный файл 128 МБ в корне выбранного локального диска, измеряет последовательную запись и чтение, затем удаляет файл. Требуется не менее 256 МБ свободного места." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
+        <TextBlock Text="Создаёт временный файл 128 МБ на выбранном диске или USB-накопителе, измеряет последовательную запись и чтение, затем удаляет файл. Требуется не менее 256 МБ свободного места." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
         <Grid Margin="0,0,0,10">
          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
          <ComboBox x:Name="DiskBenchmarkDriveCombo" Grid.Column="0" Height="36" DisplayMemberPath="DisplayName" SelectedValuePath="RootPath" Style="{StaticResource DarkComboBoxStyle}"/>
