@@ -46,6 +46,9 @@ public partial class WindowsSettingsPanel : UserControl
             await RefreshTaskbarEndTaskAsync();
             await RefreshClassicContextMenuAsync();
             await RefreshContextMenuDelayAsync();
+            await RefreshLockScreenBlurAsync();
+            await RefreshTransparencyAsync();
+            await RefreshDarkThemeAsync();
             RefreshExplorerTweakState();
             RefreshWindowsInfo();
             await RefreshSnapshotAsync();
@@ -459,6 +462,54 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
+    private async Task RefreshLockScreenBlurAsync()
+    {
+        try
+        {
+            var disabled = await _service.GetLockScreenBlurDisabledAsync();
+            LockScreenBlurToggle.IsChecked = disabled;
+            LockScreenBlurStatusText.Text = disabled
+                ? "Размытие отключено. Изменение действует на экране входа; может потребоваться перезагрузка."
+                : "Размытие включено.";
+        }
+        catch (Exception exception)
+        {
+            LockScreenBlurStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+        }
+    }
+
+    private async Task RefreshTransparencyAsync()
+    {
+        try
+        {
+            var enabled = await _service.GetTransparencyEnabledAsync();
+            TransparencyToggle.IsChecked = !enabled;
+            TransparencyStatusText.Text = enabled
+                ? "Прозрачность включена."
+                : "Прозрачность отключена.";
+        }
+        catch (Exception exception)
+        {
+            TransparencyStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+        }
+    }
+
+    private async Task RefreshDarkThemeAsync()
+    {
+        try
+        {
+            var enabled = await _service.GetDarkThemeEnabledAsync();
+            DarkThemeToggle.IsChecked = enabled;
+            DarkThemeStatusText.Text = enabled
+                ? "Тёмная тема включена."
+                : "Тёмная тема отключена.";
+        }
+        catch (Exception exception)
+        {
+            DarkThemeStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+        }
+    }
+
     private async Task RefreshTaskbarEndTaskAsync()
     {
         try
@@ -560,6 +611,51 @@ public partial class WindowsSettingsPanel : UserControl
         {
             ContextMenuDelayToggle.IsEnabled = true;
         }
+    }
+
+    private async void LockScreenBlurToggle_Click(object sender, RoutedEventArgs e)
+    {
+        var enabled = LockScreenBlurToggle.IsChecked == true;
+        await ApplyAndVerifyToggleAsync(
+            LockScreenBlurToggle,
+            enabled ? "Отключаем размытие экрана входа..." : "Восстанавливаем размытие экрана входа...",
+            () => _service.SetLockScreenBlurDisabledAsync(enabled),
+            _service.GetLockScreenBlurDisabledAsync,
+            enabled,
+            () => LockScreenBlurStatusText.Text = enabled
+                ? "Размытие отключено. Для применения может потребоваться перезагрузка."
+                : "Стандартное размытие восстановлено.",
+            RefreshLockScreenBlurAsync);
+    }
+
+    private async void TransparencyToggle_Click(object sender, RoutedEventArgs e)
+    {
+        var disabled = TransparencyToggle.IsChecked == true;
+        await ApplyAndVerifyToggleAsync(
+            TransparencyToggle,
+            disabled ? "Отключаем эффекты прозрачности..." : "Включаем эффекты прозрачности...",
+            () => _service.SetTransparencyEnabledAsync(!disabled),
+            _service.GetTransparencyEnabledAsync,
+            !disabled,
+            () => TransparencyStatusText.Text = disabled
+                ? "Прозрачность отключена."
+                : "Прозрачность включена.",
+            RefreshTransparencyAsync);
+    }
+
+    private async void DarkThemeToggle_Click(object sender, RoutedEventArgs e)
+    {
+        var enabled = DarkThemeToggle.IsChecked == true;
+        await ApplyAndVerifyToggleAsync(
+            DarkThemeToggle,
+            enabled ? "Включаем тёмную тему..." : "Включаем светлую тему...",
+            () => _service.SetDarkThemeEnabledAsync(enabled),
+            _service.GetDarkThemeEnabledAsync,
+            enabled,
+            () => DarkThemeStatusText.Text = enabled
+                ? "Тёмная тема включена."
+                : "Светлая тема включена.",
+            RefreshDarkThemeAsync);
     }
 
     private async void TaskbarEndTaskToggle_Click(object sender, RoutedEventArgs e)
