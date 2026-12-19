@@ -2024,12 +2024,33 @@ public partial class WindowsSettingsPanel : UserControl
         return succeeded;
     }
 
-    private async void ToggleHyperV_Click(object sender, RoutedEventArgs e) =>
+    private async void ToggleHyperV_Click(object sender, RoutedEventArgs e)
+    {
+        if (_operationInProgress)
+            return;
+        if (HyperVToggleButton.Content?.ToString() == "Выключить")
+        {
+            HyperVConfirmationPanel.Visibility = Visibility.Visible;
+            return;
+        }
+        await ApplyHyperVToggleAsync();
+    }
+
+    private async Task ApplyHyperVToggleAsync()
+    {
+        HyperVConfirmationPanel.Visibility = Visibility.Collapsed;
         await RunVerifiedSnapshotToggleAsync(
-            "Изменяем состояние Hyper-V...",
+            "Изменяем состояние компонента Hyper-V...",
             snapshot => snapshot.HyperVEnabled,
             enabled => _service.SetHyperVAsync(enabled),
             "Hyper-V");
+    }
+
+    private async void ConfirmHyperVDisable_Click(object sender, RoutedEventArgs e) =>
+        await ApplyHyperVToggleAsync();
+
+    private void CancelHyperVDisable_Click(object sender, RoutedEventArgs e) =>
+        HyperVConfirmationPanel.Visibility = Visibility.Collapsed;
 
     private async void ToggleVbs_Click(object sender, RoutedEventArgs e)
     {
