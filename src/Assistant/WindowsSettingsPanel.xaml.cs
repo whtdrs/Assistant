@@ -9,10 +9,15 @@ using System.Windows.Controls.Primitives;
 
 namespace Assistant;
 
+public sealed record TaskManagerProcessView(int ProcessId, string Name, string CpuText, string MemoryText, bool CanTerminate);
+
 public partial class WindowsSettingsPanel : UserControl
 {
     private readonly WindowsSettingsService _service = new();
     private bool _operationInProgress;
+    private bool _taskManagerRefreshInProgress;
+    private System.Windows.Threading.DispatcherTimer? _taskManagerRefreshTimer;
+    private readonly Dictionary<int, (TimeSpan CpuTime, DateTimeOffset SampledAt)> _taskManagerCpuSamples = new();
     private System.Windows.Threading.DispatcherTimer? _shutdownCountdownTimer;
     private DateTimeOffset _shutdownDeadline;
     private bool _shutdownIsRestart;
@@ -30,6 +35,11 @@ public partial class WindowsSettingsPanel : UserControl
     public WindowsSettingsPanel()
     {
         InitializeComponent();
+        _taskManagerRefreshTimer = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(2)
+        };
+        _taskManagerRefreshTimer.Tick += async (_, _) => await RefreshTaskManagerProcessesAsync();
         _categoryPages["Explorer"] = ExplorerPage;
         _categoryPages["Update"] = UpdatePage;
         _categoryPages["System"] = SystemPage;
@@ -476,6 +486,16 @@ public partial class WindowsSettingsPanel : UserControl
 
         if (category == "Performance")
             _ = RefreshPerformanceStateAsync();
+
+        if (category == "TaskManager")
+        {
+            _taskManagerRefreshTimer?.Start();
+            _ = RefreshTaskManagerProcessesAsync();
+        }
+        else
+        {
+            _taskManagerRefreshTimer?.Stop();
+        }
 
         if (category == "WindowsInfo")
             RefreshWindowsInfo();
@@ -1727,6 +1747,109 @@ public partial class WindowsSettingsPanel : UserControl
         await RefreshSnapshotAsync();
         if (succeeded)
             WindowsSettingsStatusText.Text = "Системные значения TTL / Hop Limit восстановлены и проверены.";
+    }
+
+    private async void RefreshTaskManager_Click(object sender, RoutedEventArgs e) =>
+        await RefreshTaskManagerProcessesAsync();
+
+    private async Task RefreshTaskManagerProcessesAsync()
+    {
+        if (_taskManagerRefreshInProgress)
+            return;
+
+        _taskManagerRefreshInProgress = true;
+        try
+        {
+            var processes = await _service.ReadTaskManagerProcessesAsync();
+            var sampledAt = DateTimeOffset.UtcNow;
+            var views = new List<TaskManagerProcessView>(processes.Count);
+
+            foreach (var process in processes)
+            {
+                var cpuText = "—";
+                if (process.CpuTime is TimeSpan cpuTime)
+                {
+                    if (_taskManagerCpuSamples.TryGetValue(process.ProcessId, out var previous))
+                    {
+                        var elapsedMs = (sampledAt - previous.SampledAt).TotalMilliseconds;
+                        var cpuMs = (cpuTime - previous.CpuTime).TotalMilliseconds;
+                        if (elapsedMs > 0 && cpuMs >= 0)
+                        {
+                            var percent = Math.Clamp(cpuMs / (elapsedMs * Environment.ProcessorCount) * 100d, 0d, 100d);
+                            cpuText = percent.ToString("F1", System.Globalization.CultureInfo.CurrentCulture) + "%";
+                        }
+                    }
+
+                    _taskManagerCpuSamples[process.ProcessId] = (cpuTime, sampledAt);
+                }
+                else
+                {
+                    _taskManagerCpuSamples.Remove(process.ProcessId);
+                }
+
+                var memoryText = process.MemoryBytes > 0 ? FormatBytes(process.MemoryBytes) : "н/д";
+                views.Add(new TaskManagerProcessView(
+                    process.ProcessId, process.Name, cpuText, memoryText, process.CanTerminate));
+            }
+
+            var activeIds = processes.Select(process => process.ProcessId).ToHashSet();
+            foreach (var staleId in _taskManagerCpuSamples.Keys.Where(id => !activeIds.Contains(id)).ToArray())
+                _taskManagerCpuSamples.Remove(staleId);
+
+            var selectedPid = (TaskManagerProcessesList.SelectedItem as TaskManagerProcessView)?.ProcessId;
+            TaskManagerProcessesList.ItemsSource = views;
+            if (selectedPid is int pid)
+                TaskManagerProcessesList.SelectedItem = views.FirstOrDefault(view => view.ProcessId == pid);
+
+            TaskManagerStatusText.Text = $"Процессов: {views.Count}. Обновлено: {DateTime.Now:HH:mm:ss}.";
+            TaskManagerEndProcessButton.IsEnabled =
+                TaskManagerProcessesList.SelectedItem is TaskManagerProcessView selected && selected.CanTerminate;
+        }
+        catch (Exception exception)
+        {
+            TaskManagerProcessesList.ItemsSource = null;
+            TaskManagerEndProcessButton.IsEnabled = false;
+            TaskManagerStatusText.Text = "Не удалось получить список процессов: " + exception.Message;
+        }
+        finally
+        {
+            _taskManagerRefreshInProgress = false;
+        }
+    }
+
+    private void TaskManagerProcessesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        TaskManagerEndProcessButton.IsEnabled =
+            TaskManagerProcessesList.SelectedItem is TaskManagerProcessView selected &&
+            selected.CanTerminate && !_operationInProgress;
+    }
+
+    private async void EndTaskManagerProcess_Click(object sender, RoutedEventArgs e)
+    {
+        if (TaskManagerProcessesList.SelectedItem is not TaskManagerProcessView selected || !selected.CanTerminate)
+        {
+            TaskManagerStatusText.Text = "Выберите процесс, который разрешено завершить.";
+            return;
+        }
+
+        var confirmation = MessageBox.Show(
+            $"Завершить процесс «{selected.Name}» (PID {selected.ProcessId})? Несохранённые данные приложения могут быть потеряны.",
+            "Assistant — Диспетчер задач",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (confirmation != MessageBoxResult.Yes)
+            return;
+
+        var terminated = await RunOperationAsync(
+            $"Завершаем процесс {selected.Name} (PID {selected.ProcessId})...",
+            () => _service.TerminateTaskManagerProcessAsync(selected.ProcessId),
+            false);
+
+        if (terminated)
+            _taskManagerCpuSamples.Remove(selected.ProcessId);
+
+        await RefreshTaskManagerProcessesAsync();
     }
 
     private async void EnableLegacyBootMenu_Click(object sender, RoutedEventArgs e)
