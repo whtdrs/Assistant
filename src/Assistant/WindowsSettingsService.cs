@@ -429,10 +429,28 @@ if ($service.State -ne 'Running' -or $service.StartMode -ne 'Manual') {
     });
 
     public Task ClearWindowsUpdateCacheAsync() => RunElevatedPowerShellAsync(@"
-$service = Get-Service -Name wuauserv -ErrorAction Stop
-$wasRunning = $service.Status -eq 'Running'
+$service = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
+if ($null -eq $service) { throw 'Служба Windows Update не найдена.' }
+$wasRunning = $service.State -eq 'Running'
+$operationError = $null
+$restoreError = $null
 try {
-    if ($wasRunning) { Stop-Service -Name wuauserv -Force -ErrorAction Stop }
+    if ($wasRunning) {
+        Stop-Service -Name wuauserv -Force -ErrorAction Stop
+        $deadline = (Get-Date).AddSeconds(30)
+        do {
+            $current = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
+            if ($current.State -eq 'Stopped') { break }
+            if ($current.State -notin @('Stop Pending', 'Running')) {
+                throw ('Неожиданное состояние Windows Update при остановке: ' + $current.State)
+            }
+            Start-Sleep -Milliseconds 500
+        } while ((Get-Date) -lt $deadline)
+        if ($current.State -ne 'Stopped') {
+            throw ('Не удалось остановить Windows Update. Состояние: ' + $current.State)
+        }
+    }
+
     $downloadPath = Join-Path $env:windir 'SoftwareDistribution\Download'
     if (Test-Path -LiteralPath $downloadPath -PathType Container -ErrorAction Stop) {
         Get-ChildItem -LiteralPath $downloadPath -Force -ErrorAction Stop |
@@ -443,24 +461,63 @@ try {
         }
     }
 }
+catch {
+    $operationError = $_
+}
 finally {
     if ($wasRunning) {
-        Start-Service -Name wuauserv -ErrorAction Stop
-        $restored = Get-Service -Name wuauserv -ErrorAction Stop
-        if ($restored.Status -ne 'Running') {
-            throw 'Не удалось восстановить работу службы Windows Update после очистки кэша.'
+        try {
+            $current = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
+            if ($current.StartMode -eq 'Disabled') {
+                throw 'Служба Windows Update переведена в Disabled извне; Assistant не будет принудительно менять этот режим.'
+            }
+            if ($current.State -ne 'Running') {
+                Start-Service -Name wuauserv -ErrorAction Stop
+            }
+            $deadline = (Get-Date).AddSeconds(30)
+            do {
+                $restored = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
+                if ($restored.State -eq 'Running') { break }
+                if ($restored.State -notin @('Start Pending', 'Stopped')) {
+                    throw ('Неожиданное состояние Windows Update при восстановлении: ' + $restored.State)
+                }
+                Start-Sleep -Milliseconds 500
+            } while ((Get-Date) -lt $deadline)
+            if ($restored.State -ne 'Running') {
+                throw ('Не удалось восстановить работу Windows Update. Состояние: ' + $restored.State)
+            }
+        }
+        catch {
+            $restoreError = $_
         }
     }
+}
+if ($null -ne $operationError -and $null -ne $restoreError) {
+    throw ('Очистка кэша не выполнена: ' + $operationError.Exception.Message +
+        '. Кроме того, не удалось восстановить службу Windows Update: ' + $restoreError.Exception.Message)
+}
+if ($null -ne $restoreError) {
+    throw ('Не удалось восстановить службу Windows Update после очистки кэша: ' + $restoreError.Exception.Message)
+}
+if ($null -ne $operationError) {
+    throw ('Очистка кэша не выполнена: ' + $operationError.Exception.Message)
 }");
 
     public Task SetDriverUpdatesDisabledAsync(bool disabled) => RunElevatedPowerShellAsync(@"
 $path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
-New-Item -Path $path -Force | Out-Null
+New-Item -Path $path -Force -ErrorAction Stop | Out-Null
 if (" + (disabled ? "$true" : "$false") + @") {
-    New-ItemProperty -Path $path -Name ExcludeWUDriversInQualityUpdate -PropertyType DWord -Value 1 -Force | Out-Null
+    New-ItemProperty -Path $path -Name ExcludeWUDriversInQualityUpdate -PropertyType DWord -Value 1 -Force -ErrorAction Stop | Out-Null
+    $actual = (Get-Item -LiteralPath $path -ErrorAction Stop).GetValue('ExcludeWUDriversInQualityUpdate')
+    if ($actual -isnot [int] -or $actual -ne 1) { throw 'Политика отключения обновлений драйверов не подтверждена.' }
 } else {
-    if ((Get-Item -LiteralPath $path -ErrorAction Stop).GetValueNames() -contains 'ExcludeWUDriversInQualityUpdate') {
+    $key = Get-Item -LiteralPath $path -ErrorAction Stop
+    if ($key.GetValueNames() -contains 'ExcludeWUDriversInQualityUpdate') {
         Remove-ItemProperty -LiteralPath $path -Name ExcludeWUDriversInQualityUpdate -ErrorAction Stop
+    }
+    $verify = Get-Item -LiteralPath $path -ErrorAction Stop
+    if ($verify.GetValueNames() -contains 'ExcludeWUDriversInQualityUpdate') {
+        throw 'Политика отключения обновлений драйверов не была удалена.'
     }
 }");
 
@@ -480,10 +537,17 @@ if ($actualState -ne $requestedState) {
 
         var script = @"
 $path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
-New-Item -Path $path -Force | Out-Null
-New-ItemProperty -Path $path -Name ProductVersion -PropertyType String -Value 'Windows 11' -Force | Out-Null
-New-ItemProperty -Path $path -Name TargetReleaseVersion -PropertyType DWord -Value 1 -Force | Out-Null
-New-ItemProperty -Path $path -Name TargetReleaseVersionInfo -PropertyType String -Value '" + version + @"' -Force | Out-Null";
+New-Item -Path $path -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -Path $path -Name ProductVersion -PropertyType String -Value 'Windows 11' -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -Path $path -Name TargetReleaseVersion -PropertyType DWord -Value 1 -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -Path $path -Name TargetReleaseVersionInfo -PropertyType String -Value '" + version + @"' -Force -ErrorAction Stop | Out-Null
+$key = Get-Item -LiteralPath $path -ErrorAction Stop
+if ($key.GetValue('ProductVersion') -ne 'Windows 11' -or
+    $key.GetValue('TargetReleaseVersion') -isnot [int] -or
+    $key.GetValue('TargetReleaseVersion') -ne 1 -or
+    $key.GetValue('TargetReleaseVersionInfo') -ne '" + version + @"') {
+    throw 'Windows не подтвердила политику целевого выпуска.'
+}";
         return RunElevatedPowerShellAsync(script);
     }
 
@@ -495,6 +559,11 @@ if (Test-Path -LiteralPath $path -ErrorAction Stop) {
         if ($key.GetValueNames() -contains $name) {
             Remove-ItemProperty -LiteralPath $path -Name $name -ErrorAction Stop
         }
+    }
+    $verify = Get-Item -LiteralPath $path -ErrorAction Stop
+    $remaining = @($verify.GetValueNames() | Where-Object { $_ -in @('ProductVersion', 'TargetReleaseVersion', 'TargetReleaseVersionInfo') })
+    if ($remaining.Count -gt 0) {
+        throw ('Не удалось снять политику целевого выпуска: ' + ($remaining -join ', '))
     }
 }");
 
