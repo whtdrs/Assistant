@@ -2771,6 +2771,12 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void TaskManagerProcessesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_pendingTaskManagerTermination is not null)
+        {
+            _pendingTaskManagerTermination = null;
+            TaskManagerConfirmPanel.Visibility = Visibility.Collapsed;
+        }
+
         var selected = TaskManagerProcessesList.SelectedItem as TaskManagerProcessView;
         TaskManagerEndProcessButton.IsEnabled = selected is not null && selected.CanTerminate && !_operationInProgress;
         TaskManagerOpenLocationButton.IsEnabled = selected is not null;
