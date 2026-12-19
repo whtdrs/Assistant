@@ -649,7 +649,7 @@ do {
 if ($service.State -ne 'Running' -or $service.StartMode -ne 'Auto') {
     throw ('Windows Search не перешла в состояние Running/Auto. State=' + $service.State + '; StartMode=' + $service.StartMode)
 }
-"@
+"
         : @"
 $service = Get-CimInstance Win32_Service -Filter ""Name='WSearch'"" -ErrorAction Stop
 if ($null -eq $service) { throw 'Служба индексирования Windows Search не найдена.' }
@@ -667,7 +667,7 @@ do {
 if ($service.State -ne 'Stopped' -or $service.StartMode -ne 'Disabled') {
     throw ('Windows Search не перешла в состояние Stopped/Disabled. State=' + $service.State + '; StartMode=' + $service.StartMode)
 }
-"@);
+");
 
     public Task SetTtlAsync(int value)
     {
