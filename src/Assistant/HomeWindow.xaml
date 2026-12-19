@@ -375,7 +375,7 @@
                                 <StackPanel Orientation="Horizontal">
                                     <Button Content="Выбрать изображение" Style="{StaticResource ProfileActionButtonStyle}"
                                             Click="ChooseAvatar_Click" Margin="0,0,10,0"/>
-                                    <Button Content="Убрать аватарку" Style="{StaticResource ProfileSecondaryButtonStyle}"
+                                    <Button x:Name="RemoveAvatarButton" Content="Убрать аватарку" Style="{StaticResource ProfileSecondaryButtonStyle}" IsEnabled="False"
                                             Click="RemoveAvatar_Click"/>
                                 </StackPanel>
                             </StackPanel>
