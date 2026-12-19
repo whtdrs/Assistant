@@ -2685,9 +2685,18 @@ else { throw 'Windows вернула некорректное значение H
         var processes = Process.GetProcessesByName("explorer");
         foreach (var process in processes)
         {
+            var shouldStop = false;
             try
             {
-                if (process.HasExited || process.SessionId != currentSession)
+                shouldStop = !process.HasExited && process.SessionId == currentSession;
+            }
+            catch
+            {
+                shouldStop = false;
+            }
+            try
+            {
+                if (!shouldStop)
                     continue;
                 process.Kill();
                 await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(8));
