@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.Win32;
 using System.Threading.Tasks;
 
 namespace Assistant;
@@ -22,8 +23,47 @@ public sealed record UwpAppEntry(string Name, string PackageFullName, bool IsIns
     public string DisplayName => IsInstalled ? Name : Name + " — уже удалено";
 }
 
+public sealed record ExplorerTweakState(
+    bool ShowHiddenFiles,
+    bool ShowFileExtensions,
+    bool OpenThisPc,
+    bool HideFrequentFolders,
+    bool HideRecentFiles,
+    bool UseItemCheckBoxes);
+
+
 public sealed class WindowsSettingsService
 {
+    public ExplorerTweakState ReadExplorerTweakState()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced");
+        using var desktopKey = Registry.CurrentUser.OpenSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel");
+        var hidden = Convert.ToInt32(key?.GetValue("Hidden", 2) ?? 2) == 1;
+        var hideExtensions = Convert.ToInt32(key?.GetValue("HideFileExt", 1) ?? 1) == 0;
+        var launchTo = Convert.ToInt32(key?.GetValue("LaunchTo", 2) ?? 2) == 1;
+        var hideFrequent = Convert.ToInt32(key?.GetValue("ShowFrequent", 1) ?? 1) == 0;
+        var hideRecent = Convert.ToInt32(key?.GetValue("ShowRecent", 1) ?? 1) == 0;
+        var checkBoxes = Convert.ToInt32(key?.GetValue("AutoCheckSelect", 0) ?? 0) == 1;
+        return new ExplorerTweakState(hidden, hideExtensions, launchTo, hideFrequent, hideRecent, checkBoxes);
+    }
+
+    public void SetExplorerTweak(string setting, bool enabled)
+    {
+        const string advancedPath = @"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced";
+        using var key = Registry.CurrentUser.CreateSubKey(advancedPath, true)
+            ?? throw new InvalidOperationException("Не удалось открыть пользовательские настройки Проводника.");
+        switch (setting)
+        {
+            case "Hidden": key.SetValue("Hidden", enabled ? 1 : 2, RegistryValueKind.DWord); break;
+            case "HideFileExt": key.SetValue("HideFileExt", enabled ? 0 : 1, RegistryValueKind.DWord); break;
+            case "LaunchTo": key.SetValue("LaunchTo", enabled ? 1 : 2, RegistryValueKind.DWord); break;
+            case "ShowFrequent": key.SetValue("ShowFrequent", enabled ? 0 : 1, RegistryValueKind.DWord); break;
+            case "ShowRecent": key.SetValue("ShowRecent", enabled ? 0 : 1, RegistryValueKind.DWord); break;
+            case "AutoCheckSelect": key.SetValue("AutoCheckSelect", enabled ? 1 : 0, RegistryValueKind.DWord); break;
+            default: throw new ArgumentOutOfRangeException(nameof(setting), "Неизвестная настройка Проводника.");
+        }
+    }
+
     public async Task<WindowsSettingsSnapshot> ReadSnapshotAsync()
     {
         const string script = @"
