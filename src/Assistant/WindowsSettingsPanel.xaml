@@ -256,8 +256,26 @@
       </StackPanel>
       <StackPanel x:Name="WindowsInfoPage" Visibility="Collapsed">
        <TextBlock Text="Информация о Windows" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
-       <TextBlock Text="Редакция, версия, сборка и сведения об установке Windows." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,18"/>
-       <TextBlock Text="Здесь будут показаны фактические данные операционной системы, полученные с этого компьютера." Foreground="#BFB4C9" FontSize="13" TextWrapping="Wrap"/>
+       <TextBlock Text="Фактические сведения об установленной операционной системе." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,18"/>
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="18">
+        <Grid>
+         <Grid.ColumnDefinitions><ColumnDefinition Width="180"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+         <TextBlock Grid.Row="0" Text="Редакция" Foreground="#91869B" FontSize="12" Margin="0,8"/>
+         <TextBlock x:Name="WindowsProductValue" Grid.Row="0" Grid.Column="2" Text="Загрузка..." Foreground="#F5EFFA" FontSize="12" Margin="0,8"/>
+         <TextBlock Grid.Row="1" Text="Идентификатор редакции" Foreground="#91869B" FontSize="12" Margin="0,8"/>
+         <TextBlock x:Name="WindowsEditionValue" Grid.Row="1" Grid.Column="2" Text="—" Foreground="#F5EFFA" FontSize="12" Margin="0,8"/>
+         <TextBlock Grid.Row="2" Text="Версия" Foreground="#91869B" FontSize="12" Margin="0,8"/>
+         <TextBlock x:Name="WindowsVersionValue" Grid.Row="2" Grid.Column="2" Text="—" Foreground="#F5EFFA" FontSize="12" Margin="0,8"/>
+         <TextBlock Grid.Row="3" Text="Сборка" Foreground="#91869B" FontSize="12" Margin="0,8"/>
+         <TextBlock x:Name="WindowsBuildValue" Grid.Row="3" Grid.Column="2" Text="—" Foreground="#F5EFFA" FontSize="12" Margin="0,8"/>
+         <TextBlock Grid.Row="4" Text="Архитектура" Foreground="#91869B" FontSize="12" Margin="0,8"/>
+         <TextBlock x:Name="WindowsArchitectureValue" Grid.Row="4" Grid.Column="2" Text="—" Foreground="#F5EFFA" FontSize="12" Margin="0,8"/>
+         <TextBlock Grid.Row="5" Text="Дата установки" Foreground="#91869B" FontSize="12" Margin="0,8"/>
+         <TextBlock x:Name="WindowsInstallDateValue" Grid.Row="5" Grid.Column="2" Text="—" Foreground="#F5EFFA" FontSize="12" Margin="0,8"/>
+        </Grid>
+       </Border>
+       <Button Content="Обновить сведения" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" Margin="0,14,0,0" Click="RefreshWindowsInfo_Click"/>
       </StackPanel>
       <TextBlock x:Name="WindowsSettingsStatusText" Foreground="#D8B4FE" FontSize="12" TextWrapping="Wrap" Margin="0,22,0,4" VerticalAlignment="Bottom"/>
      </Grid>
