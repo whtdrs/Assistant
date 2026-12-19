@@ -188,6 +188,103 @@ public sealed class WindowsSettingsService
             throw new InvalidOperationException("Windows не подтвердила применение политики NoDrives.");
     }
 
+
+    private static string DuplicateDriveFixBackupDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Assistant", "WindowsSettings", "DuplicateDriveFix");
+
+    private static readonly string[] DuplicateDriveNamespaceKeys =
+    [
+        @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace\DelegateFolders\{F5FB2C77-0E2F-4A16-A381-3E560C68BC83}",
+        @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace\DelegateFolders\{F5FB2C77-0E2F-4A16-A381-3E560C68BC83}"
+    ];
+
+    public Task<bool> GetDuplicateDriveFixNeededAsync() => Task.Run(() =>
+    {
+        if (File.Exists(Path.Combine(DuplicateDriveFixBackupDirectory, "state.json")))
+            return false;
+
+        return DuplicateDriveNamespaceKeys.Any(path =>
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(path, writable: false);
+            return key is not null;
+        });
+    });
+
+    public Task<bool> HasDuplicateDriveFixBackupAsync() =>
+        Task.FromResult(File.Exists(Path.Combine(DuplicateDriveFixBackupDirectory, "state.json")));
+
+    public Task ApplyDuplicateDriveFixAsync()
+    {
+        var directory = DuplicateDriveFixBackupDirectory.Replace("'", "''");
+        return RunElevatedPowerShellAsync(@"
+$backupDirectory = '" + directory + @"'
+$statePath = Join-Path $backupDirectory 'state.json'
+if (Test-Path -LiteralPath $statePath -ErrorAction Stop) {
+    throw 'Резервная копия уже существует. Сначала восстановите исходные записи.'
+}
+New-Item -ItemType Directory -Path $backupDirectory -Force -ErrorAction Stop | Out-Null
+$targets = @(
+    @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace\DelegateFolders\{F5FB2C77-0E2F-4A16-A381-3E560C68BC83}'; File = 'native.reg' },
+    @{ Path = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace\DelegateFolders\{F5FB2C77-0E2F-4A16-A381-3E560C68BC83}'; File = 'wow6432.reg' }
+)
+$state = @()
+foreach ($target in $targets) {
+    $exists = Test-Path -LiteralPath $target.Path -ErrorAction Stop
+    if ($exists) {
+        $regPath = $target.Path -replace '^HKLM:\\', 'HKLM\'
+        & reg.exe export $regPath (Join-Path $backupDirectory $target.File) /y | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw ('Не удалось сохранить запись реестра: ' + $target.Path) }
+    }
+    $state += [pscustomobject]@{ Path = $target.Path; File = $target.File; Existed = $exists }
+}
+$state | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $statePath -Encoding UTF8 -ErrorAction Stop
+foreach ($target in $targets) {
+    if (Test-Path -LiteralPath $target.Path -ErrorAction Stop) {
+        Remove-Item -LiteralPath $target.Path -Recurse -Force -ErrorAction Stop
+    }
+}
+foreach ($target in $targets) {
+    if (Test-Path -LiteralPath $target.Path -ErrorAction Stop) {
+        throw ('Windows не подтвердила удаление дублирующей записи: ' + $target.Path)
+    }
+}
+");
+    }
+
+    public Task RestoreDuplicateDriveFixAsync()
+    {
+        var directory = DuplicateDriveFixBackupDirectory.Replace("'", "''");
+        return RunElevatedPowerShellAsync(@"
+$backupDirectory = '" + directory + @"'
+$statePath = Join-Path $backupDirectory 'state.json'
+if (-not (Test-Path -LiteralPath $statePath -ErrorAction Stop)) {
+    throw 'Резервная копия исправления дублирования дисков не найдена.'
+}
+$state = @(Get-Content -LiteralPath $statePath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop)
+foreach ($entry in $state) {
+    if ($entry.Existed) {
+        $backupFile = Join-Path $backupDirectory ([string]$entry.File)
+        if (-not (Test-Path -LiteralPath $backupFile -ErrorAction Stop)) {
+            throw ('Файл резервной копии отсутствует: ' + $backupFile)
+        }
+        & reg.exe import $backupFile | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw ('Не удалось восстановить запись реестра: ' + $entry.Path) }
+    }
+    elseif (Test-Path -LiteralPath ([string]$entry.Path) -ErrorAction Stop) {
+        Remove-Item -LiteralPath ([string]$entry.Path) -Recurse -Force -ErrorAction Stop
+    }
+}
+foreach ($entry in $state) {
+    $exists = Test-Path -LiteralPath ([string]$entry.Path) -ErrorAction Stop
+    if ([bool]$entry.Existed -ne $exists) {
+        throw ('Windows не подтвердила восстановление исходного состояния: ' + $entry.Path)
+    }
+}
+Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
+");
+    }
+
     public ExplorerTweakState ReadExplorerTweakState()
     {
         const string advancedPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
