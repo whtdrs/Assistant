@@ -483,7 +483,7 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
                             if (string.IsNullOrWhiteSpace(index))
                                 continue;
                             using var typeSearcher = new ManagementObjectSearcher(
-                                @"root\\Microsoft\\Windows\\Storage",
+                                @"root\Microsoft\Windows\Storage",
                                 $"SELECT MediaType, BusType FROM MSFT_PhysicalDisk WHERE DeviceId='{index}'");
                             using var physicalDisks = typeSearcher.Get();
                             foreach (ManagementObject physicalDisk in physicalDisks)
