@@ -465,24 +465,39 @@ public partial class WindowsSettingsPanel : UserControl
     {
         var state = await ReadCurrentStateAsync();
         if (state is null) return;
-        await RunOperationAsync(state.HyperVEnabled ? "Отключаем Hyper-V..." : "Включаем Hyper-V...",
-            () => _service.SetHyperVAsync(!state.HyperVEnabled));
+        var expected = !state.HyperVEnabled;
+        await RunVerifiedSnapshotOperationAsync(
+            state.HyperVEnabled ? "Отключаем Hyper-V..." : "Включаем Hyper-V...",
+            () => _service.SetHyperVAsync(expected),
+            snapshot => snapshot.HyperVEnabled,
+            expected,
+            "Hyper-V");
     }
 
     private async void ToggleVbs_Click(object sender, RoutedEventArgs e)
     {
         var state = await ReadCurrentStateAsync();
         if (state is null) return;
-        await RunOperationAsync(state.VbsEnabled ? "Отключаем VBS..." : "Включаем VBS...",
-            () => _service.SetVbsAsync(!state.VbsEnabled));
+        var expected = !state.VbsEnabled;
+        await RunVerifiedSnapshotOperationAsync(
+            state.VbsEnabled ? "Отключаем VBS..." : "Включаем VBS...",
+            () => _service.SetVbsAsync(expected),
+            snapshot => snapshot.VbsEnabled,
+            expected,
+            "VBS");
     }
 
     private async void ToggleIndexing_Click(object sender, RoutedEventArgs e)
     {
         var state = await ReadCurrentStateAsync();
         if (state is null) return;
-        await RunOperationAsync(state.IndexingEnabled ? "Отключаем индексирование..." : "Включаем индексирование...",
-            () => _service.SetIndexingAsync(!state.IndexingEnabled));
+        var expected = !state.IndexingEnabled;
+        await RunVerifiedSnapshotOperationAsync(
+            state.IndexingEnabled ? "Отключаем индексирование..." : "Включаем индексирование...",
+            () => _service.SetIndexingAsync(expected),
+            snapshot => snapshot.IndexingEnabled,
+            expected,
+            "служба индексирования");
     }
 
     private async Task<WindowsSettingsSnapshot?> ReadCurrentStateAsync()
@@ -493,6 +508,33 @@ public partial class WindowsSettingsPanel : UserControl
             WindowsSettingsStatusText.Text = "Не удалось определить текущее состояние: " + exception.Message;
             return null;
         }
+    }
+
+    private async Task RunVerifiedSnapshotOperationAsync(
+        string progress,
+        Func<Task> apply,
+        Func<WindowsSettingsSnapshot, bool> readValue,
+        bool expected,
+        string settingName)
+    {
+        var succeeded = await RunOperationAsync(progress, apply, false);
+        if (!succeeded)
+        {
+            await RefreshSnapshotAsync();
+            return;
+        }
+
+        var updated = await ReadCurrentStateAsync();
+        if (updated is not null && readValue(updated) != expected)
+        {
+            WindowsSettingsStatusText.Text = $"{settingName}: команда завершилась, но Windows пока показывает другое состояние. Возможно, требуется перезагрузка или компонент недоступен.";
+        }
+        else if (updated is not null)
+        {
+            WindowsSettingsStatusText.Text = $"{settingName}: фактическое состояние прочитано и совпадает с запрошенным.";
+        }
+
+        await RefreshSnapshotAsync();
     }
 
     private async void CleanupWinSxs_Click(object sender, RoutedEventArgs e) =>
