@@ -871,7 +871,9 @@ public partial class WindowsSettingsPanel : UserControl
             ResourceCpuNameText.Text = snapshot.CpuName;
             ResourceCpuLoadValue.Text = FormatResourcePercent(snapshot.CpuLoadPercent);
             ResourceCpuThreadsList.ItemsSource = snapshot.CpuThreads;
-            ResourceCpuThreadsUnavailableText.Visibility = snapshot.CpuThreads.Count == 0
+            var showCpuThreads = ResourceCpuViewCombo.SelectedItem is ComboBoxItem cpuView &&
+                string.Equals(cpuView.Tag?.ToString(), "Threads", StringComparison.Ordinal);
+            ResourceCpuThreadsUnavailableText.Visibility = showCpuThreads && snapshot.CpuThreads.Count == 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             ResourceCpuClockValue.Text = snapshot.CpuClockMhz is double clock ? FormatResourceClock(clock) : "н/д";
