@@ -400,6 +400,17 @@
          </Grid>
         </Border>
        </Grid>
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,14,0,0">
+        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+         <StackPanel>
+          <TextBlock Text="MEMORY INTEGRITY / HVCI" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+          <TextBlock Text="Целостность памяти (изоляция ядра)" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
+          <TextBlock Text="Изменяет настройку целостности кода под защитой гипервизора. Отключение уменьшает защиту ядра Windows. После изменения требуется перезагрузка; фактическое состояние проверяется отдельно." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
+          <TextBlock x:Name="MemoryIntegrityStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" Margin="0,9,0,0"/>
+         </StackPanel>
+         <ToggleButton x:Name="MemoryIntegrityToggle" Grid.Column="1" Style="{StaticResource ExplorerSwitchStyle}" VerticalAlignment="Center" IsEnabled="False" Checked="MemoryIntegrityToggle_Changed" Unchecked="MemoryIntegrityToggle_Changed"/>
+        </Grid>
+       </Border>
        <Grid Margin="0,14,0,0">
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <Border Grid.Column="0" Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17">
