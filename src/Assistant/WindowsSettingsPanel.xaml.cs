@@ -576,6 +576,34 @@ public partial class WindowsSettingsPanel : UserControl
         await RefreshSnapshotAsync();
     }
 
+    private async void InstallDirectPlay_Click(object sender, RoutedEventArgs e) =>
+        await RunComponentActionAsync("Устанавливаем DirectPlay...", _service.InstallDirectPlayAsync, DirectPlayStatusText, "DirectPlay установлен. Windows подтвердила состояние компонента.");
+
+    private async void InstallNetFx3_Click(object sender, RoutedEventArgs e) =>
+        await RunComponentActionAsync("Устанавливаем .NET Framework 3.5...", _service.InstallNetFx3Async, NetFx3StatusText, ".NET Framework 3.5 включён. Windows подтвердила состояние компонента.");
+
+    private async void CleanupComponents_Click(object sender, RoutedEventArgs e) =>
+        await RunComponentActionAsync("Очищаем хранилище компонентов через DISM...", _service.CleanupWinSxsAsync, ComponentCleanupStatusText, "Команда DISM завершилась успешно.");
+
+    private async void EnablePhotoViewer_Click(object sender, RoutedEventArgs e) =>
+        await RunComponentActionAsync("Регистрируем классический просмотрщик фотографий...", _service.EnablePhotoViewerAsync, PhotoViewerStatusText, "Windows Photo Viewer зарегистрирован. Назначение приложением по умолчанию выполняется в параметрах Windows.");
+
+    private async void EnablePowerShellScripts_Click(object sender, RoutedEventArgs e) =>
+        await RunComponentActionAsync("Настраиваем ExecutionPolicy для текущего пользователя...", _service.EnablePowerShellScriptsAsync, PowerShellScriptsStatusText, "ExecutionPolicy RemoteSigned подтверждён для текущего пользователя.");
+
+    private async void DisableXboxDvr_Click(object sender, RoutedEventArgs e) =>
+        await RunComponentActionAsync("Отключаем Xbox Game DVR для текущего пользователя...", _service.DisableXboxDvrAsync, XboxDvrStatusText, "Параметры Game DVR отключены и проверены.");
+
+    private async void ForceDisableHyperV_Click(object sender, RoutedEventArgs e) =>
+        await RunComponentActionAsync("Принудительно отключаем Hyper-V и запуск гипервизора...", _service.ForceDisableHyperVAsync, ForceHyperVStatusText, "Компонент Hyper-V отключён, BCD установлен в hypervisorlaunchtype Off. Требуется перезагрузка.");
+
+    private async Task RunComponentActionAsync(string progress, Func<Task> action, TextBlock status, string success)
+    {
+        status.Text = "Выполняется...";
+        var completed = await RunOperationAsync(progress, action, false);
+        status.Text = completed ? success : "Не подтверждено. " + WindowsSettingsStatusText.Text;
+    }
+
     private async void CleanupWinSxs_Click(object sender, RoutedEventArgs e) =>
         await RunOperationAsync("Выполняется очистка хранилища компонентов DISM...", _service.CleanupWinSxsAsync, false);
 
