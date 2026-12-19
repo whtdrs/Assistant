@@ -279,6 +279,7 @@ public partial class WindowsSettingsPanel : UserControl
         {
             _ = RefreshTempOccupiedSizeAsync();
             _ = RefreshAccessibilityAndPowerStateAsync();
+            _ = RefreshBingAndChkdskStateAsync();
         }
 
         if (category == "Uwp" && UwpAppsList.ItemsSource is null)
@@ -449,6 +450,65 @@ public partial class WindowsSettingsPanel : UserControl
         {
             toggle.IsEnabled = !_operationInProgress;
         }
+    }
+
+    private async Task RefreshBingAndChkdskStateAsync()
+    {
+        BingSearchToggle.IsEnabled = false;
+        ChkdskTimeoutToggle.IsEnabled = false;
+        try
+        {
+            var bingDisabled = await _service.GetBingSearchDisabledAsync();
+            BingSearchToggle.IsChecked = bingDisabled;
+            BingSearchStatusText.Text = bingDisabled ? "Веб-поиск отключён" : "Веб-поиск включён";
+            BingSearchToggle.IsEnabled = !_operationInProgress;
+
+            var timeoutIs60 = await _service.GetChkdskTimeoutIs60Async();
+            ChkdskTimeoutToggle.IsChecked = timeoutIs60;
+            ChkdskTimeoutStatusText.Text = timeoutIs60 ? "Таймаут: 60 секунд" : "Другое значение или не задан";
+            ChkdskTimeoutToggle.IsEnabled = !_operationInProgress;
+        }
+        catch
+        {
+            BingSearchStatusText.Text = "Не удалось прочитать состояние";
+            ChkdskTimeoutStatusText.Text = "Не удалось прочитать состояние";
+        }
+    }
+
+    private async void BingSearchToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool enabled)
+            return;
+        toggle.IsEnabled = false;
+        try
+        {
+            await _service.SetBingSearchDisabledAsync(enabled);
+            BingSearchStatusText.Text = enabled ? "Веб-поиск отключён" : "Веб-поиск включён";
+        }
+        catch (Exception exception)
+        {
+            WindowsSettingsStatusText.Text = exception.Message;
+            await RefreshBingAndChkdskStateAsync();
+        }
+        finally { toggle.IsEnabled = !_operationInProgress; }
+    }
+
+    private async void ChkdskTimeoutToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool enabled)
+            return;
+        toggle.IsEnabled = false;
+        try
+        {
+            await _service.SetChkdskTimeoutIs60Async(enabled);
+            ChkdskTimeoutStatusText.Text = enabled ? "Таймаут: 60 секунд" : "Таймаут: значение Windows по умолчанию";
+        }
+        catch (Exception exception)
+        {
+            WindowsSettingsStatusText.Text = exception.Message;
+            await RefreshBingAndChkdskStateAsync();
+        }
+        finally { toggle.IsEnabled = !_operationInProgress; }
     }
 
     private async void CleanupTemp_Click(object sender, RoutedEventArgs e)
