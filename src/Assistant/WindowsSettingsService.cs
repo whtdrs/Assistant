@@ -356,7 +356,7 @@ $wasRunning = $service.Status -eq 'Running'
 try {
     if ($wasRunning) { Stop-Service -Name wuauserv -Force -ErrorAction Stop }
     $downloadPath = Join-Path $env:windir 'SoftwareDistribution\Download'
-    if (Test-Path -LiteralPath $downloadPath -PathType Container) {
+    if (Test-Path -LiteralPath $downloadPath -PathType Container -ErrorAction Stop) {
         Get-ChildItem -LiteralPath $downloadPath -Force -ErrorAction Stop |
             Remove-Item -Recurse -Force -ErrorAction Stop
         $remaining = @(Get-ChildItem -LiteralPath $downloadPath -Force -ErrorAction Stop)
@@ -1089,7 +1089,7 @@ else { throw 'Windows вернула некорректное значение H
     {
         const string script = @"
 $tempPath = [System.IO.Path]::GetTempPath()
-if (-not (Test-Path -LiteralPath $tempPath -PathType Container)) {
+if (-not (Test-Path -LiteralPath $tempPath -PathType Container -ErrorAction Stop)) {
     throw 'Папка TEMP недоступна.'
 }
 
