@@ -1995,6 +1995,41 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
+    private void OpenGroupPolicyEditor_Click(object sender, RoutedEventArgs e)
+    {
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "gpedit.msc");
+        if (!File.Exists(path))
+        {
+            GroupPolicyStatusText.Text = "Редактор не установлен. На Windows Home можно попробовать установить локальные пакеты Windows.";
+            return;
+        }
+        try
+        {
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            GroupPolicyStatusText.Text = "Редактор локальной групповой политики запущен.";
+        }
+        catch (Exception exception)
+        {
+            GroupPolicyStatusText.Text = "Не удалось открыть редактор: " + exception.Message;
+        }
+    }
+
+    private void ShowGroupPolicyInstallConfirm_Click(object sender, RoutedEventArgs e) =>
+        GroupPolicyInstallConfirmPanel.Visibility = Visibility.Visible;
+
+    private void CancelGroupPolicyInstall_Click(object sender, RoutedEventArgs e) =>
+        GroupPolicyInstallConfirmPanel.Visibility = Visibility.Collapsed;
+
+    private async void ConfirmGroupPolicyInstall_Click(object sender, RoutedEventArgs e)
+    {
+        GroupPolicyInstallConfirmPanel.Visibility = Visibility.Collapsed;
+        await RunComponentActionAsync(
+            "Устанавливаем локальные пакеты редактора групповой политики через DISM...",
+            _service.InstallLocalGroupPolicyEditorAsync,
+            GroupPolicyStatusText,
+            "Пакеты редактора установлены. При запросе Windows перезагрузите компьютер, затем откройте gpedit.msc.");
+    }
+
     private async void InstallDirectPlay_Click(object sender, RoutedEventArgs e) =>
         await RunComponentActionAsync("Устанавливаем DirectPlay...", _service.InstallDirectPlayAsync, DirectPlayStatusText, "DirectPlay установлен. Windows подтвердила состояние компонента.");
 
