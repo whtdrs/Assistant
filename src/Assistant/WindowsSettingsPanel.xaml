@@ -476,8 +476,8 @@
          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <StackPanel>
            <TextBlock Text="MICROSOFT DEFENDER SMARTSCREEN" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-           <TextBlock Text="Отключить Microsoft Defender SmartScreen" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
-           <TextBlock Text="Отключение ослабляет проверку приложений и файлов на основе репутации. Для полного применения может потребоваться перезапуск." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
+           <TextBlock Text="Отключить политику Microsoft Defender SmartScreen" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
+           <TextBlock Text="Отключение ослабляет проверку приложений и файлов на основе репутации. Проверяется конфигурация реестра Windows; фактическую работу SmartScreen этот параметр напрямую не измеряет." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
            <TextBlock x:Name="SmartScreenStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" Margin="0,9,0,0"/>
           </StackPanel>
           <ToggleButton x:Name="SmartScreenToggle" Grid.Column="1" Style="{StaticResource ExplorerSwitchStyle}" VerticalAlignment="Center" IsEnabled="False" Checked="SmartScreenToggle_Changed" Unchecked="SmartScreenToggle_Changed"/>
