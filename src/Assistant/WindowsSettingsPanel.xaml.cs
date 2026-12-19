@@ -75,9 +75,13 @@ public partial class WindowsSettingsPanel : UserControl
             DisableWindowsUpdateToggle.IsEnabled = !_operationInProgress;
             DisableDriverUpdatesToggle.IsEnabled = !_operationInProgress;
             DisableReservedStorageToggle.IsEnabled = !_operationInProgress;
-            UpdateVersionStatusText.Text = string.IsNullOrWhiteSpace(state.TargetReleaseVersion)
+            var serviceStatus = state.UpdateServiceRunning
+                ? "Служба Windows Update запущена."
+                : "Служба Windows Update остановлена.";
+            var targetStatus = string.IsNullOrWhiteSpace(state.TargetReleaseVersion)
                 ? "Целевой выпуск не задан."
                 : "Ограничение включено: Windows " + state.TargetReleaseVersion;
+            UpdateVersionStatusText.Text = serviceStatus + " " + targetStatus;
 
             if (!string.IsNullOrWhiteSpace(state.TargetReleaseVersion))
             {
@@ -177,7 +181,14 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async void PauseWindowsUpdate_Click(object sender, RoutedEventArgs e)
     {
-        await RunOperationAsync("Останавливаем службу Windows Update...", _service.PauseWindowsUpdateAsync, false);
+        var paused = await RunOperationAsync("Останавливаем службу Windows Update...", _service.PauseWindowsUpdateAsync, false);
+        if (paused)
+        {
+            var state = await ReadWindowsUpdateStateAsync();
+            WindowsSettingsStatusText.Text = state is not null && !state.UpdateServiceRunning
+                ? "Служба Windows Update остановлена и проверена."
+                : "Windows не подтвердила остановку службы Windows Update.";
+        }
         await RefreshWindowsUpdateStateAsync();
     }
 
