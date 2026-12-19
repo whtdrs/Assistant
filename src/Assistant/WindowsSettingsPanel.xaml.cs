@@ -41,9 +41,31 @@ public partial class WindowsSettingsPanel : UserControl
         {
             LoadRemovedUwpPackages();
             RefreshExplorerTweakState();
+            RefreshWindowsInfo();
             await RefreshSnapshotAsync();
         };
     }
+
+    private void RefreshWindowsInfo()
+    {
+        try
+        {
+            var info = _service.ReadWindowsInfo();
+            WindowsProductValue.Text = info.ProductName;
+            WindowsEditionValue.Text = info.Edition;
+            WindowsVersionValue.Text = info.DisplayVersion;
+            WindowsBuildValue.Text = info.Build;
+            WindowsArchitectureValue.Text = info.Architecture;
+            WindowsInstallDateValue.Text = info.InstallDate;
+        }
+        catch (Exception exception)
+        {
+            WindowsProductValue.Text = "Не удалось получить данные";
+            WindowsSettingsStatusText.Text = "Ошибка чтения сведений о Windows: " + exception.Message;
+        }
+    }
+
+    private void RefreshWindowsInfo_Click(object sender, RoutedEventArgs e) => RefreshWindowsInfo();
 
     private void RefreshExplorerTweakState()
     {
