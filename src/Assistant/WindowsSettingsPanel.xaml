@@ -599,6 +599,18 @@
          <ToggleButton x:Name="DarkThemeToggle" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource ExplorerSwitchStyle}" Click="DarkThemeToggle_Click"/>
         </Grid>
        </Border>
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,14,0,0">
+        <Grid>
+         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+         <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
+          <TextBlock Text="СИСТЕМНЫЕ СООБЩЕНИЯ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+          <TextBlock Text="Включить суперподробные сведения о системе" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6"/>
+          <TextBlock Text="Показывает дополнительные сообщения о ходе запуска, завершения работы и установки обновлений. Требует прав администратора; часть сообщений появляется только при соответствующих операциях." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
+          <TextBlock x:Name="VerboseStatusText" Text="Загрузка текущего состояния..." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
+         </StackPanel>
+         <ToggleButton x:Name="VerboseStatusToggle" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource ExplorerSwitchStyle}" Click="VerboseStatusToggle_Click"/>
+        </Grid>
+       </Border>
       </StackPanel>
       <StackPanel x:Name="UwpPage" Visibility="Collapsed">
        <TextBlock Text="Удаление UWP-приложений" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
