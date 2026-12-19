@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
@@ -198,25 +199,21 @@ $hopText = if ($null -eq $hop) { '128' } else { [string]$hop }
         const string script = @"
 $wu = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
 $driver = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -Name ExcludeWUDriversInQualityUpdate -ErrorAction SilentlyContinue).ExcludeWUDriversInQualityUpdate
-$reservedState = (Get-WindowsReservedStorageState -ErrorAction SilentlyContinue).State
-$downloadPath = Join-Path $env:windir 'SoftwareDistribution\Download'
-$cacheBytes = if (Test-Path $downloadPath) {
-    (Get-ChildItem -LiteralPath $downloadPath -Force -File -Recurse -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
-} else { 0 }
+$reservedState = try { (Get-WindowsReservedStorageState -ErrorAction Stop).State -eq 'Disabled' } catch { $false }
 $target = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -Name TargetReleaseVersionInfo -ErrorAction SilentlyContinue).TargetReleaseVersionInfo
-'{0}|{1}|{2}|{3}|{4}' -f ($wu.StartMode -eq 'Disabled'),($driver -eq 1),($reservedState -eq 'Disabled'),[long]$cacheBytes,[string]$target
+'{0}|{1}|{2}|{3}' -f ($wu.StartMode -eq 'Disabled'),($driver -eq 1),$reservedState,[string]$target
 ";
         var output = await RunPowerShellAsync(script);
         var values = output.Trim().Split('|');
-        if (values.Length != 5)
-            throw new InvalidOperationException("Не удалось прочитать состояние Windows Update.");
+        if (values.Length != 4)
+            throw new InvalidOperationException("Не удалось прочитать параметры Windows Update.");
 
         return new WindowsUpdateSnapshot(
             bool.TryParse(values[0], out var updateDisabled) && updateDisabled,
             bool.TryParse(values[1], out var driversDisabled) && driversDisabled,
             bool.TryParse(values[2], out var reservedDisabled) && reservedDisabled,
-            long.TryParse(values[3], out var cacheBytes) ? cacheBytes : 0,
-            string.IsNullOrWhiteSpace(values[4]) ? null : values[4].Trim());
+            0,
+            string.IsNullOrWhiteSpace(values[3]) ? null : values[3].Trim());
     }
 
     public Task PauseWindowsUpdateAsync() => RunElevatedPowerShellAsync(
@@ -228,18 +225,37 @@ $target = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Win
 
     public Task<long> GetWindowsUpdateCacheSizeAsync() => GetWindowsUpdateCacheSizeCoreAsync();
 
-    private static async Task<long> GetWindowsUpdateCacheSizeCoreAsync()
+    private static Task<long> GetWindowsUpdateCacheSizeCoreAsync() => Task.Run(() =>
     {
-        const string script = @"
-$downloadPath = Join-Path $env:windir 'SoftwareDistribution\Download'
-$bytes = if (Test-Path $downloadPath) {
-    (Get-ChildItem -LiteralPath $downloadPath -Force -File -Recurse -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
-} else { 0 }
-[long]$bytes
-";
-        var output = await RunPowerShellAsync(script);
-        return long.TryParse(output.Trim(), out var bytes) ? bytes : 0;
-    }
+        var downloadPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+            "SoftwareDistribution", "Download");
+        if (!Directory.Exists(downloadPath))
+            return 0L;
+
+        long totalBytes = 0;
+        var pending = new Stack<string>();
+        pending.Push(downloadPath);
+        while (pending.Count > 0)
+        {
+            var directory = pending.Pop();
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(directory))
+                {
+                    try { totalBytes += new FileInfo(file).Length; }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+
+                foreach (var child in Directory.EnumerateDirectories(directory))
+                    pending.Push(child);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        return totalBytes;
+    });
 
     public Task ClearWindowsUpdateCacheAsync() => RunElevatedPowerShellAsync(@"
 $service = Get-Service -Name wuauserv -ErrorAction Stop
@@ -382,9 +398,18 @@ Remove-ItemProperty -Path $path -Name TargetReleaseVersionInfo -ErrorAction Sile
         var error = await errorTask;
 
         if (process.ExitCode != 0)
-            throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
-                ? "Команда PowerShell завершилась с ошибкой."
-                : error.Trim());
+        {
+            var cleanError = error;
+            var clixmlStart = cleanError.IndexOf("<Objs", StringComparison.OrdinalIgnoreCase);
+            if (clixmlStart >= 0)
+                cleanError = cleanError[..clixmlStart];
+            cleanError = cleanError.Trim();
+            var firstLine = cleanError.Split(new[] { "\\r", "\\n" }, StringSplitOptions.RemoveEmptyEntries)
+                .FirstOrDefault(line => !string.IsNullOrWhiteSpace(line));
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(firstLine)
+                ? "Команда PowerShell не выполнена. Проверьте права администратора и доступность компонента Windows."
+                : firstLine.Trim()); 
+        }
 
         return output;
     }
