@@ -403,9 +403,25 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
+    private async Task RefreshWindowsEnvironmentInfoAsync()
+    {
+        WindowsEnvironmentInfoStatusText.Text = "Считываем региональные параметры и состояние защиты...";
+        WindowsEnvironmentInfoItems.ItemsSource = null;
+        try
+        {
+            WindowsEnvironmentInfoItems.ItemsSource = await _service.ReadWindowsEnvironmentInfoAsync();
+            WindowsEnvironmentInfoStatusText.Text = "Сведения о защите читаются из реестра и WMI. При использовании стороннего антивируса часть полей Defender может быть недоступна.";
+        }
+        catch (Exception exception)
+        {
+            WindowsEnvironmentInfoStatusText.Text = "Не удалось получить сведения о среде Windows: " + exception.Message;
+        }
+    }
+
     private async Task RefreshWindowsInfoAsync()
     {
         RefreshWindowsInfo();
+        await RefreshWindowsEnvironmentInfoAsync();
         PcHardwareInfoStatusText.Text = "Считываем характеристики оборудования...";
         PcHardwareInfoItems.ItemsSource = null;
         try
