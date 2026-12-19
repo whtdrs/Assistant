@@ -796,7 +796,8 @@
          <TextBlock Text="Принудительно отключить Hyper-V" Foreground="#F5EFFA" FontSize="14" FontWeight="SemiBold"/>
          <TextBlock Text="Отключает компонент Hyper-V и запрещает запуск гипервизора через BCD. Может нарушить работу WSL2, виртуальных машин, Windows Sandbox и эмуляторов. Требуется перезагрузка." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,10"/>
          <StackPanel Orientation="Horizontal">
-          <Button Content="Отключить" Style="{StaticResource ProfileActionButtonStyle}" Click="ForceDisableHyperV_Click" Margin="0,0,10,0"/>
+          <Button Content="Отключить" Style="{StaticResource ProfileActionButtonStyle}" Click="ForceDisableHyperV_Click" Margin="0,0,8,0"/>
+          <Button Content="Восстановить запуск" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="RestoreHyperV_Click" Margin="0,0,10,0"/>
           <TextBlock x:Name="ForceHyperVStatusText" Text="Состояние не проверено." Foreground="#A99EAF" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap"/>
          </StackPanel>
         </StackPanel>
