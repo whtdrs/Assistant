@@ -1929,24 +1929,11 @@ public partial class WindowsSettingsPanel : UserControl
             enabled ? "Включаем журнал загрузки Windows..." : "Отключаем журнал загрузки Windows...",
             () => _service.SetBootLogEnabledAsync(enabled),
             false);
-        if (changed)
-        {
-            try
-            {
-                var actual = await _service.ReadBootLogEnabledAsync();
-                BootLogStatusText.Text = actual == enabled
-                    ? (enabled ? "Журнал загрузки включён и проверен в BCD." : "Журнал загрузки отключён и проверен в BCD.")
-                    : "Windows не подтвердила ожидаемое состояние журнала загрузки.";
-            }
-            catch (Exception exception)
-            {
-                BootLogStatusText.Text = "Изменение выполнено, но повторная проверка BCD не удалась: " + exception.Message;
-            }
-        }
-        else
-        {
-            BootLogStatusText.Text = "Состояние не изменено или не подтверждено. Проверьте сообщение операции.";
-        }
+        BootLogStatusText.Text = changed
+            ? (enabled
+                ? "Журнал загрузки включён; значение проверено внутри операции BCD."
+                : "Журнал загрузки отключён; значение проверено внутри операции BCD.")
+            : "Состояние не изменено или не подтверждено. Проверьте сообщение операции.";
     }
 
     private async void EnableBootLog_Click(object sender, RoutedEventArgs e) => await SetBootLogAsync(true);
