@@ -852,6 +852,7 @@
            <CheckBox x:Name="QuickHideGalleryCheck" Content="Скрыть раздел «Галерея»" Tag="HideGallery" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
            <CheckBox x:Name="QuickHideFrequentCheck" Content="Скрыть часто используемые папки" Tag="ShowFrequent" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
            <CheckBox x:Name="QuickHideRecentCheck" Content="Скрыть недавние файлы" Tag="ShowRecent" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickDuplicateDriveCheck" Content="Исправить дублирование дисков в Проводнике" Tag="FixDuplicateDrives" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
            <CheckBox x:Name="QuickDarkThemeCheck" Content="Включить тёмную тему" Tag="DarkTheme" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
            <CheckBox x:Name="QuickTransparencyCheck" Content="Отключить прозрачность" Tag="Transparency" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
            <CheckBox x:Name="QuickClassicMenuCheck" Content="Включить классическое меню" Tag="ClassicContextMenu" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
@@ -885,6 +886,7 @@
          <StackPanel Orientation="Horizontal">
           <Button Content="Применить выбранное" Style="{StaticResource ProfileActionButtonStyle}" Click="ApplyRareSettings_Click" Margin="0,0,8,0"/>
           <Button Content="Снять все галочки" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ClearRareSettings_Click"/>
+          <Button x:Name="RestoreDuplicateDriveFixButton" Content="Восстановить исходные записи дисков" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="RestoreDuplicateDriveFix_Click" Margin="8,0,0,0" IsEnabled="False"/>
          </StackPanel>
          <TextBlock x:Name="RareSettingsStatusText" Text="Редкие функции применяются отдельно." Foreground="#A99EAF" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
         </StackPanel>
