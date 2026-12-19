@@ -648,44 +648,26 @@ public partial class WindowsSettingsPanel : UserControl
         return succeeded;
     }
 
-    private async void ToggleHyperV_Click(object sender, RoutedEventArgs e)
-    {
-        var state = await ReadCurrentStateAsync();
-        if (state is null) return;
-        var expected = !state.HyperVEnabled;
-        await RunVerifiedSnapshotOperationAsync(
-            state.HyperVEnabled ? "Отключаем Hyper-V..." : "Включаем Hyper-V...",
-            () => _service.SetHyperVAsync(expected),
+    private async void ToggleHyperV_Click(object sender, RoutedEventArgs e) =>
+        await RunVerifiedSnapshotToggleAsync(
+            "Изменяем состояние Hyper-V...",
             snapshot => snapshot.HyperVEnabled,
-            expected,
+            enabled => _service.SetHyperVAsync(enabled),
             "Hyper-V");
-    }
 
-    private async void ToggleVbs_Click(object sender, RoutedEventArgs e)
-    {
-        var state = await ReadCurrentStateAsync();
-        if (state is null) return;
-        var expected = !state.VbsEnabled;
-        await RunVerifiedSnapshotOperationAsync(
-            state.VbsEnabled ? "Отключаем VBS..." : "Включаем VBS...",
-            () => _service.SetVbsAsync(expected),
+    private async void ToggleVbs_Click(object sender, RoutedEventArgs e) =>
+        await RunVerifiedSnapshotToggleAsync(
+            "Изменяем состояние VBS...",
             snapshot => snapshot.VbsEnabled,
-            expected,
+            enabled => _service.SetVbsAsync(enabled),
             "VBS");
-    }
 
-    private async void ToggleIndexing_Click(object sender, RoutedEventArgs e)
-    {
-        var state = await ReadCurrentStateAsync();
-        if (state is null) return;
-        var expected = !state.IndexingEnabled;
-        await RunVerifiedSnapshotOperationAsync(
-            state.IndexingEnabled ? "Отключаем индексирование..." : "Включаем индексирование...",
-            () => _service.SetIndexingAsync(expected),
+    private async void ToggleIndexing_Click(object sender, RoutedEventArgs e) =>
+        await RunVerifiedSnapshotToggleAsync(
+            "Изменяем службу индексирования...",
             snapshot => snapshot.IndexingEnabled,
-            expected,
+            enabled => _service.SetIndexingAsync(enabled),
             "служба индексирования");
-    }
 
     private async Task<WindowsSettingsSnapshot?> ReadCurrentStateAsync()
     {
@@ -697,31 +679,37 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
-    private async Task RunVerifiedSnapshotOperationAsync(
+    private async Task RunVerifiedSnapshotToggleAsync(
         string progress,
-        Func<Task> apply,
         Func<WindowsSettingsSnapshot, bool> readValue,
-        bool expected,
+        Func<bool, Task> apply,
         string settingName)
     {
-        var succeeded = await RunOperationAsync(progress, apply, false);
-        if (!succeeded)
-        {
-            await RefreshSnapshotAsync();
-            return;
-        }
+        bool? expected = null;
+        var succeeded = await RunOperationAsync(
+            progress,
+            async () =>
+            {
+                // Read, apply and verify while RunOperationAsync owns the shared operation lock.
+                var before = await _service.ReadSnapshotAsync();
+                expected = !readValue(before);
+                await apply(expected.Value);
 
-        var updated = await ReadCurrentStateAsync();
-        if (updated is not null && readValue(updated) != expected)
-        {
-            WindowsSettingsStatusText.Text = $"{settingName}: команда завершилась, но Windows пока показывает другое состояние. Возможно, требуется перезагрузка или компонент недоступен.";
-        }
-        else if (updated is not null)
-        {
-            WindowsSettingsStatusText.Text = $"{settingName}: фактическое состояние прочитано и совпадает с запрошенным.";
-        }
+                var after = await _service.ReadSnapshotAsync();
+                if (readValue(after) != expected.Value)
+                {
+                    throw new InvalidOperationException(
+                        $"{settingName}: Windows не подтвердила запрошенное состояние. Возможно, требуется перезагрузка или компонент недоступен.");
+                }
+            },
+            false);
 
         await RefreshSnapshotAsync();
+        if (succeeded && expected.HasValue)
+        {
+            WindowsSettingsStatusText.Text =
+                $"{settingName}: фактическое состояние повторно прочитано и совпадает с запрошенным ({(expected.Value ? "включено" : "отключено")}).";
+        }
     }
 
     private async void InstallDirectPlay_Click(object sender, RoutedEventArgs e) =>
