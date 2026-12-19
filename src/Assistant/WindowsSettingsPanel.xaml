@@ -1189,6 +1189,15 @@
        </StackPanel>
       </Border>
       </StackPanel>
+      <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,12">
+       <StackPanel>
+        <TextBlock Text="ТЕСТ СИСТЕМНОГО НАКОПИТЕЛЯ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+        <TextBlock Text="Последовательная скорость чтения и записи" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,4"/>
+        <TextBlock Text="Создаёт временный файл 128 МБ в системной временной папке, измеряет запись и чтение, затем удаляет файл. Требуется не менее 256 МБ свободного места на системном томе." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
+        <Button x:Name="SystemDiskBenchmarkButton" Content="Проверить системный диск" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" Click="SystemDiskBenchmark_Click"/>
+        <TextBlock x:Name="SystemDiskBenchmarkStatusText" Text="Тест ещё не запускался." Foreground="#C4B5FD" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
+       </StackPanel>
+      </Border>
       <StackPanel x:Name="MaintenancePage" Visibility="Collapsed">
        <TextBlock Text="Очистка и обслуживание" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
        <TextBlock Text="Инструменты обслуживания из MakuTweaker. Перед удалением Assistant показывает размер кэша; системные и пользовательские данные вне указанных каталогов не затрагиваются." Foreground="#9D91A8" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,18"/>
