@@ -11,6 +11,8 @@ using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using System.Threading.Tasks;
 using System.Management;
+using System.Security.Cryptography;
+using System.Threading;
 
 namespace Assistant;
 
@@ -83,6 +85,7 @@ public sealed record ExplorerTweakState(
 
 
 public sealed record PcInfoEntry(string Title, string Value);
+public sealed record DiskBenchmarkResult(string Drive, double WriteMegabytesPerSecond, double ReadMegabytesPerSecond, long BytesTested);
 
 public sealed record WindowsInfoSnapshot(
     string ProductName,
@@ -288,6 +291,60 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
 ");
     }
 
+
+    public async Task<DiskBenchmarkResult> MeasureSystemDriveSpeedAsync(CancellationToken cancellationToken = default)
+    {
+        const int bufferSize = 1024 * 1024;
+        const int totalMegabytes = 128;
+        var path = Path.Combine(Path.GetTempPath(), "Assistant-disk-benchmark-" + Guid.NewGuid().ToString("N") + ".tmp");
+        var root = Path.GetPathRoot(path) ?? throw new InvalidOperationException("Не удалось определить системный том для теста диска.");
+        var drive = new DriveInfo(root);
+        var requiredBytes = (long)totalMegabytes * bufferSize;
+        if (!drive.IsReady || drive.AvailableFreeSpace < requiredBytes * 2)
+            throw new InvalidOperationException("На системном томе недостаточно свободного места для безопасного теста (требуется не менее 256 МБ).");
+
+        var buffer = new byte[bufferSize];
+        double writeSpeed = 0;
+        double readSpeed = 0;
+        try
+        {
+            var writeTimer = Stopwatch.StartNew();
+            await using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize,
+                FileOptions.Asynchronous | FileOptions.SequentialScan))
+            {
+                for (var i = 0; i < totalMegabytes; i++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    RandomNumberGenerator.Fill(buffer);
+                    await output.WriteAsync(buffer.AsMemory(), cancellationToken);
+                }
+                await output.FlushAsync(cancellationToken);
+                output.Flush(flushToDisk: true);
+            }
+            writeTimer.Stop();
+            writeSpeed = totalMegabytes / Math.Max(writeTimer.Elapsed.TotalSeconds, 0.001);
+
+            var readTimer = Stopwatch.StartNew();
+            await using (var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize,
+                FileOptions.Asynchronous | FileOptions.SequentialScan))
+            {
+                while (await input.ReadAsync(buffer.AsMemory(), cancellationToken) > 0)
+                    cancellationToken.ThrowIfCancellationRequested();
+            }
+            readTimer.Stop();
+            readSpeed = totalMegabytes / Math.Max(readTimer.Elapsed.TotalSeconds, 0.001);
+
+            return new DiskBenchmarkResult(drive.Name, writeSpeed, readSpeed, requiredBytes);
+        }
+        finally
+        {
+            try { if (File.Exists(path)) File.Delete(path); }
+            catch (Exception exception)
+            {
+                throw new IOException("Тест завершился, но временный файл не удалось удалить: " + path, exception);
+            }
+        }
+    }
 
     public Task<IReadOnlyList<PcInfoEntry>> ReadPcHardwareInfoAsync() => Task.Run<IReadOnlyList<PcInfoEntry>>(() =>
     {
