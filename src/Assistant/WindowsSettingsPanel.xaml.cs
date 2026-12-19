@@ -866,6 +866,29 @@ public partial class WindowsSettingsPanel : UserControl
             SetResourceMonitorSection(section);
     }
 
+    private async void SystemDiskBenchmark_Click(object sender, RoutedEventArgs e)
+    {
+        if (_cpuBenchmarkRunning)
+            return;
+
+        SystemDiskBenchmarkButton.IsEnabled = false;
+        SystemDiskBenchmarkStatusText.Text = "Тестирует системный том: запись и чтение временного файла 128 МБ...";
+        try
+        {
+            var result = await _service.MeasureSystemDriveSpeedAsync();
+            SystemDiskBenchmarkStatusText.Text =
+                $"{result.Drive} · запись {result.WriteMegabytesPerSecond:N1} МБ/с · чтение {result.ReadMegabytesPerSecond:N1} МБ/с. Временный файл удалён.";
+        }
+        catch (Exception exception)
+        {
+            SystemDiskBenchmarkStatusText.Text = "Тест диска не завершён: " + exception.Message;
+        }
+        finally
+        {
+            SystemDiskBenchmarkButton.IsEnabled = true;
+        }
+    }
+
     private async Task RunCpuBenchmarkAsync(bool multithreaded)
     {
         if (_cpuBenchmarkRunning) return;
