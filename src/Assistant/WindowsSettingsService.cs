@@ -121,6 +121,56 @@ public sealed class WindowsSettingsService
         return new WindowsInfoSnapshot(product, edition, displayVersion, build, Environment.Is64BitOperatingSystem ? "64-разрядная" : "32-разрядная", installDate);
     }
 
+
+    private const string ExplorerPolicyPath = @"Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer";
+
+    public Task<string> ReadHiddenDriveLettersAsync() => Task.Run(() =>
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(ExplorerPolicyPath, writable: false);
+        var value = key?.GetValue("NoDrives", null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+        if (value is null)
+            return string.Empty;
+        if (key!.GetValueKind("NoDrives") != RegistryValueKind.DWord || value is not int mask || mask < 0)
+            throw new InvalidOperationException("Политика NoDrives имеет неизвестный тип или значение.");
+
+        var letters = new StringBuilder();
+        for (var index = 0; index < 26; index++)
+            if ((mask & (1 << index)) != 0)
+                letters.Append((char)('A' + index));
+        return letters.ToString();
+    });
+
+    public async Task SetHiddenDriveLettersAsync(string driveLetters)
+    {
+        var mask = 0;
+        foreach (var character in driveLetters)
+        {
+            if (char.IsWhiteSpace(character) || character == ',' || character == ';')
+                continue;
+            var letter = char.ToUpperInvariant(character);
+            if (letter < 'A' || letter > 'Z')
+                throw new ArgumentException("Допустимы только буквы дисков от A до Z.", nameof(driveLetters));
+            mask |= 1 << (letter - 'A');
+        }
+
+        using (var key = Registry.CurrentUser.CreateSubKey(ExplorerPolicyPath, writable: true)
+            ?? throw new InvalidOperationException("Не удалось открыть пользовательскую политику Проводника."))
+        {
+            if (mask == 0)
+                key.DeleteValue("NoDrives", throwOnMissingValue: false);
+            else
+                key.SetValue("NoDrives", mask, RegistryValueKind.DWord);
+        }
+
+        var actual = await ReadHiddenDriveLettersAsync();
+        var expected = new StringBuilder();
+        for (var index = 0; index < 26; index++)
+            if ((mask & (1 << index)) != 0)
+                expected.Append((char)('A' + index));
+        if (!string.Equals(actual, expected.ToString(), StringComparison.Ordinal))
+            throw new InvalidOperationException("Windows не подтвердила применение политики NoDrives.");
+    }
+
     public ExplorerTweakState ReadExplorerTweakState()
     {
         const string advancedPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
