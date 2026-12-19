@@ -638,7 +638,7 @@ $explorer -ne 'Off'
     public Task SetTransparencyEnabledAsync(bool enabled)
     {
         using var key = Registry.CurrentUser.CreateSubKey(
-            @"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", writable: true)
+            @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть параметры визуальных эффектов Windows.");
         key.SetValue("EnableTransparency", enabled ? 1 : 0, RegistryValueKind.DWord);
         return Task.CompletedTask;
@@ -647,7 +647,7 @@ $explorer -ne 'Off'
     public Task<bool> GetDarkThemeEnabledAsync()
     {
         using var key = Registry.CurrentUser.OpenSubKey(
-            @"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", writable: false);
+            @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", writable: false);
         var apps = key?.GetValue("AppsUseLightTheme", 1);
         var system = key?.GetValue("SystemUsesLightTheme", 1);
         return Task.FromResult(apps is int appValue && appValue == 0 &&
@@ -657,7 +657,7 @@ $explorer -ne 'Off'
     public Task SetDarkThemeEnabledAsync(bool enabled)
     {
         using var key = Registry.CurrentUser.CreateSubKey(
-            @"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", writable: true)
+            @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть параметры темы Windows.");
         var value = enabled ? 0 : 1;
         key.SetValue("AppsUseLightTheme", value, RegistryValueKind.DWord);
