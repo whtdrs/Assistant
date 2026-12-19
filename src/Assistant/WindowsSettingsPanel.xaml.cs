@@ -223,7 +223,12 @@ public partial class WindowsSettingsPanel : UserControl
         }
         catch (Exception exception)
         {
-            WindowsProductValue.Text = "Не удалось получить данные";
+            WindowsProductValue.Text = "Недоступно";
+            WindowsEditionValue.Text = "Недоступно";
+            WindowsVersionValue.Text = "Недоступно";
+            WindowsBuildValue.Text = "Недоступно";
+            WindowsArchitectureValue.Text = "Недоступно";
+            WindowsInstallDateValue.Text = "Недоступно";
             WindowsSettingsStatusText.Text = "Ошибка чтения сведений о Windows: " + exception.Message;
         }
     }
