@@ -761,7 +761,9 @@ public partial class WindowsSettingsPanel : UserControl
     [
         QuickHideGalleryCheck, QuickHideFrequentCheck, QuickHideRecentCheck, QuickIndexingCheck,
         QuickDarkThemeCheck, QuickTransparencyCheck, QuickClassicMenuCheck,
-        QuickBingSearchCheck, QuickStickyKeysCheck, QuickHibernationCheck
+        QuickBingSearchCheck, QuickStickyKeysCheck, QuickHibernationCheck,
+        QuickUacCheck, QuickSmartScreenCheck, QuickMemoryIntegrityCheck,
+        QuickVbsCheck, QuickHyperVCheck, QuickBitLockerAutoCheck
     ];
 
     private async void ApplyPopularSettings_Click(object sender, RoutedEventArgs e)
@@ -811,6 +813,13 @@ public partial class WindowsSettingsPanel : UserControl
             SetQuickVisibility(QuickBingSearchCheck, await _service.GetBingSearchDisabledAsync());
             SetQuickVisibility(QuickStickyKeysCheck, !await _service.GetStickyKeysEnabledAsync());
             SetQuickVisibility(QuickHibernationCheck, !await _service.GetHibernationEnabledAsync());
+            SetQuickVisibility(QuickUacCheck, !await _service.GetUacEnabledAsync());
+            SetQuickVisibility(QuickSmartScreenCheck, !await _service.GetSmartScreenEnabledAsync());
+            SetQuickVisibility(QuickMemoryIntegrityCheck, !(await _service.GetMemoryIntegrityStateAsync()).Configured);
+            var securitySnapshot = await _service.ReadSnapshotAsync();
+            SetQuickVisibility(QuickVbsCheck, !securitySnapshot.VbsEnabled);
+            SetQuickVisibility(QuickHyperVCheck, !securitySnapshot.HyperVEnabled);
+            SetQuickVisibility(QuickBitLockerAutoCheck, await _service.GetAutomaticDeviceEncryptionPreventedAsync());
 
             PopularSettingsStatusText.Text = PopularQuickChecks.Count(item => item.Visibility == Visibility.Visible) == 0
                 ? "Все популярные настройки уже активированы."
@@ -859,6 +868,7 @@ public partial class WindowsSettingsPanel : UserControl
 
         var applied = new List<string>();
         var failed = new List<string>();
+        var skipped = new List<string>();
         status.Text = "Применение настроек и проверка фактического состояния Windows...";
         try
         {
@@ -867,6 +877,11 @@ public partial class WindowsSettingsPanel : UserControl
                 var setting = check.Tag?.ToString();
                 try
                 {
+                    if (!ConfirmQuickSetting(setting))
+                    {
+                        skipped.Add(check.Content?.ToString() ?? setting ?? "Настройка");
+                        continue;
+                    }
                     if (!await ApplyQuickSettingAsync(setting))
                         throw new InvalidOperationException("Windows не подтвердила изменение параметра.");
 
@@ -884,7 +899,8 @@ public partial class WindowsSettingsPanel : UserControl
             status.Text = (applied.Count > 0
                 ? "Подтверждённо применено: " + string.Join(", ", applied) + ". "
                 : "Ни одна настройка не была подтверждена. ") +
-                (failed.Count > 0 ? "Ошибки: " + string.Join(" | ", failed) : "Все выбранные настройки проверены.");
+                (failed.Count > 0 ? "Ошибки: " + string.Join(" | ", failed) : "Все выбранные настройки проверены.") +
+                (skipped.Count > 0 ? " Пропущено по отказу от подтверждения: " + string.Join(", ", skipped) + "." : string.Empty);
             WindowsSettingsStatusText.Text = failed.Count == 0
                 ? "Быстрые настройки применены и проверены."
                 : "Часть быстрых настроек не применена. Подробности указаны в соответствующем разделе.";
@@ -896,6 +912,26 @@ public partial class WindowsSettingsPanel : UserControl
                 check.IsEnabled = check.Visibility == Visibility.Visible;
             await RefreshQuickSettingsAsync();
         }
+    }
+
+    private static bool ConfirmQuickSetting(string? setting)
+    {
+        var warning = setting switch
+        {
+            "DisableUac" => "Отключение UAC снижает защиту системы и может позволить приложениям вносить изменения без обычного подтверждения. Для применения потребуется перезагрузка Windows. Продолжить?",
+            "DisableSmartScreen" => "Отключение Microsoft Defender SmartScreen ослабит защиту от фишинговых сайтов, вредоносных загрузок и потенциально опасных приложений. Продолжить?",
+            "DisableMemoryIntegrity" => "Отключение целостности памяти ослабит защиту ядра Windows. Для изменения потребуется перезагрузка. Продолжить?",
+            "DisableVbs" => "Отключение VBS ослабит защиту Windows. Уже работающая VBS может перестать работать только после перезагрузки. Продолжить?",
+            "DisableHyperV" => "Отключение Hyper-V может повлиять на виртуальные машины, WSL2, Windows Sandbox и приложения виртуализации. Для применения потребуется перезагрузка. Продолжить?",
+            "PreventBitLockerAutoEncryption" => "Эта политика запрещает автоматическое шифрование устройства в поддерживаемых сценариях. Она не расшифровывает уже зашифрованные диски и может снизить защиту данных. Продолжить?",
+            _ => null
+        };
+
+        return warning is null || MessageBox.Show(
+            warning,
+            "Безопасность Windows",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning) == MessageBoxResult.Yes;
     }
 
     private async Task<bool> ApplyQuickSettingAsync(string? setting)
@@ -933,6 +969,30 @@ public partial class WindowsSettingsPanel : UserControl
                 if (await _service.GetHibernationEnabledAsync())
                     await _service.SetHibernationEnabledAsync(false);
                 return !await _service.GetHibernationEnabledAsync();
+            case "DisableUac":
+                if (await _service.GetUacEnabledAsync())
+                    await _service.SetUacEnabledAsync(false);
+                return !await _service.GetUacEnabledAsync();
+            case "DisableSmartScreen":
+                if (await _service.GetSmartScreenEnabledAsync())
+                    await _service.SetSmartScreenEnabledAsync(false);
+                return !await _service.GetSmartScreenEnabledAsync();
+            case "DisableMemoryIntegrity":
+                if ((await _service.GetMemoryIntegrityStateAsync()).Configured)
+                    await _service.SetMemoryIntegrityEnabledAsync(false);
+                return !(await _service.GetMemoryIntegrityStateAsync()).Configured;
+            case "DisableVbs":
+                if ((await _service.ReadSnapshotAsync()).VbsEnabled)
+                    await _service.SetVbsAsync(false);
+                return !(await _service.ReadSnapshotAsync()).VbsEnabled;
+            case "DisableHyperV":
+                if ((await _service.ReadSnapshotAsync()).HyperVEnabled)
+                    await _service.SetHyperVAsync(false);
+                return !(await _service.ReadSnapshotAsync()).HyperVEnabled;
+            case "PreventBitLockerAutoEncryption":
+                if (!await _service.GetAutomaticDeviceEncryptionPreventedAsync())
+                    await _service.SetAutomaticDeviceEncryptionPreventedAsync(true);
+                return await _service.GetAutomaticDeviceEncryptionPreventedAsync();
             default:
             {
                 var before = _service.ReadExplorerTweakState();
