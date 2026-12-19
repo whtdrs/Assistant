@@ -379,6 +379,37 @@ if (Test-Path -LiteralPath $tempPath) {
         await RunPowerShellAsync(script);
     }
 
+    public Task<long> GetUserTempSizeAsync() => Task.Run(() =>
+    {
+        var tempPath = Path.GetTempPath();
+        if (!Directory.Exists(tempPath))
+            return 0L;
+
+        long totalBytes = 0;
+        var pending = new Stack<string>();
+        pending.Push(tempPath);
+        while (pending.Count > 0)
+        {
+            var directory = pending.Pop();
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(directory))
+                {
+                    try { totalBytes += new FileInfo(file).Length; }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+
+                foreach (var child in Directory.EnumerateDirectories(directory))
+                    pending.Push(child);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        return totalBytes;
+    });
+
     public Task CleanupWinSxsAsync() => RunElevatedPowerShellAsync(
         "dism.exe /Online /Cleanup-Image /StartComponentCleanup");
 
