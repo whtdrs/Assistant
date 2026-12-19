@@ -292,16 +292,20 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
     }
 
 
-    public async Task<DiskBenchmarkResult> MeasureSystemDriveSpeedAsync(CancellationToken cancellationToken = default)
+    public async Task<DiskBenchmarkResult> MeasureDriveSpeedAsync(string driveRoot, CancellationToken cancellationToken = default)
     {
         const int bufferSize = 1024 * 1024;
         const int totalMegabytes = 128;
-        var path = Path.Combine(Path.GetTempPath(), "Assistant-disk-benchmark-" + Guid.NewGuid().ToString("N") + ".tmp");
-        var root = Path.GetPathRoot(path) ?? throw new InvalidOperationException("Не удалось определить системный том для теста диска.");
-        var drive = new DriveInfo(root);
+        var normalizedRoot = Path.GetFullPath(driveRoot);
+        var drive = DriveInfo.GetDrives().FirstOrDefault(candidate =>
+            candidate.IsReady && candidate.DriveType == DriveType.Fixed &&
+            string.Equals(Path.GetFullPath(candidate.Name), normalizedRoot, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException("Выберите доступный локальный фиксированный диск.");
+        var root = drive.RootDirectory.FullName;
+        var path = Path.Combine(root, "Assistant-disk-benchmark-" + Guid.NewGuid().ToString("N") + ".tmp");
         var requiredBytes = (long)totalMegabytes * bufferSize;
-        if (!drive.IsReady || drive.AvailableFreeSpace < requiredBytes * 2)
-            throw new InvalidOperationException("На системном томе недостаточно свободного места для безопасного теста (требуется не менее 256 МБ).");
+        if (drive.AvailableFreeSpace < requiredBytes * 2)
+            throw new InvalidOperationException("На выбранном диске недостаточно свободного места для безопасного теста (требуется не менее 256 МБ).");
 
         var buffer = new byte[bufferSize];
         double writeSpeed = 0;
