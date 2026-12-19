@@ -404,7 +404,7 @@ Remove-ItemProperty -Path $path -Name TargetReleaseVersionInfo -ErrorAction Sile
             if (clixmlStart >= 0)
                 cleanError = cleanError[..clixmlStart];
             cleanError = cleanError.Trim();
-            var firstLine = cleanError.Split(new[] { "\\r", "\\n" }, StringSplitOptions.RemoveEmptyEntries)
+            var firstLine = cleanError.Split(new[] { "\r", "\n" }, StringSplitOptions.RemoveEmptyEntries)
                 .FirstOrDefault(line => !string.IsNullOrWhiteSpace(line));
             throw new InvalidOperationException(string.IsNullOrWhiteSpace(firstLine)
                 ? "Команда PowerShell не выполнена. Проверьте права администратора и доступность компонента Windows."
