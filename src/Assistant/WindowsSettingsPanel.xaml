@@ -820,31 +820,42 @@
        <Expander Header="Редко используемые функции" Style="{StaticResource QuickSectionExpanderStyle}" IsExpanded="False">
         <StackPanel>
          <TextBlock Text="Дополнительные параметры Windows. Они не затрагиваются массовой активацией популярных настроек. Отключение защитных компонентов сопровождается отдельным предупреждением; некоторым изменениям потребуется перезапуск Проводника или Windows." Foreground="#9D91A8" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
-         <UniformGrid Columns="2" Rows="12" Margin="0,0,0,12">
-          <CheckBox x:Name="QuickHideGalleryCheck" Content="Скрыть раздел «Галерея»" Tag="HideGallery" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickHideFrequentCheck" Content="Скрыть часто используемые папки" Tag="ShowFrequent" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickHideRecentCheck" Content="Скрыть недавние файлы" Tag="ShowRecent" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickIndexingCheck" Content="Отключить индексирование Windows" Tag="Indexing" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickDarkThemeCheck" Content="Включить тёмную тему" Tag="DarkTheme" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickTransparencyCheck" Content="Отключить прозрачность" Tag="Transparency" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickClassicMenuCheck" Content="Включить классическое меню" Tag="ClassicContextMenu" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickBingSearchCheck" Content="Отключить онлайн-поиск Bing" Tag="BingSearch" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickStickyKeysCheck" Content="Отключить залипание клавиш" Tag="StickyKeys" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickHibernationCheck" Content="Отключить гибернацию" Tag="Hibernation" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickUacCheck" Content="Отключить контроль учётных записей" Tag="DisableUac" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickSmartScreenCheck" Content="Отключить SmartScreen" Tag="DisableSmartScreen" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickMemoryIntegrityCheck" Content="Отключить целостность памяти" Tag="DisableMemoryIntegrity" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickVbsCheck" Content="Отключить VBS" Tag="DisableVbs" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickHyperVCheck" Content="Отключить Hyper-V" Tag="DisableHyperV" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickBitLockerAutoCheck" Content="Запретить автошифрование BitLocker" Tag="PreventBitLockerAutoEncryption" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickTaskbarExtrasCheck" Content="Скрыть кнопки «Представление задач» и «Виджеты»" Tag="HideTaskViewWidgets" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickSearchAdsCheck" Content="Отключить динамические предложения поиска" Tag="RemoveSearchAds" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickClipboardCheck" Content="Включить историю буфера обмена" Tag="ClipboardHistory" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickContextDelayCheck" Content="Убрать задержку контекстного меню" Tag="ContextMenuDelay" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickChkdskCheck" Content="Установить таймаут CHKDSK на 1 минуту" Tag="ChkdskTimeout" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickVerboseCheck" Content="Включить подробные сведения о системе" Tag="VerboseStatus" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickEndTaskCheck" Content="Добавить «Завершить задачу» на панель задач" Tag="TaskbarEndTask" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-         </UniformGrid>
+         <StackPanel>
+          <TextBlock Text="ПРОВОДНИК И ИНТЕРФЕЙС" Foreground="#A78BFA" FontSize="10" FontWeight="Bold" Margin="0,0,0,3"/>
+          <UniformGrid Columns="2" Rows="6" Margin="0,0,0,8">
+           <CheckBox x:Name="QuickHideGalleryCheck" Content="Скрыть раздел «Галерея»" Tag="HideGallery" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickHideFrequentCheck" Content="Скрыть часто используемые папки" Tag="ShowFrequent" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickHideRecentCheck" Content="Скрыть недавние файлы" Tag="ShowRecent" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickDarkThemeCheck" Content="Включить тёмную тему" Tag="DarkTheme" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickTransparencyCheck" Content="Отключить прозрачность" Tag="Transparency" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickClassicMenuCheck" Content="Включить классическое меню" Tag="ClassicContextMenu" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickBingSearchCheck" Content="Отключить онлайн-поиск Bing" Tag="BingSearch" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickTaskbarExtrasCheck" Content="Скрыть кнопки «Представление задач» и «Виджеты»" Tag="HideTaskViewWidgets" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickSearchAdsCheck" Content="Отключить динамические предложения поиска" Tag="RemoveSearchAds" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickContextDelayCheck" Content="Убрать задержку контекстного меню" Tag="ContextMenuDelay" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickEndTaskCheck" Content="Добавить «Завершить задачу» на панель задач" Tag="TaskbarEndTask" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          </UniformGrid>
+
+          <TextBlock Text="СИСТЕМА" Foreground="#A78BFA" FontSize="10" FontWeight="Bold" Margin="0,8,0,3"/>
+          <UniformGrid Columns="2" Rows="3" Margin="0,0,0,8">
+           <CheckBox x:Name="QuickIndexingCheck" Content="Отключить индексирование Windows" Tag="Indexing" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickStickyKeysCheck" Content="Отключить залипание клавиш" Tag="StickyKeys" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickHibernationCheck" Content="Отключить гибернацию" Tag="Hibernation" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickClipboardCheck" Content="Включить историю буфера обмена" Tag="ClipboardHistory" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickChkdskCheck" Content="Установить таймаут CHKDSK на 1 минуту" Tag="ChkdskTimeout" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickVerboseCheck" Content="Включить подробные сведения о системе" Tag="VerboseStatus" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          </UniformGrid>
+
+          <TextBlock Text="БЕЗОПАСНОСТЬ И ВИРТУАЛИЗАЦИЯ" Foreground="#A78BFA" FontSize="10" FontWeight="Bold" Margin="0,8,0,3"/>
+          <UniformGrid Columns="2" Rows="3" Margin="0,0,0,4">
+           <CheckBox x:Name="QuickUacCheck" Content="Отключить контроль учётных записей" Tag="DisableUac" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickSmartScreenCheck" Content="Отключить SmartScreen" Tag="DisableSmartScreen" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickMemoryIntegrityCheck" Content="Отключить целостность памяти" Tag="DisableMemoryIntegrity" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickVbsCheck" Content="Отключить VBS" Tag="DisableVbs" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickHyperVCheck" Content="Отключить Hyper-V" Tag="DisableHyperV" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickBitLockerAutoCheck" Content="Запретить автошифрование BitLocker" Tag="PreventBitLockerAutoEncryption" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          </UniformGrid>
+         </StackPanel>formGrid>
          <StackPanel Orientation="Horizontal">
           <Button Content="Применить выбранное" Style="{StaticResource ProfileActionButtonStyle}" Click="ApplyRareSettings_Click" Margin="0,0,8,0"/>
           <Button Content="Снять все галочки" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ClearRareSettings_Click"/>
