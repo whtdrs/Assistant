@@ -672,30 +672,137 @@ if ($service.State -ne 'Stopped' -or $service.StartMode -ne 'Disabled') {
         if (value is < 1 or > 255)
             throw new ArgumentOutOfRangeException(nameof(value), "TTL должен быть в диапазоне от 1 до 255.");
 
-        var script =
-            "$v = " + value + "; " +
-            @"$p4 = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters'; " +
-            @"$p6 = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters'; " +
-            "New-Item -Path $p4 -Force | Out-Null; New-Item -Path $p6 -Force | Out-Null; " +
-            "New-ItemProperty -Path $p4 -Name DefaultTTL -PropertyType DWord -Value $v -Force | Out-Null; " +
-            "New-ItemProperty -Path $p6 -Name DefaultHopLimit -PropertyType DWord -Value $v -Force | Out-Null";
+        var script = @"$v = " + value + @"
+$targets = @(
+    @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters'; Name = 'DefaultTTL' },
+    @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters'; Name = 'DefaultHopLimit' }
+)
+$backup = foreach ($target in $targets) {
+    $present = $false
+    $kind = $null
+    $previous = $null
+    if (Test-Path -LiteralPath $target.Path -ErrorAction Stop) {
+        $key = Get-Item -LiteralPath $target.Path -ErrorAction Stop
+        if ($key.GetValueNames() -contains $target.Name) {
+            $present = $true
+            $kind = $key.GetValueKind($target.Name).ToString()
+            $previous = $key.GetValue($target.Name)
+        }
+    }
+    [pscustomobject]@{ Path = $target.Path; Name = $target.Name; Present = $present; Kind = $kind; Value = $previous }
+}
+try {
+    foreach ($target in $targets) { New-Item -Path $target.Path -Force -ErrorAction Stop | Out-Null }
+    New-ItemProperty -Path $targets[0].Path -Name $targets[0].Name -PropertyType DWord -Value $v -Force -ErrorAction Stop | Out-Null
+    New-ItemProperty -Path $targets[1].Path -Name $targets[1].Name -PropertyType DWord -Value $v -Force -ErrorAction Stop | Out-Null
+    foreach ($target in $targets) {
+        $key = Get-Item -LiteralPath $target.Path -ErrorAction Stop
+        if ($key.GetValueKind($target.Name).ToString() -ne 'DWord' -or $key.GetValue($target.Name) -ne $v) {
+            throw ('Windows не подтвердила значение ' + $target.Name)
+        }
+    }
+}
+catch {
+    $applyError = $_.Exception.Message
+    try {
+        foreach ($entry in $backup) {
+            if ($entry.Present) {
+                New-Item -Path $entry.Path -Force -ErrorAction Stop | Out-Null
+                New-ItemProperty -Path $entry.Path -Name $entry.Name -PropertyType $entry.Kind -Value $entry.Value -Force -ErrorAction Stop | Out-Null
+            } elseif (Test-Path -LiteralPath $entry.Path -ErrorAction Stop) {
+                $key = Get-Item -LiteralPath $entry.Path -ErrorAction Stop
+                if ($key.GetValueNames() -contains $entry.Name) {
+                    Remove-ItemProperty -LiteralPath $entry.Path -Name $entry.Name -ErrorAction Stop
+                }
+            }
+        }
+        foreach ($entry in $backup) {
+            $presentNow = $false
+            if (Test-Path -LiteralPath $entry.Path -ErrorAction Stop) {
+                $key = Get-Item -LiteralPath $entry.Path -ErrorAction Stop
+                $presentNow = $key.GetValueNames() -contains $entry.Name
+                if ($entry.Present -and
+                    (-not $presentNow -or
+                     $key.GetValueKind($entry.Name).ToString() -ne $entry.Kind -or
+                     $key.GetValue($entry.Name) -ne $entry.Value)) {
+                    throw ('Не удалось восстановить исходное значение ' + $entry.Name)
+                }
+            }
+            if (-not $entry.Present -and $presentNow) {
+                throw ('Не удалось удалить временно добавленное значение ' + $entry.Name)
+            }
+        }
+    } catch {
+        throw ('TTL не применён: ' + $applyError + '. Ошибка отката: ' + $_.Exception.Message)
+    }
+    throw ('TTL не применён; исходные значения IPv4/IPv6 восстановлены. Причина: ' + $applyError)
+}
+";
         return RunElevatedPowerShellAsync(script);
     }
 
     public Task RestoreDefaultTtlAsync() => RunElevatedPowerShellAsync(@"
-$values = @(
+$targets = @(
     @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters'; Name = 'DefaultTTL' },
     @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters'; Name = 'DefaultHopLimit' }
 )
-foreach ($entry in $values) {
-    if (Test-Path -LiteralPath $entry.Path -ErrorAction Stop) {
-        $key = Get-Item -LiteralPath $entry.Path -ErrorAction Stop
-        if ($key.GetValueNames() -contains $entry.Name) {
-            Remove-ItemProperty -LiteralPath $entry.Path -Name $entry.Name -ErrorAction Stop
+$backup = foreach ($target in $targets) {
+    $present = $false
+    $kind = $null
+    $previous = $null
+    if (Test-Path -LiteralPath $target.Path -ErrorAction Stop) {
+        $key = Get-Item -LiteralPath $target.Path -ErrorAction Stop
+        if ($key.GetValueNames() -contains $target.Name) {
+            $present = $true
+            $kind = $key.GetValueKind($target.Name).ToString()
+            $previous = $key.GetValue($target.Name)
         }
     }
-}");
-
+    [pscustomobject]@{ Path = $target.Path; Name = $target.Name; Present = $present; Kind = $kind; Value = $previous }
+}
+try {
+    foreach ($target in $targets) {
+        if (Test-Path -LiteralPath $target.Path -ErrorAction Stop) {
+            $key = Get-Item -LiteralPath $target.Path -ErrorAction Stop
+            if ($key.GetValueNames() -contains $target.Name) {
+                Remove-ItemProperty -LiteralPath $target.Path -Name $target.Name -ErrorAction Stop
+            }
+        }
+    }
+    foreach ($target in $targets) {
+        if (Test-Path -LiteralPath $target.Path -ErrorAction Stop) {
+            $key = Get-Item -LiteralPath $target.Path -ErrorAction Stop
+            if ($key.GetValueNames() -contains $target.Name) {
+                throw ('Не удалось удалить значение ' + $target.Name)
+            }
+        }
+    }
+}
+catch {
+    $applyError = $_.Exception.Message
+    try {
+        foreach ($entry in $backup) {
+            if ($entry.Present) {
+                New-Item -Path $entry.Path -Force -ErrorAction Stop | Out-Null
+                New-ItemProperty -Path $entry.Path -Name $entry.Name -PropertyType $entry.Kind -Value $entry.Value -Force -ErrorAction Stop | Out-Null
+            }
+        }
+        foreach ($entry in $backup) {
+            if ($entry.Present) {
+                $key = Get-Item -LiteralPath $entry.Path -ErrorAction Stop
+                if (($key.GetValueNames() -notcontains $entry.Name) -or
+                    $key.GetValueKind($entry.Name).ToString() -ne $entry.Kind -or
+                    $key.GetValue($entry.Name) -ne $entry.Value) {
+                    throw ('Не удалось восстановить исходное значение ' + $entry.Name)
+                }
+            }
+        }
+    } catch {
+        throw ('Не удалось восстановить стандартные TTL: ' + $applyError + '. Ошибка отката: ' + $_.Exception.Message)
+    }
+    throw ('Не удалось восстановить стандартные TTL; исходные значения возвращены. Причина: ' + $applyError)
+}
+");
     public async Task<MemoryIntegrityState> GetMemoryIntegrityStateAsync()
     {
         const string script = @"
