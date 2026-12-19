@@ -53,6 +53,9 @@ public sealed record WindowsSettingsSnapshot(
 public sealed record WindowsUpdateSnapshot(
     bool UpdateDisabled,
     bool UpdateServiceRunning,
+    bool UpdateServicePending,
+    string UpdateServiceState,
+    string UpdateServiceStartMode,
     bool DriverUpdatesDisabled,
     bool ReservedStorageDisabled,
     long CacheSizeBytes,
@@ -273,6 +276,15 @@ $hopText = [string]$hop
     {
         const string script = @"
 $wu = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
+if ($null -eq $wu) { throw 'Служба Windows Update (wuauserv) не найдена.' }
+$serviceState = [string]$wu.State
+$startMode = [string]$wu.StartMode
+if ($serviceState -notin @('Stopped', 'Start Pending', 'Stop Pending', 'Running', 'Continue Pending', 'Pause Pending', 'Paused')) {
+    throw ('Неизвестное состояние службы Windows Update: ' + $serviceState)
+}
+if ($startMode -notin @('Boot', 'System', 'Auto', 'Manual', 'Disabled')) {
+    throw ('Неизвестный режим запуска службы Windows Update: ' + $startMode)
+}
 $policyPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
 $driver = $null
 $policy = $null
@@ -307,17 +319,21 @@ if ($null -eq $targetFlag -or ($targetFlag -is [int] -and $targetFlag -eq 0)) {
 } else {
     throw 'Windows вернула неполную или некорректную политику целевого выпуска Windows.'
 }
-'{0}|{1}|{2}|{3}|{4}' -f ($wu.StartMode -eq 'Disabled'),($wu.State -eq 'Running'),$driversDisabled,$reservedState,$target
+$servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue Pending', 'Pause Pending')
+'{0}|{1}|{2}|{3}|{4}|{5}|{6}' -f ($startMode -eq 'Disabled'),($serviceState -eq 'Running'),$servicePending,$serviceState,$startMode,$driversDisabled,$reservedState,$target
 ";
         var output = await RunPowerShellAsync(script);
         var values = output.Trim().Split('|');
-        if (values.Length != 5)
+        if (values.Length != 8)
             throw new InvalidOperationException("Не удалось прочитать параметры Windows Update.");
 
         if (!bool.TryParse(values[0].Trim(), out var updateDisabled) ||
             !bool.TryParse(values[1].Trim(), out var updateServiceRunning) ||
-            !bool.TryParse(values[2].Trim(), out var driversDisabled) ||
-            !bool.TryParse(values[3].Trim(), out var reservedDisabled))
+            !bool.TryParse(values[2].Trim(), out var updateServicePending) ||
+            string.IsNullOrWhiteSpace(values[3]) ||
+            string.IsNullOrWhiteSpace(values[4]) ||
+            !bool.TryParse(values[5].Trim(), out var driversDisabled) ||
+            !bool.TryParse(values[6].Trim(), out var reservedDisabled))
         {
             throw new InvalidOperationException("Windows вернула некорректное состояние параметров Windows Update.");
         }
@@ -325,18 +341,64 @@ if ($null -eq $targetFlag -or ($targetFlag -is [int] -and $targetFlag -eq 0)) {
         return new WindowsUpdateSnapshot(
             updateDisabled,
             updateServiceRunning,
+            updateServicePending,
+            values[3].Trim(),
+            values[4].Trim(),
             driversDisabled,
             reservedDisabled,
             0,
-            string.IsNullOrWhiteSpace(values[4]) ? null : values[4].Trim());
+            string.IsNullOrWhiteSpace(values[7]) ? null : values[7].Trim());
     }
 
-    public Task PauseWindowsUpdateAsync() => RunElevatedPowerShellAsync(
-        "Stop-Service -Name wuauserv -Force -ErrorAction Stop");
+    public Task PauseWindowsUpdateAsync() => RunElevatedPowerShellAsync(@"
+Stop-Service -Name wuauserv -Force -ErrorAction Stop
+$deadline = (Get-Date).AddSeconds(30)
+do {
+    $service = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
+    if ($service.State -eq 'Stopped') { break }
+    if ($service.State -notin @('Stop Pending', 'Running')) {
+        throw ('Служба Windows Update перешла в неожиданное состояние: ' + $service.State)
+    }
+    Start-Sleep -Milliseconds 500
+} while ((Get-Date) -lt $deadline)
+if ($service.State -ne 'Stopped') {
+    throw ('Истекло время ожидания остановки Windows Update. Текущее состояние: ' + $service.State)
+}
+");
 
     public Task SetWindowsUpdateDisabledAsync(bool disabled) => RunElevatedPowerShellAsync(disabled
-        ? "Stop-Service -Name wuauserv -Force -ErrorAction Stop; Set-Service -Name wuauserv -StartupType Disabled -ErrorAction Stop"
-        : "Set-Service -Name wuauserv -StartupType Manual -ErrorAction Stop; Start-Service -Name wuauserv -ErrorAction Stop");
+        ? @"
+Stop-Service -Name wuauserv -Force -ErrorAction Stop
+Set-Service -Name wuauserv -StartupType Disabled -ErrorAction Stop
+$deadline = (Get-Date).AddSeconds(30)
+do {
+    $service = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
+    if ($service.State -eq 'Stopped' -and $service.StartMode -eq 'Disabled') { break }
+    if ($service.State -notin @('Stop Pending', 'Stopped')) {
+        throw ('Не удалось остановить Windows Update. Состояние: ' + $service.State)
+    }
+    Start-Sleep -Milliseconds 500
+} while ((Get-Date) -lt $deadline)
+if ($service.State -ne 'Stopped' -or $service.StartMode -ne 'Disabled') {
+    throw ('Windows Update не перешла в требуемое состояние. State=' + $service.State + '; StartMode=' + $service.StartMode)
+}
+"
+        : @"
+Set-Service -Name wuauserv -StartupType Manual -ErrorAction Stop
+Start-Service -Name wuauserv -ErrorAction Stop
+$deadline = (Get-Date).AddSeconds(30)
+do {
+    $service = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
+    if ($service.State -eq 'Running' -and $service.StartMode -eq 'Manual') { break }
+    if ($service.State -notin @('Start Pending', 'Running')) {
+        throw ('Не удалось запустить Windows Update. Состояние: ' + $service.State)
+    }
+    Start-Sleep -Milliseconds 500
+} while ((Get-Date) -lt $deadline)
+if ($service.State -ne 'Running' -or $service.StartMode -ne 'Manual') {
+    throw ('Windows Update не перешла в требуемое состояние. State=' + $service.State + '; StartMode=' + $service.StartMode)
+}
+");
 
     public Task<long> GetWindowsUpdateCacheSizeAsync() => GetWindowsUpdateCacheSizeCoreAsync();
 
@@ -399,8 +461,14 @@ if (" + (disabled ? "$true" : "$false") + @") {
     }
 }");
 
-    public Task SetReservedStorageDisabledAsync(bool disabled) => RunElevatedPowerShellAsync(
-        "dism.exe /Online /Set-ReservedStorageState /State:" + (disabled ? "Disabled" : "Enabled"));
+    public Task SetReservedStorageDisabledAsync(bool disabled) => RunElevatedPowerShellAsync(@"
+$requestedState = '" + (disabled ? "Disabled" : "Enabled") + @"'
+Set-WindowsReservedStorageState -State $requestedState -ErrorAction Stop | Out-Null
+$actualState = [string](Get-WindowsReservedStorageState -ErrorAction Stop).ReservedStorageState
+if ($actualState -ne $requestedState) {
+    throw ('Windows не подтвердила состояние Reserved Storage. Запрошено: ' + $requestedState + '; фактически: ' + $actualState)
+}
+");
 
     public Task SetTargetReleaseVersionAsync(string version)
     {
