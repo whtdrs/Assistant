@@ -12,6 +12,8 @@ using System.Threading.Tasks;
 
 namespace Assistant;
 
+public sealed record MemoryIntegrityState(bool Configured, bool Running);
+
 public sealed record WindowsSettingsSnapshot(
     bool HyperVEnabled,
     bool VbsEnabled,
@@ -361,6 +363,35 @@ Remove-ItemProperty -Path $path -Name TargetReleaseVersionInfo -ErrorAction Sile
     public Task RestoreDefaultTtlAsync() => RunElevatedPowerShellAsync(
         @"Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' -Name DefaultTTL -ErrorAction SilentlyContinue; " +
         @"Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DefaultHopLimit -ErrorAction SilentlyContinue");
+
+    public async Task<MemoryIntegrityState> GetMemoryIntegrityStateAsync()
+    {
+        const string script = @"
+$path = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
+$value = (Get-ItemProperty -Path $path -Name Enabled -ErrorAction SilentlyContinue).Enabled
+$configured = ($value -eq 1)
+$running = $false
+try {
+  $deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
+  $running = @($deviceGuard.SecurityServicesRunning) -contains 2
+} catch {}
+[pscustomobject]@{ Configured = $configured; Running = $running } | ConvertTo-Json -Compress
+";
+        var json = (await RunPowerShellAsync(script)).Trim();
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        return new MemoryIntegrityState(
+            root.TryGetProperty("Configured", out var configured) && configured.GetBoolean(),
+            root.TryGetProperty("Running", out var running) && running.GetBoolean());
+    }
+
+    public Task SetMemoryIntegrityEnabledAsync(bool enabled)
+    {
+        const string path = "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity";
+        var value = enabled ? 1 : 0;
+        var script = $"New-Item -Path '{path}' -Force | Out-Null; Set-ItemProperty -Path '{path}' -Name Enabled -Type DWord -Value {value}";
+        return RunElevatedPowerShellAsync(script);
+    }
 
     public async Task<bool> GetUacEnabledAsync()
     {
