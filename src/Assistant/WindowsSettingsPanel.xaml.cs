@@ -590,7 +590,11 @@ public partial class WindowsSettingsPanel : UserControl
         try
         {
             var state = await _service.ReadSnapshotAsync();
-            HyperVStatusText.Text = state.HyperVEnabled ? "Состояние: включён" : "Состояние: отключён";
+            HyperVStatusText.Text = state.HyperVRestartPending
+                ? (state.HyperVEnabled
+                    ? "Компонент ожидает включения после перезагрузки Windows."
+                    : "Компонент ожидает отключения после перезагрузки Windows.")
+                : state.HyperVEnabled ? "Состояние: включён" : "Состояние: отключён";
             HyperVToggleButton.Content = state.HyperVEnabled ? "Выключить" : "Включить";
             VbsStatusText.Text = state.VbsEnabled
                 ? state.VbsRunning
@@ -607,7 +611,7 @@ public partial class WindowsSettingsPanel : UserControl
                     : "Индексирование включено, служба сейчас остановлена.";
             IndexingToggleButton.Content = state.IndexingEnabled ? "Выключить" : "Включить";
             TtlStatusText.Text = $"IPv4 TTL: {state.Ipv4Ttl?.ToString() ?? "н/д"}   ·   IPv6 Hop Limit: {state.Ipv6HopLimit?.ToString() ?? "н/д"}";
-            HyperVToggleButton.IsEnabled = !_operationInProgress;
+            HyperVToggleButton.IsEnabled = !_operationInProgress && !state.HyperVRestartPending;
             VbsToggleButton.IsEnabled = !_operationInProgress;
             IndexingToggleButton.IsEnabled = !_operationInProgress;
         }
@@ -721,8 +725,18 @@ public partial class WindowsSettingsPanel : UserControl
         await RefreshSnapshotAsync();
         if (succeeded && expected.HasValue)
         {
-            WindowsSettingsStatusText.Text =
-                $"{settingName}: фактическое состояние повторно прочитано и совпадает с запрошенным ({(expected.Value ? "включено" : "отключено")}).";
+            if (settingName == "Hyper-V")
+            {
+                var latest = await _service.ReadSnapshotAsync();
+                WindowsSettingsStatusText.Text = latest.HyperVRestartPending
+                    ? "Hyper-V: изменение записано и проверено. Для завершения операции требуется перезагрузка Windows."
+                    : $"Hyper-V: фактическое состояние повторно прочитано и совпадает с запрошенным ({(expected.Value ? "включено" : "отключено")}).";
+            }
+            else
+            {
+                WindowsSettingsStatusText.Text =
+                    $"{settingName}: фактическое состояние повторно прочитано и совпадает с запрошенным ({(expected.Value ? "включено" : "отключено")}).";
+            }
         }
     }
 
@@ -754,7 +768,12 @@ public partial class WindowsSettingsPanel : UserControl
     {
         status.Text = "Выполняется...";
         var completed = await RunOperationAsync(progress, action, false);
-        status.Text = completed ? success : "Не подтверждено. " + WindowsSettingsStatusText.Text;
+        var operationStatus = WindowsSettingsStatusText.Text;
+        var restartRequired = operationStatus.Contains("требуется перезагрузка", StringComparison.OrdinalIgnoreCase)
+            || operationStatus.Contains("инициировала перезагрузку", StringComparison.OrdinalIgnoreCase);
+        status.Text = completed
+            ? restartRequired ? operationStatus : success
+            : "Не подтверждено. " + operationStatus;
     }
 
     private async void CleanupWinSxs_Click(object sender, RoutedEventArgs e) =>
