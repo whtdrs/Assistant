@@ -72,12 +72,12 @@ public partial class WindowsSettingsPanel : UserControl
         try
         {
             var state = _service.ReadExplorerTweakState();
-            ShowHiddenFilesButton.Content = state.ShowHiddenFiles ? "Выключить" : "Включить";
-            ShowFileExtensionsButton.Content = state.ShowFileExtensions ? "Выключить" : "Включить";
-            OpenThisPcButton.Content = state.OpenThisPc ? "Выключить" : "Включить";
-            HideFrequentFoldersButton.Content = state.HideFrequentFolders ? "Выключить" : "Включить";
-            HideRecentFilesButton.Content = state.HideRecentFiles ? "Выключить" : "Включить";
-            UseItemCheckBoxesButton.Content = state.UseItemCheckBoxes ? "Выключить" : "Включить";
+            ShowHiddenFilesButton.IsChecked = state.ShowHiddenFiles;
+            ShowFileExtensionsButton.IsChecked = state.ShowFileExtensions;
+            OpenThisPcButton.IsChecked = state.OpenThisPc;
+            HideFrequentFoldersButton.IsChecked = state.HideFrequentFolders;
+            HideRecentFilesButton.IsChecked = state.HideRecentFiles;
+            UseItemCheckBoxesButton.IsChecked = state.UseItemCheckBoxes;
         }
         catch (Exception exception)
         {
@@ -87,7 +87,7 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void ExplorerTweak_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button button || button.Tag is not string setting)
+        if (sender is not ToggleButton button || button.Tag is not string setting)
             return;
 
         try
@@ -104,12 +104,16 @@ public partial class WindowsSettingsPanel : UserControl
                 _ => throw new ArgumentOutOfRangeException(nameof(setting))
             };
 
+            button.IsEnabled = false;
             _service.SetExplorerTweak(setting, !current);
             RefreshExplorerTweakState();
+            button.IsEnabled = true;
             ExplorerStatusText.Text = "Настройка сохранена. Для некоторых изменений может потребоваться перезапуск Проводника.";
         }
         catch (Exception exception)
         {
+            RefreshExplorerTweakState();
+            button.IsEnabled = true;
             ExplorerStatusText.Text = "Не удалось изменить настройку: " + exception.Message;
         }
     }
