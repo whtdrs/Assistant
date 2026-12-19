@@ -1149,6 +1149,7 @@ public partial class WindowsSettingsPanel : UserControl
         CpuBenchmarkSingleButton.IsEnabled = false;
         CpuBenchmarkMultiButton.IsEnabled = false;
         SystemDiskBenchmarkButton.IsEnabled = false;
+        DiskBenchmarkDriveRefreshButton.IsEnabled = false;
         SystemRatingButton.IsEnabled = false;
         SystemDiskBenchmarkStatusText.Text = "Тестирует выбранный диск: запись и чтение временного файла 128 МБ...";
         try
@@ -1169,6 +1170,7 @@ public partial class WindowsSettingsPanel : UserControl
             CpuBenchmarkSingleButton.IsEnabled = !_systemRatingRunning;
             CpuBenchmarkMultiButton.IsEnabled = !_systemRatingRunning;
             SystemDiskBenchmarkButton.IsEnabled = !_systemRatingRunning && DiskBenchmarkDriveCombo.Items.Count > 0;
+            DiskBenchmarkDriveRefreshButton.IsEnabled = !_systemRatingRunning && !_operationInProgress;
             SystemRatingButton.IsEnabled = !_systemRatingRunning;
         }
     }
@@ -1180,6 +1182,7 @@ public partial class WindowsSettingsPanel : UserControl
         CpuBenchmarkSingleButton.IsEnabled = false;
         CpuBenchmarkMultiButton.IsEnabled = false;
         SystemDiskBenchmarkButton.IsEnabled = false;
+        DiskBenchmarkDriveRefreshButton.IsEnabled = false;
         SystemRatingButton.IsEnabled = false;
         CpuBenchmarkResultText.Text = "Выполняется тест...";
         CpuBenchmarkStatusText.Text = "Измерение длится 10 секунд. Во время теста загрузка процессора будет высокой.";
@@ -1247,6 +1250,7 @@ public partial class WindowsSettingsPanel : UserControl
             CpuBenchmarkSingleButton.IsEnabled = !_systemRatingRunning;
             CpuBenchmarkMultiButton.IsEnabled = !_systemRatingRunning;
             SystemDiskBenchmarkButton.IsEnabled = !_systemRatingRunning && DiskBenchmarkDriveCombo.Items.Count > 0;
+            DiskBenchmarkDriveRefreshButton.IsEnabled = !_systemRatingRunning && !_operationInProgress;
             SystemRatingButton.IsEnabled = !_systemRatingRunning;
         }
     }
@@ -1279,6 +1283,7 @@ public partial class WindowsSettingsPanel : UserControl
         CpuBenchmarkSingleButton.IsEnabled = false;
         CpuBenchmarkMultiButton.IsEnabled = false;
         SystemDiskBenchmarkButton.IsEnabled = false;
+        DiskBenchmarkDriveRefreshButton.IsEnabled = false;
         SystemRatingStatusText.Text = "Подготавливаем данные для оценки...";
         try
         {
@@ -1368,6 +1373,7 @@ public partial class WindowsSettingsPanel : UserControl
             CpuBenchmarkSingleButton.IsEnabled = !_operationInProgress;
             CpuBenchmarkMultiButton.IsEnabled = !_operationInProgress;
             SystemDiskBenchmarkButton.IsEnabled = !_operationInProgress && DiskBenchmarkDriveCombo.Items.Count > 0;
+            DiskBenchmarkDriveRefreshButton.IsEnabled = !_operationInProgress;
         }
     }
 
