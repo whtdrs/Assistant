@@ -1225,7 +1225,9 @@ public partial class WindowsSettingsPanel : UserControl
                 throw new InvalidOperationException($"Повторное чтение BCD не подтвердило состояние {settingName}.");
 
             toggle.IsChecked = actual;
-            WindowsSettingsStatusText.Text = "Параметр загрузчика записан и повторно проверен.";
+            WindowsSettingsStatusText.Text = requested
+                ? successMessage
+                : $"Стандартное состояние параметра {settingName} восстановлено и проверено.";
         }
         catch (OperationCanceledException exception)
         {
@@ -1242,8 +1244,6 @@ public partial class WindowsSettingsPanel : UserControl
             toggle.IsEnabled = toggle.IsChecked.HasValue;
         }
 
-        if (toggle.IsChecked == true)
-            WindowsSettingsStatusText.Text = successMessage;
     }
 
     private async void TaskbarEndTaskToggle_Click(object sender, RoutedEventArgs e)
