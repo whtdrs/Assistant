@@ -1138,6 +1138,12 @@ foreach ($entry in $values.GetEnumerator()) {
                     throw new InvalidOperationException("Windows не подтвердила параметр " + name + ".");
             }
         }
+        catch (OperationCanceledException)
+        {
+            if (File.Exists(WindowsUpdatePauseBackupPath))
+                File.Delete(WindowsUpdatePauseBackupPath);
+            throw;
+        }
         catch (Exception applyException)
         {
             try
@@ -1510,6 +1516,10 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
         try
         {
             await RunElevatedPowerShellAsync(backupScript + Environment.NewLine + applyScript);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception applyException)
         {
@@ -2718,12 +2728,19 @@ if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить advance
     public async Task SetAdvancedBootOptionsAsync(bool enabled)
     {
         var previous = await ReadAdvancedBootOptionsStateAsync();
-        if (!File.Exists(AdvancedBootOptionsBackupPath))
+        var hadBackup = File.Exists(AdvancedBootOptionsBackupPath);
+        if (!hadBackup)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(AdvancedBootOptionsBackupPath)!);
             await File.WriteAllTextAsync(AdvancedBootOptionsBackupPath, previous.Enabled switch { true => "Yes", false => "No", null => "Absent" });
         }
         try { await ApplyAdvancedBootValueAsync(enabled ? "Yes" : "No"); }
+        catch (OperationCanceledException)
+        {
+            if (!hadBackup && File.Exists(AdvancedBootOptionsBackupPath))
+                File.Delete(AdvancedBootOptionsBackupPath);
+            throw;
+        }
         catch (Exception applyException)
         {
             try
