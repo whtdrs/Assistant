@@ -762,10 +762,11 @@ public partial class WindowsSettingsPanel : UserControl
         QuickHideGalleryCheck, QuickHideFrequentCheck, QuickHideRecentCheck, QuickIndexingCheck,
         QuickDarkThemeCheck, QuickTransparencyCheck, QuickClassicMenuCheck,
         QuickBingSearchCheck, QuickStickyKeysCheck, QuickHibernationCheck,
-        QuickUacCheck, QuickSmartScreenCheck, QuickMemoryIntegrityCheck,
+        QuickSmartScreenCheck, QuickMemoryIntegrityCheck,
         QuickVbsCheck, QuickHyperVCheck, QuickBitLockerAutoCheck,
         QuickTaskbarExtrasCheck, QuickSearchAdsCheck, QuickClipboardCheck,
-        QuickContextDelayCheck, QuickChkdskCheck, QuickVerboseCheck, QuickEndTaskCheck
+        QuickContextDelayCheck, QuickChkdskCheck, QuickVerboseCheck, QuickEndTaskCheck,
+        QuickUacCheck
     ];
 
     private async void ApplyPopularSettings_Click(object sender, RoutedEventArgs e)
@@ -952,6 +953,8 @@ public partial class WindowsSettingsPanel : UserControl
         var warning = setting switch
         {
             "DisableUac" => "Отключение UAC снижает защиту системы и может позволить приложениям вносить изменения без обычного подтверждения. Для применения потребуется перезагрузка Windows. Продолжить?",
+            "Hibernation" => "Отключение гибернации удалит файл hiberfil.sys и также отключит быстрый запуск Windows. Продолжить?",
+            "StickyKeys" => "Отключение залипания клавиш может повлиять на специальные возможности клавиатуры. Продолжить?",
             "DisableSmartScreen" => "Отключение Microsoft Defender SmartScreen ослабит защиту от фишинговых сайтов, вредоносных загрузок и потенциально опасных приложений. Продолжить?",
             "DisableMemoryIntegrity" => "Отключение целостности памяти ослабит защиту ядра Windows. Для изменения потребуется перезагрузка. Продолжить?",
             "DisableVbs" => "Отключение VBS ослабит защиту Windows. Уже работающая VBS может перестать работать только после перезагрузки. Продолжить?",
