@@ -2354,35 +2354,6 @@ if ($remaining.Count -gt 0) {{
         }
     }
 
-})) {
-        throw 'Новое значение bootlog не подтверждено.'
-    }
-}
-catch {
-    $applyError = $_.Exception.Message
-    if ($hadValue) {
-        & bcdedit.exe /set '{current}' bootlog $previous
-        if ($LASTEXITCODE -ne 0) { throw ($applyError + ' Откат прежнего bootlog завершился ошибкой.') }
-    }
-    else {
-        & bcdedit.exe /deletevalue '{current}' bootlog
-        if ($LASTEXITCODE -notin @(0, 1)) { throw ($applyError + ' Не удалось удалить bootlog при откате.') }
-    }
-    $restored = & bcdedit.exe /enum '{current}' 2>&1
-    if ($LASTEXITCODE -ne 0) { throw ($applyError + ' Не удалось проверить откат BCD.') }
-    $restoredMatch = [regex]::Match(($restored -join [Environment]::NewLine), '(?im)^\s*bootlog\s+(\S+)')
-    if ($hadValue -and (-not $restoredMatch.Success -or $restoredMatch.Groups[1].Value -ne $previous)) {
-        throw ($applyError + ' Прежнее значение bootlog не восстановлено.')
-    }
-    if (-not $hadValue -and $restoredMatch.Success) {
-        throw ($applyError + ' Параметр bootlog остался после отката.')
-    }
-    throw ('Изменение отменено; исходное значение восстановлено. Причина: ' + $applyError)
-}
-";
-        return RunElevatedPowerShellAsync(script);
-    }
-
     public Task UninstallMicrosoftEdgeAsync()
     {
         var script = @"
