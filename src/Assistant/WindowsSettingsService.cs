@@ -1326,6 +1326,72 @@ else { throw 'Некорректное значение VerboseStatus.' }
         return Task.FromResult(number == 1);
     }
 
+    public Task<bool> GetTaskViewAndWidgetsHiddenAsync()
+    {
+        const string path = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
+        using var key = Registry.CurrentUser.OpenSubKey(path, writable: false);
+        var taskView = key?.GetValue("ShowTaskViewButton", 1);
+        var widgets = key?.GetValue("TaskbarDa", 1);
+        var chat = key?.GetValue("TaskbarMn", 1);
+
+        if (taskView is not int taskViewValue || taskViewValue is not (0 or 1) ||
+            widgets is not int widgetsValue || widgetsValue is not (0 or 1) ||
+            chat is not int chatValue || chatValue is not (0 or 1))
+            throw new InvalidOperationException("Windows вернула некорректное состояние кнопок панели задач.");
+
+        return Task.FromResult(taskViewValue == 0 && widgetsValue == 0 && chatValue == 0);
+    }
+
+    public Task SetTaskViewAndWidgetsHiddenAsync(bool hidden)
+    {
+        const string path = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
+        using var key = Registry.CurrentUser.CreateSubKey(path, writable: true)
+            ?? throw new InvalidOperationException("Не удалось открыть настройки панели задач.");
+        var value = hidden ? 0 : 1;
+        key.SetValue("ShowTaskViewButton", value, RegistryValueKind.DWord);
+        key.SetValue("TaskbarDa", value, RegistryValueKind.DWord);
+        key.SetValue("TaskbarMn", value, RegistryValueKind.DWord);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> GetSearchAdsDisabledAsync()
+    {
+        const string path = @"Software\Microsoft\Windows\CurrentVersion\SearchSettings";
+        using var key = Registry.CurrentUser.OpenSubKey(path, writable: false);
+        var value = key?.GetValue("IsDynamicSearchBoxEnabled", 1);
+        if (value is not int number || number is not (0 or 1))
+            throw new InvalidOperationException("Windows вернула некорректное состояние рекламы в поиске.");
+        return Task.FromResult(number == 0);
+    }
+
+    public Task SetSearchAdsDisabledAsync(bool disabled)
+    {
+        const string path = @"Software\Microsoft\Windows\CurrentVersion\SearchSettings";
+        using var key = Registry.CurrentUser.CreateSubKey(path, writable: true)
+            ?? throw new InvalidOperationException("Не удалось открыть настройки поиска Windows.");
+        key.SetValue("IsDynamicSearchBoxEnabled", disabled ? 0 : 1, RegistryValueKind.DWord);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> GetClipboardHistoryEnabledAsync()
+    {
+        const string path = @"Software\Microsoft\Clipboard";
+        using var key = Registry.CurrentUser.OpenSubKey(path, writable: false);
+        var value = key?.GetValue("EnableClipboardHistory", 0);
+        if (value is not int number || number is not (0 or 1))
+            throw new InvalidOperationException("Windows вернула некорректное состояние истории буфера обмена.");
+        return Task.FromResult(number == 1);
+    }
+
+    public Task SetClipboardHistoryEnabledAsync(bool enabled)
+    {
+        const string path = @"Software\Microsoft\Clipboard";
+        using var key = Registry.CurrentUser.CreateSubKey(path, writable: true)
+            ?? throw new InvalidOperationException("Не удалось открыть настройки буфера обмена.");
+        key.SetValue("EnableClipboardHistory", enabled ? 1 : 0, RegistryValueKind.DWord);
+        return Task.CompletedTask;
+    }
+
     public Task SetBingSearchDisabledAsync(bool disabled)
     {
         const string keyPath = @"HKCU\Software\Policies\Microsoft\Windows\Explorer";
