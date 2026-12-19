@@ -952,9 +952,24 @@ $value -eq 1
     {
         const string script = @"
 $tempPath = [System.IO.Path]::GetTempPath()
-if (Test-Path -LiteralPath $tempPath) {
-    Get-ChildItem -LiteralPath $tempPath -Force -ErrorAction SilentlyContinue |
-        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+if (-not (Test-Path -LiteralPath $tempPath -PathType Container)) {
+    throw 'Папка TEMP недоступна.'
+}
+
+$failures = [System.Collections.Generic.List[string]]::new()
+$items = Get-ChildItem -LiteralPath $tempPath -Force -ErrorAction Stop
+foreach ($item in $items) {
+    try {
+        Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop
+    }
+    catch {
+        $failures.Add(('{0}: {1}' -f $item.Name, $_.Exception.Message))
+    }
+}
+
+if ($failures.Count -gt 0) {
+    $details = ($failures | Select-Object -First 5) -join '; '
+    throw ('Не удалось удалить {0} объект(ов) TEMP. {1}' -f $failures.Count, $details)
 }
 ";
         await RunPowerShellAsync(script);
@@ -972,20 +987,11 @@ if (Test-Path -LiteralPath $tempPath) {
         while (pending.Count > 0)
         {
             var directory = pending.Pop();
-            try
-            {
-                foreach (var file in Directory.EnumerateFiles(directory))
-                {
-                    try { totalBytes += new FileInfo(file).Length; }
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
-                }
+            foreach (var file in Directory.EnumerateFiles(directory))
+                totalBytes = checked(totalBytes + new FileInfo(file).Length);
 
-                foreach (var child in Directory.EnumerateDirectories(directory))
-                    pending.Push(child);
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            foreach (var child in Directory.EnumerateDirectories(directory))
+                pending.Push(child);
         }
 
         return totalBytes;
