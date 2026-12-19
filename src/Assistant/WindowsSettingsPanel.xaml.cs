@@ -772,7 +772,7 @@ public partial class WindowsSettingsPanel : UserControl
         var restartRequired = operationStatus.Contains("требуется перезагрузка", StringComparison.OrdinalIgnoreCase)
             || operationStatus.Contains("инициировала перезагрузку", StringComparison.OrdinalIgnoreCase);
         status.Text = completed
-            ? restartRequired ? operationStatus : success
+            ? (restartRequired ? operationStatus : success)
             : "Не подтверждено. " + operationStatus;
     }
 
