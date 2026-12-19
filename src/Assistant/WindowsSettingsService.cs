@@ -753,11 +753,19 @@ return entries;
         Query("TPM", "SELECT IsEnabled_InitialValue, IsActivated_InitialValue, SpecVersion FROM Win32_Tpm",
             item => $"Версия {V(item, "SpecVersion")} · включён: {V(item, "IsEnabled_InitialValue")} · активирован: {V(item, "IsActivated_InitialValue")}",
             @"root\CIMV2\Security\MicrosoftTpm");
-        Query("Мониторы", "SELECT UserFriendlyName, InstanceName FROM WmiMonitorID", item =>
+        Query("Мониторы", "SELECT UserFriendlyName, ManufacturerName, ProductCodeID, InstanceName FROM WmiMonitorID", item =>
         {
-            var chars = item["UserFriendlyName"] as ushort[];
-            var name = chars is null ? string.Empty : new string(chars.Where(ch => ch != 0).Select(ch => (char)ch).ToArray()).Trim();
-            return string.IsNullOrWhiteSpace(name) ? V(item, "InstanceName") : name;
+            static string DecodeMonitorField(ManagementObject monitor, string propertyName)
+            {
+                var chars = monitor[propertyName] as ushort[];
+                return chars is null ? string.Empty : new string(chars.Where(ch => ch != 0).Select(ch => (char)ch).ToArray()).Trim();
+            }
+
+            var name = DecodeMonitorField(item, "UserFriendlyName");
+            var manufacturer = DecodeMonitorField(item, "ManufacturerName");
+            var productCode = DecodeMonitorField(item, "ProductCodeID");
+            return string.Join(" · ", new[] { name, manufacturer, productCode }
+                .Where(value => !string.IsNullOrWhiteSpace(value)));
         }, @"root\wmi");
         return entries;
     });
