@@ -1261,7 +1261,13 @@ public partial class WindowsSettingsPanel : UserControl
 
             var memoryIntegrity = await _service.GetMemoryIntegrityStateAsync();
             MemoryIntegrityToggle.IsChecked = !memoryIntegrity.Configured;
-            MemoryIntegrityStatusText.Text = $"Настроено: {(memoryIntegrity.Configured ? "включено" : "отключено")} · Активно сейчас: {(memoryIntegrity.Running ? "да" : "нет")}";
+            var runningText = memoryIntegrity.Running switch
+            {
+                true => "да",
+                false => "нет",
+                null => "н/д"
+            };
+            MemoryIntegrityStatusText.Text = $"Настроено: {(memoryIntegrity.Configured ? "включено" : "отключено")} · Активно сейчас: {runningText}";
             MemoryIntegrityToggle.IsEnabled = !_operationInProgress;
 
             var autoEncryptionPrevented = await _service.GetAutomaticDeviceEncryptionPreventedAsync();
