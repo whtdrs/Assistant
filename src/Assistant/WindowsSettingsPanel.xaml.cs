@@ -42,9 +42,113 @@ public partial class WindowsSettingsPanel : UserControl
         {
             LoadRemovedUwpPackages();
             RefreshExplorerTweakState();
+            await RefreshWindowsUpdateStateAsync();
             RefreshWindowsInfo();
             await RefreshSnapshotAsync();
         };
+    }
+
+    private async Task RefreshWindowsUpdateStateAsync()
+    {
+        try
+        {
+            var state = await _service.ReadWindowsUpdateSnapshotAsync();
+            DisableWindowsUpdateToggle.IsChecked = state.UpdateDisabled;
+            DisableDriverUpdatesToggle.IsChecked = state.DriverUpdatesDisabled;
+            DisableReservedStorageToggle.IsChecked = state.ReservedStorageDisabled;
+            UpdateCacheSizeText.Text = "Размер кэша: " + FormatBytes(state.CacheSizeBytes);
+            UpdateVersionStatusText.Text = string.IsNullOrWhiteSpace(state.TargetReleaseVersion)
+                ? "Целевой выпуск не задан."
+                : "Ограничение включено: Windows " + state.TargetReleaseVersion;
+            if (!string.IsNullOrWhiteSpace(state.TargetReleaseVersion))
+            {
+                foreach (ComboBoxItem item in TargetWindowsVersionCombo.Items)
+                {
+                    if (string.Equals(item.Tag?.ToString(), state.TargetReleaseVersion, StringComparison.OrdinalIgnoreCase))
+                    {
+                        TargetWindowsVersionCombo.SelectedItem = item;
+                        break;
+                    }
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            UpdateVersionStatusText.Text = "Не удалось прочитать параметры Windows Update: " + exception.Message;
+        }
+    }
+
+    private static string FormatBytes(long bytes)
+    {
+        string[] units = ["Б", "КБ", "МБ", "ГБ"];
+        double value = Math.Max(0, bytes);
+        var unit = 0;
+        while (value >= 1024 && unit < units.Length - 1) { value /= 1024; unit++; }
+        return value.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) + " " + units[unit];
+    }
+
+    private async void WindowsUpdateToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton toggle || toggle.Tag is not string setting)
+            return;
+
+        var state = await ReadWindowsUpdateStateAsync();
+        if (state is null) return;
+        var current = setting switch
+        {
+            "UpdateDisabled" => state.UpdateDisabled,
+            "DriverUpdatesDisabled" => state.DriverUpdatesDisabled,
+            "ReservedStorageDisabled" => state.ReservedStorageDisabled,
+            _ => throw new ArgumentOutOfRangeException(nameof(setting))
+        };
+        var enabled = !current;
+        toggle.IsEnabled = false;
+        var operation = setting switch
+        {
+            "UpdateDisabled" => _service.SetWindowsUpdateDisabledAsync(enabled),
+            "DriverUpdatesDisabled" => _service.SetDriverUpdatesDisabledAsync(enabled),
+            "ReservedStorageDisabled" => _service.SetReservedStorageDisabledAsync(enabled),
+            _ => Task.CompletedTask
+        };
+        await RunOperationAsync("Применяем настройку Windows Update...", async () => await operation, false);
+        toggle.IsEnabled = true;
+        await RefreshWindowsUpdateStateAsync();
+    }
+
+    private async Task<WindowsUpdateSnapshot?> ReadWindowsUpdateStateAsync()
+    {
+        try { return await _service.ReadWindowsUpdateSnapshotAsync(); }
+        catch (Exception exception)
+        {
+            UpdateVersionStatusText.Text = "Не удалось определить состояние: " + exception.Message;
+            return null;
+        }
+    }
+
+    private async void PauseWindowsUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        await RunOperationAsync("Останавливаем службу Windows Update...", _service.PauseWindowsUpdateAsync, false);
+        await RefreshWindowsUpdateStateAsync();
+    }
+
+    private async void ClearUpdateCache_Click(object sender, RoutedEventArgs e)
+    {
+        var cleared = await RunOperationAsync("Очищаем кэш загрузок Windows Update...", _service.ClearWindowsUpdateCacheAsync, false);
+        if (cleared)
+            UpdateVersionStatusText.Text = "Кэш загрузок очищен. Уже установленные обновления не затрагиваются.";
+        await RefreshWindowsUpdateStateAsync();
+    }
+
+    private async void ApplyTargetWindowsVersion_Click(object sender, RoutedEventArgs e)
+    {
+        if (TargetWindowsVersionCombo.SelectedItem is not ComboBoxItem selected || selected.Tag is not string version)
+            return;
+
+        var applied = await RunOperationAsync("Устанавливаем целевой выпуск Windows " + version + "...",
+            () => _service.SetTargetReleaseVersionAsync(version), false);
+        if (applied)
+            UpdateVersionStatusText.Text = "Целевой выпуск Windows " + version + " задан. Ограничение не откатывает уже установленную версию.";
+        await RefreshWindowsUpdateStateAsync();
     }
 
     private void RefreshWindowsInfo()
