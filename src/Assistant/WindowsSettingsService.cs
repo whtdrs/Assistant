@@ -369,10 +369,10 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         var uac = ReadRegistryValue(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System", "EnableLUA", "1");
         entries.Add(new PcInfoEntry("Контроль учётных записей (UAC)", uac == "0" ? "Отключён" : uac == "1" ? "Включён" : "Состояние не определено"));
         var smartScreen = ReadRegistryValue(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer", "SmartScreenEnabled", "Не задано");
-        entries.Add(new PcInfoEntry("Microsoft Defender SmartScreen", smartScreen));
-        var vbs = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\DeviceGuard", "EnableVirtualizationBasedSecurity", "0");
+        entries.Add(new PcInfoEntry("SmartScreen (параметр Проводника)", smartScreen));
+        var vbs = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\DeviceGuard", "EnableVirtualizationBasedSecurity", "Не задано");
         entries.Add(new PcInfoEntry("VBS", vbs == "1" ? "Включена в конфигурации" : vbs == "0" ? "Отключена в конфигурации" : "Состояние не определено"));
-        var memoryIntegrity = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity", "Enabled", "0");
+        var memoryIntegrity = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity", "Enabled", "Не задано");
         entries.Add(new PcInfoEntry("Целостность памяти", memoryIntegrity == "1" ? "Включена в конфигурации" : memoryIntegrity == "0" ? "Отключена в конфигурации" : "Состояние не определено"));
 
         try
