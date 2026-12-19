@@ -1032,8 +1032,15 @@ if ($null -eq $flags) { 'False' } else { ([int]$flags -band 1) -eq 1 }
     public async Task<bool> GetHibernationEnabledAsync()
     {
         const string script = @"
-$value = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' -Name HibernateEnabled -ErrorAction SilentlyContinue).HibernateEnabled
-$value -eq 1
+$path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Power'
+$value = $null
+if (Test-Path -LiteralPath $path -ErrorAction Stop) {
+    $key = Get-Item -LiteralPath $path -ErrorAction Stop
+    if ($key.GetValueNames() -contains 'HibernateEnabled') { $value = $key.GetValue('HibernateEnabled') }
+}
+if ($null -eq $value) { 'False' }
+elseif ($value -is [int] -and $value -in @(0, 1)) { $value -eq 1 }
+else { throw 'Windows вернула некорректное значение HibernateEnabled.' }
 ";
         return ParseBooleanOutput(await RunPowerShellAsync(script), "гибернация");
     }
