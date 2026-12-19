@@ -351,7 +351,8 @@ $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue
     }
 
     public Task PauseWindowsUpdateAsync() => RunElevatedPowerShellAsync(@"
-Stop-Service -Name wuauserv -Force -ErrorAction Stop
+$initial = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
+if ($initial.State -ne 'Stopped') { Stop-Service -Name wuauserv -Force -ErrorAction Stop }
 $deadline = (Get-Date).AddSeconds(30)
 do {
     $service = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
@@ -368,7 +369,8 @@ if ($service.State -ne 'Stopped') {
 
     public Task SetWindowsUpdateDisabledAsync(bool disabled) => RunElevatedPowerShellAsync(disabled
         ? @"
-Stop-Service -Name wuauserv -Force -ErrorAction Stop
+$initial = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
+if ($initial.State -ne 'Stopped') { Stop-Service -Name wuauserv -Force -ErrorAction Stop }
 Set-Service -Name wuauserv -StartupType Disabled -ErrorAction Stop
 $deadline = (Get-Date).AddSeconds(30)
 do {
@@ -385,7 +387,8 @@ if ($service.State -ne 'Stopped' -or $service.StartMode -ne 'Disabled') {
 "
         : @"
 Set-Service -Name wuauserv -StartupType Manual -ErrorAction Stop
-Start-Service -Name wuauserv -ErrorAction Stop
+$initial = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
+if ($initial.State -ne 'Running') { Start-Service -Name wuauserv -ErrorAction Stop }
 $deadline = (Get-Date).AddSeconds(30)
 do {
     $service = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
