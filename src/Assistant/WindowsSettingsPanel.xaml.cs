@@ -220,6 +220,18 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void RefreshExplorerTweakState()
     {
+        var toggles = new ToggleButton[]
+        {
+            ShowHiddenFilesButton, ShowFileExtensionsButton, OpenThisPcButton, HideGalleryButton,
+            ShowThisPcDesktopIconButton, RemoveShortcutSuffixButton, HideFrequentFoldersButton,
+            HideRecentFilesButton, UseItemCheckBoxesButton, ConfirmFileDeleteButton
+        };
+        foreach (var toggle in toggles)
+        {
+            toggle.IsEnabled = false;
+            toggle.IsChecked = null;
+        }
+
         try
         {
             var state = _service.ReadExplorerTweakState();
@@ -233,6 +245,9 @@ public partial class WindowsSettingsPanel : UserControl
             HideRecentFilesButton.IsChecked = state.HideRecentFiles;
             UseItemCheckBoxesButton.IsChecked = state.UseItemCheckBoxes;
             ConfirmFileDeleteButton.IsChecked = state.ConfirmFileDelete;
+            foreach (var toggle in toggles)
+                toggle.IsEnabled = !_operationInProgress;
+            ExplorerStatusText.Text = "Состояния прочитаны из текущих настроек Windows.";
         }
         catch (Exception exception)
         {
@@ -369,22 +384,34 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async Task RefreshSnapshotAsync()
     {
+        HyperVToggleButton.IsEnabled = false;
+        VbsToggleButton.IsEnabled = false;
+        IndexingToggleButton.IsEnabled = false;
+        HyperVStatusText.Text = "Читаем состояние Windows...";
+        VbsStatusText.Text = "Читаем состояние Windows...";
+        IndexingStatusText.Text = "Читаем состояние Windows...";
+        TtlStatusText.Text = "Читаем системные значения TTL...";
+
         try
         {
             var state = await _service.ReadSnapshotAsync();
             HyperVStatusText.Text = state.HyperVEnabled ? "Состояние: включён" : "Состояние: отключён";
             HyperVToggleButton.Content = state.HyperVEnabled ? "Выключить" : "Включить";
-            HyperVToggleButton.IsEnabled = !_operationInProgress;
             VbsStatusText.Text = state.VbsEnabled ? "Состояние: включена" : "Состояние: отключена";
             VbsToggleButton.Content = state.VbsEnabled ? "Выключить" : "Включить";
-            VbsToggleButton.IsEnabled = !_operationInProgress;
             IndexingStatusText.Text = state.IndexingEnabled ? "Служба работает" : "Служба остановлена";
             IndexingToggleButton.Content = state.IndexingEnabled ? "Выключить" : "Включить";
-            IndexingToggleButton.IsEnabled = !_operationInProgress;
             TtlStatusText.Text = $"IPv4 TTL: {state.Ipv4Ttl?.ToString() ?? "н/д"}   ·   IPv6 Hop Limit: {state.Ipv6HopLimit?.ToString() ?? "н/д"}";
+            HyperVToggleButton.IsEnabled = !_operationInProgress;
+            VbsToggleButton.IsEnabled = !_operationInProgress;
+            IndexingToggleButton.IsEnabled = !_operationInProgress;
         }
         catch (Exception exception)
         {
+            HyperVStatusText.Text = "Не удалось определить состояние";
+            VbsStatusText.Text = "Не удалось определить состояние";
+            IndexingStatusText.Text = "Не удалось определить состояние";
+            TtlStatusText.Text = "Не удалось прочитать TTL: " + exception.Message;
             WindowsSettingsStatusText.Text = "Не удалось прочитать состояние Windows: " + exception.Message;
         }
     }
