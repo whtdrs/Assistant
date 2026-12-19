@@ -522,6 +522,15 @@
           <TextBlock Text="Виртуализация Windows" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6"/>
           <TextBlock x:Name="HyperVStatusText" Text="Проверка состояния..." Foreground="#BFB4C9" FontSize="12" Margin="0,0,0,12"/>
           <Button x:Name="HyperVToggleButton" Content="Проверка..." Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="ToggleHyperV_Click"/>
+          <Border x:Name="HyperVConfirmationPanel" Visibility="Collapsed" Background="#171020" BorderBrush="#8B5CF6" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,0">
+           <StackPanel>
+            <TextBlock Text="Будет отключён компонент Hyper-V. Это может нарушить работу WSL2, виртуальных машин, Windows Sandbox и эмуляторов. Потребуется перезагрузка; компонент можно включить обратно. Продолжить?" Foreground="#E9D5FF" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <WrapPanel>
+             <Button Content="Подтвердить отключение" Style="{StaticResource ProfileActionButtonStyle}" Click="ConfirmHyperVDisable_Click" Margin="0,0,8,0"/>
+             <Button Content="Отмена" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="CancelHyperVDisable_Click"/>
+            </WrapPanel>
+           </StackPanel>
+          </Border>
           <TextBlock Text="После изменения потребуется перезагрузка Windows." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
          </StackPanel>
         </Border>
