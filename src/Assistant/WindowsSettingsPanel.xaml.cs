@@ -892,7 +892,7 @@ public partial class WindowsSettingsPanel : UserControl
             ResourceGpuEncoderValue.Text = FormatResourcePercent(gpu?.EncoderLoadPercent);
             ResourceGpuSensorStatusText.Text = gpu is null
                 ? "LibreHardwareMonitor не обнаружил доступную видеокарту."
-                : new[] { gpu.LoadPercent, gpu.MemoryLoadPercent, gpu.TemperatureC, gpu.PowerWatts, gpu.MemoryUsedBytes }.All(value => !value.HasValue)
+                : new[] { gpu.LoadPercent, gpu.MemoryLoadPercent, gpu.TemperatureC, gpu.PowerWatts, gpu.ClockMhz, gpu.EncoderLoadPercent, gpu.MemoryUsedBytes }.All(value => !value.HasValue)
                     ? "Видеокарта обнаружена, но драйвер не предоставляет доступные датчики."
                     : "Показаны только датчики, которые реально предоставляет оборудование.";
 
