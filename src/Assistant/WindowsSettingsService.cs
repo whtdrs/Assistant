@@ -1449,9 +1449,28 @@ $displayDc = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e
         {
             await SetPowerTimersAsync(0, 0, 0, 0);
         }
-        catch
+        catch (Exception applyException)
         {
-            try { File.Delete(PowerTimerBackupPath); } catch (IOException) { }
+            try
+            {
+                await SetPowerTimersAsync(
+                    current.SleepAcMinutes, current.SleepDcMinutes,
+                    current.DisplayAcMinutes, current.DisplayDcMinutes);
+                var restored = await ReadPerformanceSnapshotAsync();
+                if (restored.SleepAcMinutes != current.SleepAcMinutes ||
+                    restored.SleepDcMinutes != current.SleepDcMinutes ||
+                    restored.DisplayAcMinutes != current.DisplayAcMinutes ||
+                    restored.DisplayDcMinutes != current.DisplayDcMinutes)
+                    throw new InvalidOperationException("Windows не подтвердила возврат исходных таймеров.");
+                File.Delete(PowerTimerBackupPath);
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException(
+                    "Не удалось отключить таймеры, а автоматический откат не подтверждён. Файл резервной копии сохранён: " +
+                    PowerTimerBackupPath, applyException, rollbackException);
+            }
+
             throw;
         }
     }
