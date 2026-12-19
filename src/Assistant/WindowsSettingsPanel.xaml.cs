@@ -281,7 +281,6 @@ public partial class WindowsSettingsPanel : UserControl
             _ = RefreshAccessibilityAndPowerStateAsync();
             _ = RefreshBingAndChkdskStateAsync();
             _ = RefreshSecuritySwitchesAsync();
-            _ = RefreshDiagnosticDataStateAsync();
         }
 
         if (category == "Uwp" && UwpAppsList.ItemsSource is null)
@@ -637,53 +636,6 @@ public partial class WindowsSettingsPanel : UserControl
             await RefreshSecuritySwitchesAsync();
         }
         finally { toggle.IsEnabled = !_operationInProgress; }
-    }
-
-    private async Task RefreshDiagnosticDataStateAsync()
-    {
-        DiagnosticDataToggle.IsEnabled = false;
-        try
-        {
-            var level = await _service.GetDiagnosticDataPolicyLevelAsync();
-            var restricted = level is 0 or 1;
-            DiagnosticDataToggle.IsChecked = restricted;
-            DiagnosticDataStatusText.Text = level switch
-            {
-                0 => "Политика: диагностические данные отключены (если поддерживается редакцией Windows)",
-                1 => "Политика: только обязательные диагностические данные",
-                3 => "Политика: необязательные диагностические данные разрешены",
-                _ => "Политика не задана — уровень управляется настройками Windows"
-            };
-            DiagnosticDataToggle.IsEnabled = !_operationInProgress;
-        }
-        catch (Exception exception)
-        {
-            DiagnosticDataStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
-        }
-    }
-
-    private async void DiagnosticDataToggle_Changed(object sender, RoutedEventArgs e)
-    {
-        if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool restrict)
-            return;
-
-        toggle.IsEnabled = false;
-        try
-        {
-            await _service.SetRequiredDiagnosticDataOnlyAsync(restrict);
-            DiagnosticDataStatusText.Text = restrict
-                ? "Установлен уровень обязательных диагностических данных"
-                : "Политика Assistant удалена; уровень снова определяется настройками Windows";
-        }
-        catch (Exception exception)
-        {
-            WindowsSettingsStatusText.Text = exception.Message;
-            await RefreshDiagnosticDataStateAsync();
-        }
-        finally
-        {
-            toggle.IsEnabled = !_operationInProgress;
-        }
     }
 
     private async void CleanupTemp_Click(object sender, RoutedEventArgs e)
