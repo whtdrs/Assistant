@@ -99,7 +99,7 @@ public sealed class WindowsSettingsService
         "dwm", "rundll32", "dllhost", "sihost", "smartscreen", "fontdrvhost",
         "shellhost", "useroobebroker", "shellexperiencehost", "runtimebroker",
         "StartMenuExperienceHost", "SearchHost", "ApplicationFrameHost",
-        "TextInputHost", "explorer"
+        "TextInputHost", "explorer", "Assistant"
     };
     private static readonly string PowerTimerBackupPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
