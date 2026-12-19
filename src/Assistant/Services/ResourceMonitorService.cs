@@ -71,9 +71,9 @@ public sealed class ResourceMonitorService : IDisposable
             UpdateHardware();
 
             var cpu = _computer?.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Cpu);
-            var cpuLoad = ReadSensor(cpu, SensorType.Load, "CPU Total", "Total");
-            if (!cpuLoad.HasValue)
-                cpuLoad = ReadCpuCounter();
+            var cpuLoad = ReadCpuCounter()
+                ?? ReadSensor(cpu, SensorType.Load, "CPU Total", "Total")
+                ?? ReadCpuUsageWmi();
 
             var cpuClock = ReadSensor(cpu, SensorType.Clock, "Core Average", "CPU Core", "Core") ?? ReadCpuClockWmi();
             var cpuTemperature = ReadSensor(cpu, SensorType.Temperature, "CPU Package", "CPU Die", "Core Average", "Core");
@@ -298,6 +298,26 @@ public sealed class ResourceMonitorService : IDisposable
     {
         try { return _cpuUsageCounter?.NextValue(); }
         catch { return null; }
+    }
+
+    private static double? ReadCpuUsageWmi()
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                "SELECT PercentProcessorTime FROM Win32_PerfFormattedData_PerfOS_Processor WHERE Name='_Total'");
+            foreach (ManagementObject item in searcher.Get())
+            {
+                using (item)
+                {
+                    if (double.TryParse(Convert.ToString(item["PercentProcessorTime"], CultureInfo.InvariantCulture),
+                        NumberStyles.Any, CultureInfo.InvariantCulture, out var value))
+                        return Math.Clamp(value, 0, 100);
+                }
+            }
+        }
+        catch { }
+        return null;
     }
 
     private static double? ReadCpuClockWmi()
