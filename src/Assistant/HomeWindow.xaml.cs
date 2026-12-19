@@ -161,6 +161,8 @@ public partial class HomeWindow : Window
         else
         {
             DashboardPanel.Visibility = Visibility.Visible;
+            DashboardNavigationButton.Background = new SolidColorBrush(Color.FromRgb(27, 16, 40));
+            DashboardNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(233, 213, 255));
         }
     }
 
