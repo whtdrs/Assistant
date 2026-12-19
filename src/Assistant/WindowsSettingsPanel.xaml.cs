@@ -754,7 +754,7 @@ public partial class WindowsSettingsPanel : UserControl
     private CheckBox[] PopularQuickChecks =>
     [
         QuickShowHiddenCheck, QuickShowExtensionsCheck, QuickThisPcCheck,
-        QuickShortcutSuffixCheck, QuickItemChecksCheck, QuickDeleteConfirmCheck
+        QuickShortcutSuffixCheck, QuickItemChecksCheck, QuickDeleteConfirmCheck, QuickThisPcIconCheck
     ];
 
     private CheckBox[] RareQuickChecks =>
@@ -801,6 +801,7 @@ public partial class WindowsSettingsPanel : UserControl
             SetQuickVisibility(QuickShortcutSuffixCheck, state.RemoveShortcutSuffix);
             SetQuickVisibility(QuickItemChecksCheck, state.UseItemCheckBoxes);
             SetQuickVisibility(QuickDeleteConfirmCheck, state.ConfirmFileDelete);
+            SetQuickVisibility(QuickThisPcIconCheck, state.ShowThisPcDesktopIcon);
             SetQuickVisibility(QuickHideGalleryCheck, state.HideGallery);
             SetQuickVisibility(QuickHideFrequentCheck, state.HideFrequentFolders);
             SetQuickVisibility(QuickHideRecentCheck, state.HideRecentFiles);
@@ -1026,6 +1027,7 @@ public partial class WindowsSettingsPanel : UserControl
             "RemoveShortcutSuffix" => state.RemoveShortcutSuffix,
             "AutoCheckSelect" => state.UseItemCheckBoxes,
             "ConfirmFileDelete" => state.ConfirmFileDelete,
+            "ShowThisPcDesktopIcon" => state.ShowThisPcDesktopIcon,
             "HideGallery" => state.HideGallery,
             "ShowFrequent" => state.HideFrequentFolders,
             "ShowRecent" => state.HideRecentFiles,
