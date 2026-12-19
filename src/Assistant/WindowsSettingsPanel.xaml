@@ -350,6 +350,31 @@
          </StackPanel>
         </Border>
        </Grid>
+       <Grid Margin="0,14,0,0">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <Border Grid.Column="0" Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17">
+         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <StackPanel>
+           <TextBlock Text="STICKY KEYS" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+           <TextBlock Text="Залипание клавиш" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
+           <TextBlock Text="Управляет специальным режимом клавиатуры для последовательного нажатия сочетаний клавиш." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
+           <TextBlock x:Name="StickyKeysStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" Margin="0,9,0,0"/>
+          </StackPanel>
+          <ToggleButton x:Name="StickyKeysToggle" Grid.Column="1" Style="{StaticResource ExplorerSwitchStyle}" VerticalAlignment="Center" IsEnabled="False" Checked="StickyKeysToggle_Changed" Unchecked="StickyKeysToggle_Changed"/>
+         </Grid>
+        </Border>
+        <Border Grid.Column="2" Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17">
+         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <StackPanel>
+           <TextBlock Text="HIBERNATION" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+           <TextBlock Text="Гибернация Windows" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
+           <TextBlock Text="Отключение удаляет файл hiberfil.sys и освобождает место на системном диске. Быстрый запуск также может перестать работать." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
+           <TextBlock x:Name="HibernationStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" Margin="0,9,0,0"/>
+          </StackPanel>
+          <ToggleButton x:Name="HibernationToggle" Grid.Column="1" Style="{StaticResource ExplorerSwitchStyle}" VerticalAlignment="Center" IsEnabled="False" Checked="HibernationToggle_Changed" Unchecked="HibernationToggle_Changed"/>
+         </Grid>
+        </Border>
+       </Grid>
        <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,14,0,0">
         <StackPanel>
          <TextBlock Text="WINSXS" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
