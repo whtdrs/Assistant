@@ -207,19 +207,36 @@ $deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -
 if ($null -eq $deviceGuard) { throw 'Windows не вернула состояние Device Guard / VBS.' }
 $vbsStatus = [int]$deviceGuard.VirtualizationBasedSecurityStatus
 if ($vbsStatus -notin @(0, 1, 2)) { throw ('Windows вернула неизвестное состояние VBS: ' + $vbsStatus) }
-$vbsPolicy = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard' -Name EnableVirtualizationBasedSecurity -ErrorAction SilentlyContinue).EnableVirtualizationBasedSecurity
-if ($null -ne $vbsPolicy -and ($vbsPolicy -isnot [int] -or $vbsPolicy -notin @(0, 1))) {
-    throw 'Windows вернула некорректную политику EnableVirtualizationBasedSecurity.'
+$vbsPolicyPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'
+$vbsPolicy = $null
+if (Test-Path -LiteralPath $vbsPolicyPath -ErrorAction Stop) {
+    $vbsPolicyKey = Get-Item -LiteralPath $vbsPolicyPath -ErrorAction Stop
+    if ($vbsPolicyKey.GetValueNames() -contains 'EnableVirtualizationBasedSecurity') {
+        $vbsPolicy = $vbsPolicyKey.GetValue('EnableVirtualizationBasedSecurity')
+        if ($vbsPolicy -isnot [int] -or $vbsPolicy -notin @(0, 1)) {
+            throw 'Windows вернула некорректную политику EnableVirtualizationBasedSecurity.'
+        }
+    }
 }
 $vbs = if ($null -ne $vbsPolicy) { $vbsPolicy -eq 1 } else { $vbsStatus -gt 0 }
 $vbsRunning = $vbsStatus -eq 2
 $indexingService = Get-CimInstance Win32_Service -Filter ""Name='WSearch'"" -ErrorAction Stop
 $indexing = ($indexingService.StartMode -ne 'Disabled')
 $indexingRunning = ($indexingService.State -eq 'Running')
-$ttl = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' -Name DefaultTTL -ErrorAction SilentlyContinue).DefaultTTL
-$hop = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DefaultHopLimit -ErrorAction SilentlyContinue).DefaultHopLimit
-$ttlText = if ($null -eq $ttl) { '128' } else { [string]$ttl }
-$hopText = if ($null -eq $hop) { '128' } else { [string]$hop }
+function Get-OptionalRegistryDword([string]$path, [string]$name, [int]$defaultValue, [int]$minimum, [int]$maximum) {
+    if (-not (Test-Path -LiteralPath $path -ErrorAction Stop)) { return $defaultValue }
+    $key = Get-Item -LiteralPath $path -ErrorAction Stop
+    if ($key.GetValueNames() -notcontains $name) { return $defaultValue }
+    $value = $key.GetValue($name)
+    if ($value -isnot [int] -or $value -lt $minimum -or $value -gt $maximum) {
+        throw ('Некорректное значение реестра: ' + $name)
+    }
+    return $value
+}
+$ttl = Get-OptionalRegistryDword 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' 'DefaultTTL' 128 1 255
+$hop = Get-OptionalRegistryDword 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' 'DefaultHopLimit' 128 0 255
+$ttlText = [string]$ttl
+$hopText = [string]$hop
 '{0}|{1}|{2}|{3}|{4}|{5}|{6}' -f $hyperV,$vbs,$vbsRunning,$indexing,$indexingRunning,$ttlText,$hopText
 ";
         var output = await RunPowerShellAsync(script);
@@ -243,7 +260,15 @@ $hopText = if ($null -eq $hop) { '128' } else { [string]$hop }
     {
         const string script = @"
 $wu = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
-$driver = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -Name ExcludeWUDriversInQualityUpdate -ErrorAction SilentlyContinue).ExcludeWUDriversInQualityUpdate
+$policyPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+$driver = $null
+$policy = $null
+if (Test-Path -LiteralPath $policyPath -ErrorAction Stop) {
+    $policy = Get-Item -LiteralPath $policyPath -ErrorAction Stop
+    if ($policy.GetValueNames() -contains 'ExcludeWUDriversInQualityUpdate') {
+        $driver = $policy.GetValue('ExcludeWUDriversInQualityUpdate')
+    }
+}
 if ($null -eq $driver) {
     $driversDisabled = $false
 } elseif ($driver -is [int] -and $driver -in @(0, 1)) {
@@ -256,8 +281,19 @@ if ($null -eq $reserved -or $null -eq $reserved.ReservedStorageState) { throw 'W
 $reservedText = [string]$reserved.ReservedStorageState
 if ($reservedText -notin @('Enabled', 'Disabled')) { throw ('Неизвестное состояние Reserved Storage: ' + $reservedText) }
 $reservedState = $reservedText -eq 'Disabled'
-$policy = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -ErrorAction SilentlyContinue
-$target = if ($null -ne $policy -and $policy.TargetReleaseVersion -eq 1 -and -not [string]::IsNullOrWhiteSpace([string]$policy.TargetReleaseVersionInfo)) { [string]$policy.TargetReleaseVersionInfo } else { '' }
+$targetFlag = $null
+$targetInfo = $null
+if ($null -ne $policy) {
+    if ($policy.GetValueNames() -contains 'TargetReleaseVersion') { $targetFlag = $policy.GetValue('TargetReleaseVersion') }
+    if ($policy.GetValueNames() -contains 'TargetReleaseVersionInfo') { $targetInfo = $policy.GetValue('TargetReleaseVersionInfo') }
+}
+if ($null -eq $targetFlag -or ($targetFlag -is [int] -and $targetFlag -eq 0)) {
+    $target = ''
+} elseif ($targetFlag -is [int] -and $targetFlag -eq 1 -and $targetInfo -is [string] -and -not [string]::IsNullOrWhiteSpace($targetInfo)) {
+    $target = $targetInfo
+} else {
+    throw 'Windows вернула неполную или некорректную политику целевого выпуска Windows.'
+}
 '{0}|{1}|{2}|{3}|{4}' -f ($wu.StartMode -eq 'Disabled'),($wu.State -eq 'Running'),$driversDisabled,$reservedState,$target
 ";
         var output = await RunPowerShellAsync(script);
@@ -345,7 +381,9 @@ New-Item -Path $path -Force | Out-Null
 if (" + (disabled ? "$true" : "$false") + @") {
     New-ItemProperty -Path $path -Name ExcludeWUDriversInQualityUpdate -PropertyType DWord -Value 1 -Force | Out-Null
 } else {
-    Remove-ItemProperty -Path $path -Name ExcludeWUDriversInQualityUpdate -ErrorAction SilentlyContinue
+    if ((Get-Item -LiteralPath $path -ErrorAction Stop).GetValueNames() -contains 'ExcludeWUDriversInQualityUpdate') {
+        Remove-ItemProperty -LiteralPath $path -Name ExcludeWUDriversInQualityUpdate -ErrorAction Stop
+    }
 }");
 
     public Task SetReservedStorageDisabledAsync(bool disabled) => RunElevatedPowerShellAsync(
@@ -367,9 +405,14 @@ New-ItemProperty -Path $path -Name TargetReleaseVersionInfo -PropertyType String
 
     public Task ClearTargetReleaseVersionAsync() => RunElevatedPowerShellAsync(@"
 $path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
-Remove-ItemProperty -Path $path -Name ProductVersion -ErrorAction SilentlyContinue
-Remove-ItemProperty -Path $path -Name TargetReleaseVersion -ErrorAction SilentlyContinue
-Remove-ItemProperty -Path $path -Name TargetReleaseVersionInfo -ErrorAction SilentlyContinue");
+if (Test-Path -LiteralPath $path -ErrorAction Stop) {
+    $key = Get-Item -LiteralPath $path -ErrorAction Stop
+    foreach ($name in @('ProductVersion', 'TargetReleaseVersion', 'TargetReleaseVersionInfo')) {
+        if ($key.GetValueNames() -contains $name) {
+            Remove-ItemProperty -LiteralPath $path -Name $name -ErrorAction Stop
+        }
+    }
+}");
 
     public async Task<IReadOnlyList<UwpAppEntry>> GetUwpAppsAsync()
     {
@@ -426,9 +469,19 @@ Remove-ItemProperty -Path $path -Name TargetReleaseVersionInfo -ErrorAction Sile
         return RunElevatedPowerShellAsync(script);
     }
 
-    public Task RestoreDefaultTtlAsync() => RunElevatedPowerShellAsync(
-        @"Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' -Name DefaultTTL -ErrorAction SilentlyContinue; " +
-        @"Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DefaultHopLimit -ErrorAction SilentlyContinue");
+    public Task RestoreDefaultTtlAsync() => RunElevatedPowerShellAsync(@"
+$values = @(
+    @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters'; Name = 'DefaultTTL' },
+    @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters'; Name = 'DefaultHopLimit' }
+)
+foreach ($entry in $values) {
+    if (Test-Path -LiteralPath $entry.Path -ErrorAction Stop) {
+        $key = Get-Item -LiteralPath $entry.Path -ErrorAction Stop
+        if ($key.GetValueNames() -contains $entry.Name) {
+            Remove-ItemProperty -LiteralPath $entry.Path -Name $entry.Name -ErrorAction Stop
+        }
+    }
+}");
 
     public async Task<MemoryIntegrityState> GetMemoryIntegrityStateAsync()
     {
@@ -495,7 +548,7 @@ else { throw 'Windows вернула некорректное значение �
         const string path = "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\BitLocker";
         var script = prevented
             ? $"New-Item -Path '{path}' -Force | Out-Null; New-ItemProperty -Path '{path}' -Name PreventDeviceEncryption -PropertyType DWord -Value 1 -Force | Out-Null"
-            : $"if (Test-Path '{path}') {{ Remove-ItemProperty -Path '{path}' -Name PreventDeviceEncryption -ErrorAction SilentlyContinue }}";
+            : $"if (Test-Path -LiteralPath '{path}' -ErrorAction Stop) {{ $key = Get-Item -LiteralPath '{path}' -ErrorAction Stop; if ($key.GetValueNames() -contains 'PreventDeviceEncryption') {{ Remove-ItemProperty -LiteralPath '{path}' -Name PreventDeviceEncryption -ErrorAction Stop }} }}";
         return RunElevatedPowerShellAsync(script);
     }
 
