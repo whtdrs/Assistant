@@ -690,7 +690,25 @@
          </StackPanel>
         </Border>
        </Grid>
-       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,14,0,0">
+              <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,14,0,0">
+        <StackPanel>
+         <TextBlock Text="ПЕРЕЗАПУСК SHELL" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+         <TextBlock Text="Перезапустить Проводник Windows" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
+         <TextBlock Text="Перезапускает explorer.exe и обновляет рабочий стол, панель задач и оболочку Проводника. Все открытые окна Проводника будут закрыты; файлы не удаляются." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12"/>
+         <Button Content="Перезапустить Проводник" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" Click="RestartExplorer_Click"/>
+         <Border x:Name="RestartExplorerConfirmationPanel" Visibility="Collapsed" Background="#171020" BorderBrush="#8B5CF6" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,0">
+          <StackPanel>
+           <TextBlock Text="Все открытые окна Проводника будут закрыты. Сохраните копирование, перемещение и другие файловые операции перед продолжением. Перезапуск затронет только текущий сеанс Windows. Продолжить?" Foreground="#E9D5FF" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+           <WrapPanel>
+            <Button Content="Подтвердить" Style="{StaticResource ProfileActionButtonStyle}" Click="ConfirmRestartExplorer_Click" Margin="0,0,8,0"/>
+            <Button Content="Отмена" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="CancelRestartExplorer_Click"/>
+           </WrapPanel>
+          </StackPanel>
+         </Border>
+         <TextBlock x:Name="RestartExplorerStatusText" Text="Проводник не перезапускался." Foreground="#A99EAF" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
+        </StackPanel>
+       </Border>
+<Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,14,0,0">
         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
          <StackPanel>
           <TextBlock Text="TEMP" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
