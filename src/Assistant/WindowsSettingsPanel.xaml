@@ -563,6 +563,42 @@
          <ToggleButton x:Name="ContextMenuDelayToggle" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource ExplorerSwitchStyle}" Click="ContextMenuDelayToggle_Click"/>
         </Grid>
        </Border>
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,14,0,0">
+        <Grid>
+         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+         <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
+          <TextBlock Text="ЭКРАН ВХОДА" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+          <TextBlock Text="Выключить размытие на экране блокировки" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6"/>
+          <TextBlock Text="Показывает фон экрана входа без эффекта Acrylic. Настройка системная, требует прав администратора и может потребовать перезагрузку." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
+          <TextBlock x:Name="LockScreenBlurStatusText" Text="Загрузка текущего состояния..." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
+         </StackPanel>
+         <ToggleButton x:Name="LockScreenBlurToggle" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource ExplorerSwitchStyle}" Click="LockScreenBlurToggle_Click"/>
+        </Grid>
+       </Border>
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,14,0,0">
+        <Grid>
+         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+         <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
+          <TextBlock Text="ВИЗУАЛЬНЫЕ ЭФФЕКТЫ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+          <TextBlock Text="Выключить прозрачность" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6"/>
+          <TextBlock Text="Управляет эффектами прозрачности панели задач, меню Пуск и элементов интерфейса текущего пользователя." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
+          <TextBlock x:Name="TransparencyStatusText" Text="Загрузка текущего состояния..." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
+         </StackPanel>
+         <ToggleButton x:Name="TransparencyToggle" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource ExplorerSwitchStyle}" Click="TransparencyToggle_Click"/>
+        </Grid>
+       </Border>
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,14,0,0">
+        <Grid>
+         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+         <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
+          <TextBlock Text="ТЕМА WINDOWS" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+          <TextBlock Text="Включить тёмную тему" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6"/>
+          <TextBlock Text="Включает тёмный режим для приложений и системных элементов Windows текущего пользователя." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
+          <TextBlock x:Name="DarkThemeStatusText" Text="Загрузка текущего состояния..." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
+         </StackPanel>
+         <ToggleButton x:Name="DarkThemeToggle" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource ExplorerSwitchStyle}" Click="DarkThemeToggle_Click"/>
+        </Grid>
+       </Border>
       </StackPanel>
       <StackPanel x:Name="UwpPage" Visibility="Collapsed">
        <TextBlock Text="Удаление UWP-приложений" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
