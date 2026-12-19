@@ -1810,6 +1810,8 @@ if ($verify | Where-Object { $_ -match '^\s*hypervisorlaunchtype\s+' }) {
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Assistant", "paging-file-backup.json");
 
+    public bool HasPagingFileBackup => File.Exists(PagingFileBackupPath);
+
     public async Task<string> ReadPagingFileStateAsync()
     {
         var output = await RunPowerShellAsync(@"
