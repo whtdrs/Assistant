@@ -27,7 +27,7 @@ public sealed class WindowsSettingsService
     public async Task<WindowsSettingsSnapshot> ReadSnapshotAsync()
     {
         const string script = @"
-$hyperVFeature = Get-CimInstance -ClassName Win32_OptionalFeature -Filter "Name='Microsoft-Hyper-V-All'" -ErrorAction SilentlyContinue
+$hyperVFeature = Get-CimInstance -ClassName Win32_OptionalFeature -Filter ""Name='Microsoft-Hyper-V-All'"" -ErrorAction SilentlyContinue
 $hyperV = ($null -ne $hyperVFeature -and $hyperVFeature.InstallState -eq 1)
 $deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction SilentlyContinue
 $vbs = ($null -ne $deviceGuard -and $deviceGuard.VirtualizationBasedSecurityStatus -gt 0)
@@ -83,7 +83,7 @@ $hopText = if ($null -eq $hop) { '128' } else { [string]$hop }
         : "dism.exe /Online /Disable-Feature /FeatureName:Microsoft-Hyper-V-All /NoRestart");
 
     public Task SetVbsAsync(bool enabled) => RunElevatedPowerShellAsync(
-        "$path = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'; " +
+        @"$path = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'; " +
         "New-Item -Path $path -Force | Out-Null; " +
         $"New-ItemProperty -Path $path -Name EnableVirtualizationBasedSecurity -PropertyType DWord -Value {(enabled ? 1 : 0)} -Force | Out-Null");
 
@@ -98,8 +98,8 @@ $hopText = if ($null -eq $hop) { '128' } else { [string]$hop }
 
         var script =
             "$v = " + value + "; " +
-            "$p4 = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters'; " +
-            "$p6 = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters'; " +
+            @"$p4 = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters'; " +
+            @"$p6 = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters'; " +
             "New-Item -Path $p4 -Force | Out-Null; New-Item -Path $p6 -Force | Out-Null; " +
             "New-ItemProperty -Path $p4 -Name DefaultTTL -PropertyType DWord -Value $v -Force | Out-Null; " +
             "New-ItemProperty -Path $p6 -Name DefaultHopLimit -PropertyType DWord -Value $v -Force | Out-Null";
@@ -107,8 +107,8 @@ $hopText = if ($null -eq $hop) { '128' } else { [string]$hop }
     }
 
     public Task RestoreDefaultTtlAsync() => RunElevatedPowerShellAsync(
-        "Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' -Name DefaultTTL -ErrorAction SilentlyContinue; " +
-        "Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DefaultHopLimit -ErrorAction SilentlyContinue");
+        @"Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' -Name DefaultTTL -ErrorAction SilentlyContinue; " +
+        @"Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DefaultHopLimit -ErrorAction SilentlyContinue");
 
     public Task CleanupWinSxsAsync() => RunElevatedPowerShellAsync(
         "dism.exe /Online /Cleanup-Image /StartComponentCleanup");
