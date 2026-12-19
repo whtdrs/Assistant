@@ -806,7 +806,8 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void ResourceCpuViewCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (ResourceCpuLoadCanvas is null || ResourceCpuThreadsList is null)
+        if (ResourceCpuLoadCanvas is null || ResourceCpuThreadsList is null ||
+            ResourceCpuThreadsUnavailableText is null || ResourceCpuViewCombo is null)
             return;
 
         var showThreads = ResourceCpuViewCombo.SelectedItem is ComboBoxItem item &&
