@@ -1814,6 +1814,7 @@ public partial class WindowsSettingsPanel : UserControl
     {
         HyperVToggleButton.IsEnabled = false;
         VbsToggleButton.IsEnabled = false;
+        RestoreVbsConfigurationButton.IsEnabled = false;
         IndexingToggleButton.IsEnabled = false;
         HyperVStatusText.Text = "Читаем состояние Windows...";
         VbsStatusText.Text = "Читаем состояние Windows...";
@@ -1833,6 +1834,9 @@ public partial class WindowsSettingsPanel : UserControl
                     ? "Конфигурация отключена; VBS остаётся активной до перезагрузки."
                     : "Конфигурация отключена, VBS не работает.";
             VbsToggleButton.Content = state.VbsEnabled ? "Выключить" : "Включить";
+            RestoreVbsConfigurationButton.IsEnabled = !_operationInProgress && _service.HasVbsConfigurationBackup();
+            if (_service.HasVbsConfigurationBackup())
+                VbsStatusText.Text += " Исходная конфигурация сохранена; доступно восстановление.";
             IndexingStatusText.Text = !state.IndexingEnabled
                 ? "Служба индексирования отключена."
                 : state.IndexingRunning
@@ -1848,6 +1852,7 @@ public partial class WindowsSettingsPanel : UserControl
         {
             HyperVToggleButton.Content = "Недоступно";
             VbsToggleButton.Content = "Недоступно";
+            RestoreVbsConfigurationButton.IsEnabled = false;
             IndexingToggleButton.Content = "Недоступно";
             HyperVStatusText.Text = "Не удалось определить состояние";
             VbsStatusText.Text = "Не удалось определить состояние";
@@ -1906,20 +1911,50 @@ public partial class WindowsSettingsPanel : UserControl
     {
         if (_operationInProgress)
             return;
-
-        if (VbsToggleButton.Content?.ToString() == "Выключить" &&
-            MessageBox.Show(
-                "Отключение VBS ослабит защиту Windows. Изменение конфигурации не отключает уже работающую VBS до перезагрузки. Продолжить?",
-                "Безопасность Windows",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning) != MessageBoxResult.Yes)
+        if (VbsToggleButton.Content?.ToString() == "Выключить")
+        {
+            VbsConfirmationPanel.Visibility = Visibility.Visible;
             return;
+        }
+        await ApplyVbsToggleAsync();
+    }
 
+    private async Task ApplyVbsToggleAsync()
+    {
+        VbsConfirmationPanel.Visibility = Visibility.Collapsed;
         await RunVerifiedSnapshotToggleAsync(
-            "Изменяем состояние VBS...",
+            "Изменяем VBS, связанные функции защиты и запуск гипервизора...",
             snapshot => snapshot.VbsEnabled,
             enabled => _service.SetVbsAsync(enabled),
             "VBS");
+    }
+
+    private async void ConfirmVbsDisable_Click(object sender, RoutedEventArgs e) =>
+        await ApplyVbsToggleAsync();
+
+    private void CancelVbsDisable_Click(object sender, RoutedEventArgs e) =>
+        VbsConfirmationPanel.Visibility = Visibility.Collapsed;
+
+    private async void RestoreVbsConfiguration_Click(object sender, RoutedEventArgs e)
+    {
+        if (_operationInProgress)
+            return;
+        _operationInProgress = true;
+        RestoreVbsConfigurationButton.IsEnabled = false;
+        try
+        {
+            await _service.RestoreVbsConfigurationAsync();
+            WindowsSettingsStatusText.Text = "Исходная конфигурация VBS, связанных параметров защиты и hypervisorlaunchtype восстановлена.";
+        }
+        catch (Exception exception)
+        {
+            VbsStatusText.Text = "Не удалось восстановить исходную конфигурацию: " + exception.Message;
+        }
+        finally
+        {
+            _operationInProgress = false;
+            await RefreshSnapshotAsync();
+        }
     }
 
     private CheckBox[] PopularQuickChecks =>
@@ -2130,7 +2165,7 @@ public partial class WindowsSettingsPanel : UserControl
             "StickyKeys" => "Отключение залипания клавиш может повлиять на специальные возможности клавиатуры. Продолжить?",
             "DisableSmartScreen" => "Отключение Microsoft Defender SmartScreen ослабит защиту от фишинговых сайтов, вредоносных загрузок и потенциально опасных приложений. Продолжить?",
             "DisableMemoryIntegrity" => "Отключение целостности памяти ослабит защиту ядра Windows. Для изменения потребуется перезагрузка. Продолжить?",
-            "DisableVbs" => "Отключение VBS ослабит защиту Windows. Уже работающая VBS может перестать работать только после перезагрузки. Продолжить?",
+            "DisableVbs" => "Отключение VBS также отключает связанные параметры Credential Guard, Memory Integrity, Kernel DMA Protection и запуск гипервизора. Это ослабляет защиту и может нарушить работу WSL2, Hyper-V и Windows Sandbox. Потребуется перезагрузка. Продолжить?",
             "DisableHyperV" => "Отключение Hyper-V может повлиять на виртуальные машины, WSL2, Windows Sandbox и приложения виртуализации. Для применения потребуется перезагрузка. Продолжить?",
             "PreventBitLockerAutoEncryption" => "Эта политика запрещает автоматическое шифрование устройства в поддерживаемых сценариях. Она не расшифровывает уже зашифрованные диски и может снизить защиту данных. Продолжить?",
             "FixDuplicateDrives" => "Будут удалены только две известные записи DelegateFolders, из-за которых диски могут отображаться дважды. Перед изменением Assistant сохранит обе исходные записи реестра; восстановление будет доступно из этого же раздела. Продолжить?",
