@@ -135,11 +135,12 @@ public partial class WindowsSettingsPanel : UserControl
             DisableWindowsUpdateToggle.IsEnabled = !_operationInProgress && !state.UpdateServicePending;
             DisableDriverUpdatesToggle.IsEnabled = !_operationInProgress;
             DisableReservedStorageToggle.IsEnabled = !_operationInProgress;
-            PauseWindowsUpdateButton.IsEnabled = !_operationInProgress && !pauseState.HasBackup &&
-                (!pauseState.PauseUntil.HasValue || pauseState.PauseUntil.Value <= DateTimeOffset.UtcNow);
+            PauseWindowsUpdateButton.IsEnabled = !_operationInProgress && !pauseState.HasBackup;
             RestoreWindowsUpdatePauseButton.IsEnabled = !_operationInProgress && pauseState.HasBackup;
             WindowsUpdatePauseStatusText.Text = pauseState.PauseUntil is { } pauseUntil && pauseUntil > DateTimeOffset.UtcNow
-                ? "Обновления приостановлены до " + pauseUntil.ToLocalTime().ToString("dd.MM.yyyy HH:mm") + "."
+                ? pauseState.HasBackup
+                    ? "Обновления приостановлены до " + pauseUntil.ToLocalTime().ToString("dd.MM.yyyy HH:mm") + "; исходные параметры сохранены."
+                    : "Обновления уже приостановлены до " + pauseUntil.ToLocalTime().ToString("dd.MM.yyyy HH:mm") + ". Можно заменить срок на 35 дней с резервным копированием текущих значений."
                 : pauseState.HasBackup
                     ? "Период приостановки завершён или не подтверждён; можно восстановить исходные параметры."
                     : "Обновления не приостановлены.";
