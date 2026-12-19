@@ -33,6 +33,7 @@ public sealed record MemoryIntegrityState(bool Configured, bool? Running);
 public sealed record UltimatePerformancePlanState(bool IsActive, bool HasPreviousPlanBackup);
 public sealed record AdvancedBootOptionsState(bool? Enabled, bool HasBackup);
 public sealed record WindowsUpdatePauseState(DateTimeOffset? PauseUntil, bool HasBackup);
+public sealed record SystemDiskTypeInfo(double BonusScore, string DisplayName);
 
 public sealed record WindowsPerformanceSnapshot(
     int ProcessorAcPercent,
@@ -451,6 +452,63 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         }
 
         return entries;
+    });
+
+    public Task<SystemDiskTypeInfo> ReadSystemDiskTypeInfoAsync() => Task.Run(() =>
+    {
+        try
+        {
+            var systemDrive = Path.GetPathRoot(Environment.SystemDirectory)?.TrimEnd('\\');
+            if (string.IsNullOrWhiteSpace(systemDrive))
+                return new SystemDiskTypeInfo(0, "Тип не определён");
+
+            using var partitionSearcher = new ManagementObjectSearcher(
+                $"ASSOCIATORS OF {{Win32_LogicalDisk.DeviceID='{systemDrive}'}} WHERE AssocClass=Win32_LogicalDiskToPartition");
+            using var partitions = partitionSearcher.Get();
+            foreach (ManagementObject partition in partitions)
+            {
+                using (partition)
+                {
+                    var partitionId = Convert.ToString(partition["DeviceID"]);
+                    if (string.IsNullOrWhiteSpace(partitionId))
+                        continue;
+                    using var driveSearcher = new ManagementObjectSearcher(
+                        $"ASSOCIATORS OF {{Win32_DiskPartition.DeviceID='{partitionId}'}} WHERE AssocClass=Win32_DiskDriveToDiskPartition");
+                    using var drives = driveSearcher.Get();
+                    foreach (ManagementObject drive in drives)
+                    {
+                        using (drive)
+                        {
+                            var index = Convert.ToString(drive["Index"]);
+                            if (string.IsNullOrWhiteSpace(index))
+                                continue;
+                            using var typeSearcher = new ManagementObjectSearcher(
+                                @"root\\Microsoft\\Windows\\Storage",
+                                $"SELECT MediaType, BusType FROM MSFT_PhysicalDisk WHERE DeviceId='{index}'");
+                            using var physicalDisks = typeSearcher.Get();
+                            foreach (ManagementObject physicalDisk in physicalDisks)
+                            {
+                                using (physicalDisk)
+                                {
+                                    var busType = Convert.ToInt32(physicalDisk["BusType"] ?? 0);
+                                    var mediaType = Convert.ToInt32(physicalDisk["MediaType"] ?? 0);
+                                    if (busType == 17)
+                                        return new SystemDiskTypeInfo(2, "NVMe SSD");
+                                    if (mediaType == 4)
+                                        return new SystemDiskTypeInfo(1, "SSD");
+                                    if (mediaType == 3)
+                                        return new SystemDiskTypeInfo(0, "HDD");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        catch
+        {
+        }
+        return new SystemDiskTypeInfo(0, "Тип не определён");
     });
 
     public Task<IReadOnlyList<PcInfoEntry>> ReadPcHardwareInfoAsync() => Task.Run<IReadOnlyList<PcInfoEntry>>(() =>
