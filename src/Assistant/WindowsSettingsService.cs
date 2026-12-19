@@ -1387,12 +1387,14 @@ function Read-Index($subgroup, $setting) {
   $query = & powercfg.exe /query SCHEME_CURRENT $subgroup $setting 2>&1
   if ($LASTEXITCODE -ne 0) { throw ('powercfg /query failed for ' + $subgroup + '/' + $setting + ': ' + ($query -join ' ')) }
   $text = $query -join "`n"
-  $ac = [regex]::Match($text, '(?im)^\s*Current AC Power Setting Index:\s*0x([0-9a-f]+)')
-  $dc = [regex]::Match($text, '(?im)^\s*Current DC Power Setting Index:\s*0x([0-9a-f]+)')
-  if (-not $ac.Success -or -not $dc.Success) {
+  $indexes = [regex]::Matches($text, '0x([0-9a-fA-F]+)')
+  if ($indexes.Count -lt 2) {
     throw ('Could not parse AC/DC values returned by powercfg for ' + $subgroup + '/' + $setting + ': ' + $text)
   }
-  return @([Convert]::ToInt64($ac.Groups[1].Value, 16), [Convert]::ToInt64($dc.Groups[1].Value, 16))
+  # The last two hexadecimal indexes in /query output are the current AC and DC values.
+  $ac = $indexes[$indexes.Count - 2].Groups[1].Value
+  $dc = $indexes[$indexes.Count - 1].Groups[1].Value
+  return @([Convert]::ToInt64($ac, 16), [Convert]::ToInt64($dc, 16))
 }
 $processor = Read-Index '54533251-82be-4824-96c1-47b60b740d00' 'bc5038f7-23e0-4960-96da-33abaf5935ec'
 $sleep = Read-Index '238c9fa8-0aad-41ed-83f4-97be242c8f20' '29f6c1db-86da-48c5-9fdb-f2b67b1f44da'
