@@ -58,6 +58,7 @@ public sealed class ResourceMonitorService : IDisposable
     private bool _disposed;
     private bool _diskCountersInitialized;
     private string? _cpuName;
+    private DateTimeOffset _nextHardwareInitializationAttempt;
 
     public Task<ResourceMonitorSnapshot> ReadSnapshotAsync() =>
         Task.Run(ReadSnapshot);
@@ -99,8 +100,9 @@ public sealed class ResourceMonitorService : IDisposable
 
     private void EnsureInitialized()
     {
-        if (_computer is null)
+        if (_computer is null && DateTimeOffset.UtcNow >= _nextHardwareInitializationAttempt)
         {
+            _nextHardwareInitializationAttempt = DateTimeOffset.UtcNow.AddSeconds(30);
             try
             {
                 _computer = new Computer
@@ -165,10 +167,8 @@ public sealed class ResourceMonitorService : IDisposable
 
     private IReadOnlyList<ResourceGpuSnapshot> ReadGpus()
     {
-        if (_computer is null)
-            return Array.Empty<ResourceGpuSnapshot>();
-
         var result = new List<ResourceGpuSnapshot>();
+        if (_computer is not null)
         foreach (var hardware in _computer.Hardware.Where(h => h.HardwareType.ToString().StartsWith("Gpu", StringComparison.OrdinalIgnoreCase)))
         {
             var id = hardware.Identifier.ToString();
