@@ -1299,9 +1299,10 @@
         <TextBlock Text="Последовательная скорость чтения и записи" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,4"/>
         <TextBlock Text="Создаёт временный файл 128 МБ на выбранном диске или USB-накопителе, измеряет последовательную запись и чтение, затем удаляет файл. Требуется не менее 256 МБ свободного места." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
         <Grid Margin="0,0,0,10">
-         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
          <ComboBox x:Name="DiskBenchmarkDriveCombo" Grid.Column="0" Height="36" DisplayMemberPath="DisplayName" SelectedValuePath="RootPath" Style="{StaticResource DarkComboBoxStyle}"/>
-         <Button x:Name="SystemDiskBenchmarkButton" Grid.Column="2" Content="Проверить диск" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" Click="SystemDiskBenchmark_Click"/>
+         <Button x:Name="DiskBenchmarkDriveRefreshButton" Grid.Column="2" Content="Обновить" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" Click="RefreshDiskBenchmarkDrives_Click"/>
+         <Button x:Name="SystemDiskBenchmarkButton" Grid.Column="4" Content="Проверить диск" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" Click="SystemDiskBenchmark_Click"/>
         </Grid>
         <TextBlock x:Name="SystemDiskBenchmarkStatusText" Text="Тест ещё не запускался." Foreground="#C4B5FD" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
  <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,12">
