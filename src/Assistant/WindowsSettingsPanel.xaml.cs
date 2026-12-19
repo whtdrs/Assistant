@@ -763,7 +763,9 @@ public partial class WindowsSettingsPanel : UserControl
         QuickDarkThemeCheck, QuickTransparencyCheck, QuickClassicMenuCheck,
         QuickBingSearchCheck, QuickStickyKeysCheck, QuickHibernationCheck,
         QuickUacCheck, QuickSmartScreenCheck, QuickMemoryIntegrityCheck,
-        QuickVbsCheck, QuickHyperVCheck, QuickBitLockerAutoCheck
+        QuickVbsCheck, QuickHyperVCheck, QuickBitLockerAutoCheck,
+        QuickTaskbarExtrasCheck, QuickSearchAdsCheck, QuickClipboardCheck,
+        QuickContextDelayCheck, QuickChkdskCheck, QuickVerboseCheck, QuickEndTaskCheck
     ];
 
     private async void ApplyPopularSettings_Click(object sender, RoutedEventArgs e)
@@ -821,6 +823,13 @@ public partial class WindowsSettingsPanel : UserControl
             SetQuickVisibility(QuickVbsCheck, !securitySnapshot.VbsEnabled);
             SetQuickVisibility(QuickHyperVCheck, !securitySnapshot.HyperVEnabled);
             SetQuickVisibility(QuickBitLockerAutoCheck, await _service.GetAutomaticDeviceEncryptionPreventedAsync());
+            SetQuickVisibility(QuickTaskbarExtrasCheck, await _service.GetTaskViewAndWidgetsHiddenAsync());
+            SetQuickVisibility(QuickSearchAdsCheck, await _service.GetSearchAdsDisabledAsync());
+            SetQuickVisibility(QuickClipboardCheck, await _service.GetClipboardHistoryEnabledAsync());
+            SetQuickVisibility(QuickContextDelayCheck, await _service.GetContextMenuDelayAsync() == 50);
+            SetQuickVisibility(QuickChkdskCheck, await _service.GetChkdskTimeoutIs60Async());
+            SetQuickVisibility(QuickVerboseCheck, await _service.GetVerboseStatusEnabledAsync());
+            SetQuickVisibility(QuickEndTaskCheck, await _service.GetTaskbarEndTaskEnabledAsync());
 
             if (updateStatus)
             {
@@ -894,7 +903,7 @@ public partial class WindowsSettingsPanel : UserControl
                     check.IsChecked = false;
                     var displayName = check.Content?.ToString() ?? setting ?? "Настройка";
                     applied.Add(displayName);
-                    if (setting is "DisableUac" or "DisableMemoryIntegrity" or "DisableVbs" or "DisableHyperV")
+                    if (setting is "DisableUac" or "DisableMemoryIntegrity" or "DisableVbs" or "DisableHyperV" or "VerboseStatus")
                         restartPending.Add(displayName);
                 }
                 catch (Exception exception)
@@ -1008,6 +1017,34 @@ public partial class WindowsSettingsPanel : UserControl
                 if (!await _service.GetAutomaticDeviceEncryptionPreventedAsync())
                     await _service.SetAutomaticDeviceEncryptionPreventedAsync(true);
                 return await _service.GetAutomaticDeviceEncryptionPreventedAsync();
+            case "HideTaskViewWidgets":
+                if (!await _service.GetTaskViewAndWidgetsHiddenAsync())
+                    await _service.SetTaskViewAndWidgetsHiddenAsync(true);
+                return await _service.GetTaskViewAndWidgetsHiddenAsync();
+            case "RemoveSearchAds":
+                if (!await _service.GetSearchAdsDisabledAsync())
+                    await _service.SetSearchAdsDisabledAsync(true);
+                return await _service.GetSearchAdsDisabledAsync();
+            case "ClipboardHistory":
+                if (!await _service.GetClipboardHistoryEnabledAsync())
+                    await _service.SetClipboardHistoryEnabledAsync(true);
+                return await _service.GetClipboardHistoryEnabledAsync();
+            case "ContextMenuDelay":
+                if (await _service.GetContextMenuDelayAsync() != 50)
+                    await _service.SetContextMenuDelayAsync(true);
+                return await _service.GetContextMenuDelayAsync() == 50;
+            case "ChkdskTimeout":
+                if (!await _service.GetChkdskTimeoutIs60Async())
+                    await _service.SetChkdskTimeoutIs60Async(true);
+                return await _service.GetChkdskTimeoutIs60Async();
+            case "VerboseStatus":
+                if (!await _service.GetVerboseStatusEnabledAsync())
+                    await _service.SetVerboseStatusEnabledAsync(true);
+                return await _service.GetVerboseStatusEnabledAsync();
+            case "TaskbarEndTask":
+                if (!await _service.GetTaskbarEndTaskEnabledAsync())
+                    await _service.SetTaskbarEndTaskEnabledAsync(true);
+                return await _service.GetTaskbarEndTaskEnabledAsync();
             default:
             {
                 var before = _service.ReadExplorerTweakState();
