@@ -237,11 +237,19 @@ $target = if ($null -ne $policy -and $policy.TargetReleaseVersion -eq 1 -and -no
         if (values.Length != 5)
             throw new InvalidOperationException("Не удалось прочитать параметры Windows Update.");
 
+        if (!bool.TryParse(values[0].Trim(), out var updateDisabled) ||
+            !bool.TryParse(values[1].Trim(), out var updateServiceRunning) ||
+            !bool.TryParse(values[2].Trim(), out var driversDisabled) ||
+            !bool.TryParse(values[3].Trim(), out var reservedDisabled))
+        {
+            throw new InvalidOperationException("Windows вернула некорректное состояние параметров Windows Update.");
+        }
+
         return new WindowsUpdateSnapshot(
-            bool.TryParse(values[0], out var updateDisabled) && updateDisabled,
-            bool.TryParse(values[1], out var updateServiceRunning) && updateServiceRunning,
-            bool.TryParse(values[2], out var driversDisabled) && driversDisabled,
-            bool.TryParse(values[3], out var reservedDisabled) && reservedDisabled,
+            updateDisabled,
+            updateServiceRunning,
+            driversDisabled,
+            reservedDisabled,
             0,
             string.IsNullOrWhiteSpace(values[4]) ? null : values[4].Trim());
     }
