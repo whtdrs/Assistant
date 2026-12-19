@@ -1,4 +1,7 @@
 using System;
+using System.IO;
+using Microsoft.Win32;
+using System.Windows.Media.Imaging;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -14,8 +17,10 @@ namespace Assistant;
 
 public partial class HomeWindow : Window
 {
-    private readonly AuthSession _session;
+    private AuthSession _session;
     private readonly AuthService _authService = new();
+    private readonly ProfileService _profileService = new();
+    private bool _profileOperationInProgress;
     private bool _logoGlitchPlayed;
     private HardwareMonitorService? _hardwareMonitor;
     private readonly DispatcherTimer _sensorTimer = new() { Interval = TimeSpan.FromSeconds(2) };
@@ -29,6 +34,9 @@ public partial class HomeWindow : Window
         InitializeComponent();
         _session = session;
         SidebarUsernameText.Text = session.Username;
+        UsernameInput.Text = session.Username;
+        SidebarAvatarFallbackText.Text = GetAvatarInitials(session.Username);
+        SettingsAvatarFallbackText.Text = GetAvatarInitials(session.Username);
         Loaded += HomeWindow_Loaded;
     }
 
@@ -37,6 +45,234 @@ public partial class HomeWindow : Window
         PlayLogoGlitchOnce();
         PlayWelcomeSequence();
         StartHardwareMonitoring();
+        _ = LoadAvatarAsync();
+    }
+
+    private static string GetAvatarInitials(string username)
+    {
+        if (string.IsNullOrWhiteSpace(username))
+            return "?";
+
+        return username.Trim().Substring(0, 1).ToUpperInvariant();
+    }
+
+    private async Task LoadAvatarAsync()
+    {
+        try
+        {
+            var avatarPath = await _profileService.GetAvatarPathAsync(_session);
+            if (string.IsNullOrWhiteSpace(avatarPath))
+            {
+                SetAvatarImage(null);
+                return;
+            }
+
+            var url = ProfileService.GetAvatarUrl(_session.UserId, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString());
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.UriSource = new Uri(url, UriKind.Absolute);
+            image.EndInit();
+            image.Freeze();
+            SetAvatarImage(image);
+        }
+        catch
+        {
+            // Profile imagery is optional; the account remains usable if Storage is unavailable.
+            SetAvatarImage(null);
+        }
+    }
+
+    private void SetAvatarImage(BitmapImage? image)
+    {
+        SidebarAvatarImage.Source = image;
+        SettingsAvatarImage.Source = image;
+        SidebarAvatarImage.Visibility = image is null ? Visibility.Collapsed : Visibility.Visible;
+        SettingsAvatarImage.Visibility = image is null ? Visibility.Collapsed : Visibility.Visible;
+        SidebarAvatarFallbackText.Visibility = image is null ? Visibility.Visible : Visibility.Collapsed;
+        SettingsAvatarFallbackText.Visibility = image is null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        var openingSettings = SettingsPanel.Visibility != Visibility.Visible;
+        DashboardPanel.Visibility = openingSettings ? Visibility.Collapsed : Visibility.Visible;
+        SettingsPanel.Visibility = openingSettings ? Visibility.Visible : Visibility.Collapsed;
+
+        if (openingSettings)
+        {
+            UsernameInput.Text = _session.Username;
+            SettingsStatusText.Text = string.Empty;
+            NewPasswordInput.Clear();
+            ConfirmNewPasswordInput.Clear();
+        }
+    }
+
+    private async void SaveUsername_Click(object sender, RoutedEventArgs e)
+    {
+        if (_profileOperationInProgress)
+            return;
+
+        var username = UsernameInput.Text.Trim();
+        if (username.Length is < 3 or > 24 ||
+            !username.All(character => character is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or
+                >= '0' and <= '9' or '.' or '_' or '-'))
+        {
+            SettingsStatusText.Text = "Ник должен содержать от 3 до 24 символов: латинские буквы, цифры, точку, дефис или подчёркивание.";
+            return;
+        }
+
+        await RunProfileOperationAsync(SaveUsernameButton, "Сохраняем ник...", async () =>
+        {
+            var updatedUsername = await _profileService.ChangeUsernameAsync(_session, username);
+            _session = _session with { Username = updatedUsername };
+            AuthSessionStore.Save(_session);
+            SidebarUsernameText.Text = updatedUsername;
+            WelcomeUsernameText.Text = updatedUsername;
+            UsernameInput.Text = updatedUsername;
+            SettingsStatusText.Text = "Ник успешно изменён.";
+        });
+    }
+
+    private async void SavePassword_Click(object sender, RoutedEventArgs e)
+    {
+        if (_profileOperationInProgress)
+            return;
+
+        var password = NewPasswordInput.Password;
+        var confirmation = ConfirmNewPasswordInput.Password;
+
+        if (password.Length is < 10 or > 128)
+        {
+            SettingsStatusText.Text = "Пароль должен содержать от 10 до 128 символов.";
+            return;
+        }
+
+        if (!string.Equals(password, confirmation, StringComparison.Ordinal))
+        {
+            SettingsStatusText.Text = "Пароли не совпадают.";
+            return;
+        }
+
+        await RunProfileOperationAsync(SavePasswordButton, "Изменяем пароль...", async () =>
+        {
+            await _profileService.ChangePasswordAsync(_session, password);
+            NewPasswordInput.Clear();
+            ConfirmNewPasswordInput.Clear();
+            SettingsStatusText.Text = "Пароль успешно изменён.";
+        });
+    }
+
+    private async void ChooseAvatar_Click(object sender, RoutedEventArgs e)
+    {
+        if (_profileOperationInProgress)
+            return;
+
+        var dialog = new OpenFileDialog
+        {
+            Title = "Выберите аватарку",
+            Filter = "Изображения PNG и JPEG|*.png;*.jpg;*.jpeg",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        var fileInfo = new FileInfo(dialog.FileName);
+        if (fileInfo.Length is <= 0 or > 5 * 1024 * 1024)
+        {
+            SettingsStatusText.Text = "Размер изображения должен быть не более 5 МБ.";
+            return;
+        }
+
+        var extension = Path.GetExtension(dialog.FileName).ToLowerInvariant();
+        var contentType = extension == ".png" ? "image/png" :
+            extension is ".jpg" or ".jpeg" ? "image/jpeg" : string.Empty;
+
+        if (string.IsNullOrEmpty(contentType))
+        {
+            SettingsStatusText.Text = "Поддерживаются только PNG и JPEG.";
+            return;
+        }
+
+        try
+        {
+            var preview = new BitmapImage();
+            preview.BeginInit();
+            preview.CacheOption = BitmapCacheOption.OnLoad;
+            preview.UriSource = new Uri(dialog.FileName, UriKind.Absolute);
+            preview.EndInit();
+            preview.Freeze();
+
+            var bytes = await File.ReadAllBytesAsync(dialog.FileName);
+            await RunProfileOperationAsync(SettingsButton, "Загружаем аватарку...", async () =>
+            {
+                await _profileService.UploadAvatarAsync(_session, bytes, contentType);
+                SetAvatarImage(preview);
+                SettingsStatusText.Text = "Аватарка обновлена.";
+            });
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           NotSupportedException or System.Windows.Media.Imaging.BitmapDecoderException)
+        {
+            SettingsStatusText.Text = "Не удалось открыть это изображение. Выберите другой PNG или JPEG файл.";
+        }
+    }
+
+    private async void RemoveAvatar_Click(object sender, RoutedEventArgs e)
+    {
+        if (_profileOperationInProgress)
+            return;
+
+        await RunProfileOperationAsync(SettingsButton, "Удаляем аватарку...", async () =>
+        {
+            await _profileService.RemoveAvatarAsync(_session);
+            SetAvatarImage(null);
+            SettingsStatusText.Text = "Аватарка удалена.";
+        });
+    }
+
+    private async Task RunProfileOperationAsync(Button button, string busyText, Func<Task> operation)
+    {
+        if (_profileOperationInProgress)
+            return;
+
+        _profileOperationInProgress = true;
+        var originalContent = button.Content;
+        button.IsEnabled = false;
+        button.Content = busyText;
+        SettingsStatusText.Text = string.Empty;
+
+        try
+        {
+            await operation();
+        }
+        catch (ProfileServiceException exception)
+        {
+            SettingsStatusText.Text = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            SettingsStatusText.Text = "Не удалось подключиться к серверу. Проверьте интернет-соединение.";
+        }
+        catch (TaskCanceledException)
+        {
+            SettingsStatusText.Text = "Сервер не ответил вовремя. Попробуйте ещё раз.";
+        }
+        catch
+        {
+            SettingsStatusText.Text = "Не удалось сохранить изменения. Попробуйте ещё раз.";
+        }
+        finally
+        {
+            _profileOperationInProgress = false;
+            if (IsVisible)
+            {
+                button.IsEnabled = true;
+                button.Content = originalContent;
+            }
+        }
     }
 
     private async void StartHardwareMonitoring()
