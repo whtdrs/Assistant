@@ -1379,6 +1379,68 @@ public partial class WindowsSettingsPanel : UserControl
         return megabytes >= 1 ? $"{megabytes:0.0} МБ/с" : $"{bytesPerSecond / 1024d:0.0} КБ/с";
     }
 
+    private async Task RefreshUltimatePerformanceStateAsync()
+    {
+        UltimatePerformanceStatusText.Text = "Читаем активную схему электропитания...";
+        UltimatePerformanceEnableButton.IsEnabled = false;
+        UltimatePerformanceRestoreButton.IsEnabled = false;
+        try
+        {
+            var state = await _service.ReadUltimatePerformancePlanStateAsync();
+            UltimatePerformanceStatusText.Text = state.IsActive
+                ? "Схема «Максимальная производительность» активна."
+                : "Схема «Максимальная производительность» не активна.";
+            UltimatePerformanceEnableButton.IsEnabled = !_operationInProgress && !state.IsActive && !state.HasPreviousPlanBackup;
+            UltimatePerformanceRestoreButton.IsEnabled = !_operationInProgress && state.HasPreviousPlanBackup;
+            if (state.HasPreviousPlanBackup)
+                UltimatePerformanceStatusText.Text += " Сохранена предыдущая схема; её можно восстановить.";
+        }
+        catch (Exception exception)
+        {
+            UltimatePerformanceStatusText.Text = "Не удалось прочитать схему электропитания: " + exception.Message;
+        }
+    }
+
+    private async void EnableUltimatePerformance_Click(object sender, RoutedEventArgs e)
+    {
+        if (_operationInProgress) return;
+        _operationInProgress = true;
+        try
+        {
+            await _service.EnableUltimatePerformancePlanAsync();
+            UltimatePerformanceStatusText.Text = "Windows подтвердила включение схемы максимальной производительности.";
+        }
+        catch (Exception exception)
+        {
+            UltimatePerformanceStatusText.Text = "Не удалось включить схему: " + exception.Message;
+        }
+        finally
+        {
+            _operationInProgress = false;
+            await RefreshUltimatePerformanceStateAsync();
+        }
+    }
+
+    private async void RestorePreviousPowerPlan_Click(object sender, RoutedEventArgs e)
+    {
+        if (_operationInProgress) return;
+        _operationInProgress = true;
+        try
+        {
+            await _service.RestorePreviousPowerPlanAsync();
+            UltimatePerformanceStatusText.Text = "Предыдущая схема электропитания восстановлена.";
+        }
+        catch (Exception exception)
+        {
+            UltimatePerformanceStatusText.Text = "Не удалось восстановить схему: " + exception.Message;
+        }
+        finally
+        {
+            _operationInProgress = false;
+            await RefreshUltimatePerformanceStateAsync();
+        }
+    }
+
     private async Task RefreshPerformanceStateAsync()
     {
         ProcessorLimitSlider.IsEnabled = false;
