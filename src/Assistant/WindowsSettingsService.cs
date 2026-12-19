@@ -846,7 +846,7 @@ if ($null -eq $flags) { 'False' } else { ([int]$flags -band 1) -eq 1 }
     public Task SetStickyKeysEnabledAsync(bool enabled)
     {
         var flags = enabled ? "511" : "506";
-        var script = $"New-Item -Path 'HKCU:\\Control Panel\\Accessibility\\StickyKeys' -Force | Out-Null; Set-ItemProperty -Path 'HKCU:\\Control Panel\\Accessibility\\StickyKeys' -Name Flags -Value '{flags}'";
+        var script = $"New-Item -Path 'HKCU:\\Control Panel\\Accessibility\\StickyKeys' -Force | Out-Null; New-ItemProperty -Path 'HKCU:\\Control Panel\\Accessibility\\StickyKeys' -Name Flags -PropertyType String -Value '{flags}' -Force | Out-Null";
         return RunPowerShellAsync(script);
     }
 
