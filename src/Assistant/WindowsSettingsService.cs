@@ -451,7 +451,65 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
             entries.Add(new PcInfoEntry("Microsoft Defender", "Недоступно: " + exception.Message));
         }
 
-        return entries;
+        
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                "SELECT LicenseStatus FROM SoftwareLicensingProduct WHERE PartialProductKey IS NOT NULL AND ApplicationID='55c92734-d682-4d71-983e-d6ec3f16059f'");
+            using var results = searcher.Get();
+            var statuses = new List<int>();
+            foreach (ManagementObject item in results)
+            {
+                using (item)
+                {
+                    var status = Convert.ToInt32(item["LicenseStatus"] ?? 0);
+                    statuses.Add(status);
+                    if (status == 1)
+                        break;
+                }
+            }
+            var activation = statuses.Contains(1)
+                ? "Windows активирована"
+                : statuses.Count == 0
+                    ? "Состояние активации не получено через WMI"
+                    : "Не активирована или требуется проверка лицензии (код " + string.Join(", ", statuses.Distinct()) + ")";
+            entries.Add(new PcInfoEntry("Активация Windows", activation));
+        }
+        catch (Exception exception)
+        {
+            entries.Add(new PcInfoEntry("Активация Windows", "Недоступно: " + exception.Message));
+        }
+
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                "SELECT InstallState FROM Win32_OptionalFeature WHERE Name='Microsoft-Hyper-V-All'");
+            using var results = searcher.Get();
+            var found = false;
+            foreach (ManagementObject item in results)
+            {
+                using (item)
+                {
+                    found = true;
+                    var state = Convert.ToInt32(item["InstallState"] ?? 0);
+                    entries.Add(new PcInfoEntry("Hyper-V", state switch
+                    {
+                        1 => "Включён",
+                        2 => "Отключён",
+                        3 => "Не установлен",
+                        _ => "Состояние не определено (код " + state + ")"
+                    }));
+                }
+            }
+            if (!found)
+                entries.Add(new PcInfoEntry("Hyper-V", "Компонент не обнаружен или WMI не вернула состояние."));
+        }
+        catch (Exception exception)
+        {
+            entries.Add(new PcInfoEntry("Hyper-V", "Недоступно: " + exception.Message));
+        }
+
+return entries;
     });
 
     public Task<SystemDiskTypeInfo> ReadSystemDiskTypeInfoAsync() => Task.Run(() =>
