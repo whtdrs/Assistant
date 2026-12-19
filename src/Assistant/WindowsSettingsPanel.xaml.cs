@@ -106,6 +106,7 @@ public partial class WindowsSettingsPanel : UserControl
             await RefreshSmallTaskbarAsync();
             RefreshExplorerTweakState();
             await RefreshWindowsInfoAsync();
+            await RefreshOneDriveStatusAsync();
             await RefreshSnapshotAsync();
         };
     }
@@ -915,7 +916,10 @@ public partial class WindowsSettingsPanel : UserControl
             _ = RefreshMaintenanceSizesAsync();
 
         if (category == "Uwp")
+        {
             _ = RefreshUwpAppsAsync();
+            _ = RefreshOneDriveStatusAsync();
+        }
     }
 
 
@@ -3826,16 +3830,27 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
-    private async void RemoveSelectedUwpApp_Click(object sender, RoutedEventArgs e)
+    private void RemoveSelectedUwpApp_Click(object sender, RoutedEventArgs e)
     {
         if (UwpAppsList.SelectedItem is not UwpAppEntry selected || !selected.IsInstalled)
         {
             UwpStatusText.Text = "Выберите установленное приложение. Уже удалённые элементы недоступны для повторного удаления.";
             return;
         }
+        UwpRemovalConfirmPanel.Visibility = Visibility.Visible;
+    }
+
+    private void CancelUwpRemoval_Click(object sender, RoutedEventArgs e) =>
+        UwpRemovalConfirmPanel.Visibility = Visibility.Collapsed;
+
+    private async void ConfirmRemoveSelectedUwpApp_Click(object sender, RoutedEventArgs e)
+    {
+        UwpRemovalConfirmPanel.Visibility = Visibility.Collapsed;
+        if (UwpAppsList.SelectedItem is not UwpAppEntry selected || !selected.IsInstalled)
+            return;
 
         var removed = await RunOperationAsync(
-            $"Удаляем пакет {selected.Name}...",
+            $"Удаляем пакет {selected.Name} для всех пользователей...",
             () => _service.RemoveUwpAppAsync(selected.Name),
             false);
 
@@ -3845,8 +3860,45 @@ public partial class WindowsSettingsPanel : UserControl
         await RefreshUwpAppsAsync();
     }
 
+    private async Task RefreshOneDriveStatusAsync()
+    {
+        OneDriveStatusText.Text = "Проверяем состояние клиента OneDrive...";
+        OneDriveRemoveButton.IsEnabled = false;
+        try
+        {
+            var installed = await _service.IsOneDriveClientInstalledAsync();
+            OneDriveStatusText.Text = installed
+                ? "Клиент OneDrive обнаружен. Удаление не затрагивает папку синхронизации и пользовательские файлы."
+                : "Исполняемый файл клиента OneDrive не обнаружен.";
+            OneDriveRemoveButton.IsEnabled = installed && !_operationInProgress;
+        }
+        catch (Exception exception)
+        {
+            OneDriveStatusText.Text = "Не удалось проверить OneDrive: " + exception.Message;
+        }
+    }
+
+    private void RemoveOneDrive_Click(object sender, RoutedEventArgs e) =>
+        OneDriveConfirmationPanel.Visibility = Visibility.Visible;
+
+    private void CancelOneDriveRemoval_Click(object sender, RoutedEventArgs e) =>
+        OneDriveConfirmationPanel.Visibility = Visibility.Collapsed;
+
+    private async void ConfirmRemoveOneDrive_Click(object sender, RoutedEventArgs e)
+    {
+        OneDriveConfirmationPanel.Visibility = Visibility.Collapsed;
+        var removed = await RunOperationAsync(
+            "Удаляем клиент синхронизации OneDrive, сохраняя пользовательскую папку...",
+            _service.UninstallOneDriveAsync,
+            false);
+        if (removed)
+            OneDriveStatusText.Text = "Клиент OneDrive удалён. Папка синхронизации и пользовательские файлы не удалялись.";
+        await RefreshOneDriveStatusAsync();
+    }
+
     private void UwpAppsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        UwpRemovalConfirmPanel.Visibility = Visibility.Collapsed;
         RemoveSelectedUwpAppButton.IsEnabled = UwpAppsList.SelectedItem is UwpAppEntry selected && selected.IsInstalled && !_operationInProgress;
     }
 
