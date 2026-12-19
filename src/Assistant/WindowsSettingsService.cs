@@ -320,7 +320,7 @@ if ($null -eq $targetFlag -or ($targetFlag -is [int] -and $targetFlag -eq 0)) {
     throw 'Windows вернула неполную или некорректную политику целевого выпуска Windows.'
 }
 $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue Pending', 'Pause Pending')
-'{0}|{1}|{2}|{3}|{4}|{5}|{6}' -f ($startMode -eq 'Disabled'),($serviceState -eq 'Running'),$servicePending,$serviceState,$startMode,$driversDisabled,$reservedState,$target
+'{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}' -f ($startMode -eq 'Disabled'),($serviceState -eq 'Running'),$servicePending,$serviceState,$startMode,$driversDisabled,$reservedState,$target
 ";
         var output = await RunPowerShellAsync(script);
         var values = output.Trim().Split('|');
