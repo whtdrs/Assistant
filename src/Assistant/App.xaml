@@ -255,27 +255,27 @@
             </Setter>
         </Style>
 
-        <!-- Assistant custom scrollbar: lightweight native WPF template. -->
+        <!-- Assistant slim scrollbar: quiet by default, violet on interaction. -->
         <Style x:Key="AssistantScrollBarThumbStyle" TargetType="{x:Type Thumb}">
-            <Setter Property="MinHeight" Value="28"/>
-            <Setter Property="MinWidth" Value="28"/>
-            <Setter Property="Background" Value="#50365F"/>
+            <Setter Property="MinHeight" Value="36"/>
+            <Setter Property="MinWidth" Value="36"/>
+            <Setter Property="Background" Value="#493957"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type Thumb}">
                         <Border x:Name="ThumbSurface"
                                 Background="{TemplateBinding Background}"
-                                CornerRadius="5"
-                                Margin="1"/>
+                                CornerRadius="4"
+                                Margin="2,1"/>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="ThumbSurface" Property="Background" Value="#8B5CF6"/>
                             </Trigger>
                             <Trigger Property="IsDragging" Value="True">
-                                <Setter TargetName="ThumbSurface" Property="Background" Value="#B56CFF"/>
+                                <Setter TargetName="ThumbSurface" Property="Background" Value="#C084FC"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="ThumbSurface" Property="Opacity" Value="0.35"/>
+                                <Setter TargetName="ThumbSurface" Property="Opacity" Value="0.2"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -299,8 +299,8 @@
         </Style>
 
         <Style TargetType="{x:Type ScrollBar}">
-            <Setter Property="Width" Value="10"/>
-            <Setter Property="Margin" Value="2,0,2,0"/>
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="Margin" Value="0,2,1,2"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Template">
@@ -338,8 +338,8 @@
             <Style.Triggers>
                 <Trigger Property="Orientation" Value="Horizontal">
                     <Setter Property="Width" Value="Auto"/>
-                    <Setter Property="Height" Value="10"/>
-                    <Setter Property="Margin" Value="0,2,0,2"/>
+                    <Setter Property="Height" Value="8"/>
+                    <Setter Property="Margin" Value="2,0,2,1"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
