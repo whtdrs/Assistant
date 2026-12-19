@@ -1,157 +1,208 @@
 <UserControl x:Class="Assistant.WindowsSettingsPanel"
-             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             Background="Transparent">
-    <UserControl.Resources>
-        <Style x:Key="ProfileActionButtonStyle" TargetType="Button">
-            <Setter Property="Height" Value="38"/>
-            <Setter Property="Padding" Value="16,0"/>
-            <Setter Property="Background" Value="#7C3AED"/>
-            <Setter Property="Foreground" Value="#FFFFFF"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="ActionBorder" Background="{TemplateBinding Background}" CornerRadius="9">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
-                                              Margin="{TemplateBinding Padding}"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ActionBorder" Property="Background" Value="#8B5CF6"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="ActionBorder" Property="Opacity" Value="0.45"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="ProfileSecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource ProfileActionButtonStyle}">
-            <Setter Property="Background" Value="#100B18"/>
-            <Setter Property="Foreground" Value="#D8B4FE"/>
-            <Setter Property="BorderBrush" Value="#352044"/>
-            <Setter Property="BorderThickness" Value="1"/>
-        </Style>
-        <Style x:Key="ProfileInputStyle" TargetType="TextBox">
-            <Setter Property="Height" Value="42"/>
-            <Setter Property="Padding" Value="8,0"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="Background" Value="#000000"/>
-            <Setter Property="Foreground" Value="#F5EFFA"/>
-            <Setter Property="CaretBrush" Value="#B56CFF"/>
-            <Setter Property="BorderBrush" Value="#352044"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="FontSize" Value="13"/>
-        </Style>
-    </UserControl.Resources>
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="18"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Background="Transparent">
+ <UserControl.Resources>
+  <Style x:Key="ProfileActionButtonStyle" TargetType="Button">
+   <Setter Property="Height" Value="38"/><Setter Property="Padding" Value="16,0"/>
+   <Setter Property="Background" Value="#7C3AED"/><Setter Property="Foreground" Value="#FFFFFF"/>
+   <Setter Property="BorderThickness" Value="0"/><Setter Property="FontSize" Value="12"/>
+   <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border x:Name="ActionBorder" Background="{TemplateBinding Background}" CornerRadius="9">
+     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ActionBorder" Property="Background" Value="#8B5CF6"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="ActionBorder" Property="Opacity" Value="0.45"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="ProfileSecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource ProfileActionButtonStyle}">
+   <Setter Property="Background" Value="#100B18"/><Setter Property="Foreground" Value="#D8B4FE"/>
+   <Setter Property="BorderBrush" Value="#352044"/><Setter Property="BorderThickness" Value="1"/>
+  </Style>
+  <Style x:Key="ProfileInputStyle" TargetType="TextBox">
+   <Setter Property="Height" Value="42"/><Setter Property="Padding" Value="8,0"/>
+   <Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Background" Value="#000000"/>
+   <Setter Property="Foreground" Value="#F5EFFA"/><Setter Property="CaretBrush" Value="#B56CFF"/>
+   <Setter Property="BorderBrush" Value="#352044"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="FontSize" Value="13"/>
+  </Style>
+  <Style x:Key="CategoryButtonStyle" TargetType="Button">
+   <Setter Property="Height" Value="42"/><Setter Property="HorizontalContentAlignment" Value="Left"/>
+   <Setter Property="Padding" Value="13,0"/><Setter Property="Margin" Value="0,0,0,5"/>
+   <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#BFB4C9"/>
+   <Setter Property="BorderThickness" Value="0"/><Setter Property="FontSize" Value="12"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border x:Name="NavBorder" Background="{TemplateBinding Background}" CornerRadius="9">
+     <ContentPresenter VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="NavBorder" Property="Background" Value="#171020"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+ </UserControl.Resources>
+ <Grid>
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="16"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <StackPanel>
+   <TextBlock Text="Настройка Windows" Foreground="#F8F4FA" FontFamily="Segoe UI Semibold" FontSize="27"/>
+   <TextBlock Text="Управление функциями и параметрами Windows по категориям" Foreground="#9D91A8" FontSize="13" Margin="0,6,0,0"/>
+  </StackPanel>
+  <Grid Grid.Row="2">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="218"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+   <Border Grid.Column="0" Background="#050407" BorderBrush="#21152D" BorderThickness="1" CornerRadius="14" Padding="9">
+    <DockPanel>
+     <TextBlock DockPanel.Dock="Top" Text="КАТЕГОРИИ" Foreground="#74687D" FontSize="10" FontWeight="SemiBold" Margin="10,7,0,12"/>
+     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel>
+       <Button Tag="Explorer" Content="Проводник и рабочий стол" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button Tag="Update" Content="Windows Update" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button Tag="System" Content="Система и восстановление" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button Tag="Personalization" Content="Персонализация" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button Tag="Uwp" Content="Удаление UWP-приложений" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button Tag="Quick" Content="Быстрая настройка Windows" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button Tag="Advanced" Content="Продвинутые настройки" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button Tag="Components" Content="Компоненты Windows" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button Tag="Performance" Content="Производительность" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button Tag="Shutdown" Content="Таймер выключения" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button Tag="TaskManager" Content="Диспетчер задач" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button Tag="WindowsInfo" Content="Информация о Windows" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+      </StackPanel>
+     </ScrollViewer>
+    </DockPanel>
+   </Border>
+   <Border Grid.Column="2" Background="#050407" BorderBrush="#21152D" BorderThickness="1" CornerRadius="14" Padding="20">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+     <Grid>
+      <StackPanel x:Name="ExplorerPage" Visibility="Collapsed">
+       <TextBlock Text="Проводник и рабочий стол" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
+       <TextBlock Text="Параметры отображения файлов, папок и рабочего стола." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,18"/>
+       <TextBlock Text="Настройки этой категории будут добавляться после переноса и проверки каждого системного параметра." Foreground="#BFB4C9" FontSize="13" TextWrapping="Wrap"/>
+      </StackPanel>
+      <StackPanel x:Name="UpdatePage" Visibility="Collapsed">
+       <TextBlock Text="Windows Update" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
+       <TextBlock Text="Управление обновлениями Windows." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,18"/>
+       <TextBlock Text="Раздел подготовлен. Управление обновлениями будет добавлено отдельно с возможностью восстановить исходные параметры." Foreground="#BFB4C9" FontSize="13" TextWrapping="Wrap"/>
+      </StackPanel>
+      <StackPanel x:Name="SystemPage" Visibility="Collapsed">
+       <TextBlock Text="Система и восстановление" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold" Margin="0,0,0,16"/>
+       <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <Border Grid.Column="0" Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17">
+         <StackPanel>
+          <TextBlock Text="HYPER-V" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+          <TextBlock Text="Виртуализация Windows" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6"/>
+          <TextBlock x:Name="HyperVStatusText" Text="Проверка состояния..." Foreground="#BFB4C9" FontSize="12" Margin="0,0,0,12"/>
+          <Button x:Name="HyperVToggleButton" Content="Проверка..." Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="ToggleHyperV_Click"/>
+          <TextBlock Text="После изменения потребуется перезагрузка Windows." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
+         </StackPanel>
+        </Border>
+        <Border Grid.Column="2" Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17">
+         <StackPanel>
+          <TextBlock Text="VBS" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+          <TextBlock Text="Безопасность на основе виртуализации" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6" TextWrapping="Wrap"/>
+          <TextBlock x:Name="VbsStatusText" Text="Проверка состояния..." Foreground="#BFB4C9" FontSize="12" Margin="0,0,0,12"/>
+          <Button x:Name="VbsToggleButton" Content="Проверка..." Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="ToggleVbs_Click"/>
+          <TextBlock Text="Отключение снижает защиту Windows. Может потребоваться перезагрузка." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
+         </StackPanel>
+        </Border>
+       </Grid>
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,14,0,0">
         <StackPanel>
-            <TextBlock Text="Настройка Windows" Foreground="#F8F4FA"
-                       FontFamily="Segoe UI Semibold" FontSize="27"/>
-            <TextBlock Text="Системные компоненты, службы и дополнительные параметры"
-                       Foreground="#9D91A8" FontSize="13" Margin="0,6,0,0"/>
+         <TextBlock Text="WINSXS" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+         <TextBlock Text="Очистка хранилища компонентов" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6"/>
+         <TextBlock Text="Штатная очистка DISM. Системные файлы вручную не удаляются." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12"/>
+         <Button Content="Запустить очистку" Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="CleanupWinSxs_Click"/>
         </StackPanel>
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel>
-                <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <Border Grid.Column="0" Background="#08060B" BorderBrush="#352044" BorderThickness="1" CornerRadius="18" Padding="20">
-                        <StackPanel>
-                            <TextBlock Text="HYPER-V" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-                            <TextBlock Text="Виртуализация Windows" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold" Margin="0,12,0,6"/>
-                            <TextBlock x:Name="HyperVStatusText" Text="Проверка состояния..." Foreground="#BFB4C9" FontSize="12" Margin="0,0,0,14"/>
-                            <Button x:Name="HyperVToggleButton" Content="Проверка..." Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="ToggleHyperV_Click"/>
-                            <TextBlock Text="После изменения потребуется перезагрузка Windows." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
-                        </StackPanel>
-                    </Border>
-                    <Border Grid.Column="2" Background="#08060B" BorderBrush="#352044" BorderThickness="1" CornerRadius="18" Padding="20">
-                        <StackPanel>
-                            <TextBlock Text="VBS" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-                            <TextBlock Text="Безопасность на основе виртуализации" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold" Margin="0,12,0,6" TextWrapping="Wrap"/>
-                            <TextBlock x:Name="VbsStatusText" Text="Проверка состояния..." Foreground="#BFB4C9" FontSize="12" Margin="0,0,0,14"/>
-                            <Button x:Name="VbsToggleButton" Content="Проверка..." Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="ToggleVbs_Click"/>
-                            <TextBlock Text="Отключение снижает защиту Windows. Может потребоваться перезагрузка." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
-                        </StackPanel>
-                    </Border>
-                </Grid>
-
-                <Grid Margin="0,16,0,0">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <Border Grid.Column="0" Background="#08060B" BorderBrush="#352044" BorderThickness="1" CornerRadius="18" Padding="20">
-                        <StackPanel>
-                            <TextBlock Text="WINSXS" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-                            <TextBlock Text="Очистка хранилища компонентов" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold" Margin="0,12,0,6"/>
-                            <TextBlock Text="Штатная очистка DISM. Системные файлы вручную не удаляются." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,14"/>
-                            <Button Content="Запустить очистку" Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="CleanupWinSxs_Click"/>
-                        </StackPanel>
-                    </Border>
-                    <Border Grid.Column="2" Background="#08060B" BorderBrush="#352044" BorderThickness="1" CornerRadius="18" Padding="20">
-                        <StackPanel>
-                            <TextBlock Text="ИНДЕКСИРОВАНИЕ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-                            <TextBlock Text="Служба Windows Search" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold" Margin="0,12,0,6"/>
-                            <TextBlock x:Name="IndexingStatusText" Text="Проверка состояния..." Foreground="#BFB4C9" FontSize="12" Margin="0,0,0,14"/>
-                            <Button x:Name="IndexingToggleButton" Content="Проверка..." Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="ToggleIndexing_Click"/>
-                        </StackPanel>
-                    </Border>
-                </Grid>
-
-                <Border Background="#08060B" BorderBrush="#352044" BorderThickness="1" CornerRadius="18" Padding="20" Margin="0,16,0,0">
-                    <StackPanel>
-                        <TextBlock Text="TTL / HOP LIMIT" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-                        <TextBlock Text="Время жизни сетевых пакетов" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold" Margin="0,12,0,6"/>
-                        <TextBlock x:Name="TtlStatusText" Text="Проверка текущих значений..." Foreground="#BFB4C9" FontSize="12" Margin="0,0,0,12"/>
-                        <Grid MaxWidth="520" HorizontalAlignment="Left">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <TextBox x:Name="TtlInput" Grid.Column="0" Style="{StaticResource ProfileInputStyle}" Text="65" MaxLength="3"/>
-                            <Button Grid.Column="2" Content="Применить для IPv4 и IPv6" Style="{StaticResource ProfileActionButtonStyle}" Click="ApplyTtl_Click"/>
-                        </Grid>
-                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                            <Button Content="Восстановить стандартные значения" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="RestoreTtl_Click"/>
-                        </StackPanel>
-                        <TextBlock Text="65 часто используют для мобильной раздачи, но это не универсальное значение и оно не ускоряет интернет. Для возврата системных значений параметры реестра удаляются." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
-                    </StackPanel>
-                </Border>
-
-                <Border Background="#08060B" BorderBrush="#352044" BorderThickness="1" CornerRadius="18" Padding="20" Margin="0,16,0,0">
-                    <StackPanel>
-                        <TextBlock Text="UWP" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-                        <TextBlock Text="Установленные приложения Windows" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold" Margin="0,12,0,6"/>
-                        <TextBlock Text="Список пакетов, обнаруженных в системе. Удаление может затронуть встроенные приложения Windows." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                            <Button Content="Обновить список" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="RefreshUwpApps_Click" Margin="0,0,8,0"/>
-                            <Button x:Name="RemoveSelectedUwpAppButton" Content="Удалить выбранное" Style="{StaticResource ProfileActionButtonStyle}" IsEnabled="False" Click="RemoveSelectedUwpApp_Click"/>
-                        </StackPanel>
-                        <ListBox x:Name="UwpAppsList" Height="190" Background="#050407" Foreground="#E9D5FF"
-                                 BorderBrush="#352044" BorderThickness="1" Padding="6"
-                                 DisplayMemberPath="DisplayName" SelectionMode="Single" SelectionChanged="UwpAppsList_SelectionChanged"/>
-                        <TextBlock x:Name="UwpStatusText" Text="Нажмите «Обновить список», чтобы получить перечень приложений." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
-                    </StackPanel>
-                </Border>
-
-                <Expander IsExpanded="False" Background="#08060B" Foreground="#F5EFFA"
-                          BorderBrush="#352044" BorderThickness="1" Padding="16"
-                          Margin="0,16,0,16">
-                    <Expander.Header>
-                        <TextBlock Text="Инструкции по активации Windows" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold"/>
-                    </Expander.Header>
-                    <StackPanel Margin="0,12,0,4">
-                        <TextBlock Text="ТЕСТ АКТИВАЦИИ ВИНДОВ" Foreground="#D8B4FE" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,10"/>
-                        <TextBlock Text="1. Откройте Параметры Windows.&#10;2. Перейдите в раздел Система → Активация.&#10;3. Проверьте состояние активации и сведения о цифровой лицензии.&#10;4. Если у вас есть действительный ключ продукта, используйте штатный пункт «Изменить ключ продукта»." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap" LineHeight="22"/>
-                        <TextBlock Text="Assistant не запускает сторонние активаторы и не изменяет состояние лицензии автоматически." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
-                    </StackPanel>
-                </Expander>
-                <TextBlock x:Name="WindowsSettingsStatusText" Foreground="#D8B4FE" FontSize="12" TextWrapping="Wrap" Margin="2,0,2,20"/>
-            </StackPanel>
-        </ScrollViewer>
-    </Grid>
+       </Border>
+       <Expander IsExpanded="False" Background="#0B0810" Foreground="#F5EFFA" BorderBrush="#352044" BorderThickness="1" Padding="15" Margin="0,14,0,0">
+        <Expander.Header><TextBlock Text="Инструкции по активации Windows" Foreground="#F5EFFA" FontSize="14" FontWeight="SemiBold"/></Expander.Header>
+        <StackPanel Margin="0,10,0,2">
+         <TextBlock Text="ТЕСТ АКТИВАЦИИ ВИНДОВ" Foreground="#D8B4FE" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,8"/>
+         <TextBlock Text="1. Откройте Параметры Windows.&#10;2. Перейдите в раздел Система → Активация.&#10;3. Проверьте состояние активации и сведения о цифровой лицензии.&#10;4. При наличии действительного ключа используйте штатный пункт «Изменить ключ продукта»." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap" LineHeight="22"/>
+         <TextBlock Text="Assistant не запускает сторонние активаторы и не изменяет состояние лицензии автоматически." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
+        </StackPanel>
+       </Expander>
+      </StackPanel>
+      <StackPanel x:Name="PersonalizationPage" Visibility="Collapsed">
+       <TextBlock Text="Персонализация" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
+       <TextBlock Text="Внешний вид Windows: темы, цвета, панель задач и меню Пуск." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,18"/>
+       <TextBlock Text="Категория подготовлена. Каждый твик будет добавлен с чтением текущего состояния и обратным действием." Foreground="#BFB4C9" FontSize="13" TextWrapping="Wrap"/>
+      </StackPanel>
+      <StackPanel x:Name="UwpPage" Visibility="Collapsed">
+       <TextBlock Text="Удаление UWP-приложений" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
+       <TextBlock Text="Установленные пакеты приложений Windows." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,18"/>
+       <TextBlock Text="Удаление может затронуть встроенные приложения Windows." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12"/>
+       <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+        <Button Content="Обновить список" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="RefreshUwpApps_Click" Margin="0,0,8,0"/>
+        <Button x:Name="RemoveSelectedUwpAppButton" Content="Удалить выбранное" Style="{StaticResource ProfileActionButtonStyle}" IsEnabled="False" Click="RemoveSelectedUwpApp_Click"/>
+       </StackPanel>
+       <ListBox x:Name="UwpAppsList" Height="300" Background="#050407" Foreground="#E9D5FF" BorderBrush="#352044" BorderThickness="1" Padding="6" DisplayMemberPath="DisplayName" SelectionMode="Single" SelectionChanged="UwpAppsList_SelectionChanged"/>
+       <TextBlock x:Name="UwpStatusText" Text="Нажмите «Обновить список», чтобы получить перечень приложений." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
+      </StackPanel>
+      <StackPanel x:Name="QuickPage" Visibility="Collapsed">
+       <TextBlock Text="Быстрая настройка Windows" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
+       <TextBlock Text="Часто используемые системные переключатели." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,18"/>
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17">
+        <StackPanel>
+         <TextBlock Text="ИНДЕКСИРОВАНИЕ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+         <TextBlock Text="Служба Windows Search" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6"/>
+         <TextBlock x:Name="IndexingStatusText" Text="Проверка состояния..." Foreground="#BFB4C9" FontSize="12" Margin="0,0,0,12"/>
+         <Button x:Name="IndexingToggleButton" Content="Проверка..." Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="ToggleIndexing_Click"/>
+        </StackPanel>
+       </Border>
+      </StackPanel>
+      <StackPanel x:Name="AdvancedPage" Visibility="Collapsed">
+       <TextBlock Text="Продвинутые настройки" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
+       <TextBlock Text="Дополнительные сетевые и системные параметры." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,18"/>
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17">
+        <StackPanel>
+         <TextBlock Text="TTL / HOP LIMIT" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+         <TextBlock Text="Время жизни сетевых пакетов" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6"/>
+         <TextBlock x:Name="TtlStatusText" Text="Проверка текущих значений..." Foreground="#BFB4C9" FontSize="12" Margin="0,0,0,12"/>
+         <Grid MaxWidth="520" HorizontalAlignment="Left">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+          <TextBox x:Name="TtlInput" Grid.Column="0" Style="{StaticResource ProfileInputStyle}" Text="65" MaxLength="3"/>
+          <Button Grid.Column="2" Content="Применить IPv4 и IPv6" Style="{StaticResource ProfileActionButtonStyle}" Click="ApplyTtl_Click"/>
+         </Grid>
+         <Button Content="Восстановить стандартные значения" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" Margin="0,10,0,0" Click="RestoreTtl_Click"/>
+         <TextBlock Text="65 часто используют для мобильной раздачи, но это не универсальное значение и оно не ускоряет интернет. Для возврата системных значений параметры реестра удаляются." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
+        </StackPanel>
+       </Border>
+      </StackPanel>
+      <StackPanel x:Name="ComponentsPage" Visibility="Collapsed">
+       <TextBlock Text="Компоненты Windows" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
+       <TextBlock Text="Дополнительные компоненты и системные возможности Windows." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,18"/>
+       <TextBlock Text="Раздел будет наполнен после проверки зависимостей компонентов и сценариев восстановления." Foreground="#BFB4C9" FontSize="13" TextWrapping="Wrap"/>
+      </StackPanel>
+      <StackPanel x:Name="PerformancePage" Visibility="Collapsed">
+       <TextBlock Text="Производительность" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
+       <TextBlock Text="Настройки визуальных эффектов, фоновых задач и отклика системы." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,18"/>
+       <TextBlock Text="Твики производительности будут добавляться только после измерения эффекта и проверки возможности отката." Foreground="#BFB4C9" FontSize="13" TextWrapping="Wrap"/>
+      </StackPanel>
+      <StackPanel x:Name="ShutdownPage" Visibility="Collapsed">
+       <TextBlock Text="Таймер выключения" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
+       <TextBlock Text="Планирование выключения или перезагрузки компьютера." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,18"/>
+       <TextBlock Text="Таймер будет реализован с отображением оставшегося времени и возможностью отмены." Foreground="#BFB4C9" FontSize="13" TextWrapping="Wrap"/>
+      </StackPanel>
+      <StackPanel x:Name="TaskManagerPage" Visibility="Collapsed">
+       <TextBlock Text="Диспетчер задач" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
+       <TextBlock Text="Просмотр процессов и потребления системных ресурсов." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,18"/>
+       <TextBlock Text="Планируется список процессов с CPU, RAM и безопасным завершением выбранного процесса." Foreground="#BFB4C9" FontSize="13" TextWrapping="Wrap"/>
+      </StackPanel>
+      <StackPanel x:Name="WindowsInfoPage" Visibility="Collapsed">
+       <TextBlock Text="Информация о Windows" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
+       <TextBlock Text="Редакция, версия, сборка и сведения об установке Windows." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,18"/>
+       <TextBlock Text="Здесь будут показаны фактические данные операционной системы, полученные с этого компьютера." Foreground="#BFB4C9" FontSize="13" TextWrapping="Wrap"/>
+      </StackPanel>
+      <TextBlock x:Name="WindowsSettingsStatusText" Foreground="#D8B4FE" FontSize="12" TextWrapping="Wrap" Margin="0,22,0,4" VerticalAlignment="Bottom"/>
+     </Grid>
+    </ScrollViewer>
+   </Border>
+  </Grid>
+ </Grid>
 </UserControl>
