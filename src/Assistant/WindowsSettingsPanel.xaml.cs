@@ -2356,6 +2356,10 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void ApplyTaskManagerFilters()
     {
+        if (TaskManagerProcessesList is null || TaskManagerSearchBox is null ||
+            TaskManagerMemoryFilterCombo is null || TaskManagerGroupProcessesCheck is null)
+            return;
+
         var query = TaskManagerSearchBox.Text.Trim();
         var minimumMemory = 0L;
         if (TaskManagerMemoryFilterCombo.SelectedItem is ComboBoxItem filterItem &&
@@ -2462,8 +2466,7 @@ public partial class WindowsSettingsPanel : UserControl
                 throw new InvalidOperationException("Путь к исполняемому файлу недоступен для этого процесса.");
 
             var startInfo = new ProcessStartInfo("explorer.exe") { UseShellExecute = true };
-            startInfo.ArgumentList.Add("/select,");
-            startInfo.ArgumentList.Add(filePath);
+            startInfo.ArgumentList.Add("/select," + filePath);
             Process.Start(startInfo);
         }
         catch (Exception exception)
