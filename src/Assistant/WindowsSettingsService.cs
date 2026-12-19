@@ -395,7 +395,7 @@ try {
     {
         const string path = "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity";
         var value = enabled ? 1 : 0;
-        var script = $"New-Item -Path '{path}' -Force | Out-Null; Set-ItemProperty -Path '{path}' -Name Enabled -Type DWord -Value {value}";
+        var script = $"New-Item -Path '{path}' -Force | Out-Null; New-ItemProperty -Path '{path}' -Name Enabled -PropertyType DWord -Value {value} -Force | Out-Null";
         return RunElevatedPowerShellAsync(script);
     }
 
@@ -412,7 +412,7 @@ $value -eq 1
     {
         const string path = "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\BitLocker";
         var script = prevented
-            ? $"New-Item -Path '{path}' -Force | Out-Null; Set-ItemProperty -Path '{path}' -Name PreventDeviceEncryption -Type DWord -Value 1"
+            ? $"New-Item -Path '{path}' -Force | Out-Null; New-ItemProperty -Path '{path}' -Name PreventDeviceEncryption -PropertyType DWord -Value 1 -Force | Out-Null"
             : $"if (Test-Path '{path}') {{ Remove-ItemProperty -Path '{path}' -Name PreventDeviceEncryption -ErrorAction SilentlyContinue }}";
         return RunElevatedPowerShellAsync(script);
     }
@@ -430,7 +430,7 @@ if ($null -eq $value) { 'True' } else { $value -eq 1 }
     {
         var value = enabled ? 1 : 0;
         const string path = @"HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System";
-        return RunElevatedPowerShellAsync($"Set-ItemProperty -Path '{path}' -Name EnableLUA -Type DWord -Value {value}");
+        return RunElevatedPowerShellAsync($"New-ItemProperty -Path '{path}' -Name EnableLUA -PropertyType DWord -Value {value} -Force | Out-Null");
     }
 
     public async Task<bool> GetSmartScreenEnabledAsync()
@@ -449,8 +449,8 @@ $explorer -ne 'Off'
         const string policyPath = "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System";
         const string explorerPath = "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer";
         var script = enabled
-            ? $"New-Item -Path '{policyPath}' -Force | Out-Null; Set-ItemProperty -Path '{policyPath}' -Name EnableSmartScreen -Type DWord -Value 1; Set-ItemProperty -Path '{policyPath}' -Name ShellSmartScreenLevel -Value 'Warn'; Set-ItemProperty -Path '{explorerPath}' -Name SmartScreenEnabled -Value 'Warn'"
-            : $"New-Item -Path '{policyPath}' -Force | Out-Null; Set-ItemProperty -Path '{policyPath}' -Name EnableSmartScreen -Type DWord -Value 0; Set-ItemProperty -Path '{policyPath}' -Name ShellSmartScreenLevel -Value 'Off'; Set-ItemProperty -Path '{explorerPath}' -Name SmartScreenEnabled -Value 'Off'";
+            ? $"New-Item -Path '{policyPath}' -Force | Out-Null; New-ItemProperty -Path '{policyPath}' -Name EnableSmartScreen -PropertyType DWord -Value 1 -Force | Out-Null; New-ItemProperty -Path '{policyPath}' -Name ShellSmartScreenLevel -PropertyType String -Value 'Warn' -Force | Out-Null; New-Item -Path '{explorerPath}' -Force | Out-Null; New-ItemProperty -Path '{explorerPath}' -Name SmartScreenEnabled -PropertyType String -Value 'Warn' -Force | Out-Null"
+            : $"New-Item -Path '{policyPath}' -Force | Out-Null; New-ItemProperty -Path '{policyPath}' -Name EnableSmartScreen -PropertyType DWord -Value 0 -Force | Out-Null; New-ItemProperty -Path '{policyPath}' -Name ShellSmartScreenLevel -PropertyType String -Value 'Off' -Force | Out-Null; New-Item -Path '{explorerPath}' -Force | Out-Null; New-ItemProperty -Path '{explorerPath}' -Name SmartScreenEnabled -PropertyType String -Value 'Off' -Force | Out-Null";
         return RunElevatedPowerShellAsync(script);
     }
 
@@ -825,7 +825,7 @@ $value -eq 60
     {
         const string path = "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager";
         var script = enabled
-            ? $"New-Item -Path '{path}' -Force | Out-Null; Set-ItemProperty -Path '{path}' -Name AutoChkTimeOut -Type DWord -Value 60"
+            ? $"New-Item -Path '{path}' -Force | Out-Null; New-ItemProperty -Path '{path}' -Name AutoChkTimeOut -PropertyType DWord -Value 60 -Force | Out-Null"
             : $"if (Test-Path '{path}') {{ Remove-ItemProperty -Path '{path}' -Name AutoChkTimeOut -ErrorAction SilentlyContinue }}";
         return RunElevatedPowerShellAsync(script);
     }
