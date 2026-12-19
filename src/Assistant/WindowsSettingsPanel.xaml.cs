@@ -546,94 +546,102 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async Task RefreshLockScreenBlurAsync()
     {
+        LockScreenBlurToggle.IsEnabled = false;
+        LockScreenBlurToggle.IsChecked = null;
         try
         {
             var disabled = await _service.GetLockScreenBlurDisabledAsync();
             LockScreenBlurToggle.IsChecked = disabled;
+            LockScreenBlurToggle.IsEnabled = !_operationInProgress;
             LockScreenBlurStatusText.Text = disabled
                 ? "Размытие отключено. Изменение действует на экране входа; может потребоваться перезагрузка."
                 : "Размытие включено.";
         }
         catch (Exception exception)
         {
-            LockScreenBlurStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+            LockScreenBlurToggle.IsChecked = null;
+            LockScreenBlurStatusText.Text = "Не удалось достоверно прочитать состояние: " + exception.Message;
         }
-    }
-
-    private async Task RefreshTransparencyAsync()
+    }    private async Task RefreshTransparencyAsync()
     {
+        TransparencyToggle.IsEnabled = false;
+        TransparencyToggle.IsChecked = null;
         try
         {
             var enabled = await _service.GetTransparencyEnabledAsync();
             TransparencyToggle.IsChecked = !enabled;
+            TransparencyToggle.IsEnabled = !_operationInProgress;
             TransparencyStatusText.Text = enabled
                 ? "Прозрачность включена."
                 : "Прозрачность отключена.";
         }
         catch (Exception exception)
         {
-            TransparencyStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+            TransparencyToggle.IsChecked = null;
+            TransparencyStatusText.Text = "Не удалось достоверно прочитать состояние: " + exception.Message;
         }
-    }
-
-    private async Task RefreshDarkThemeAsync()
+    }    private async Task RefreshDarkThemeAsync()
     {
+        DarkThemeToggle.IsEnabled = false;
+        DarkThemeToggle.IsChecked = null;
         try
         {
             var enabled = await _service.GetDarkThemeEnabledAsync();
             DarkThemeToggle.IsChecked = enabled;
+            DarkThemeToggle.IsEnabled = !_operationInProgress;
             DarkThemeStatusText.Text = enabled
                 ? "Тёмная тема включена."
                 : "Тёмная тема отключена.";
         }
         catch (Exception exception)
         {
-            DarkThemeStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+            DarkThemeToggle.IsChecked = null;
+            DarkThemeStatusText.Text = "Не удалось достоверно прочитать состояние: " + exception.Message;
         }
-    }
-
-    private async Task RefreshVerboseStatusAsync()
+    }    private async Task RefreshVerboseStatusAsync()
     {
+        VerboseStatusToggle.IsEnabled = false;
+        VerboseStatusToggle.IsChecked = null;
         try
         {
             var enabled = await _service.GetVerboseStatusEnabledAsync();
             VerboseStatusToggle.IsChecked = enabled;
+            VerboseStatusToggle.IsEnabled = !_operationInProgress;
             VerboseStatusText.Text = enabled
                 ? "Подробные системные сообщения включены."
                 : "Подробные системные сообщения отключены.";
         }
         catch (Exception exception)
         {
-            VerboseStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+            VerboseStatusToggle.IsChecked = null;
+            VerboseStatusText.Text = "Не удалось достоверно прочитать состояние: " + exception.Message;
         }
-    }
-
-    private async Task RefreshSmallTaskbarAsync()
+    }    private async Task RefreshSmallTaskbarAsync()
     {
+        SmallTaskbarToggle.IsEnabled = false;
+        SmallTaskbarToggle.IsChecked = null;
         try
         {
             var supported = await _service.IsSmallTaskbarSupportedAsync();
-            SmallTaskbarToggle.IsEnabled = supported && !_operationInProgress;
             if (!supported)
             {
-                SmallTaskbarToggle.IsChecked = false;
-                SmallTaskbarStatusText.Text = "Эта настройка не поддерживается текущей сборкой Windows 11. Обновите Windows до сборки с новой настройкой размера панели задач.";
+                SmallTaskbarStatusText.Text = "Эта настройка не поддерживается текущей сборкой Windows 11.";
                 return;
             }
 
             var enabled = await _service.GetSmallTaskbarEnabledAsync();
             SmallTaskbarToggle.IsChecked = enabled;
+            SmallTaskbarToggle.IsEnabled = !_operationInProgress;
             SmallTaskbarStatusText.Text = enabled
                 ? "Маленькая панель задач включена. Если внешний вид не обновился, перезапустите Проводник."
                 : "Используется стандартный размер панели задач.";
         }
         catch (Exception exception)
         {
-            SmallTaskbarStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+            SmallTaskbarToggle.IsChecked = null;
+            SmallTaskbarStatusText.Text = "Не удалось достоверно прочитать состояние: " + exception.Message;
         }
-    }
-
-    private async Task RefreshBootLogoAsync()
+    }    private async Task RefreshBootLogoAsync()
     {
         BootLogoToggle.IsEnabled = false;
         try
@@ -675,37 +683,41 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async Task RefreshTaskbarEndTaskAsync()
     {
+        TaskbarEndTaskToggle.IsEnabled = false;
+        TaskbarEndTaskToggle.IsChecked = null;
         try
         {
             var enabled = await _service.GetTaskbarEndTaskEnabledAsync();
             TaskbarEndTaskToggle.IsChecked = enabled;
+            TaskbarEndTaskToggle.IsEnabled = !_operationInProgress;
             TaskbarEndTaskStatusText.Text = enabled
                 ? "Состояние: включено. Для обновления меню может потребоваться перезапуск Проводника."
                 : "Состояние: отключено.";
         }
         catch (Exception exception)
         {
-            TaskbarEndTaskStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+            TaskbarEndTaskToggle.IsChecked = null;
+            TaskbarEndTaskStatusText.Text = "Не удалось достоверно прочитать состояние: " + exception.Message;
         }
-    }
-
-    private async Task RefreshClassicContextMenuAsync()
+    }    private async Task RefreshClassicContextMenuAsync()
     {
+        ClassicContextMenuToggle.IsEnabled = false;
+        ClassicContextMenuToggle.IsChecked = null;
         try
         {
             var enabled = await _service.GetClassicContextMenuEnabledAsync();
             ClassicContextMenuToggle.IsChecked = enabled;
+            ClassicContextMenuToggle.IsEnabled = !_operationInProgress;
             ClassicContextMenuStatusText.Text = enabled
                 ? "Состояние: включено. Перезапусти Проводник, чтобы применить меню."
                 : "Состояние: отключено.";
         }
         catch (Exception exception)
         {
-            ClassicContextMenuStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+            ClassicContextMenuToggle.IsChecked = null;
+            ClassicContextMenuStatusText.Text = "Не удалось достоверно прочитать состояние: " + exception.Message;
         }
-    }
-
-    private async void ClassicContextMenuToggle_Click(object sender, RoutedEventArgs e)
+    }    private async void ClassicContextMenuToggle_Click(object sender, RoutedEventArgs e)
     {
         var requestedState = ClassicContextMenuToggle.IsChecked == true;
         ClassicContextMenuToggle.IsEnabled = false;
@@ -734,21 +746,23 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async Task RefreshContextMenuDelayAsync()
     {
+        ContextMenuDelayToggle.IsEnabled = false;
+        ContextMenuDelayToggle.IsChecked = null;
         try
         {
             var delay = await _service.GetContextMenuDelayAsync();
             ContextMenuDelayToggle.IsChecked = delay == 0;
+            ContextMenuDelayToggle.IsEnabled = !_operationInProgress;
             ContextMenuDelayStatusText.Text = delay == 0
                 ? "Состояние: задержка отключена (0 мс)."
                 : "Текущая задержка: " + delay.ToString(System.Globalization.CultureInfo.InvariantCulture) + " мс.";
         }
         catch (Exception exception)
         {
-            ContextMenuDelayStatusText.Text = "Не удалось прочитать задержку: " + exception.Message;
+            ContextMenuDelayToggle.IsChecked = null;
+            ContextMenuDelayStatusText.Text = "Не удалось достоверно прочитать задержку: " + exception.Message;
         }
-    }
-
-    private async void ContextMenuDelayToggle_Click(object sender, RoutedEventArgs e)
+    }    private async void ContextMenuDelayToggle_Click(object sender, RoutedEventArgs e)
     {
         var requestedState = ContextMenuDelayToggle.IsChecked == true;
         ContextMenuDelayToggle.IsEnabled = false;
