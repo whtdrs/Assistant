@@ -25,6 +25,7 @@ public partial class WindowsSettingsPanel : UserControl
     private bool _systemRatingRunning;
     private bool? _pendingHideNonRemovableFoldersState;
     private bool _pendingWindowsUpdateDisableConfirmation;
+    private CancellationTokenSource? _diskBenchmarkCancellation;
     private double? _lastSingleCpuBenchmarkScore;
     private bool _resourceSelectorsUpdating;
     private bool _resourceNetworkDetailsVisible;
@@ -1146,12 +1147,30 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
+    private void StopDiskBenchmark_Click(object sender, RoutedEventArgs e)
+    {
+        if (_diskBenchmarkCancellation is null)
+            return;
+        StopDiskBenchmarkButton.IsEnabled = false;
+        SystemDiskBenchmarkStatusText.Text = "Останавливаем тест и удаляем временный файл...";
+        _diskBenchmarkCancellation.Cancel();
+    }
+
     private async void SystemDiskBenchmark_Click(object sender, RoutedEventArgs e)
     {
         if (_cpuBenchmarkRunning || _systemRatingRunning)
             return;
+        if (DiskBenchmarkDriveCombo.SelectedValue is not string driveRoot)
+        {
+            SystemDiskBenchmarkStatusText.Text = "Сначала выберите диск для тестирования.";
+            return;
+        }
 
         _cpuBenchmarkRunning = true;
+        _diskBenchmarkCancellation?.Dispose();
+        _diskBenchmarkCancellation = new CancellationTokenSource();
+        StopDiskBenchmarkButton.Visibility = Visibility.Visible;
+        StopDiskBenchmarkButton.IsEnabled = true;
         CpuBenchmarkSingleButton.IsEnabled = false;
         CpuBenchmarkMultiButton.IsEnabled = false;
         SystemDiskBenchmarkButton.IsEnabled = false;
@@ -1160,11 +1179,13 @@ public partial class WindowsSettingsPanel : UserControl
         SystemDiskBenchmarkStatusText.Text = "Тестирует выбранный диск: запись и чтение временного файла 128 МБ...";
         try
         {
-            if (DiskBenchmarkDriveCombo.SelectedValue is not string driveRoot)
-                throw new InvalidOperationException("Сначала выберите диск для тестирования.");
-            var result = await _service.MeasureDriveSpeedAsync(driveRoot);
+            var result = await _service.MeasureDriveSpeedAsync(driveRoot, _diskBenchmarkCancellation.Token);
             SystemDiskBenchmarkStatusText.Text =
                 $"{result.Drive} · запись {result.WriteMegabytesPerSecond:N1} МБ/с · чтение {result.ReadMegabytesPerSecond:N1} МБ/с. Временный файл удалён.";
+        }
+        catch (OperationCanceledException)
+        {
+            SystemDiskBenchmarkStatusText.Text = "Тест остановлен. Временный файл удалён.";
         }
         catch (Exception exception)
         {
@@ -1172,6 +1193,10 @@ public partial class WindowsSettingsPanel : UserControl
         }
         finally
         {
+            _diskBenchmarkCancellation?.Dispose();
+            _diskBenchmarkCancellation = null;
+            StopDiskBenchmarkButton.Visibility = Visibility.Collapsed;
+            StopDiskBenchmarkButton.IsEnabled = false;
             _cpuBenchmarkRunning = false;
             CpuBenchmarkSingleButton.IsEnabled = !_systemRatingRunning;
             CpuBenchmarkMultiButton.IsEnabled = !_systemRatingRunning;
