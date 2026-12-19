@@ -51,8 +51,6 @@ public partial class WindowsSettingsPanel : UserControl
             await RefreshDarkThemeAsync();
             await RefreshVerboseStatusAsync();
             await RefreshSmallTaskbarAsync();
-            await RefreshBootLogoAsync();
-            await RefreshBootAnimationAsync();
             RefreshExplorerTweakState();
             RefreshWindowsInfo();
             await RefreshSnapshotAsync();
@@ -557,32 +555,40 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async Task RefreshBootLogoAsync()
     {
+        BootLogoToggle.IsEnabled = false;
         try
         {
             var enabled = await _service.GetBootLogoDisabledAsync();
             BootLogoToggle.IsChecked = enabled;
+            BootLogoToggle.IsEnabled = !_operationInProgress;
             BootLogoStatusText.Text = enabled
                 ? "Графика загрузки отключена. Изменение вступит в силу после перезагрузки."
                 : "Стандартная графика загрузки включена.";
         }
         catch (Exception exception)
         {
+            BootLogoToggle.IsChecked = null;
+            BootLogoToggle.IsEnabled = false;
             BootLogoStatusText.Text = "Не удалось прочитать BCD: " + exception.Message;
         }
     }
 
     private async Task RefreshBootAnimationAsync()
     {
+        BootAnimationToggle.IsEnabled = false;
         try
         {
             var enabled = await _service.GetBootAnimationDisabledAsync();
             BootAnimationToggle.IsChecked = enabled;
+            BootAnimationToggle.IsEnabled = !_operationInProgress;
             BootAnimationStatusText.Text = enabled
                 ? "Вместо стандартной анимации используется статичное изображение. Нужна перезагрузка."
                 : "Стандартный экран и анимация загрузки включены.";
         }
         catch (Exception exception)
         {
+            BootAnimationToggle.IsChecked = null;
+            BootAnimationToggle.IsEnabled = false;
             BootAnimationStatusText.Text = "Не удалось прочитать BCD: " + exception.Message;
         }
     }
@@ -765,34 +771,72 @@ public partial class WindowsSettingsPanel : UserControl
             RefreshSmallTaskbarAsync);
     }
 
+    private async void CheckBootLogoState_Click(object sender, RoutedEventArgs e) =>
+        await RefreshBootLogoAsync();
+
+    private async void CheckBootAnimationState_Click(object sender, RoutedEventArgs e) =>
+        await RefreshBootAnimationAsync();
+
     private async void BootLogoToggle_Click(object sender, RoutedEventArgs e)
     {
         var enabled = BootLogoToggle.IsChecked == true;
-        await ApplyAndVerifyToggleAsync(
-            BootLogoToggle,
-            enabled ? "Отключаем графику загрузчика..." : "Восстанавливаем графику загрузчика...",
-            () => _service.SetBootLogoDisabledAsync(enabled),
-            _service.GetBootLogoDisabledAsync,
-            enabled,
-            () => BootLogoStatusText.Text = enabled
-                ? "Графика загрузки отключена. Изменение вступит в силу после перезагрузки."
-                : "Стандартная графика загрузки восстановлена.",
-            RefreshBootLogoAsync);
+        BootLogoToggle.IsEnabled = false;
+        WindowsSettingsStatusText.Text = enabled
+            ? "Отключаем графику загрузчика..."
+            : "Восстанавливаем графику загрузчика...";
+        try
+        {
+            var actual = await _service.SetBootLogoDisabledAsync(enabled);
+            if (actual != enabled)
+                throw new InvalidOperationException("BCD не подтвердил ожидаемое состояние параметра bootuxdisabled.");
+
+            BootLogoToggle.IsChecked = actual;
+            BootLogoStatusText.Text = actual
+                ? "Графика загрузки отключена и проверена. Изменение вступит в силу после перезагрузки."
+                : "Стандартная графика загрузки восстановлена и проверена.";
+            WindowsSettingsStatusText.Text = "Параметр загрузчика применён и проверен.";
+        }
+        catch (Exception exception)
+        {
+            BootLogoToggle.IsChecked = !enabled;
+            BootLogoStatusText.Text = "Изменение не выполнено: " + exception.Message;
+            WindowsSettingsStatusText.Text = "Настройка загрузчика не применена.";
+        }
+        finally
+        {
+            BootLogoToggle.IsEnabled = true;
+        }
     }
 
     private async void BootAnimationToggle_Click(object sender, RoutedEventArgs e)
     {
         var enabled = BootAnimationToggle.IsChecked == true;
-        await ApplyAndVerifyToggleAsync(
-            BootAnimationToggle,
-            enabled ? "Отключаем анимацию загрузки..." : "Восстанавливаем анимацию загрузки...",
-            () => _service.SetBootAnimationDisabledAsync(enabled),
-            _service.GetBootAnimationDisabledAsync,
-            enabled,
-            () => BootAnimationStatusText.Text = enabled
+        BootAnimationToggle.IsEnabled = false;
+        WindowsSettingsStatusText.Text = enabled
+            ? "Отключаем анимацию загрузки..."
+            : "Восстанавливаем анимацию загрузки...";
+        try
+        {
+            var actual = await _service.SetBootAnimationDisabledAsync(enabled);
+            if (actual != enabled)
+                throw new InvalidOperationException("BCD не подтвердил ожидаемое состояние параметра quietboot.");
+
+            BootAnimationToggle.IsChecked = actual;
+            BootAnimationStatusText.Text = actual
                 ? "Для загрузки выбрано статичное изображение. Изменение вступит в силу после перезагрузки."
-                : "Стандартная анимация загрузки восстановлена.",
-            RefreshBootAnimationAsync);
+                : "Стандартная анимация загрузки восстановлена.";
+            WindowsSettingsStatusText.Text = "Параметр загрузчика применён и проверен.";
+        }
+        catch (Exception exception)
+        {
+            BootAnimationToggle.IsChecked = !enabled;
+            BootAnimationStatusText.Text = "Изменение не выполнено: " + exception.Message;
+            WindowsSettingsStatusText.Text = "Настройка загрузчика не применена.";
+        }
+        finally
+        {
+            BootAnimationToggle.IsEnabled = true;
+        }
     }
 
     private async void TaskbarEndTaskToggle_Click(object sender, RoutedEventArgs e)
