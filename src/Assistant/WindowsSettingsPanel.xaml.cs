@@ -371,6 +371,15 @@ public partial class WindowsSettingsPanel : UserControl
     private async void CleanupWinSxs_Click(object sender, RoutedEventArgs e) =>
         await RunOperationAsync("Выполняется очистка хранилища компонентов DISM...", _service.CleanupWinSxsAsync, false);
 
+    private async void RunSfc_Click(object sender, RoutedEventArgs e) =>
+        await RunOperationAsync("Запускается проверка системных файлов SFC. Операция может занять продолжительное время...", _service.RunSfcAsync, false);
+
+    private async void RunDism_Click(object sender, RoutedEventArgs e) =>
+        await RunOperationAsync("Запускается восстановление образа Windows через DISM. Операция может занять продолжительное время...", _service.RunDismRestoreHealthAsync, false);
+
+    private async void CleanupTemp_Click(object sender, RoutedEventArgs e) =>
+        await RunOperationAsync("Очищаем временные файлы пользователя...", _service.CleanupUserTempAsync, false);
+
     private async void ApplyTtl_Click(object sender, RoutedEventArgs e)
     {
         if (!int.TryParse(TtlInput.Text, out var value) || value is < 1 or > 255)
