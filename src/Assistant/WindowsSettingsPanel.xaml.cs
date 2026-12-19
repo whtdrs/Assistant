@@ -594,7 +594,10 @@ public partial class WindowsSettingsPanel : UserControl
         }
         catch (Exception exception)
         {
-            SelectionColorStatusText.Text = "Не удалось прочитать цвет: " + exception.Message;
+            SelectionColorInput.Text = string.Empty;
+            SelectionColorPreview.Background = new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(11, 8, 16));
+            SelectionColorStatusText.Text = "Не удалось достоверно прочитать цвет: " + exception.Message;
         }
     }
 
@@ -1081,7 +1084,8 @@ public partial class WindowsSettingsPanel : UserControl
         }
         catch (Exception exception)
         {
-            NewObjectNameTemplateStatusText.Text = "Не удалось прочитать шаблон: " + exception.Message;
+            NewObjectNameTemplateInput.Text = string.Empty;
+            NewObjectNameTemplateStatusText.Text = "Не удалось достоверно прочитать шаблон: " + exception.Message;
         }
     }
 
