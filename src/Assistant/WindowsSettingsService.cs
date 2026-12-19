@@ -31,6 +31,7 @@ public sealed record WindowsPerformanceSnapshot(
 public sealed record WindowsSettingsSnapshot(
     bool HyperVEnabled,
     bool VbsEnabled,
+    bool VbsRunning,
     bool IndexingEnabled,
     bool IndexingRunning,
     int? Ipv4Ttl,
@@ -202,9 +203,16 @@ public sealed class WindowsSettingsService
         const string script = @"
 $hyperVFeature = Get-CimInstance -ClassName Win32_OptionalFeature -Filter ""Name='Microsoft-Hyper-V-All'"" -ErrorAction Stop
 $hyperV = ($null -ne $hyperVFeature -and $hyperVFeature.InstallState -eq 1)
-$deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction SilentlyContinue
+$deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
+if ($null -eq $deviceGuard) { throw 'Windows не вернула состояние Device Guard / VBS.' }
+$vbsStatus = [int]$deviceGuard.VirtualizationBasedSecurityStatus
+if ($vbsStatus -notin @(0, 1, 2)) { throw ('Windows вернула неизвестное состояние VBS: ' + $vbsStatus) }
 $vbsPolicy = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard' -Name EnableVirtualizationBasedSecurity -ErrorAction SilentlyContinue).EnableVirtualizationBasedSecurity
-$vbs = ($vbsPolicy -eq 1) -or ($null -ne $deviceGuard -and $deviceGuard.VirtualizationBasedSecurityStatus -gt 0)
+if ($null -ne $vbsPolicy -and ($vbsPolicy -isnot [int] -or $vbsPolicy -notin @(0, 1))) {
+    throw 'Windows вернула некорректную политику EnableVirtualizationBasedSecurity.'
+}
+$vbs = if ($null -ne $vbsPolicy) { $vbsPolicy -eq 1 } else { $vbsStatus -gt 0 }
+$vbsRunning = $vbsStatus -eq 2
 $indexingService = Get-CimInstance Win32_Service -Filter ""Name='WSearch'"" -ErrorAction Stop
 $indexing = ($indexingService.StartMode -ne 'Disabled')
 $indexingRunning = ($indexingService.State -eq 'Running')
@@ -212,22 +220,23 @@ $ttl = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Pa
 $hop = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DefaultHopLimit -ErrorAction SilentlyContinue).DefaultHopLimit
 $ttlText = if ($null -eq $ttl) { '128' } else { [string]$ttl }
 $hopText = if ($null -eq $hop) { '128' } else { [string]$hop }
-'{0}|{1}|{2}|{3}|{4}|{5}' -f $hyperV,$vbs,$indexing,$indexingRunning,$ttlText,$hopText
+'{0}|{1}|{2}|{3}|{4}|{5}|{6}' -f $hyperV,$vbs,$vbsRunning,$indexing,$indexingRunning,$ttlText,$hopText
 ";
         var output = await RunPowerShellAsync(script);
         var values = output.Trim().Split('|');
-        if (values.Length != 6)
+        if (values.Length != 7)
             throw new InvalidOperationException("Не удалось прочитать состояние компонентов Windows.");
 
         var hyperV = ParseBooleanOutput(values[0], "Hyper-V");
-        var vbs = ParseBooleanOutput(values[1], "VBS");
-        var indexing = ParseBooleanOutput(values[2], "служба индексирования");
-        var indexingRunning = ParseBooleanOutput(values[3], "работа службы индексирования");
-        if (!int.TryParse(values[4], out var ttl) || ttl is < 1 or > 255 ||
-            !int.TryParse(values[5], out var hop) || hop is < 0 or > 255)
+        var vbs = ParseBooleanOutput(values[1], "конфигурация VBS");
+        var vbsRunning = ParseBooleanOutput(values[2], "активность VBS");
+        var indexing = ParseBooleanOutput(values[3], "служба индексирования");
+        var indexingRunning = ParseBooleanOutput(values[4], "работа службы индексирования");
+        if (!int.TryParse(values[5], out var ttl) || ttl is < 1 or > 255 ||
+            !int.TryParse(values[6], out var hop) || hop is < 0 or > 255)
             throw new InvalidOperationException("Windows вернула некорректные значения IPv4 TTL или IPv6 Hop Limit.");
 
-        return new WindowsSettingsSnapshot(hyperV, vbs, indexing, indexingRunning, ttl, hop);
+        return new WindowsSettingsSnapshot(hyperV, vbs, vbsRunning, indexing, indexingRunning, ttl, hop);
     }
 
     public async Task<WindowsUpdateSnapshot> ReadWindowsUpdateSnapshotAsync()
@@ -399,8 +408,8 @@ Remove-ItemProperty -Path $path -Name TargetReleaseVersionInfo -ErrorAction Sile
         $"New-ItemProperty -Path $path -Name EnableVirtualizationBasedSecurity -PropertyType DWord -Value {(enabled ? 1 : 0)} -Force | Out-Null");
 
     public Task SetIndexingAsync(bool enabled) => RunElevatedPowerShellAsync(enabled
-        ? "Set-Service -Name WSearch -StartupType Automatic; Start-Service -Name WSearch"
-        : "Stop-Service -Name WSearch -Force -ErrorAction SilentlyContinue; Set-Service -Name WSearch -StartupType Disabled");
+        ? "Set-Service -Name WSearch -StartupType Automatic -ErrorAction Stop; Start-Service -Name WSearch -ErrorAction Stop"
+        : "Stop-Service -Name WSearch -Force -ErrorAction Stop; Set-Service -Name WSearch -StartupType Disabled -ErrorAction Stop");
 
     public Task SetTtlAsync(int value)
     {
