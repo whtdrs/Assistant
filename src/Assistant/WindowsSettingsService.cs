@@ -311,12 +311,23 @@ $wasRunning = $service.Status -eq 'Running'
 try {
     if ($wasRunning) { Stop-Service -Name wuauserv -Force -ErrorAction Stop }
     $downloadPath = Join-Path $env:windir 'SoftwareDistribution\Download'
-    if (Test-Path $downloadPath) {
-        Get-ChildItem -LiteralPath $downloadPath -Force -ErrorAction Stop | Remove-Item -Recurse -Force -ErrorAction Stop
+    if (Test-Path -LiteralPath $downloadPath -PathType Container) {
+        Get-ChildItem -LiteralPath $downloadPath -Force -ErrorAction Stop |
+            Remove-Item -Recurse -Force -ErrorAction Stop
+        $remaining = @(Get-ChildItem -LiteralPath $downloadPath -Force -ErrorAction Stop)
+        if ($remaining.Count -gt 0) {
+            throw ('После очистки в кэше осталось объектов: ' + $remaining.Count)
+        }
     }
 }
 finally {
-    if ($wasRunning) { Start-Service -Name wuauserv -ErrorAction SilentlyContinue }
+    if ($wasRunning) {
+        Start-Service -Name wuauserv -ErrorAction Stop
+        $restored = Get-Service -Name wuauserv -ErrorAction Stop
+        if ($restored.Status -ne 'Running') {
+            throw 'Не удалось восстановить работу службы Windows Update после очистки кэша.'
+        }
+    }
 }");
 
     public Task SetDriverUpdatesDisabledAsync(bool disabled) => RunElevatedPowerShellAsync(@"
