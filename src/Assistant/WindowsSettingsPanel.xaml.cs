@@ -2623,6 +2623,27 @@ public partial class WindowsSettingsPanel : UserControl
     private async void CleanupWinSxs_Click(object sender, RoutedEventArgs e) =>
         await RunOperationAsync("Выполняется очистка хранилища компонентов DISM...", _service.CleanupWinSxsAsync, false);
 
+    private void RestartExplorer_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_operationInProgress)
+            RestartExplorerConfirmationPanel.Visibility = Visibility.Visible;
+    }
+
+    private void CancelRestartExplorer_Click(object sender, RoutedEventArgs e) =>
+        RestartExplorerConfirmationPanel.Visibility = Visibility.Collapsed;
+
+    private async void ConfirmRestartExplorer_Click(object sender, RoutedEventArgs e)
+    {
+        if (_operationInProgress)
+            return;
+        RestartExplorerConfirmationPanel.Visibility = Visibility.Collapsed;
+        await RunComponentActionAsync(
+            "Перезапускаем Проводник Windows...",
+            _service.RestartExplorerAsync,
+            RestartExplorerStatusText,
+            "Проводник Windows перезапущен.");
+    }
+
     private async void RunSfc_Click(object sender, RoutedEventArgs e) =>
         await RunOperationAsync("Запускается проверка системных файлов SFC. Операция может занять продолжительное время...", _service.RunSfcAsync, false);
 
