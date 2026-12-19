@@ -1475,6 +1475,8 @@ public partial class WindowsSettingsPanel : UserControl
             DisablePowerTimersToggle.IsEnabled = false;
             ProcessorLimitSlider.IsEnabled = false;
         }
+
+        await RefreshUltimatePerformanceStateAsync();
     }
 
     private static string FormatPowerTimeout(int seconds)
