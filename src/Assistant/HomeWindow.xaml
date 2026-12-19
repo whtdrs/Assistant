@@ -69,7 +69,7 @@
             <Setter Property="Background" Value="#000000"/>
             <Setter Property="Foreground" Value="#F5EFFA"/>
             <Setter Property="CaretBrush" Value="#B56CFF"/>
-            <Setter Property="BorderBrush" Value="#38234C"/>
+            <Setter Property="BorderBrush" Value="#352044"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="FontSize" Value="13"/>
         </Style>
@@ -79,10 +79,10 @@
             <Setter Property="Height" Value="42"/>
             <Setter Property="Padding" Value="8,0"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="Background" Value="#08060B"/>
+            <Setter Property="Background" Value="#000000"/>
             <Setter Property="Foreground" Value="#F5EFFA"/>
             <Setter Property="CaretBrush" Value="#B56CFF"/>
-            <Setter Property="BorderBrush" Value="#38234C"/>
+            <Setter Property="BorderBrush" Value="#352044"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="FontSize" Value="13"/>
         </Style>
@@ -120,7 +120,7 @@
                BasedOn="{StaticResource ProfileActionButtonStyle}">
             <Setter Property="Background" Value="#100B18"/>
             <Setter Property="Foreground" Value="#D8B4FE"/>
-            <Setter Property="BorderBrush" Value="#38234C"/>
+            <Setter Property="BorderBrush" Value="#352044"/>
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
     </Window.Resources>
