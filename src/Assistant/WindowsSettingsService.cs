@@ -1490,6 +1490,8 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
     }
     New-Item -ItemType Directory -Path (Split-Path -Parent $backupPath) -Force -ErrorAction Stop | Out-Null
     ConvertTo-Json -InputObject $document -Depth 6 | Set-Content -LiteralPath $backupPath -Encoding UTF8 -ErrorAction Stop
+} else {
+    $null = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
 }
 ";
         var enableValue = enabled ? 1 : 0;
