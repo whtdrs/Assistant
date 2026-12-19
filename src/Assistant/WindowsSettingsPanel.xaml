@@ -53,24 +53,24 @@
    <TextBlock Text="Управление функциями и параметрами Windows по категориям" Foreground="#9D91A8" FontSize="13" Margin="0,6,0,0"/>
   </StackPanel>
   <Grid Grid.Row="2">
-   <Grid.ColumnDefinitions><ColumnDefinition Width="218"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+   <Grid.ColumnDefinitions><ColumnDefinition Width="238"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
    <Border Grid.Column="0" Background="#050407" BorderBrush="#21152D" BorderThickness="1" CornerRadius="14" Padding="9">
     <DockPanel>
      <TextBlock DockPanel.Dock="Top" Text="КАТЕГОРИИ" Foreground="#74687D" FontSize="10" FontWeight="SemiBold" Margin="10,7,0,12"/>
      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel>
-       <Button x:Name="ExplorerCategoryButton" Tag="Explorer" Content="Проводник и рабочий стол" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
-       <Button x:Name="UpdateCategoryButton" Tag="Update" Content="Windows Update" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
-       <Button x:Name="SystemCategoryButton" Tag="System" Content="Система и восстановление" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
-       <Button x:Name="PersonalizationCategoryButton" Tag="Personalization" Content="Персонализация" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
-       <Button x:Name="UwpCategoryButton" Tag="Uwp" Content="Удаление UWP-приложений" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
-       <Button x:Name="QuickCategoryButton" Tag="Quick" Content="Быстрая настройка Windows" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
-       <Button x:Name="AdvancedCategoryButton" Tag="Advanced" Content="Продвинутые настройки" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
-       <Button x:Name="ComponentsCategoryButton" Tag="Components" Content="Компоненты Windows" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
-       <Button x:Name="PerformanceCategoryButton" Tag="Performance" Content="Производительность" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
-       <Button x:Name="ShutdownCategoryButton" Tag="Shutdown" Content="Таймер выключения" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
-       <Button x:Name="TaskManagerCategoryButton" Tag="TaskManager" Content="Диспетчер задач" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
-       <Button x:Name="WindowsInfoCategoryButton" Tag="WindowsInfo" Content="Информация о Windows" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button x:Name="ExplorerCategoryButton" Tag="Explorer" Content="📁   Проводник и рабочий стол" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button x:Name="UpdateCategoryButton" Tag="Update" Content="🔄   Windows Update" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button x:Name="SystemCategoryButton" Tag="System" Content="🖥️   Система и восстановление" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button x:Name="PersonalizationCategoryButton" Tag="Personalization" Content="🎨   Персонализация" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button x:Name="UwpCategoryButton" Tag="Uwp" Content="🗑️   Удаление UWP-приложений" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button x:Name="QuickCategoryButton" Tag="Quick" Content="⚙️   Быстрая настройка Windows" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button x:Name="AdvancedCategoryButton" Tag="Advanced" Content="☰   Продвинутые настройки" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button x:Name="ComponentsCategoryButton" Tag="Components" Content="🧩   Компоненты Windows" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button x:Name="PerformanceCategoryButton" Tag="Performance" Content="🚀   Производительность" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button x:Name="ShutdownCategoryButton" Tag="Shutdown" Content="⏱️   Таймер выключения" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button x:Name="TaskManagerCategoryButton" Tag="TaskManager" Content="📊   Диспетчер задач" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
+       <Button x:Name="WindowsInfoCategoryButton" Tag="WindowsInfo" Content="ⓘ   Информация о Windows" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
       </StackPanel>
      </ScrollViewer>
     </DockPanel>
