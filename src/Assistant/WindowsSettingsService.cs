@@ -2387,11 +2387,11 @@ catch {
     {
         var script = @"
 $programFilesX86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
-$roots = @(
-    (Join-Path $programFilesX86 'Microsoft\Edge\Application'),
-    (Join-Path $env:ProgramFiles 'Microsoft\Edge\Application'),
-    (Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\Application')
-) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -ErrorAction Stop) }
+$roots = @()
+if ($programFilesX86) { $roots += Join-Path $programFilesX86 'Microsoft\Edge\Application' }
+if ($env:ProgramFiles) { $roots += Join-Path $env:ProgramFiles 'Microsoft\Edge\Application' }
+if ($env:LOCALAPPDATA) { $roots += Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\Application' }
+$roots = @($roots | Where-Object { Test-Path -LiteralPath $_ -ErrorAction Stop } | Select-Object -Unique)
 $installations = @()
 foreach ($root in $roots) {
     $versions = @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction Stop |
@@ -2399,11 +2399,9 @@ foreach ($root in $roots) {
     foreach ($version in $versions) {
         $setup = Join-Path $version.FullName 'Installer\setup.exe'
         if (Test-Path -LiteralPath $setup -ErrorAction Stop) {
-            $installations += [pscustomobject]@{
-                Root = $root
-                Setup = $setup
-                SystemLevel = ($root -like (Join-Path $env:ProgramFiles '*') -or ($programFilesX86 -and $root -like (Join-Path $programFilesX86 '*')))
-            }
+            $systemLevel = $root -like (Join-Path $env:ProgramFiles '*') -or
+                ($programFilesX86 -and $root -like (Join-Path $programFilesX86 '*'))
+            $installations += [pscustomobject]@{ Root = $root; Setup = $setup; SystemLevel = [bool]$systemLevel }
             break
         }
     }
@@ -2411,7 +2409,7 @@ foreach ($root in $roots) {
 if ($installations.Count -eq 0) { throw 'Не найден штатный установщик Microsoft Edge. Удаление невозможно.' }
 foreach ($install in $installations) {
     $arguments = @('--uninstall', '--msedge', '--force-uninstall', '--verbose-logging')
-    if ($install.SystemLevel) { $arguments += '--system-level' }
+    if ($install.SystemLevel) { $arguments += '--system-level' } else { $arguments += '--user-level' }
     $process = Start-Process -FilePath $install.Setup -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
     if ($process.ExitCode -ne 0) { throw ('Деинсталлятор Edge завершился с кодом ' + $process.ExitCode) }
 }
