@@ -492,6 +492,7 @@ public partial class WindowsSettingsPanel : UserControl
         ProcessorLimitSlider.IsEnabled = false;
         DisablePowerTimersToggle.IsEnabled = false;
         ProcessorLimitStatusText.Text = $"Применяем {percent}% для сети и батареи...";
+        string? operationStatus = null;
         try
         {
             await _service.SetProcessorLimitAsync(percent);
@@ -499,16 +500,18 @@ public partial class WindowsSettingsPanel : UserControl
             if (actual.ProcessorAcPercent != percent || actual.ProcessorDcPercent != percent)
                 throw new InvalidOperationException("Windows не подтвердила выбранное значение для обоих режимов питания.");
             ProcessorLimitSlider.Value = percent;
-            ProcessorLimitStatusText.Text = $"Windows подтвердила ограничение {percent}% для сети и батареи.";
+            operationStatus = $"Windows подтвердила ограничение {percent}% для сети и батареи.";
         }
         catch (Exception exception)
         {
-            ProcessorLimitStatusText.Text = "Не удалось применить ограничение: " + exception.Message;
+            operationStatus = "Не удалось применить ограничение: " + exception.Message;
         }
         finally
         {
             _performanceOperationInProgress = false;
             await RefreshPerformanceStateAsync();
+            if (operationStatus is not null)
+                ProcessorLimitStatusText.Text = operationStatus;
         }
     }
 
@@ -520,6 +523,7 @@ public partial class WindowsSettingsPanel : UserControl
         _performanceOperationInProgress = true;
         ProcessorLimitSlider.IsEnabled = false;
         DisablePowerTimersToggle.IsEnabled = false;
+        string? operationStatus = null;
         try
         {
             if (requestedState)
@@ -528,7 +532,7 @@ public partial class WindowsSettingsPanel : UserControl
                 var actual = await _service.ReadPerformanceSnapshotAsync();
                 if (!actual.AllPowerTimersDisabled)
                     throw new InvalidOperationException("Windows не подтвердила отключение всех четырёх таймеров.");
-                PowerTimersStatusText.Text = "Таймеры сна и дисплея отключены; исходные значения сохранены.";
+                operationStatus = "Таймеры сна и дисплея отключены; исходные значения сохранены.";
             }
             else
             {
@@ -536,17 +540,19 @@ public partial class WindowsSettingsPanel : UserControl
                 var actual = await _service.ReadPerformanceSnapshotAsync();
                 if (actual.AllPowerTimersDisabled)
                     throw new InvalidOperationException("Таймеры всё ещё отключены. Windows не подтвердила восстановление.");
-                PowerTimersStatusText.Text = "Сохранённые таймеры питания восстановлены.";
+                operationStatus = "Сохранённые таймеры питания восстановлены.";
             }
         }
         catch (Exception exception)
         {
-            PowerTimersStatusText.Text = "Не удалось изменить таймеры: " + exception.Message;
+            operationStatus = "Не удалось изменить таймеры: " + exception.Message;
         }
         finally
         {
             _performanceOperationInProgress = false;
             await RefreshPerformanceStateAsync();
+            if (operationStatus is not null)
+                PowerTimersStatusText.Text = operationStatus;
         }
     }
 
