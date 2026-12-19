@@ -12,6 +12,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Page Remove="MainWindow.xaml" />
+    <Page Include="MainWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="System.Management" Version="10.0.16" />
   </ItemGroup>
 
