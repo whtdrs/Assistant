@@ -712,14 +712,14 @@ if ($match) { 'True' } else { 'False' }
     {
         var script = disabled
             ? """
-& bcdedit.exe /set {globalsettings} bootuxdisabled on
+& bcdedit.exe /set {globalsettings} bootuxdisabled on | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить bootuxdisabled.' }
 """
             : """
 $output = & bcdedit.exe /enum {globalsettings} 2>&1
 if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
 if ($output | Where-Object { $_ -match '^\s*bootuxdisabled\s+' }) {
-    & bcdedit.exe /deletevalue {globalsettings} bootuxdisabled
+    & bcdedit.exe /deletevalue {globalsettings} bootuxdisabled | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить параметр bootuxdisabled.' }
 }
 """;
@@ -748,14 +748,14 @@ if ($match) { 'True' } else { 'False' }
     {
         var script = disabled
             ? """
-& bcdedit.exe /set {current} quietboot on
+& bcdedit.exe /set {current} quietboot on | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить quietboot.' }
 """
             : """
 $output = & bcdedit.exe /enum {current} 2>&1
 if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
 if ($output | Where-Object { $_ -match '^\s*quietboot\s+' }) {
-    & bcdedit.exe /deletevalue {current} quietboot
+    & bcdedit.exe /deletevalue {current} quietboot | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить параметр quietboot.' }
 }
 """;
