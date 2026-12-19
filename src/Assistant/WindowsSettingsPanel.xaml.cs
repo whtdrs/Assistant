@@ -790,7 +790,7 @@ public partial class WindowsSettingsPanel : UserControl
         RareSettingsStatusText.Text = "Выбор очищен. Состояние Windows не изменялось.";
     }
 
-    private async Task RefreshQuickSettingsAsync()
+    private async Task RefreshQuickSettingsAsync(bool updateStatus = true)
     {
         try
         {
@@ -821,12 +821,15 @@ public partial class WindowsSettingsPanel : UserControl
             SetQuickVisibility(QuickHyperVCheck, !securitySnapshot.HyperVEnabled);
             SetQuickVisibility(QuickBitLockerAutoCheck, await _service.GetAutomaticDeviceEncryptionPreventedAsync());
 
-            PopularSettingsStatusText.Text = PopularQuickChecks.Count(item => item.Visibility == Visibility.Visible) == 0
-                ? "Все популярные настройки уже активированы."
-                : "Отмечайте только те настройки, которые хотите включить. Уже активированные параметры скрыты.";
-            RareSettingsStatusText.Text = RareQuickChecks.Count(item => item.Visibility == Visibility.Visible) == 0
-                ? "Все редко используемые функции уже применены."
-                : "Этот раздел применяется отдельно и не входит в массовую активацию популярных настроек.";
+            if (updateStatus)
+            {
+                PopularSettingsStatusText.Text = PopularQuickChecks.Count(item => item.Visibility == Visibility.Visible) == 0
+                    ? "Все популярные настройки уже активированы."
+                    : "Отмечайте только те настройки, которые хотите включить. Уже активированные параметры скрыты.";
+                RareSettingsStatusText.Text = RareQuickChecks.Count(item => item.Visibility == Visibility.Visible) == 0
+                    ? "Все редко используемые функции уже применены."
+                    : "Этот раздел применяется отдельно и не входит в массовую активацию популярных настроек.";
+            }
         }
         catch (Exception exception)
         {
@@ -914,7 +917,7 @@ public partial class WindowsSettingsPanel : UserControl
             _operationInProgress = false;
             foreach (var check in checks)
                 check.IsEnabled = check.Visibility == Visibility.Visible;
-            await RefreshQuickSettingsAsync();
+            await RefreshQuickSettingsAsync(updateStatus: false);
         }
     }
 
