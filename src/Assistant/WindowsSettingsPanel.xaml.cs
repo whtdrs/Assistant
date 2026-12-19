@@ -12,18 +12,70 @@ public partial class WindowsSettingsPanel : UserControl
 {
     private readonly WindowsSettingsService _service = new();
     private bool _operationInProgress;
+    private readonly Dictionary<string, FrameworkElement> _categoryPages = new(StringComparer.Ordinal)
+    {
+        ["Explorer"] = null!, ["Update"] = null!, ["System"] = null!, ["Personalization"] = null!,
+        ["Uwp"] = null!, ["Quick"] = null!, ["Advanced"] = null!, ["Components"] = null!,
+        ["Performance"] = null!, ["Shutdown"] = null!, ["TaskManager"] = null!, ["WindowsInfo"] = null!
+    };
     private readonly HashSet<string> _removedUwpPackages = new(StringComparer.OrdinalIgnoreCase);
     private string RemovedPackagesFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant", "removed-uwp-packages.txt");
 
     public WindowsSettingsPanel()
     {
         InitializeComponent();
+        _categoryPages["Explorer"] = ExplorerPage;
+        _categoryPages["Update"] = UpdatePage;
+        _categoryPages["System"] = SystemPage;
+        _categoryPages["Personalization"] = PersonalizationPage;
+        _categoryPages["Uwp"] = UwpPage;
+        _categoryPages["Quick"] = QuickPage;
+        _categoryPages["Advanced"] = AdvancedPage;
+        _categoryPages["Components"] = ComponentsPage;
+        _categoryPages["Performance"] = PerformancePage;
+        _categoryPages["Shutdown"] = ShutdownPage;
+        _categoryPages["TaskManager"] = TaskManagerPage;
+        _categoryPages["WindowsInfo"] = WindowsInfoPage;
+        ShowCategory("System");
         Loaded += async (_, _) =>
         {
             LoadRemovedUwpPackages();
             await RefreshSnapshotAsync();
-            await RefreshUwpAppsAsync();
         };
+    }
+
+    private void CategoryButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && button.Tag is string category)
+            ShowCategory(category);
+    }
+
+    private void ShowCategory(string category)
+    {
+        foreach (var page in _categoryPages.Values)
+            page.Visibility = Visibility.Collapsed;
+        if (_categoryPages.TryGetValue(category, out var selectedPage))
+            selectedPage.Visibility = Visibility.Visible;
+
+        foreach (var button in FindVisualChildren<Button>(this).Where(item => item.Tag is string))
+        {
+            var selected = string.Equals(button.Tag as string, category, StringComparison.Ordinal);
+            button.Background = selected ? new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#241632")) : System.Windows.Media.Brushes.Transparent;
+            button.Foreground = selected ? new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#E9D5FF")) : new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#BFB4C9"));
+        }
+
+        if (category == "Uwp" && UwpAppsList.ItemsSource is null)
+            _ = RefreshUwpAppsAsync();
+    }
+
+    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (var index = 0; index < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, index);
+            if (child is T typedChild) yield return typedChild;
+            foreach (var descendant in FindVisualChildren<T>(child)) yield return descendant;
+        }
     }
 
     private async Task RefreshSnapshotAsync()
