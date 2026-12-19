@@ -277,8 +277,7 @@ public partial class WindowsSettingsPanel : UserControl
                 if (setting == "UpdateDisabled" && updated.UpdateServicePending)
                     throw new InvalidOperationException("Служба Windows Update ещё меняет состояние. Дождитесь завершения перехода и повторите проверку.");
                 restoredOriginalDisabled = setting == "UpdateDisabled" && !expected &&
-                    !_service.HasWindowsUpdateDisableBackup() && updated.UpdateDisabled &&
-                    updated.UpdateServiceStartMode == "Disabled";
+                    !_service.HasWindowsUpdateDisableBackup() && updated.UpdateDisabled;
                 if (actual != expected && !restoredOriginalDisabled)
                     throw new InvalidOperationException("Windows не подтвердила ожидаемое состояние параметра Windows Update.");
             },
@@ -286,7 +285,7 @@ public partial class WindowsSettingsPanel : UserControl
 
         await RefreshWindowsUpdateStateAsync();
         if (restoredOriginalDisabled)
-            WindowsSettingsStatusText.Text = "Исходные параметры Windows Update восстановлены. До изменения Assistant служба уже была отключена.";
+            WindowsSettingsStatusText.Text = "Исходные параметры Windows Update восстановлены. Ограничения, которые существовали до изменения Assistant, сохранены.";
         else if (!operationSucceeded)
             WindowsSettingsStatusText.Text = "Настройка Windows Update не подтверждена. Интерфейс обновлён по фактическому состоянию.";
     }
