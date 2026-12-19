@@ -721,14 +721,17 @@ catch {
             if (Test-Path -LiteralPath $entry.Path -ErrorAction Stop) {
                 $key = Get-Item -LiteralPath $entry.Path -ErrorAction Stop
                 $presentNow = $key.GetValueNames() -contains $entry.Name
-                if ($entry.Present -and
-                    (-not $presentNow -or
-                     $key.GetValueKind($entry.Name).ToString() -ne $entry.Kind -or
-                     $key.GetValue($entry.Name) -ne $entry.Value)) {
+            }
+            if ($entry.Present) {
+                if (-not $presentNow) {
                     throw ('Не удалось восстановить исходное значение ' + $entry.Name)
                 }
-            }
-            if (-not $entry.Present -and $presentNow) {
+                $key = Get-Item -LiteralPath $entry.Path -ErrorAction Stop
+                if ($key.GetValueKind($entry.Name).ToString() -ne $entry.Kind -or
+                    $key.GetValue($entry.Name) -ne $entry.Value) {
+                    throw ('Не удалось восстановить исходное значение ' + $entry.Name)
+                }
+            } elseif ($presentNow) {
                 throw ('Не удалось удалить временно добавленное значение ' + $entry.Name)
             }
         }
@@ -790,8 +793,10 @@ catch {
         foreach ($entry in $backup) {
             if ($entry.Present) {
                 $key = Get-Item -LiteralPath $entry.Path -ErrorAction Stop
-                if (($key.GetValueNames() -notcontains $entry.Name) -or
-                    $key.GetValueKind($entry.Name).ToString() -ne $entry.Kind -or
+                if ($key.GetValueNames() -notcontains $entry.Name) {
+                    throw ('Не удалось восстановить исходное значение ' + $entry.Name)
+                }
+                if ($key.GetValueKind($entry.Name).ToString() -ne $entry.Kind -or
                     $key.GetValue($entry.Name) -ne $entry.Value) {
                     throw ('Не удалось восстановить исходное значение ' + $entry.Name)
                 }
