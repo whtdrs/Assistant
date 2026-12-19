@@ -23,6 +23,19 @@ public sealed record WindowsSettingsSnapshot(
     int? Ipv4Ttl,
     int? Ipv6HopLimit);
 
+public sealed record WindowsPerformanceSnapshot(
+    int ProcessorAcPercent,
+    int ProcessorDcPercent,
+    int SleepAcMinutes,
+    int SleepDcMinutes,
+    int DisplayAcMinutes,
+    int DisplayDcMinutes,
+    bool HasSavedPowerTimerBackup)
+{
+    public bool AllPowerTimersDisabled =>
+        SleepAcMinutes == 0 && SleepDcMinutes == 0 && DisplayAcMinutes == 0 && DisplayDcMinutes == 0;
+}
+
 public sealed record WindowsUpdateSnapshot(
     bool UpdateDisabled,
     bool UpdateServiceRunning,
@@ -1362,6 +1375,118 @@ if ($LASTEXITCODE -ne 0 -or ($actual | Where-Object { $_ -match '^\s*hypervisorl
     throw 'BCD всё ещё содержит запрет запуска гипервизора.'
 }
 """);
+
+    private static readonly string PowerTimerBackupPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Assistant", "power-timer-backup.json");
+
+    public async Task<WindowsPerformanceSnapshot> ReadPerformanceSnapshotAsync()
+    {
+        const string script = @"
+$active = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes' -Name ActivePowerScheme -ErrorAction Stop).ActivePowerScheme
+$root = 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes\' + $active
+function Read-Index($subgroup, $setting, $name) {
+  $path = Join-Path (Join-Path $root $subgroup) $setting
+  $value = (Get-ItemProperty -Path $path -Name $name -ErrorAction Stop).$name
+  return [int]$value
+}
+$processorAc = Read-Index '54533251-82be-4824-96c1-47b60b740d00' 'bc5038f7-23e0-4960-96da-33abaf5935ec' 'ACSettingIndex'
+$processorDc = Read-Index '54533251-82be-4824-96c1-47b60b740d00' 'bc5038f7-23e0-4960-96da-33abaf5935ec' 'DCSettingIndex'
+$sleepAc = Read-Index '238c9fa8-0aad-41ed-83f4-97be242c8f20' '29f6c1db-86da-48c5-9fdb-f2b67b1f44da' 'ACSettingIndex'
+$sleepDc = Read-Index '238c9fa8-0aad-41ed-83f4-97be242c8f20' '29f6c1db-86da-48c5-9fdb-f2b67b1f44da' 'DCSettingIndex'
+$displayAc = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e' 'ACSettingIndex'
+$displayDc = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e' 'DCSettingIndex'
+'{0}|{1}|{2}|{3}|{4}|{5}' -f $processorAc,$processorDc,$sleepAc,$sleepDc,$displayAc,$displayDc
+";
+        var output = (await RunPowerShellAsync(script)).Trim();
+        var values = output.Split('|');
+        if (values.Length != 6 || values.Any(value => !int.TryParse(value, out _)))
+            throw new InvalidOperationException("Не удалось прочитать все параметры активной схемы электропитания.");
+
+        var numbers = values.Select(value => int.Parse(value, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        if (numbers[0] is < 1 or > 100 || numbers[1] is < 1 or > 100 ||
+            numbers.Skip(2).Any(value => value < 0))
+            throw new InvalidOperationException("Windows вернула некорректные значения схемы электропитания.");
+
+        return new WindowsPerformanceSnapshot(numbers[0], numbers[1], numbers[2], numbers[3],
+            numbers[4], numbers[5], File.Exists(PowerTimerBackupPath));
+    }
+
+    public Task SetProcessorLimitAsync(int percent)
+    {
+        if (percent is < 10 or > 100)
+            throw new ArgumentOutOfRangeException(nameof(percent), "Процент должен быть от 10 до 100.");
+
+        const string subgroup = "54533251-82be-4824-96c1-47b60b740d00";
+        const string setting = "bc5038f7-23e0-4960-96da-33abaf5935ec";
+        var value = percent.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return RunElevatedPowerShellAsync(
+            $"powercfg.exe /setacvalueindex SCHEME_CURRENT {subgroup} {setting} {value}; " +
+            $"if ($LASTEXITCODE -ne 0) {{ throw 'Не удалось задать ограничение процессора для сети.' }}; " +
+            $"powercfg.exe /setdcvalueindex SCHEME_CURRENT {subgroup} {setting} {value}; " +
+            $"if ($LASTEXITCODE -ne 0) {{ throw 'Не удалось задать ограничение процессора для батареи.' }}; " +
+            "powercfg.exe /setactive SCHEME_CURRENT; if ($LASTEXITCODE -ne 0) { throw 'Не удалось активировать схему электропитания.' }");
+    }
+
+    public async Task DisablePowerTimersAsync()
+    {
+        var current = await ReadPerformanceSnapshotAsync();
+        if (current.AllPowerTimersDisabled)
+            return;
+
+        var directory = Path.GetDirectoryName(PowerTimerBackupPath)!;
+        Directory.CreateDirectory(directory);
+        var backup = new[]
+        {
+            current.SleepAcMinutes, current.SleepDcMinutes,
+            current.DisplayAcMinutes, current.DisplayDcMinutes
+        };
+        var tempPath = PowerTimerBackupPath + ".tmp";
+        await File.WriteAllTextAsync(tempPath, JsonSerializer.Serialize(backup));
+        File.Move(tempPath, PowerTimerBackupPath, true);
+
+        try
+        {
+            await SetPowerTimersAsync(0, 0, 0, 0);
+        }
+        catch
+        {
+            try { File.Delete(PowerTimerBackupPath); } catch (IOException) { }
+            throw;
+        }
+    }
+
+    public async Task RestorePowerTimersAsync()
+    {
+        if (!File.Exists(PowerTimerBackupPath))
+            throw new InvalidOperationException("Assistant не сохранял исходные таймеры. Чтобы не подменять ваши настройки значениями по умолчанию, автоматическое восстановление отменено.");
+
+        var backup = JsonSerializer.Deserialize<int[]>(await File.ReadAllTextAsync(PowerTimerBackupPath));
+        if (backup is not { Length: 4 } || backup.Any(value => value < 0))
+            throw new InvalidOperationException("Файл сохранённых таймеров повреждён. Исходные значения не применены.");
+
+        await SetPowerTimersAsync(backup[0], backup[1], backup[2], backup[3]);
+        var actual = await ReadPerformanceSnapshotAsync();
+        if (actual.SleepAcMinutes != backup[0] || actual.SleepDcMinutes != backup[1] ||
+            actual.DisplayAcMinutes != backup[2] || actual.DisplayDcMinutes != backup[3])
+            throw new InvalidOperationException("Windows не подтвердила восстановление всех сохранённых таймеров.");
+
+        File.Delete(PowerTimerBackupPath);
+    }
+
+    private static Task SetPowerTimersAsync(int sleepAc, int sleepDc, int displayAc, int displayDc)
+    {
+        const string sleepGroup = "238c9fa8-0aad-41ed-83f4-97be242c8f20";
+        const string sleepSetting = "29f6c1db-86da-48c5-9fdb-f2b67b1f44da";
+        const string displayGroup = "7516b95f-f776-4464-8c53-06167f40cc99";
+        const string displaySetting = "3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e";
+        return RunElevatedPowerShellAsync(
+            $"powercfg.exe /setacvalueindex SCHEME_CURRENT {sleepGroup} {sleepSetting} {sleepAc}; if ($LASTEXITCODE -ne 0) {{ throw 'Не удалось изменить таймер сна для сети.' }}; " +
+            $"powercfg.exe /setdcvalueindex SCHEME_CURRENT {sleepGroup} {sleepSetting} {sleepDc}; if ($LASTEXITCODE -ne 0) {{ throw 'Не удалось изменить таймер сна для батареи.' }}; " +
+            $"powercfg.exe /setacvalueindex SCHEME_CURRENT {displayGroup} {displaySetting} {displayAc}; if ($LASTEXITCODE -ne 0) {{ throw 'Не удалось изменить таймер дисплея для сети.' }}; " +
+            $"powercfg.exe /setdcvalueindex SCHEME_CURRENT {displayGroup} {displaySetting} {displayDc}; if ($LASTEXITCODE -ne 0) {{ throw 'Не удалось изменить таймер дисплея для батареи.' }}; " +
+            "powercfg.exe /setactive SCHEME_CURRENT; if ($LASTEXITCODE -ne 0) { throw 'Не удалось активировать схему электропитания.' }");
+    }
 
     public Task CleanupWinSxsAsync() => RunElevatedPowerShellAsync(
         "dism.exe /Online /Cleanup-Image /StartComponentCleanup");
