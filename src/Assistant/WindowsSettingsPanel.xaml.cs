@@ -1085,8 +1085,10 @@ public partial class WindowsSettingsPanel : UserControl
         {
             var stickyEnabled = await _service.GetStickyKeysEnabledAsync();
             var hibernationEnabled = await _service.GetHibernationEnabledAsync();
-            StickyKeysToggle.IsChecked = stickyEnabled;
-            StickyKeysStatusText.Text = stickyEnabled ? "Состояние: включено" : "Состояние: отключено";
+            StickyKeysToggle.IsChecked = !stickyEnabled;
+            StickyKeysStatusText.Text = stickyEnabled
+                ? "Залипание клавиш включено."
+                : "Залипание клавиш отключено.";
             HibernationToggle.IsChecked = hibernationEnabled;
             HibernationStatusText.Text = hibernationEnabled ? "Состояние: включена" : "Состояние: отключена";
             StickyKeysToggle.IsEnabled = !_operationInProgress;
@@ -1103,15 +1105,17 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async void StickyKeysToggle_Changed(object sender, RoutedEventArgs e)
     {
-        if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool enabled)
+        if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool disable)
             return;
 
         await ApplyAndVerifyToggleAsync(
-            toggle, "Применяем настройку залипания клавиш...",
-            () => _service.SetStickyKeysEnabledAsync(enabled),
+            toggle, "Изменяем состояние залипания клавиш...",
+            () => _service.SetStickyKeysEnabledAsync(!disable),
             () => _service.GetStickyKeysEnabledAsync(),
-            enabled,
-            () => StickyKeysStatusText.Text = enabled ? "Состояние: включено" : "Состояние: отключено",
+            !disable,
+            () => StickyKeysStatusText.Text = disable
+                ? "Залипание клавиш отключено."
+                : "Залипание клавиш включено.",
             RefreshAccessibilityAndPowerStateAsync);
     }
 
