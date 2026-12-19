@@ -839,7 +839,9 @@ public partial class WindowsSettingsPanel : UserControl
         var status = isPopular ? PopularSettingsStatusText : RareSettingsStatusText;
         if (selected.Length == 0)
         {
-            status.Text = "Сначала отметьте хотя бы одну настройку.";
+            status.Text = checks.All(item => item.Visibility != Visibility.Visible)
+                ? "Все настройки этого раздела уже применены."
+                : "Сначала отметьте хотя бы одну настройку.";
             return;
         }
 
