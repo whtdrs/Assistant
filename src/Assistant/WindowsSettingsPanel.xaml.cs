@@ -2041,7 +2041,7 @@ public partial class WindowsSettingsPanel : UserControl
         if (_operationInProgress)
             return;
         _operationInProgress = true;
-        RestoreVbsConfigurationButton.IsEnabled = false;
+        await RefreshSnapshotAsync();
         try
         {
             await _service.RestoreVbsConfigurationAsync();
