@@ -350,9 +350,19 @@ public partial class WindowsSettingsPanel : UserControl
             string.Empty,
             "ХАРАКТЕРИСТИКИ ОБОРУДОВАНИЯ"
         };
-        if (PcHardwareInfoItems.ItemsSource is IEnumerable<PcInfoEntry> entries)
+        if (WindowsEnvironmentInfoItems.ItemsSource is IEnumerable<PcInfoEntry> environmentEntries)
         {
-            foreach (var entry in entries)
+            lines.Add("РЕГИОН И БЕЗОПАСНОСТЬ WINDOWS");
+            foreach (var entry in environmentEntries)
+            {
+                lines.Add(entry.Title + ":");
+                lines.Add(entry.Value);
+                lines.Add(string.Empty);
+            }
+        }
+        if (PcHardwareInfoItems.ItemsSource is IEnumerable<PcInfoEntry> hardwareEntries)
+        {
+            foreach (var entry in hardwareEntries)
             {
                 lines.Add(entry.Title + ":");
                 lines.Add(entry.Value);
