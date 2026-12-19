@@ -827,6 +827,11 @@ public partial class WindowsSettingsPanel : UserControl
             _ = RefreshBlockedProcessesAsync();
         }
 
+        if (category == "Advanced")
+        {
+            _ = RefreshAdvancedBootOptionsStateAsync();
+        }
+
         if (category == "Performance")
         {
             _ = RefreshPerformanceStateAsync();
@@ -1438,6 +1443,81 @@ public partial class WindowsSettingsPanel : UserControl
         {
             _operationInProgress = false;
             await RefreshUltimatePerformanceStateAsync();
+        }
+    }
+
+    private async Task RefreshAdvancedBootOptionsStateAsync()
+    {
+        AdvancedBootOptionsStatusText.Text = "Читаем параметр BCD...";
+        AdvancedBootEnableButton.IsEnabled = false;
+        AdvancedBootDisableButton.IsEnabled = false;
+        AdvancedBootRestoreButton.IsEnabled = false;
+        try
+        {
+            var state = await _service.ReadAdvancedBootOptionsStateAsync();
+            AdvancedBootOptionsStatusText.Text = state.Enabled switch
+            {
+                true => "Расширенные параметры загрузки включены.",
+                false => "Расширенные параметры загрузки выключены.",
+                null => "Параметр не задан явно в BCD."
+            };
+            AdvancedBootEnableButton.IsEnabled = !_operationInProgress && state.Enabled != true;
+            AdvancedBootDisableButton.IsEnabled = !_operationInProgress && state.Enabled != false;
+            AdvancedBootRestoreButton.IsEnabled = !_operationInProgress && state.HasBackup;
+            if (state.HasBackup)
+                AdvancedBootOptionsStatusText.Text += " Исходное значение сохранено; после изменения может потребоваться перезагрузка.";
+        }
+        catch (Exception exception)
+        {
+            AdvancedBootOptionsStatusText.Text = "Не удалось прочитать BCD: " + exception.Message;
+        }
+    }
+
+    private async Task SetAdvancedBootOptionsFromUiAsync(bool enabled)
+    {
+        if (_operationInProgress) return;
+        _operationInProgress = true;
+        try
+        {
+            await _service.SetAdvancedBootOptionsAsync(enabled);
+            AdvancedBootOptionsStatusText.Text = enabled
+                ? "Расширенные параметры загрузки включены. Для применения может потребоваться перезагрузка."
+                : "Расширенные параметры загрузки выключены. Для применения может потребоваться перезагрузка.";
+        }
+        catch (Exception exception)
+        {
+            AdvancedBootOptionsStatusText.Text = "Не удалось изменить BCD: " + exception.Message;
+        }
+        finally
+        {
+            _operationInProgress = false;
+            await RefreshAdvancedBootOptionsStateAsync();
+        }
+    }
+
+    private async void EnableAdvancedBootOptions_Click(object sender, RoutedEventArgs e) =>
+        await SetAdvancedBootOptionsFromUiAsync(true);
+
+    private async void DisableAdvancedBootOptions_Click(object sender, RoutedEventArgs e) =>
+        await SetAdvancedBootOptionsFromUiAsync(false);
+
+    private async void RestoreAdvancedBootOptions_Click(object sender, RoutedEventArgs e)
+    {
+        if (_operationInProgress) return;
+        _operationInProgress = true;
+        try
+        {
+            await _service.RestoreAdvancedBootOptionsAsync();
+            AdvancedBootOptionsStatusText.Text = "Исходное значение advancedoptions восстановлено.";
+        }
+        catch (Exception exception)
+        {
+            AdvancedBootOptionsStatusText.Text = "Не удалось восстановить BCD: " + exception.Message;
+        }
+        finally
+        {
+            _operationInProgress = false;
+            await RefreshAdvancedBootOptionsStateAsync();
         }
     }
 
