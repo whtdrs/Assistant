@@ -1429,6 +1429,10 @@
         </ItemsControl.ItemTemplate>
        </ItemsControl>
        <TextBlock x:Name="PcHardwareInfoStatusText" Text="Характеристики ещё не загружены." Foreground="#74687D" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,0"/>
+       <WrapPanel Margin="0,10,0,0">
+        <Button Content="Копировать сведения" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="CopyPcInformation_Click" Margin="0,0,8,0"/>
+        <Button Content="Сохранить отчёт" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="SavePcInformation_Click"/>
+       </WrapPanel>
       <TextBlock x:Name="WindowsSettingsStatusText" Foreground="#D8B4FE" FontSize="12" TextWrapping="Wrap" Margin="0,22,0,4" VerticalAlignment="Bottom"/>
      </Grid>
     </ScrollViewer>
