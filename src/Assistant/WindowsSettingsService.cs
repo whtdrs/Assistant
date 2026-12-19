@@ -13,6 +13,19 @@ using System.Threading.Tasks;
 
 namespace Assistant;
 
+public sealed class WindowsRestartRequiredException : Exception
+{
+    public int ExitCode { get; }
+
+    public WindowsRestartRequiredException(int exitCode)
+        : base(exitCode == 1641
+            ? "Операция завершилась успешно. Windows инициировала перезагрузку."
+            : "Операция завершилась успешно. Для применения изменений требуется перезагрузка Windows.")
+    {
+        ExitCode = exitCode;
+    }
+}
+
 public sealed record MemoryIntegrityState(bool Configured, bool? Running);
 
 public sealed record WindowsPerformanceSnapshot(
@@ -1473,6 +1486,8 @@ if ($verify | Where-Object { $_ -match '^\s*hypervisorlaunchtype\s+' }) {
             using var process = Process.Start(startInfo)
                 ?? throw new InvalidOperationException("Не удалось запустить процесс с правами администратора.");
             await process.WaitForExitAsync();
+            if (process.ExitCode is 3010 or 1641)
+                throw new WindowsRestartRequiredException(process.ExitCode);
             if (process.ExitCode != 0)
                 throw new InvalidOperationException($"Операция завершилась с кодом {process.ExitCode}.");
         }
