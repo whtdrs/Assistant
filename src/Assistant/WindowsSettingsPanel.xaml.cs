@@ -810,7 +810,7 @@ public partial class WindowsSettingsPanel : UserControl
         _pendingHideNonRemovableFoldersState = null;
         HideNonRemovableFoldersConfirmationPanel.Visibility = Visibility.Collapsed;
         _operationInProgress = true;
-        HideNonRemovableFoldersButton.IsEnabled = false;
+        RefreshExplorerTweakState();
         try
         {
             await _service.SetNonRemovableFoldersHiddenAsync(expected);
