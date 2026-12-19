@@ -229,10 +229,28 @@ public partial class WindowsSettingsPanel : UserControl
             };
 
             button.IsEnabled = false;
-            _service.SetExplorerTweak(setting, !current);
+            var expected = !current;
+            _service.SetExplorerTweak(setting, expected);
+            var updated = _service.ReadExplorerTweakState();
+            var actual = setting switch
+            {
+                "Hidden" => updated.ShowHiddenFiles,
+                "HideFileExt" => updated.ShowFileExtensions,
+                "LaunchTo" => updated.OpenThisPc,
+                "HideGallery" => updated.HideGallery,
+                "ShowThisPcDesktopIcon" => updated.ShowThisPcDesktopIcon,
+                "RemoveShortcutSuffix" => updated.RemoveShortcutSuffix,
+                "ShowFrequent" => updated.HideFrequentFolders,
+                "ShowRecent" => updated.HideRecentFiles,
+                "AutoCheckSelect" => updated.UseItemCheckBoxes,
+                "ConfirmFileDelete" => updated.ConfirmFileDelete,
+                _ => throw new ArgumentOutOfRangeException(nameof(setting))
+            };
+            if (actual != expected)
+                throw new InvalidOperationException("Windows не подтвердила изменение параметра. Проверьте права доступа.");
             RefreshExplorerTweakState();
             button.IsEnabled = true;
-            ExplorerStatusText.Text = "Настройка сохранена. Для некоторых изменений может потребоваться перезапуск Проводника.";
+            ExplorerStatusText.Text = "Настройка применена и проверена. Для некоторых изменений может потребоваться перезапуск Проводника.";
         }
         catch (Exception exception)
         {
