@@ -61,7 +61,7 @@ public sealed record WindowsUpdateSnapshot(
     long CacheSizeBytes,
     string? TargetReleaseVersion);
 
-public sealed record TaskManagerProcessSnapshot(int ProcessId, string Name, long MemoryBytes, TimeSpan? CpuTime, bool CanTerminate, bool? IsResponding);
+public sealed record TaskManagerProcessSnapshot(int ProcessId, string Name, long MemoryBytes, TimeSpan? CpuTime, bool CanTerminate, bool? IsResponding, bool IsHiddenByDefault);
 
 public sealed record UwpAppEntry(string Name, string PackageFullName, bool IsInstalled = true)
 {
@@ -92,6 +92,14 @@ public sealed record WindowsInfoSnapshot(
 
 public sealed class WindowsSettingsService
 {
+    private static readonly HashSet<string> TaskManagerHiddenByDefaultProcessNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "msedgewebview2", "startmenuexperiencehost", "taskmgr", "explorer", "ctfmon",
+        "searchindexer", "searchhost", "searchapp", "backgroundtaskhost", "runtimebroker",
+        "applicationframehost", "sihost", "widgets", "lockapp", "textinputhost",
+        "phoneexperiencehost", "searchprotocolhost", "backgroundtransferhost"
+    };
+
     private static readonly HashSet<string> TaskManagerProtectedProcessNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "System", "Idle", "Registry", "smss", "csrss", "wininit", "services",
@@ -2463,12 +2471,17 @@ if ($verify -contains '" + begin + @"' -or $verify -contains '" + end + @"') {
                     long memoryBytes = 0;
                     TimeSpan? cpuTime = null;
                     bool? isResponding = null;
+                    var sessionId = -1;
 
                     try { memoryBytes = process.WorkingSet64; }
                     catch (Win32Exception) { }
                     catch (InvalidOperationException) { }
 
                     try { cpuTime = process.TotalProcessorTime; }
+                    catch (Win32Exception) { }
+                    catch (InvalidOperationException) { }
+
+                    try { sessionId = process.SessionId; }
                     catch (Win32Exception) { }
                     catch (InvalidOperationException) { }
 
@@ -2484,7 +2497,8 @@ if ($verify -contains '" + begin + @"' -or $verify -contains '" + end + @"') {
                         !TaskManagerProtectedProcessNames.Contains(name);
 
                     result.Add(new TaskManagerProcessSnapshot(
-                        processId, name, memoryBytes, cpuTime, canTerminate, isResponding));
+                        processId, name, memoryBytes, cpuTime, canTerminate, isResponding,
+                        sessionId == 0 || TaskManagerHiddenByDefaultProcessNames.Contains(name)));
                 }
                 catch (InvalidOperationException)
                 {
