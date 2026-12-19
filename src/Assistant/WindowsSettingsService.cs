@@ -1472,8 +1472,6 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
     ConvertTo-Json -InputObject $document -Depth 6 | Set-Content -LiteralPath $backupPath -Encoding UTF8 -ErrorAction Stop
 }
 ";
-        await RunElevatedPowerShellAsync(backupScript);
-
         var enableValue = enabled ? 1 : 0;
         var platformValue = enabled ? 3 : 0;
         var signedBootValue = enabled ? 1 : 0;
@@ -1497,13 +1495,14 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
             "foreach ($item in $values) { $actual = (Get-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop).$($item.Name); if ([int]$actual -ne $item.Value) { throw ('Windows не подтвердила ' + $item.Name) } }\n";
         try
         {
-            await RunElevatedPowerShellAsync(applyScript);
+            await RunElevatedPowerShellAsync(backupScript + Environment.NewLine + applyScript);
         }
         catch (Exception applyException)
         {
             try
             {
-                await RestoreVbsConfigurationAsync();
+                if (File.Exists(VbsConfigurationBackupPath))
+                    await RestoreVbsConfigurationAsync();
             }
             catch (Exception rollbackException)
             {
@@ -2671,7 +2670,7 @@ if ($LASTEXITCODE -ne 0) { throw ('Не удалось прочитать BCD: '
 $match = [regex]::Match(($output -join [Environment]::NewLine), '(?im)^\s*advancedoptions\s+(Yes|No|true|false)\s*$')
 if (-not $match.Success) { 'Absent' } else { $match.Groups[1].Value }
 ";
-        var value = (await RunElevatedPowerShellWithOutputAsync(script)).Trim();
+        var value = (await RunPowerShellAsync(script)).Trim();
         bool? enabled = value.Equals("Yes", StringComparison.OrdinalIgnoreCase) || value.Equals("true", StringComparison.OrdinalIgnoreCase) ? true :
             value.Equals("No", StringComparison.OrdinalIgnoreCase) || value.Equals("false", StringComparison.OrdinalIgnoreCase) ? false :
             value.Equals("Absent", StringComparison.OrdinalIgnoreCase) ? null :
