@@ -823,7 +823,7 @@
           <CheckBox x:Name="QuickHyperVCheck" Content="Отключить Hyper-V" Tag="DisableHyperV" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
           <CheckBox x:Name="QuickBitLockerAutoCheck" Content="Запретить автошифрование BitLocker" Tag="PreventBitLockerAutoEncryption" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
           <CheckBox x:Name="QuickTaskbarExtrasCheck" Content="Скрыть кнопки «Представление задач» и «Виджеты»" Tag="HideTaskViewWidgets" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickSearchAdsCheck" Content="Отключить рекламу в поиске и меню «Пуск»" Tag="RemoveSearchAds" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          <CheckBox x:Name="QuickSearchAdsCheck" Content="Отключить динамические предложения поиска" Tag="RemoveSearchAds" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
           <CheckBox x:Name="QuickClipboardCheck" Content="Включить историю буфера обмена" Tag="ClipboardHistory" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
           <CheckBox x:Name="QuickContextDelayCheck" Content="Убрать задержку контекстного меню" Tag="ContextMenuDelay" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
           <CheckBox x:Name="QuickChkdskCheck" Content="Установить таймаут CHKDSK на 1 минуту" Tag="ChkdskTimeout" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
