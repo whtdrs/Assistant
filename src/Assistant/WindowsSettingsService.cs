@@ -25,6 +25,7 @@ public sealed record WindowsSettingsSnapshot(
 
 public sealed record WindowsUpdateSnapshot(
     bool UpdateDisabled,
+    bool UpdateServiceRunning,
     bool DriverUpdatesDisabled,
     bool ReservedStorageDisabled,
     long CacheSizeBytes,
@@ -212,19 +213,20 @@ if ($null -eq $reserved -or $null -eq $reserved.ReservedStorageState) { throw 'W
 $reservedState = [string]$reserved.ReservedStorageState -eq 'Disabled'
 $policy = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -ErrorAction SilentlyContinue
 $target = if ($null -ne $policy -and $policy.TargetReleaseVersion -eq 1 -and -not [string]::IsNullOrWhiteSpace([string]$policy.TargetReleaseVersionInfo)) { [string]$policy.TargetReleaseVersionInfo } else { '' }
-'{0}|{1}|{2}|{3}' -f ($wu.StartMode -eq 'Disabled'),($driver -eq 1),$reservedState,$target
+'{0}|{1}|{2}|{3}|{4}' -f ($wu.StartMode -eq 'Disabled'),($wu.State -eq 'Running'),($driver -eq 1),$reservedState,$target
 ";
         var output = await RunPowerShellAsync(script);
         var values = output.Trim().Split('|');
-        if (values.Length != 4)
+        if (values.Length != 5)
             throw new InvalidOperationException("Не удалось прочитать параметры Windows Update.");
 
         return new WindowsUpdateSnapshot(
             bool.TryParse(values[0], out var updateDisabled) && updateDisabled,
-            bool.TryParse(values[1], out var driversDisabled) && driversDisabled,
-            bool.TryParse(values[2], out var reservedDisabled) && reservedDisabled,
+            bool.TryParse(values[1], out var updateServiceRunning) && updateServiceRunning,
+            bool.TryParse(values[2], out var driversDisabled) && driversDisabled,
+            bool.TryParse(values[3], out var reservedDisabled) && reservedDisabled,
             0,
-            string.IsNullOrWhiteSpace(values[3]) ? null : values[3].Trim());
+            string.IsNullOrWhiteSpace(values[4]) ? null : values[4].Trim());
     }
 
     public Task PauseWindowsUpdateAsync() => RunElevatedPowerShellAsync(
