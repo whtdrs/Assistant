@@ -684,7 +684,8 @@ public partial class WindowsSettingsPanel : UserControl
         {
             ShowHiddenFilesButton, ShowFileExtensionsButton, OpenThisPcButton, HideGalleryButton,
             ShowThisPcDesktopIconButton, RemoveShortcutSuffixButton, HideFrequentFoldersButton,
-            HideRecentFilesButton, UseItemCheckBoxesButton, ConfirmFileDeleteButton
+            HideRecentFilesButton, UseItemCheckBoxesButton, ConfirmFileDeleteButton,
+            HideNonRemovableFoldersButton
         };
         foreach (var toggle in toggles)
         {
@@ -705,12 +706,42 @@ public partial class WindowsSettingsPanel : UserControl
             HideRecentFilesButton.IsChecked = state.HideRecentFiles;
             UseItemCheckBoxesButton.IsChecked = state.UseItemCheckBoxes;
             ConfirmFileDeleteButton.IsChecked = state.ConfirmFileDelete;
+            HideNonRemovableFoldersButton.IsChecked = state.HideNonRemovableFolders;
             foreach (var toggle in toggles)
                 toggle.IsEnabled = !_operationInProgress;
         }
         catch (Exception exception)
         {
             ExplorerStatusText.Text = "Не удалось прочитать параметры Проводника: " + exception.Message;
+        }
+    }
+
+    private async void HideNonRemovableFolders_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton button || _operationInProgress)
+            return;
+
+        var expected = button.IsChecked == true;
+        _operationInProgress = true;
+        button.IsEnabled = false;
+        try
+        {
+            await _service.SetNonRemovableFoldersHiddenAsync(expected);
+            var updated = _service.ReadExplorerTweakState();
+            if (updated.HideNonRemovableFolders != expected)
+                throw new InvalidOperationException("Windows не подтвердила изменение видимости системных папок.");
+            ExplorerStatusText.Text = expected
+                ? "Встроенные папки скрыты. Резервная копия системных ключей сохранена."
+                : "Исходные системные папки восстановлены из резервной копии.";
+        }
+        catch (Exception exception)
+        {
+            ExplorerStatusText.Text = "Не удалось изменить видимость системных папок: " + exception.Message;
+        }
+        finally
+        {
+            _operationInProgress = false;
+            RefreshExplorerTweakState();
         }
     }
 
