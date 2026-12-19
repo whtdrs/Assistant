@@ -50,6 +50,9 @@ public partial class WindowsSettingsPanel : UserControl
             await RefreshTransparencyAsync();
             await RefreshDarkThemeAsync();
             await RefreshVerboseStatusAsync();
+            await RefreshSmallTaskbarAsync();
+            await RefreshBootLogoAsync();
+            await RefreshBootAnimationAsync();
             RefreshExplorerTweakState();
             RefreshWindowsInfo();
             await RefreshSnapshotAsync();
@@ -527,6 +530,63 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
+    private async Task RefreshSmallTaskbarAsync()
+    {
+        try
+        {
+            var supported = await _service.IsSmallTaskbarSupportedAsync();
+            SmallTaskbarToggle.IsEnabled = supported && !_operationInProgress;
+            if (!supported)
+            {
+                SmallTaskbarToggle.IsChecked = false;
+                SmallTaskbarStatusText.Text = "Эта настройка не поддерживается текущей сборкой Windows 11. Обновите Windows до сборки с новой настройкой размера панели задач.";
+                return;
+            }
+
+            var enabled = await _service.GetSmallTaskbarEnabledAsync();
+            SmallTaskbarToggle.IsChecked = enabled;
+            SmallTaskbarStatusText.Text = enabled
+                ? "Маленькая панель задач включена. Если внешний вид не обновился, перезапустите Проводник."
+                : "Используется стандартный размер панели задач.";
+        }
+        catch (Exception exception)
+        {
+            SmallTaskbarStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+        }
+    }
+
+    private async Task RefreshBootLogoAsync()
+    {
+        try
+        {
+            var enabled = await _service.GetBootLogoDisabledAsync();
+            BootLogoToggle.IsChecked = enabled;
+            BootLogoStatusText.Text = enabled
+                ? "Графика загрузки отключена. Изменение вступит в силу после перезагрузки."
+                : "Стандартная графика загрузки включена.";
+        }
+        catch (Exception exception)
+        {
+            BootLogoStatusText.Text = "Не удалось прочитать BCD: " + exception.Message;
+        }
+    }
+
+    private async Task RefreshBootAnimationAsync()
+    {
+        try
+        {
+            var enabled = await _service.GetBootAnimationDisabledAsync();
+            BootAnimationToggle.IsChecked = enabled;
+            BootAnimationStatusText.Text = enabled
+                ? "Вместо стандартной анимации используется статичное изображение. Нужна перезагрузка."
+                : "Стандартный экран и анимация загрузки включены.";
+        }
+        catch (Exception exception)
+        {
+            BootAnimationStatusText.Text = "Не удалось прочитать BCD: " + exception.Message;
+        }
+    }
+
     private async Task RefreshTaskbarEndTaskAsync()
     {
         try
@@ -688,6 +748,51 @@ public partial class WindowsSettingsPanel : UserControl
                 ? "Подробные системные сообщения включены."
                 : "Подробные системные сообщения отключены.",
             RefreshVerboseStatusAsync);
+    }
+
+    private async void SmallTaskbarToggle_Click(object sender, RoutedEventArgs e)
+    {
+        var enabled = SmallTaskbarToggle.IsChecked == true;
+        await ApplyAndVerifyToggleAsync(
+            SmallTaskbarToggle,
+            enabled ? "Включаем маленькую панель задач..." : "Возвращаем стандартный размер панели задач...",
+            () => _service.SetSmallTaskbarEnabledAsync(enabled),
+            _service.GetSmallTaskbarEnabledAsync,
+            enabled,
+            () => SmallTaskbarStatusText.Text = enabled
+                ? "Маленькая панель задач включена. Если внешний вид не обновился, перезапустите Проводник."
+                : "Стандартный размер панели задач восстановлен.",
+            RefreshSmallTaskbarAsync);
+    }
+
+    private async void BootLogoToggle_Click(object sender, RoutedEventArgs e)
+    {
+        var enabled = BootLogoToggle.IsChecked == true;
+        await ApplyAndVerifyToggleAsync(
+            BootLogoToggle,
+            enabled ? "Отключаем графику загрузчика..." : "Восстанавливаем графику загрузчика...",
+            () => _service.SetBootLogoDisabledAsync(enabled),
+            _service.GetBootLogoDisabledAsync,
+            enabled,
+            () => BootLogoStatusText.Text = enabled
+                ? "Графика загрузки отключена. Изменение вступит в силу после перезагрузки."
+                : "Стандартная графика загрузки восстановлена.",
+            RefreshBootLogoAsync);
+    }
+
+    private async void BootAnimationToggle_Click(object sender, RoutedEventArgs e)
+    {
+        var enabled = BootAnimationToggle.IsChecked == true;
+        await ApplyAndVerifyToggleAsync(
+            BootAnimationToggle,
+            enabled ? "Отключаем анимацию загрузки..." : "Восстанавливаем анимацию загрузки...",
+            () => _service.SetBootAnimationDisabledAsync(enabled),
+            _service.GetBootAnimationDisabledAsync,
+            enabled,
+            () => BootAnimationStatusText.Text = enabled
+                ? "Для загрузки выбрано статичное изображение. Изменение вступит в силу после перезагрузки."
+                : "Стандартная анимация загрузки восстановлена.",
+            RefreshBootAnimationAsync);
     }
 
     private async void TaskbarEndTaskToggle_Click(object sender, RoutedEventArgs e)
