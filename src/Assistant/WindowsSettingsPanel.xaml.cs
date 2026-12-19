@@ -37,6 +37,7 @@ public partial class WindowsSettingsPanel : UserControl
     private List<TaskManagerProcessView> _taskManagerLastProcesses = new();
     private readonly HashSet<string> _taskManagerExcludedNames = new(StringComparer.OrdinalIgnoreCase);
     private bool _taskManagerPaused;
+    private bool _taskManagerTopmost;
     private TaskManagerProcessView? _pendingTaskManagerTermination;
     private string TaskManagerExclusionsFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant", "task-manager-exclusions.txt");
     private System.Windows.Threading.DispatcherTimer? _shutdownCountdownTimer;
@@ -2819,6 +2820,20 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void TaskManagerFilters_Changed(object sender, RoutedEventArgs e) =>
         ApplyTaskManagerFilters();
+
+    private void TaskManagerTopmost_Click(object sender, RoutedEventArgs e)
+    {
+        var window = Window.GetWindow(this);
+        if (window is null)
+        {
+            TaskManagerStatusText.Text = "Не удалось получить главное окно Assistant.";
+            return;
+        }
+
+        _taskManagerTopmost = !_taskManagerTopmost;
+        window.Topmost = _taskManagerTopmost;
+        TaskManagerTopmostButton.Content = _taskManagerTopmost ? "Обычный режим" : "Поверх окон";
+    }
 
     private void TaskManagerPause_Click(object sender, RoutedEventArgs e)
     {
