@@ -18,6 +18,13 @@ public sealed record WindowsSettingsSnapshot(
     int? Ipv4Ttl,
     int? Ipv6HopLimit);
 
+public sealed record WindowsUpdateSnapshot(
+    bool UpdateDisabled,
+    bool DriverUpdatesDisabled,
+    bool ReservedStorageDisabled,
+    long CacheSizeBytes,
+    string? TargetReleaseVersion);
+
 public sealed record UwpAppEntry(string Name, string PackageFullName, bool IsInstalled = true)
 {
     public string DisplayName => IsInstalled ? Name : Name + " — уже удалено";
@@ -185,6 +192,100 @@ $hopText = if ($null -eq $hop) { '128' } else { [string]$hop }
             int.TryParse(values[3], out var ttl) ? ttl : null,
             int.TryParse(values[4], out var hop) ? hop : null);
     }
+
+    public async Task<WindowsUpdateSnapshot> ReadWindowsUpdateSnapshotAsync()
+    {
+        const string script = @"
+$wu = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
+$driver = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -Name ExcludeWUDriversInQualityUpdate -ErrorAction SilentlyContinue).ExcludeWUDriversInQualityUpdate
+$reservedState = (Get-WindowsReservedStorageState -ErrorAction SilentlyContinue).State
+$downloadPath = Join-Path $env:windir 'SoftwareDistribution\Download'
+$cacheBytes = if (Test-Path $downloadPath) {
+    (Get-ChildItem -LiteralPath $downloadPath -Force -File -Recurse -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
+} else { 0 }
+$target = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -Name TargetReleaseVersionInfo -ErrorAction SilentlyContinue).TargetReleaseVersionInfo
+'{0}|{1}|{2}|{3}|{4}' -f ($wu.StartMode -eq 'Disabled'),($driver -eq 1),($reservedState -eq 'Disabled'),[long]$cacheBytes,[string]$target
+";
+        var output = await RunPowerShellAsync(script);
+        var values = output.Trim().Split('|');
+        if (values.Length != 5)
+            throw new InvalidOperationException("Не удалось прочитать состояние Windows Update.");
+
+        return new WindowsUpdateSnapshot(
+            bool.TryParse(values[0], out var updateDisabled) && updateDisabled,
+            bool.TryParse(values[1], out var driversDisabled) && driversDisabled,
+            bool.TryParse(values[2], out var reservedDisabled) && reservedDisabled,
+            long.TryParse(values[3], out var cacheBytes) ? cacheBytes : 0,
+            string.IsNullOrWhiteSpace(values[4]) ? null : values[4].Trim());
+    }
+
+    public Task PauseWindowsUpdateAsync() => RunElevatedPowerShellAsync(
+        "Stop-Service -Name wuauserv -Force -ErrorAction Stop");
+
+    public Task SetWindowsUpdateDisabledAsync(bool disabled) => RunElevatedPowerShellAsync(disabled
+        ? "Stop-Service -Name wuauserv -Force -ErrorAction SilentlyContinue; Set-Service -Name wuauserv -StartupType Disabled"
+        : "Set-Service -Name wuauserv -StartupType Manual; Start-Service -Name wuauserv");
+
+    public Task<long> GetWindowsUpdateCacheSizeAsync() => GetWindowsUpdateCacheSizeCoreAsync();
+
+    private static async Task<long> GetWindowsUpdateCacheSizeCoreAsync()
+    {
+        const string script = @"
+$downloadPath = Join-Path $env:windir 'SoftwareDistribution\Download'
+$bytes = if (Test-Path $downloadPath) {
+    (Get-ChildItem -LiteralPath $downloadPath -Force -File -Recurse -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
+} else { 0 }
+[long]$bytes
+";
+        var output = await RunPowerShellAsync(script);
+        return long.TryParse(output.Trim(), out var bytes) ? bytes : 0;
+    }
+
+    public Task ClearWindowsUpdateCacheAsync() => RunElevatedPowerShellAsync(@"
+$service = Get-Service -Name wuauserv -ErrorAction Stop
+$wasRunning = $service.Status -eq 'Running'
+try {
+    if ($wasRunning) { Stop-Service -Name wuauserv -Force -ErrorAction Stop }
+    $downloadPath = Join-Path $env:windir 'SoftwareDistribution\Download'
+    if (Test-Path $downloadPath) {
+        Get-ChildItem -LiteralPath $downloadPath -Force -ErrorAction Stop | Remove-Item -Recurse -Force -ErrorAction Stop
+    }
+}
+finally {
+    if ($wasRunning) { Start-Service -Name wuauserv -ErrorAction SilentlyContinue }
+}");
+
+    public Task SetDriverUpdatesDisabledAsync(bool disabled) => RunElevatedPowerShellAsync(@"
+$path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+New-Item -Path $path -Force | Out-Null
+if (" + (disabled ? "$true" : "$false") + @") {
+    New-ItemProperty -Path $path -Name ExcludeWUDriversInQualityUpdate -PropertyType DWord -Value 1 -Force | Out-Null
+} else {
+    Remove-ItemProperty -Path $path -Name ExcludeWUDriversInQualityUpdate -ErrorAction SilentlyContinue
+}");
+
+    public Task SetReservedStorageDisabledAsync(bool disabled) => RunElevatedPowerShellAsync(
+        "dism.exe /Online /Set-ReservedStorageState /State:" + (disabled ? "Disabled" : "Enabled"));
+
+    public Task SetTargetReleaseVersionAsync(string version)
+    {
+        if (!Regex.IsMatch(version, @"^\d{2}H[12]$"))
+            throw new ArgumentException("Выберите поддерживаемую версию Windows.", nameof(version));
+
+        var script = @"
+$path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+New-Item -Path $path -Force | Out-Null
+New-ItemProperty -Path $path -Name ProductVersion -PropertyType String -Value 'Windows 11' -Force | Out-Null
+New-ItemProperty -Path $path -Name TargetReleaseVersion -PropertyType DWord -Value 1 -Force | Out-Null
+New-ItemProperty -Path $path -Name TargetReleaseVersionInfo -PropertyType String -Value '" + version + @"' -Force | Out-Null";
+        return RunElevatedPowerShellAsync(script);
+    }
+
+    public Task ClearTargetReleaseVersionAsync() => RunElevatedPowerShellAsync(@"
+$path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+Remove-ItemProperty -Path $path -Name ProductVersion -ErrorAction SilentlyContinue
+Remove-ItemProperty -Path $path -Name TargetReleaseVersion -ErrorAction SilentlyContinue
+Remove-ItemProperty -Path $path -Name TargetReleaseVersionInfo -ErrorAction SilentlyContinue");
 
     public async Task<IReadOnlyList<UwpAppEntry>> GetUwpAppsAsync()
     {
