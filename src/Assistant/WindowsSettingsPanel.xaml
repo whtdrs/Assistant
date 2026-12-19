@@ -1059,7 +1059,75 @@
       <StackPanel x:Name="PerformancePage" Visibility="Collapsed">
        <TextBlock Text="Производительность" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
        <TextBlock Text="Ограничение максимального состояния процессора помогает снизить энергопотребление и нагрев. Значение применяется отдельно для питания от сети и батареи." Foreground="#9D91A8" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,18"/>
-       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,12">
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,14">
+        <StackPanel>
+         <TextBlock Text="МОНИТОР РЕСУРСОВ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+         <TextBlock Text="Мониторинг оборудования в реальном времени" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,7,0,3"/>
+         <TextBlock x:Name="ResourceMonitorStatusText" Text="Ожидание первого измерения..." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
+         <UniformGrid Columns="5" Margin="0,0,0,12">
+          <Button Content="Процессор" Tag="Cpu" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ResourceMonitorSection_Click" Margin="0,0,5,0"/>
+          <Button Content="Видеокарта" Tag="Gpu" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ResourceMonitorSection_Click" Margin="0,0,5,0"/>
+          <Button Content="ОЗУ" Tag="Ram" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ResourceMonitorSection_Click" Margin="0,0,5,0"/>
+          <Button Content="Сеть" Tag="Network" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ResourceMonitorSection_Click" Margin="0,0,5,0"/>
+          <Button Content="Диски" Tag="Disk" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ResourceMonitorSection_Click"/>
+         </UniformGrid>
+
+         <StackPanel x:Name="ResourceCpuPanel">
+          <TextBlock x:Name="ResourceCpuNameText" Text="Процессор" Foreground="#C4B5FD" FontSize="12" Margin="0,0,0,8"/>
+          <UniformGrid Columns="2">
+           <Border Background="#100B16" BorderBrush="#352044" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,8,8">
+            <StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Загрузка процессора" Foreground="#A99EAF" FontSize="11"/><TextBlock x:Name="ResourceCpuLoadValue" Grid.Column="1" Text="н/д" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"/></Grid><Canvas x:Name="ResourceCpuLoadCanvas" Height="88" Background="#050407" ClipToBounds="True"><Polyline x:Name="ResourceCpuLoadLine" Stroke="#A78BFA" StrokeThickness="2"/></Canvas></StackPanel>
+           </Border>
+           <Border Background="#100B16" BorderBrush="#352044" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,8">
+            <StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Частота" Foreground="#A99EAF" FontSize="11"/><TextBlock x:Name="ResourceCpuClockValue" Grid.Column="1" Text="н/д" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"/></Grid><Canvas x:Name="ResourceCpuClockCanvas" Height="88" Background="#050407" ClipToBounds="True"><Polyline x:Name="ResourceCpuClockLine" Stroke="#A78BFA" StrokeThickness="2"/></Canvas></StackPanel>
+           </Border>
+           <Border Background="#100B16" BorderBrush="#352044" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,8,0">
+            <StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Температура" Foreground="#A99EAF" FontSize="11"/><TextBlock x:Name="ResourceCpuTemperatureValue" Grid.Column="1" Text="н/д" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"/></Grid><Canvas x:Name="ResourceCpuTemperatureCanvas" Height="88" Background="#050407" ClipToBounds="True"><Polyline x:Name="ResourceCpuTemperatureLine" Stroke="#A78BFA" StrokeThickness="2"/></Canvas></StackPanel>
+           </Border>
+           <Border Background="#100B16" BorderBrush="#352044" BorderThickness="1" CornerRadius="9" Padding="12">
+            <StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Энергопотребление" Foreground="#A99EAF" FontSize="11"/><TextBlock x:Name="ResourceCpuPowerValue" Grid.Column="1" Text="н/д" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"/></Grid><Canvas x:Name="ResourceCpuPowerCanvas" Height="88" Background="#050407" ClipToBounds="True"><Polyline x:Name="ResourceCpuPowerLine" Stroke="#A78BFA" StrokeThickness="2"/></Canvas></StackPanel>
+           </Border>
+          </UniformGrid>
+         </StackPanel>
+
+         <StackPanel x:Name="ResourceGpuPanel" Visibility="Collapsed">
+          <Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Выберите видеокарту" Foreground="#A99EAF" FontSize="11" VerticalAlignment="Center"/><ComboBox x:Name="ResourceGpuCombo" Grid.Column="1" MinWidth="220" Height="32" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectionChanged="ResourceGpuCombo_SelectionChanged"/></Grid>
+          <UniformGrid Columns="2">
+           <Border Background="#100B16" BorderBrush="#352044" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,8,8"><StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Загрузка видеокарты" Foreground="#A99EAF" FontSize="11"/><TextBlock x:Name="ResourceGpuLoadValue" Grid.Column="1" Text="н/д" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"/></Grid><Canvas x:Name="ResourceGpuLoadCanvas" Height="88" Background="#050407" ClipToBounds="True"><Polyline x:Name="ResourceGpuLoadLine" Stroke="#A78BFA" StrokeThickness="2"/></Canvas></StackPanel></Border>
+           <Border Background="#100B16" BorderBrush="#352044" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,8"><StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Загрузка видеопамяти" Foreground="#A99EAF" FontSize="11"/><TextBlock x:Name="ResourceGpuMemoryValue" Grid.Column="1" Text="н/д" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"/></Grid><Canvas x:Name="ResourceGpuMemoryCanvas" Height="88" Background="#050407" ClipToBounds="True"><Polyline x:Name="ResourceGpuMemoryLine" Stroke="#A78BFA" StrokeThickness="2"/></Canvas></StackPanel></Border>
+           <Border Background="#100B16" BorderBrush="#352044" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,8,0"><StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Температура GPU" Foreground="#A99EAF" FontSize="11"/><TextBlock x:Name="ResourceGpuTemperatureValue" Grid.Column="1" Text="н/д" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"/></Grid><Canvas x:Name="ResourceGpuTemperatureCanvas" Height="88" Background="#050407" ClipToBounds="True"><Polyline x:Name="ResourceGpuTemperatureLine" Stroke="#A78BFA" StrokeThickness="2"/></Canvas></StackPanel></Border>
+           <Border Background="#100B16" BorderBrush="#352044" BorderThickness="1" CornerRadius="9" Padding="12"><StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Энергопотребление GPU" Foreground="#A99EAF" FontSize="11"/><TextBlock x:Name="ResourceGpuPowerValue" Grid.Column="1" Text="н/д" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"/></Grid><Canvas x:Name="ResourceGpuPowerCanvas" Height="88" Background="#050407" ClipToBounds="True"><Polyline x:Name="ResourceGpuPowerLine" Stroke="#A78BFA" StrokeThickness="2"/></Canvas></StackPanel></Border>
+          </UniformGrid>
+          <TextBlock x:Name="ResourceGpuSensorStatusText" Text="Показатели зависят от поддержки датчиков видеокарты и драйвера." Foreground="#74687D" FontSize="10" TextWrapping="Wrap" Margin="0,8,0,0"/>
+         </StackPanel>
+
+         <StackPanel x:Name="ResourceRamPanel" Visibility="Collapsed">
+          <Border Background="#100B16" BorderBrush="#352044" BorderThickness="1" CornerRadius="9" Padding="14">
+           <StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Использование оперативной памяти" Foreground="#A99EAF" FontSize="11"/><TextBlock x:Name="ResourceRamUsageValue" Grid.Column="1" Text="н/д" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"/></Grid><TextBlock x:Name="ResourceRamDetailsText" Text="Использовано: н/д / н/д" Foreground="#C4B5FD" FontSize="12" Margin="0,6,0,8"/><Canvas x:Name="ResourceRamCanvas" Height="110" Background="#050407" ClipToBounds="True"><Polyline x:Name="ResourceRamLine" Stroke="#A78BFA" StrokeThickness="2"/></Canvas><TextBlock x:Name="ResourcePageFileText" Text="Файл подкачки: н/д" Foreground="#A99EAF" FontSize="11" Margin="0,10,0,0"/></StackPanel>
+          </Border>
+         </StackPanel>
+
+         <StackPanel x:Name="ResourceNetworkPanel" Visibility="Collapsed">
+          <Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Сетевой адаптер" Foreground="#A99EAF" FontSize="11" VerticalAlignment="Center"/><ComboBox x:Name="ResourceNetworkCombo" Grid.Column="1" MinWidth="240" Height="32" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectionChanged="ResourceNetworkCombo_SelectionChanged"/></Grid>
+          <UniformGrid Columns="2">
+           <Border Background="#100B16" BorderBrush="#352044" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,8,8"><StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Загрузка" Foreground="#A99EAF" FontSize="11"/><TextBlock x:Name="ResourceNetworkDownloadValue" Grid.Column="1" Text="н/д" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"/></Grid><Canvas x:Name="ResourceNetworkDownloadCanvas" Height="100" Background="#050407" ClipToBounds="True"><Polyline x:Name="ResourceNetworkDownloadLine" Stroke="#A78BFA" StrokeThickness="2"/></Canvas></StackPanel></Border>
+           <Border Background="#100B16" BorderBrush="#352044" BorderThickness="1" CornerRadius="9" Padding="12"><StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Отдача" Foreground="#A99EAF" FontSize="11"/><TextBlock x:Name="ResourceNetworkUploadValue" Grid.Column="1" Text="н/д" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"/></Grid><Canvas x:Name="ResourceNetworkUploadCanvas" Height="100" Background="#050407" ClipToBounds="True"><Polyline x:Name="ResourceNetworkUploadLine" Stroke="#A78BFA" StrokeThickness="2"/></Canvas></StackPanel></Border>
+          </UniformGrid>
+          <TextBlock x:Name="ResourceNetworkDetailsText" Text="IPv4: н/д · MAC: н/д" Foreground="#A99EAF" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
+         </StackPanel>
+
+         <StackPanel x:Name="ResourceDiskPanel" Visibility="Collapsed">
+          <Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Физический диск" Foreground="#A99EAF" FontSize="11" VerticalAlignment="Center"/><ComboBox x:Name="ResourceDiskCombo" Grid.Column="1" MinWidth="240" Height="32" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectionChanged="ResourceDiskCombo_SelectionChanged"/></Grid>
+          <Border Background="#100B16" BorderBrush="#352044" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,8"><StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Активность диска" Foreground="#A99EAF" FontSize="11"/><TextBlock x:Name="ResourceDiskActiveValue" Grid.Column="1" Text="н/д" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"/></Grid><Canvas x:Name="ResourceDiskActiveCanvas" Height="90" Background="#050407" ClipToBounds="True"><Polyline x:Name="ResourceDiskActiveLine" Stroke="#A78BFA" StrokeThickness="2"/></Canvas></StackPanel></Border>
+          <UniformGrid Columns="2">
+           <Border Background="#100B16" BorderBrush="#352044" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,8,0"><StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Чтение" Foreground="#A99EAF" FontSize="11"/><TextBlock x:Name="ResourceDiskReadValue" Grid.Column="1" Text="н/д" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold"/></Grid><Canvas x:Name="ResourceDiskReadCanvas" Height="90" Background="#050407" ClipToBounds="True"><Polyline x:Name="ResourceDiskReadLine" Stroke="#A78BFA" StrokeThickness="2"/></Canvas></StackPanel></Border>
+           <Border Background="#100B16" BorderBrush="#352044" BorderThickness="1" CornerRadius="9" Padding="12"><StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Запись" Foreground="#A99EAF" FontSize="11"/><TextBlock x:Name="ResourceDiskWriteValue" Grid.Column="1" Text="н/д" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold"/></Grid><Canvas x:Name="ResourceDiskWriteCanvas" Height="90" Background="#050407" ClipToBounds="True"><Polyline x:Name="ResourceDiskWriteLine" Stroke="#A78BFA" StrokeThickness="2"/></Canvas></StackPanel></Border>
+          </UniformGrid>
+         </StackPanel>
+         <TextBlock Text="Графики обновляются раз в секунду, история ограничена последними 60 измерениями. Температура, частота и энергопотребление отображаются только если оборудование предоставляет соответствующие датчики. Внешний IP не запрашивается." Foreground="#74687D" FontSize="10" TextWrapping="Wrap" Margin="0,12,0,0"/>
+        </StackPanel>
+       </Border>
+             <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,12">
         <StackPanel>
          <TextBlock Text="ОГРАНИЧЕНИЕ ПРОЦЕССОРА" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
          <TextBlock Text="Максимальное состояние процессора" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,4"/>
