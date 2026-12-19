@@ -786,13 +786,14 @@
        <Expander Header="Популярные настройки" Style="{StaticResource QuickSectionExpanderStyle}" IsExpanded="True" Margin="0,0,0,14">
         <StackPanel>
          <TextBlock Text="Повседневные настройки Проводника и рабочего стола" Foreground="#9D91A8" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
-         <UniformGrid Columns="2" Rows="3" Margin="0,0,0,12">
+         <UniformGrid Columns="2" Rows="4" Margin="0,0,0,12">
           <CheckBox x:Name="QuickShowHiddenCheck" Content="Показывать скрытые файлы" Tag="Hidden" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
-          <CheckBox x:Name="QuickShowExtensionsCheck" Content="Показывать расширения файлов" Tag="HideFileExt" Foreground="#E9D5FF" Margin="0,7,10,7"/>
-          <CheckBox x:Name="QuickThisPcCheck" Content="Открывать «Этот компьютер»" Tag="LaunchTo" Foreground="#E9D5FF" Margin="0,7,10,7"/>
-          <CheckBox x:Name="QuickShortcutSuffixCheck" Content="Убирать «-ярлык» у ярлыков" Tag="RemoveShortcutSuffix" Foreground="#E9D5FF" Margin="0,7,10,7"/>
-          <CheckBox x:Name="QuickItemChecksCheck" Content="Использовать галочки выбора" Tag="AutoCheckSelect" Foreground="#E9D5FF" Margin="0,7,10,7"/>
-          <CheckBox x:Name="QuickDeleteConfirmCheck" Content="Подтверждать удаление файлов" Tag="ConfirmFileDelete" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickShowExtensionsCheck" Content="Показывать расширения файлов" Tag="HideFileExt" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          <CheckBox x:Name="QuickThisPcCheck" Content="Открывать «Этот компьютер»" Tag="LaunchTo" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          <CheckBox x:Name="QuickShortcutSuffixCheck" Content="Убирать «-ярлык» у ярлыков" Tag="RemoveShortcutSuffix" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          <CheckBox x:Name="QuickItemChecksCheck" Content="Использовать галочки выбора" Tag="AutoCheckSelect" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          <CheckBox x:Name="QuickDeleteConfirmCheck" Content="Подтверждать удаление файлов" Tag="ConfirmFileDelete" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          <CheckBox x:Name="QuickThisPcIconCheck" Content="Показывать значок «Этот компьютер»" Tag="ShowThisPcDesktopIcon" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
          </UniformGrid>
          <StackPanel Orientation="Horizontal">
           <Button Content="Активировать всё" Style="{StaticResource ProfileActionButtonStyle}" Click="ApplyPopularSettings_Click" Margin="0,0,8,0"/>
@@ -805,22 +806,22 @@
         <StackPanel>
          <TextBlock Text="Дополнительные параметры Windows. Они не затрагиваются массовой активацией популярных настроек. Отключение защитных компонентов сопровождается отдельным предупреждением." Foreground="#9D91A8" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
          <UniformGrid Columns="2" Rows="8" Margin="0,0,0,12">
-          <CheckBox x:Name="QuickHideGalleryCheck" Content="Скрыть раздел «Галерея»" Tag="HideGallery" Foreground="#E9D5FF" Margin="0,7,10,7"/>
-          <CheckBox x:Name="QuickHideFrequentCheck" Content="Скрыть часто используемые папки" Tag="ShowFrequent" Foreground="#E9D5FF" Margin="0,7,10,7"/>
-          <CheckBox x:Name="QuickHideRecentCheck" Content="Скрыть недавние файлы" Tag="ShowRecent" Foreground="#E9D5FF" Margin="0,7,10,7"/>
-          <CheckBox x:Name="QuickIndexingCheck" Content="Отключить индексирование Windows" Tag="Indexing" Foreground="#E9D5FF" Margin="0,7,10,7"/>
-          <CheckBox x:Name="QuickDarkThemeCheck" Content="Включить тёмную тему" Tag="DarkTheme" Foreground="#E9D5FF" Margin="0,7,10,7"/>
-          <CheckBox x:Name="QuickTransparencyCheck" Content="Отключить прозрачность" Tag="Transparency" Foreground="#E9D5FF" Margin="0,7,10,7"/>
-          <CheckBox x:Name="QuickClassicMenuCheck" Content="Включить классическое меню" Tag="ClassicContextMenu" Foreground="#E9D5FF" Margin="0,7,10,7"/>
-          <CheckBox x:Name="QuickBingSearchCheck" Content="Отключить онлайн-поиск Bing" Tag="BingSearch" Foreground="#E9D5FF" Margin="0,7,10,7"/>
-          <CheckBox x:Name="QuickStickyKeysCheck" Content="Отключить залипание клавиш" Tag="StickyKeys" Foreground="#E9D5FF" Margin="0,7,10,7"/>
-          <CheckBox x:Name="QuickHibernationCheck" Content="Отключить гибернацию" Tag="Hibernation" Foreground="#E9D5FF" Margin="0,7,10,7"/>
-          <CheckBox x:Name="QuickUacCheck" Content="Отключить контроль учётных записей" Tag="DisableUac" Foreground="#E9D5FF" Margin="0,7,10,7"/>
-          <CheckBox x:Name="QuickSmartScreenCheck" Content="Отключить SmartScreen" Tag="DisableSmartScreen" Foreground="#E9D5FF" Margin="0,7,10,7"/>
-          <CheckBox x:Name="QuickMemoryIntegrityCheck" Content="Отключить целостность памяти" Tag="DisableMemoryIntegrity" Foreground="#E9D5FF" Margin="0,7,10,7"/>
-          <CheckBox x:Name="QuickVbsCheck" Content="Отключить VBS" Tag="DisableVbs" Foreground="#E9D5FF" Margin="0,7,10,7"/>
-          <CheckBox x:Name="QuickHyperVCheck" Content="Отключить Hyper-V" Tag="DisableHyperV" Foreground="#E9D5FF" Margin="0,7,10,7"/>
-          <CheckBox x:Name="QuickBitLockerAutoCheck" Content="Запретить автошифрование BitLocker" Tag="PreventBitLockerAutoEncryption" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickHideGalleryCheck" Content="Скрыть раздел «Галерея»" Tag="HideGallery" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          <CheckBox x:Name="QuickHideFrequentCheck" Content="Скрыть часто используемые папки" Tag="ShowFrequent" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          <CheckBox x:Name="QuickHideRecentCheck" Content="Скрыть недавние файлы" Tag="ShowRecent" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          <CheckBox x:Name="QuickIndexingCheck" Content="Отключить индексирование Windows" Tag="Indexing" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          <CheckBox x:Name="QuickDarkThemeCheck" Content="Включить тёмную тему" Tag="DarkTheme" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          <CheckBox x:Name="QuickTransparencyCheck" Content="Отключить прозрачность" Tag="Transparency" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          <CheckBox x:Name="QuickClassicMenuCheck" Content="Включить классическое меню" Tag="ClassicContextMenu" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          <CheckBox x:Name="QuickBingSearchCheck" Content="Отключить онлайн-поиск Bing" Tag="BingSearch" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          <CheckBox x:Name="QuickStickyKeysCheck" Content="Отключить залипание клавиш" Tag="StickyKeys" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          <CheckBox x:Name="QuickHibernationCheck" Content="Отключить гибернацию" Tag="Hibernation" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          <CheckBox x:Name="QuickUacCheck" Content="Отключить контроль учётных записей" Tag="DisableUac" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          <CheckBox x:Name="QuickSmartScreenCheck" Content="Отключить SmartScreen" Tag="DisableSmartScreen" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          <CheckBox x:Name="QuickMemoryIntegrityCheck" Content="Отключить целостность памяти" Tag="DisableMemoryIntegrity" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          <CheckBox x:Name="QuickVbsCheck" Content="Отключить VBS" Tag="DisableVbs" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          <CheckBox x:Name="QuickHyperVCheck" Content="Отключить Hyper-V" Tag="DisableHyperV" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+          <CheckBox x:Name="QuickBitLockerAutoCheck" Content="Запретить автошифрование BitLocker" Tag="PreventBitLockerAutoEncryption" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
          </UniformGrid>
          <StackPanel Orientation="Horizontal">
           <Button Content="Применить выбранное" Style="{StaticResource ProfileActionButtonStyle}" Click="ApplyRareSettings_Click" Margin="0,0,8,0"/>
