@@ -269,9 +269,10 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void ExplorerTweak_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not ToggleButton button || button.Tag is not string setting)
+        if (sender is not ToggleButton button || button.Tag is not string setting || _operationInProgress)
             return;
 
+        _operationInProgress = true;
         try
         {
             var state = _service.ReadExplorerTweakState();
@@ -310,15 +311,16 @@ public partial class WindowsSettingsPanel : UserControl
             };
             if (actual != expected)
                 throw new InvalidOperationException("Windows не подтвердила изменение параметра. Проверьте права доступа.");
-            RefreshExplorerTweakState();
-            button.IsEnabled = true;
             ExplorerStatusText.Text = "Настройка применена и проверена. Для некоторых изменений может потребоваться перезапуск Проводника.";
         }
         catch (Exception exception)
         {
-            RefreshExplorerTweakState();
-            button.IsEnabled = true;
             ExplorerStatusText.Text = "Не удалось изменить настройку: " + exception.Message;
+        }
+        finally
+        {
+            _operationInProgress = false;
+            RefreshExplorerTweakState();
         }
     }
 
