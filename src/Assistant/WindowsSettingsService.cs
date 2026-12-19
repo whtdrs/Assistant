@@ -630,8 +630,42 @@ if (" + (enabled ? "$true" : "$false") + @") {
         $"New-ItemProperty -Path $path -Name EnableVirtualizationBasedSecurity -PropertyType DWord -Value {(enabled ? 1 : 0)} -Force | Out-Null");
 
     public Task SetIndexingAsync(bool enabled) => RunElevatedPowerShellAsync(enabled
-        ? "Set-Service -Name WSearch -StartupType Automatic -ErrorAction Stop; Start-Service -Name WSearch -ErrorAction Stop"
-        : "Stop-Service -Name WSearch -Force -ErrorAction Stop; Set-Service -Name WSearch -StartupType Disabled -ErrorAction Stop");
+        ? @"
+Set-Service -Name WSearch -StartupType Automatic -ErrorAction Stop
+$service = Get-CimInstance Win32_Service -Filter ""Name='WSearch'"" -ErrorAction Stop
+if ($null -eq $service) { throw 'Служба индексирования Windows Search не найдена.' }
+if ($service.State -ne 'Running') { Start-Service -Name WSearch -ErrorAction Stop }
+$deadline = (Get-Date).AddSeconds(30)
+do {
+    $service = Get-CimInstance Win32_Service -Filter ""Name='WSearch'"" -ErrorAction Stop
+    if ($service.State -eq 'Running' -and $service.StartMode -eq 'Auto') { break }
+    if ($service.State -notin @('Start Pending', 'Stopped', 'Running')) {
+        throw ('Неожиданное состояние Windows Search: ' + $service.State)
+    }
+    Start-Sleep -Milliseconds 500
+} while ((Get-Date) -lt $deadline)
+if ($service.State -ne 'Running' -or $service.StartMode -ne 'Auto') {
+    throw ('Windows Search не перешла в состояние Running/Auto. State=' + $service.State + '; StartMode=' + $service.StartMode)
+}
+"@
+        : @"
+$service = Get-CimInstance Win32_Service -Filter ""Name='WSearch'"" -ErrorAction Stop
+if ($null -eq $service) { throw 'Служба индексирования Windows Search не найдена.' }
+if ($service.State -ne 'Stopped') { Stop-Service -Name WSearch -Force -ErrorAction Stop }
+Set-Service -Name WSearch -StartupType Disabled -ErrorAction Stop
+$deadline = (Get-Date).AddSeconds(30)
+do {
+    $service = Get-CimInstance Win32_Service -Filter ""Name='WSearch'"" -ErrorAction Stop
+    if ($service.State -eq 'Stopped' -and $service.StartMode -eq 'Disabled') { break }
+    if ($service.State -notin @('Stop Pending', 'Stopped')) {
+        throw ('Неожиданное состояние Windows Search: ' + $service.State)
+    }
+    Start-Sleep -Milliseconds 500
+} while ((Get-Date) -lt $deadline)
+if ($service.State -ne 'Stopped' -or $service.StartMode -ne 'Disabled') {
+    throw ('Windows Search не перешла в состояние Stopped/Disabled. State=' + $service.State + '; StartMode=' + $service.StartMode)
+}
+"@);
 
     public Task SetTtlAsync(int value)
     {
