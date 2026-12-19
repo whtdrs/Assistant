@@ -32,8 +32,34 @@ public sealed record ExplorerTweakState(
     bool UseItemCheckBoxes);
 
 
+public sealed record WindowsInfoSnapshot(
+    string ProductName,
+    string Edition,
+    string DisplayVersion,
+    string Build,
+    string Architecture,
+    string InstallDate);
+
+
 public sealed class WindowsSettingsService
 {
+    public WindowsInfoSnapshot ReadWindowsInfo()
+    {
+        using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")
+            ?? throw new InvalidOperationException("Не удалось прочитать сведения о версии Windows.");
+        var product = Convert.ToString(key.GetValue("ProductName")) ?? "Неизвестно";
+        var edition = Convert.ToString(key.GetValue("EditionID")) ?? "Неизвестно";
+        var displayVersion = Convert.ToString(key.GetValue("DisplayVersion")) ?? Convert.ToString(key.GetValue("ReleaseId")) ?? "Неизвестно";
+        var buildNumber = Convert.ToString(key.GetValue("CurrentBuildNumber")) ?? "Неизвестно";
+        var revision = Convert.ToString(key.GetValue("UBR"));
+        var build = string.IsNullOrWhiteSpace(revision) ? buildNumber : buildNumber + "." + revision;
+        var installDateValue = key.GetValue("InstallDate");
+        var installDate = installDateValue is null
+            ? "Неизвестно"
+            : DateTimeOffset.FromUnixTimeSeconds(Convert.ToInt64(installDateValue)).ToLocalTime().ToString("dd.MM.yyyy");
+        return new WindowsInfoSnapshot(product, edition, displayVersion, build, Environment.Is64BitOperatingSystem ? "64-разрядная" : "32-разрядная", installDate);
+    }
+
     public ExplorerTweakState ReadExplorerTweakState()
     {
         using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced");
