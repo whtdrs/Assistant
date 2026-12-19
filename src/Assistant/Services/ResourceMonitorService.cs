@@ -56,6 +56,8 @@ public sealed class ResourceMonitorService : IDisposable
     private readonly Dictionary<string, (PerformanceCounter Active, PerformanceCounter Read, PerformanceCounter Write)> _diskCounters =
         new(StringComparer.OrdinalIgnoreCase);
     private bool _disposed;
+    private bool _diskCountersInitialized;
+    private string? _cpuName;
 
     public Task<ResourceMonitorSnapshot> ReadSnapshotAsync() =>
         Task.Run(ReadSnapshot);
@@ -88,8 +90,9 @@ public sealed class ResourceMonitorService : IDisposable
             var networks = ReadNetworkAdapters();
             var disks = ReadDisks();
 
+            _cpuName ??= ReadCpuName();
             return new ResourceMonitorSnapshot(
-                ReadCpuName(), ClampPercent(cpuLoad), Positive(cpuClock), Positive(cpuTemperature), Positive(cpuPower),
+                _cpuName, ClampPercent(cpuLoad), Positive(cpuClock), Positive(cpuTemperature), Positive(cpuPower),
                 ramTotal, ramUsed, pageTotal, pageUsed, gpus, networks, disks);
         }
     }
@@ -130,8 +133,11 @@ public sealed class ResourceMonitorService : IDisposable
             }
         }
 
-        if (_diskCounters.Count == 0)
+        if (!_diskCountersInitialized)
+        {
+            _diskCountersInitialized = true;
             InitializeDiskCounters();
+        }
     }
 
     private void UpdateHardware()
