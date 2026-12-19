@@ -422,11 +422,132 @@ public partial class WindowsSettingsPanel : UserControl
         if (category == "Quick" || category == "Advanced")
             _ = RefreshSnapshotAsync();
 
+        if (category == "Performance")
+            _ = RefreshPerformanceStateAsync();
+
         if (category == "WindowsInfo")
             RefreshWindowsInfo();
 
         if (category == "Uwp")
             _ = RefreshUwpAppsAsync();
+    }
+
+    private bool _performanceOperationInProgress;
+
+    private async Task RefreshPerformanceStateAsync()
+    {
+        ProcessorLimitSlider.IsEnabled = false;
+        DisablePowerTimersToggle.IsEnabled = false;
+        DisablePowerTimersToggle.IsChecked = null;
+        ProcessorLimitValueText.Text = "Текущее значение: чтение...";
+        ProcessorLimitStatusText.Text = "Синхронизация с активной схемой электропитания...";
+        PowerTimersStatusText.Text = "Читаем таймеры питания...";
+
+        try
+        {
+            var state = await _service.ReadPerformanceSnapshotAsync();
+            ProcessorLimitSlider.Value = state.ProcessorAcPercent;
+            ProcessorLimitValueText.Text = $"Максимум процессора: от сети — {state.ProcessorAcPercent}%, от батареи — {state.ProcessorDcPercent}%";
+            ProcessorLimitStatusText.Text = state.ProcessorAcPercent == state.ProcessorDcPercent
+                ? "Значение синхронизировано с Windows."
+                : "Для сети и батареи заданы разные значения. Ползунок показывает значение для сети; применение установит выбранный процент для обоих режимов.";
+            DisablePowerTimersToggle.IsChecked = state.AllPowerTimersDisabled;
+            PowerTimersStatusText.Text = $"Сон: сеть {FormatPowerTimeout(state.SleepAcMinutes)}, батарея {FormatPowerTimeout(state.SleepDcMinutes)}. " +
+                $"Дисплей: сеть {FormatPowerTimeout(state.DisplayAcMinutes)}, батарея {FormatPowerTimeout(state.DisplayDcMinutes)}.";
+            if (state.AllPowerTimersDisabled && !state.HasSavedPowerTimerBackup)
+                PowerTimersStatusText.Text += " Исходные значения Assistant не сохранены; восстановление автоматическим переключателем недоступно.";
+            ProcessorLimitSlider.IsEnabled = !_performanceOperationInProgress;
+            DisablePowerTimersToggle.IsEnabled = !_performanceOperationInProgress;
+        }
+        catch (Exception exception)
+        {
+            ProcessorLimitValueText.Text = "Текущее значение: недоступно";
+            ProcessorLimitStatusText.Text = "Не удалось прочитать параметры процессора: " + exception.Message;
+            PowerTimersStatusText.Text = "Не удалось прочитать таймеры питания: " + exception.Message;
+            DisablePowerTimersToggle.IsChecked = null;
+            DisablePowerTimersToggle.IsEnabled = false;
+            ProcessorLimitSlider.IsEnabled = false;
+        }
+    }
+
+    private static string FormatPowerTimeout(int minutes) =>
+        minutes == 0 ? "никогда" : minutes < 60 ? $"{minutes} мин." :
+        minutes % 60 == 0 ? $"{minutes / 60} ч." : $"{minutes / 60} ч. {minutes % 60} мин.";
+
+    private async void ApplyProcessorLimit_Click(object sender, RoutedEventArgs e) =>
+        await ApplyProcessorLimitAsync((int)Math.Round(ProcessorLimitSlider.Value));
+
+    private async void SetMinimumProcessorLimit_Click(object sender, RoutedEventArgs e) =>
+        await ApplyProcessorLimitAsync(10);
+
+    private async void SetMaximumProcessorLimit_Click(object sender, RoutedEventArgs e) =>
+        await ApplyProcessorLimitAsync(100);
+
+    private async Task ApplyProcessorLimitAsync(int percent)
+    {
+        if (_performanceOperationInProgress || percent is < 10 or > 100)
+            return;
+
+        _performanceOperationInProgress = true;
+        ProcessorLimitSlider.IsEnabled = false;
+        DisablePowerTimersToggle.IsEnabled = false;
+        ProcessorLimitStatusText.Text = $"Применяем {percent}% для сети и батареи...";
+        try
+        {
+            await _service.SetProcessorLimitAsync(percent);
+            var actual = await _service.ReadPerformanceSnapshotAsync();
+            if (actual.ProcessorAcPercent != percent || actual.ProcessorDcPercent != percent)
+                throw new InvalidOperationException("Windows не подтвердила выбранное значение для обоих режимов питания.");
+            ProcessorLimitSlider.Value = percent;
+            ProcessorLimitStatusText.Text = $"Windows подтвердила ограничение {percent}% для сети и батареи.";
+        }
+        catch (Exception exception)
+        {
+            ProcessorLimitStatusText.Text = "Не удалось применить ограничение: " + exception.Message;
+        }
+        finally
+        {
+            _performanceOperationInProgress = false;
+            await RefreshPerformanceStateAsync();
+        }
+    }
+
+    private async void DisablePowerTimers_Click(object sender, RoutedEventArgs e)
+    {
+        if (_performanceOperationInProgress || DisablePowerTimersToggle.IsChecked is not bool requestedState)
+            return;
+
+        _performanceOperationInProgress = true;
+        ProcessorLimitSlider.IsEnabled = false;
+        DisablePowerTimersToggle.IsEnabled = false;
+        try
+        {
+            if (requestedState)
+            {
+                await _service.DisablePowerTimersAsync();
+                var actual = await _service.ReadPerformanceSnapshotAsync();
+                if (!actual.AllPowerTimersDisabled)
+                    throw new InvalidOperationException("Windows не подтвердила отключение всех четырёх таймеров.");
+                PowerTimersStatusText.Text = "Таймеры сна и дисплея отключены; исходные значения сохранены.";
+            }
+            else
+            {
+                await _service.RestorePowerTimersAsync();
+                var actual = await _service.ReadPerformanceSnapshotAsync();
+                if (actual.AllPowerTimersDisabled)
+                    throw new InvalidOperationException("Таймеры всё ещё отключены. Windows не подтвердила восстановление.");
+                PowerTimersStatusText.Text = "Сохранённые таймеры питания восстановлены.";
+            }
+        }
+        catch (Exception exception)
+        {
+            PowerTimersStatusText.Text = "Не удалось изменить таймеры: " + exception.Message;
+        }
+        finally
+        {
+            _performanceOperationInProgress = false;
+            await RefreshPerformanceStateAsync();
+        }
     }
 
     private async Task RefreshSnapshotAsync()
