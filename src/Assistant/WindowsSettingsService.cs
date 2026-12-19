@@ -295,20 +295,11 @@ $target = if ($null -ne $policy -and $policy.TargetReleaseVersion -eq 1 -and -no
         while (pending.Count > 0)
         {
             var directory = pending.Pop();
-            try
-            {
-                foreach (var file in Directory.EnumerateFiles(directory))
-                {
-                    try { totalBytes += new FileInfo(file).Length; }
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
-                }
+            foreach (var file in Directory.EnumerateFiles(directory))
+                totalBytes = checked(totalBytes + new FileInfo(file).Length);
 
-                foreach (var child in Directory.EnumerateDirectories(directory))
-                    pending.Push(child);
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            foreach (var child in Directory.EnumerateDirectories(directory))
+                pending.Push(child);
         }
 
         return totalBytes;
