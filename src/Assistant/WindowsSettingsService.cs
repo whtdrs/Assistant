@@ -52,7 +52,7 @@ $hopText = if ($null -eq $hop) { '128' } else { [string]$hop }
 
     public async Task<IReadOnlyList<UwpAppEntry>> GetUwpAppsAsync()
     {
-        const string script = "Get-AppxPackage -AllUsers | Select-Object Name, PackageFullName | Sort-Object Name -Unique | ConvertTo-Json -Compress";
+        const string script = "Get-AppxPackage | Select-Object Name, PackageFullName | Sort-Object Name -Unique | ConvertTo-Json -Compress";
         var output = await RunPowerShellAsync(script);
         if (string.IsNullOrWhiteSpace(output))
             return Array.Empty<UwpAppEntry>();
@@ -115,14 +115,13 @@ $hopText = if ($null -eq $hop) { '128' } else { [string]$hop }
             throw new ArgumentException("Некорректное имя UWP-пакета.", nameof(packageName));
 
         var script =
-            $"Get-AppxPackage -AllUsers -Name '{packageName}' | Remove-AppxPackage -AllUsers -ErrorAction Stop; " +
-            $"Get-AppxProvisionedPackage -Online | Where-Object DisplayName -eq '{packageName}' | " +
-            "Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Out-Null";
+            $"Get-AppxPackage -Name '{packageName}' | Remove-AppxPackage -ErrorAction Stop";
         return RunElevatedPowerShellAsync(script);
     }
 
     private static async Task<string> RunPowerShellAsync(string script)
     {
+        script = "$ErrorActionPreference = 'Stop'; " + script;
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
         var startInfo = new ProcessStartInfo
         {
@@ -152,6 +151,8 @@ $hopText = if ($null -eq $hop) { '128' } else { [string]$hop }
 
     private static async Task RunElevatedPowerShellAsync(string script)
     {
+        script = "$ErrorActionPreference = 'Stop'; " + script +
+            "; if ($LASTEXITCODE -ne $null -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }";
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
         var startInfo = new ProcessStartInfo
         {
