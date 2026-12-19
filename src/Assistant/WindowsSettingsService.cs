@@ -667,7 +667,7 @@ $explorer -ne 'Off'
         return Task.CompletedTask;
     }
 
-    public async Task<bool> IsSmallTaskbarSupportedAsync()
+    public Task<bool> IsSmallTaskbarSupportedAsync()
     {
         using var key = Registry.LocalMachine.OpenSubKey(
             @"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", writable: false);
@@ -676,14 +676,14 @@ $explorer -ne 'Off'
         if (!int.TryParse(buildText, out var build) || ubrValue is not int ubr || build < 26100)
             return false;
 
-        return build > 26200 || (build >= 26100 && ubr >= 9278);
+        return Task.FromResult(build > 26200 || (build >= 26100 && ubr >= 9278));
     }
 
-    public async Task<bool> GetSmallTaskbarEnabledAsync()
+    public Task<bool> GetSmallTaskbarEnabledAsync()
     {
         using var key = Registry.CurrentUser.OpenSubKey(
             @"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", writable: false);
-        return key?.GetValue("TaskbarSize") is int value && value == 1;
+        return Task.FromResult(key?.GetValue("TaskbarSize") is int value && value == 1);
     }
 
     public async Task SetSmallTaskbarEnabledAsync(bool enabled)
@@ -703,7 +703,7 @@ $explorer -ne 'Off'
 $output = & bcdedit.exe /enum {globalsettings} 2>&1
 if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
 $text = $output -join [Environment]::NewLine
-[regex]::IsMatch($text, '(?im)^\\s*bootuxdisabled\\s+(Yes|On)\\s*
+[regex]::IsMatch($text, '(?im)^\s*bootuxdisabled\s+(Yes|On)\s*
     {
         const string script = @"
 $value = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name VerboseStatus -ErrorAction SilentlyContinue).VerboseStatus
@@ -940,7 +940,7 @@ if (Test-Path -LiteralPath $tempPath) {
     public Task SetBootLogoDisabledAsync(bool disabled)
     {
         const string setScript = "& bcdedit.exe /set {globalsettings} bootuxdisabled on; if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить bootuxdisabled.' }";
-        const string restoreScript = "$output = & bcdedit.exe /enum {globalsettings} 2>&1; if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }; if ([regex]::IsMatch(($output -join [Environment]::NewLine), '(?im)^\\s*bootuxdisabled\\s+')) { & bcdedit.exe /deletevalue {globalsettings} bootuxdisabled; if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить параметр bootuxdisabled.' } }";
+        const string restoreScript = "$output = & bcdedit.exe /enum {globalsettings} 2>&1; if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }; if ([regex]::IsMatch(($output -join [Environment]::NewLine), '(?im)^\s*bootuxdisabled\s+')) { & bcdedit.exe /deletevalue {globalsettings} bootuxdisabled; if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить параметр bootuxdisabled.' } }";
         return RunElevatedPowerShellAsync(disabled ? setScript : restoreScript);
     }
 
@@ -950,7 +950,7 @@ if (Test-Path -LiteralPath $tempPath) {
 $output = & bcdedit.exe /enum {current} 2>&1
 if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
 $text = $output -join [Environment]::NewLine
-[regex]::IsMatch($text, '(?im)^\\s*quietboot\\s+(Yes|On)\\s*
+[regex]::IsMatch($text, '(?im)^\s*quietboot\s+(Yes|On)\s*
     {
         const string script = @"
 $value = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name VerboseStatus -ErrorAction SilentlyContinue).VerboseStatus
@@ -1187,7 +1187,7 @@ if (Test-Path -LiteralPath $tempPath) {
     public Task SetBootAnimationDisabledAsync(bool disabled)
     {
         const string setScript = "& bcdedit.exe /set {current} quietboot on; if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить quietboot.' }";
-        const string restoreScript = "$output = & bcdedit.exe /enum {current} 2>&1; if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }; if ([regex]::IsMatch(($output -join [Environment]::NewLine), '(?im)^\\s*quietboot\\s+')) { & bcdedit.exe /deletevalue {current} quietboot; if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить параметр quietboot.' } }";
+        const string restoreScript = "$output = & bcdedit.exe /enum {current} 2>&1; if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }; if ([regex]::IsMatch(($output -join [Environment]::NewLine), '(?im)^\s*quietboot\s+')) { & bcdedit.exe /deletevalue {current} quietboot; if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить параметр quietboot.' } }";
         return RunElevatedPowerShellAsync(disabled ? setScript : restoreScript);
     }
 
