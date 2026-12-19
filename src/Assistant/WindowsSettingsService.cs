@@ -19,6 +19,7 @@ public sealed record WindowsSettingsSnapshot(
     bool HyperVEnabled,
     bool VbsEnabled,
     bool IndexingEnabled,
+    bool IndexingRunning,
     int? Ipv4Ttl,
     int? Ipv6HopLimit);
 
@@ -178,24 +179,27 @@ $hyperV = ($null -ne $hyperVFeature -and $hyperVFeature.InstallState -eq 1)
 $deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction SilentlyContinue
 $vbsPolicy = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard' -Name EnableVirtualizationBasedSecurity -ErrorAction SilentlyContinue).EnableVirtualizationBasedSecurity
 $vbs = ($vbsPolicy -eq 1) -or ($null -ne $deviceGuard -and $deviceGuard.VirtualizationBasedSecurityStatus -gt 0)
-$indexing = ((Get-Service -Name WSearch -ErrorAction Stop).Status -eq 'Running')
+$indexingService = Get-CimInstance Win32_Service -Filter ""Name='WSearch'"" -ErrorAction Stop
+$indexing = ($indexingService.StartMode -ne 'Disabled')
+$indexingRunning = ($indexingService.State -eq 'Running')
 $ttl = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' -Name DefaultTTL -ErrorAction SilentlyContinue).DefaultTTL
 $hop = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DefaultHopLimit -ErrorAction SilentlyContinue).DefaultHopLimit
 $ttlText = if ($null -eq $ttl) { '128' } else { [string]$ttl }
 $hopText = if ($null -eq $hop) { '128' } else { [string]$hop }
-'{0}|{1}|{2}|{3}|{4}' -f $hyperV,$vbs,$indexing,$ttlText,$hopText
+'{0}|{1}|{2}|{3}|{4}|{5}' -f $hyperV,$vbs,$indexing,$indexingRunning,$ttlText,$hopText
 ";
         var output = await RunPowerShellAsync(script);
         var values = output.Trim().Split('|');
-        if (values.Length != 5)
+        if (values.Length != 6)
             throw new InvalidOperationException("Не удалось прочитать состояние компонентов Windows.");
 
         return new WindowsSettingsSnapshot(
             bool.TryParse(values[0], out var hyperV) && hyperV,
             bool.TryParse(values[1], out var vbs) && vbs,
             bool.TryParse(values[2], out var indexing) && indexing,
-            int.TryParse(values[3], out var ttl) ? ttl : null,
-            int.TryParse(values[4], out var hop) ? hop : null);
+            bool.TryParse(values[3], out var indexingRunning) && indexingRunning,
+            int.TryParse(values[4], out var ttl) ? ttl : null,
+            int.TryParse(values[5], out var hop) ? hop : null);
     }
 
     public async Task<WindowsUpdateSnapshot> ReadWindowsUpdateSnapshotAsync()
