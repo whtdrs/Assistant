@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Net.Http;
 using Microsoft.Win32;
 using System.Windows.Media.Imaging;
 using System.Windows;
@@ -86,7 +87,7 @@ public partial class HomeWindow : Window
 
     private void SetAvatarImage(BitmapImage? image)
     {
-        var avatarFill = image is null
+        Brush avatarFill = image is null
             ? new SolidColorBrush(Color.FromRgb(22, 13, 32))
             : new ImageBrush(image) { Stretch = Stretch.UniformToFill };
         SidebarAvatarEllipse.Fill = avatarFill;
@@ -205,7 +206,7 @@ public partial class HomeWindow : Window
             return;
         }
 
-        var extension = Path.GetExtension(dialog.FileName).ToLowerInvariant();
+        var extension = System.IO.Path.GetExtension(dialog.FileName).ToLowerInvariant();
         var contentType = extension == ".png" ? "image/png" :
             extension is ".jpg" or ".jpeg" ? "image/jpeg" : string.Empty;
 
