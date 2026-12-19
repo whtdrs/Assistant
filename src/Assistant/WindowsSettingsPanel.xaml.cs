@@ -57,25 +57,25 @@ public partial class WindowsSettingsPanel : UserControl
         if (_categoryPages.TryGetValue(category, out var selectedPage))
             selectedPage.Visibility = Visibility.Visible;
 
-        foreach (var button in FindVisualChildren<Button>(this).Where(item => item.Tag is string))
+        var navigationButtons = new[]
         {
-            var selected = string.Equals(button.Tag as string, category, StringComparison.Ordinal);
-            button.Background = selected ? new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#241632")) : System.Windows.Media.Brushes.Transparent;
-            button.Foreground = selected ? new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#E9D5FF")) : new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#BFB4C9"));
+            ExplorerCategoryButton, UpdateCategoryButton, SystemCategoryButton, PersonalizationCategoryButton,
+            UwpCategoryButton, QuickCategoryButton, AdvancedCategoryButton, ComponentsCategoryButton,
+            PerformanceCategoryButton, ShutdownCategoryButton, TaskManagerCategoryButton, WindowsInfoCategoryButton
+        };
+        foreach (var button in navigationButtons)
+        {
+            var isSelected = string.Equals(button.Tag as string, category, StringComparison.Ordinal);
+            button.Background = isSelected
+                ? new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#241632"))
+                : System.Windows.Media.Brushes.Transparent;
+            button.Foreground = isSelected
+                ? new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#E9D5FF"))
+                : new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#BFB4C9"));
         }
 
         if (category == "Uwp" && UwpAppsList.ItemsSource is null)
             _ = RefreshUwpAppsAsync();
-    }
-
-    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
-    {
-        for (var index = 0; index < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); index++)
-        {
-            var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, index);
-            if (child is T typedChild) yield return typedChild;
-            foreach (var descendant in FindVisualChildren<T>(child)) yield return descendant;
-        }
     }
 
     private async Task RefreshSnapshotAsync()
