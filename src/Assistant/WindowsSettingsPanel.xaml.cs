@@ -139,6 +139,14 @@ public partial class WindowsSettingsPanel : UserControl
         await RefreshWindowsUpdateStateAsync();
     }
 
+    private async void ClearTargetWindowsVersion_Click(object sender, RoutedEventArgs e)
+    {
+        var cleared = await RunOperationAsync("Снимаем ограничение целевого выпуска Windows...", _service.ClearTargetReleaseVersionAsync, false);
+        if (cleared)
+            UpdateVersionStatusText.Text = "Ограничение целевого выпуска снято. Windows Update снова может предлагать доступные версии.";
+        await RefreshWindowsUpdateStateAsync();
+    }
+
     private async void ApplyTargetWindowsVersion_Click(object sender, RoutedEventArgs e)
     {
         if (TargetWindowsVersionCombo.SelectedItem is not ComboBoxItem selected || selected.Tag is not string version)
