@@ -933,7 +933,20 @@
          </StackPanel>
         </StackPanel>
        </Border>
-       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,0,0,10">
+               <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,0,0,10">
+         <StackPanel>
+          <TextBlock Text="БЛОКИРОВКА ЗАПУСКА ПРИЛОЖЕНИЙ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+          <TextBlock Text="Запретить запуск выбранных EXE через оболочку Windows" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,4"/>
+          <TextBlock Text="Используется пользовательская политика DisallowRun. Она ограничивает запуск указанных имён через Проводник и меню «Пуск», но не останавливает уже запущенные процессы и не гарантирует блокировку запуска из командной строки или других программ. Assistant изменяет только собственные записи и не удаляет чужие правила." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+          <TextBox x:Name="BlockedProcessInput" Style="{StaticResource ProfileInputStyle}" Height="76" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Padding="10,8" ToolTip="example.exe&#10;another-app.exe"/>
+          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+           <Button Content="Применить список" Style="{StaticResource ProfileActionButtonStyle}" Click="ApplyBlockedProcesses_Click" Margin="0,0,8,0"/>
+           <Button Content="Снять мои ограничения" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ClearBlockedProcesses_Click"/>
+          </StackPanel>
+          <TextBlock x:Name="BlockedProcessesStatusText" Text="Состояние не проверено." Foreground="#C4B5FD" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
+         </StackPanel>
+        </Border>
+<Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,0,0,10">
         <StackPanel>
          <TextBlock Text="Файл подкачки Windows" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold"/>
          <TextBlock Text="Отключение файла подкачки может вызвать нехватку памяти, сбои приложений и проблемы с дампами аварий. Assistant сохранит текущую конфигурацию и позволит восстановить её. Для применения потребуется перезагрузка." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,12"/>
