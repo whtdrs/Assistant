@@ -362,6 +362,43 @@ Remove-ItemProperty -Path $path -Name TargetReleaseVersionInfo -ErrorAction Sile
         @"Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' -Name DefaultTTL -ErrorAction SilentlyContinue; " +
         @"Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DefaultHopLimit -ErrorAction SilentlyContinue");
 
+    public async Task<bool> GetUacEnabledAsync()
+    {
+        const string script = @"
+$value = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name EnableLUA -ErrorAction SilentlyContinue).EnableLUA
+if ($null -eq $value) { 'True' } else { $value -eq 1 }
+";
+        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var enabled) && enabled;
+    }
+
+    public Task SetUacEnabledAsync(bool enabled)
+    {
+        var value = enabled ? 1 : 0;
+        const string path = "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System";
+        return RunElevatedPowerShellAsync($"Set-ItemProperty -Path '{path}' -Name EnableLUA -Type DWord -Value {value}");
+    }
+
+    public async Task<bool> GetSmartScreenEnabledAsync()
+    {
+        const string script = @"
+$policy = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Name EnableSmartScreen -ErrorAction SilentlyContinue).EnableSmartScreen
+if ($null -ne $policy) { $policy -eq 1; return }
+$explorer = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' -Name SmartScreenEnabled -ErrorAction SilentlyContinue).SmartScreenEnabled
+$explorer -ne 'Off'
+";
+        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var enabled) && enabled;
+    }
+
+    public Task SetSmartScreenEnabledAsync(bool enabled)
+    {
+        const string policyPath = "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System";
+        const string explorerPath = "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer";
+        var script = enabled
+            ? $"New-Item -Path '{policyPath}' -Force | Out-Null; Set-ItemProperty -Path '{policyPath}' -Name EnableSmartScreen -Type DWord -Value 1; Set-ItemProperty -Path '{policyPath}' -Name ShellSmartScreenLevel -Value 'Warn'; Set-ItemProperty -Path '{explorerPath}' -Name SmartScreenEnabled -Value 'Warn'"
+            : $"New-Item -Path '{policyPath}' -Force | Out-Null; Set-ItemProperty -Path '{policyPath}' -Name EnableSmartScreen -Type DWord -Value 0; Set-ItemProperty -Path '{policyPath}' -Name ShellSmartScreenLevel -Value 'Off'; Set-ItemProperty -Path '{explorerPath}' -Name SmartScreenEnabled -Value 'Off'";
+        return RunElevatedPowerShellAsync(script);
+    }
+
     public async Task<bool> GetBingSearchDisabledAsync()
     {
         const string script = @"
