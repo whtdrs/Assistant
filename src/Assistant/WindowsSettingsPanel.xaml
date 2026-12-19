@@ -805,8 +805,42 @@
       </StackPanel>
       <StackPanel x:Name="PerformancePage" Visibility="Collapsed">
        <TextBlock Text="Производительность" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
-       <TextBlock Text="Настройки визуальных эффектов, фоновых задач и отклика системы." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,18"/>
-       <TextBlock Text="Твики производительности будут добавляться только после измерения эффекта и проверки возможности отката." Foreground="#BFB4C9" FontSize="13" TextWrapping="Wrap"/>
+       <TextBlock Text="Ограничение максимального состояния процессора помогает снизить энергопотребление и нагрев. Значение применяется отдельно для питания от сети и батареи." Foreground="#9D91A8" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,18"/>
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,12">
+        <StackPanel>
+         <TextBlock Text="ОГРАНИЧЕНИЕ ПРОЦЕССОРА" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+         <TextBlock Text="Максимальное состояние процессора" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,4"/>
+         <TextBlock Text="Чем ниже процент, тем ниже доступная максимальная производительность. Это не фиксированная частота и не гарантия конкретной температуры." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
+         <Slider x:Name="ProcessorLimitSlider" Minimum="10" Maximum="100" Value="100" TickFrequency="10" IsSnapToTickEnabled="True" TickPlacement="BottomRight" Foreground="#A78BFA" IsEnabled="False"/>
+         <Grid Margin="0,2,0,12">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBlock Text="10%" Foreground="#91869B" FontSize="10"/>
+          <TextBlock Grid.Column="1" Text="100%" Foreground="#91869B" FontSize="10"/>
+         </Grid>
+         <TextBlock x:Name="ProcessorLimitValueText" Text="Текущее значение: не проверено" Foreground="#C4B5FD" FontSize="12" Margin="0,0,0,10"/>
+         <WrapPanel>
+          <Button Content="Применить ограничение" Style="{StaticResource ProfileActionButtonStyle}" Click="ApplyProcessorLimit_Click" Margin="0,0,8,8"/>
+          <Button Content="Мин. производительность" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="SetMinimumProcessorLimit_Click" Margin="0,0,8,8"/>
+          <Button Content="Макс. производительность" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="SetMaximumProcessorLimit_Click" Margin="0,0,0,8"/>
+         </WrapPanel>
+         <TextBlock x:Name="ProcessorLimitStatusText" Text="Состояние не проверено." Foreground="#91869B" FontSize="11" TextWrapping="Wrap"/>
+        </StackPanel>
+       </Border>
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="16">
+        <StackPanel>
+         <TextBlock Text="ТАЙМЕРЫ ПИТАНИЯ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+         <TextBlock Text="Отключить таймер сна и выключения дисплея" Foreground="#F5EFFA" FontSize="14" FontWeight="SemiBold" Margin="0,8,0,4"/>
+         <TextBlock Text="При включении Assistant сохраняет текущие таймеры для сети и батареи, затем устанавливает значение «Никогда». При выключении возвращаются сохранённые значения." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
+         <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <StackPanel VerticalAlignment="Center">
+           <TextBlock x:Name="PowerTimersStatusText" Text="Состояние не проверено." Foreground="#C4B5FD" FontSize="12" TextWrapping="Wrap"/>
+           <TextBlock Text="Если таймеры уже были отключены вне Assistant, исходные значения неизвестны и автоматически восстановить их нельзя." Foreground="#74687D" FontSize="10" TextWrapping="Wrap" Margin="0,5,12,0"/>
+          </StackPanel>
+          <ToggleButton x:Name="DisablePowerTimersToggle" Grid.Column="1" Style="{StaticResource ExplorerSwitchStyle}" IsEnabled="False" Click="DisablePowerTimers_Click"/>
+         </Grid>
+        </StackPanel>
+       </Border>
       </StackPanel>
       <StackPanel x:Name="ShutdownPage" Visibility="Collapsed">
        <TextBlock Text="Таймер выключения" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
