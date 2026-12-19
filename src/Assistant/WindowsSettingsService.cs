@@ -367,14 +367,17 @@ Remove-ItemProperty -Path $path -Name TargetReleaseVersionInfo -ErrorAction Sile
     public async Task<MemoryIntegrityState> GetMemoryIntegrityStateAsync()
     {
         const string script = @"
-$path = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
-$value = (Get-ItemProperty -Path $path -Name Enabled -ErrorAction SilentlyContinue).Enabled
-$configured = ($value -eq 1)
+$configured = $false
 $running = $false
 try {
   $deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
+  $configured = @($deviceGuard.SecurityServicesConfigured) -contains 2
   $running = @($deviceGuard.SecurityServicesRunning) -contains 2
-} catch {}
+} catch {
+  $path = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
+  $value = (Get-ItemProperty -Path $path -Name Enabled -ErrorAction SilentlyContinue).Enabled
+  $configured = ($value -eq 1)
+}
 [pscustomobject]@{ Configured = $configured; Running = $running } | ConvertTo-Json -Compress
 ";
         var json = (await RunPowerShellAsync(script)).Trim();
@@ -390,6 +393,24 @@ try {
         const string path = "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity";
         var value = enabled ? 1 : 0;
         var script = $"New-Item -Path '{path}' -Force | Out-Null; Set-ItemProperty -Path '{path}' -Name Enabled -Type DWord -Value {value}";
+        return RunElevatedPowerShellAsync(script);
+    }
+
+    public async Task<bool> GetAutomaticDeviceEncryptionPreventedAsync()
+    {
+        const string script = @"
+$value = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\BitLocker' -Name PreventDeviceEncryption -ErrorAction SilentlyContinue).PreventDeviceEncryption
+$value -eq 1
+";
+        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var prevented) && prevented;
+    }
+
+    public Task SetAutomaticDeviceEncryptionPreventedAsync(bool prevented)
+    {
+        const string path = "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\BitLocker";
+        var script = prevented
+            ? $"New-Item -Path '{path}' -Force | Out-Null; Set-ItemProperty -Path '{path}' -Name PreventDeviceEncryption -Type DWord -Value 1"
+            : $"if (Test-Path '{path}') {{ Remove-ItemProperty -Path '{path}' -Name PreventDeviceEncryption -ErrorAction SilentlyContinue }}";
         return RunElevatedPowerShellAsync(script);
     }
 
