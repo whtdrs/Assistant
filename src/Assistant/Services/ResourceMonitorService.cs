@@ -1,0 +1,353 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.Linq;
+using System.Net.NetworkInformation;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Management;
+using LibreHardwareMonitor.Hardware;
+
+namespace Assistant.Services;
+
+public sealed record ResourceGpuSnapshot(
+    string Id, string DisplayName, double? LoadPercent, double? MemoryLoadPercent,
+    double? TemperatureC, double? PowerWatts, double? ClockMhz, double? EncoderLoadPercent);
+
+public sealed record ResourceNetworkAdapter(
+    string Id, string DisplayName, long BytesReceived, long BytesSent, string Ipv4Address, string MacAddress);
+
+public sealed record ResourceDiskSnapshot(
+    string Id, string DisplayName, double? ActivePercent, double? ReadBytesPerSecond,
+    double? WriteBytesPerSecond);
+
+public sealed record ResourceMonitorSnapshot(
+    string CpuName, double? CpuLoadPercent, double? CpuClockMhz, double? CpuTemperatureC, double? CpuPowerWatts,
+    ulong RamTotalBytes, ulong RamUsedBytes, ulong PageFileTotalBytes, ulong PageFileUsedBytes,
+    IReadOnlyList<ResourceGpuSnapshot> Gpus,
+    IReadOnlyList<ResourceNetworkAdapter> NetworkAdapters,
+    IReadOnlyList<ResourceDiskSnapshot> Disks);
+
+public sealed class ResourceMonitorService : IDisposable
+{
+    private const uint MemoryStatusLength = 64;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+    private struct MemoryStatus
+    {
+        public uint Length;
+        public uint MemoryLoad;
+        public ulong TotalPhysical;
+        public ulong AvailablePhysical;
+        public ulong TotalPageFile;
+        public ulong AvailablePageFile;
+        public ulong TotalVirtual;
+        public ulong AvailableVirtual;
+        public ulong AvailableExtendedVirtual;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GlobalMemoryStatusEx(ref MemoryStatus buffer);
+
+    private readonly object _sync = new();
+    private Computer? _computer;
+    private PerformanceCounter? _cpuUsageCounter;
+    private readonly Dictionary<string, (PerformanceCounter Active, PerformanceCounter Read, PerformanceCounter Write)> _diskCounters =
+        new(StringComparer.OrdinalIgnoreCase);
+    private bool _disposed;
+
+    public Task<ResourceMonitorSnapshot> ReadSnapshotAsync() =>
+        Task.Run(ReadSnapshot);
+
+    private ResourceMonitorSnapshot ReadSnapshot()
+    {
+        lock (_sync)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            EnsureInitialized();
+            UpdateHardware();
+
+            var cpu = _computer?.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Cpu);
+            var cpuLoad = ReadSensor(cpu, SensorType.Load, "CPU Total", "Total");
+            if (!cpuLoad.HasValue)
+                cpuLoad = ReadCpuCounter();
+
+            var cpuClock = ReadSensor(cpu, SensorType.Clock, "Core Average", "CPU Core", "Core");
+            var cpuTemperature = ReadSensor(cpu, SensorType.Temperature, "CPU Package", "CPU Die", "Core Average", "Core");
+            var cpuPower = ReadSensor(cpu, SensorType.Power, "CPU Package", "Package", "CPU");
+
+            var memory = new MemoryStatus { Length = MemoryStatusLength };
+            var memoryRead = GlobalMemoryStatusEx(ref memory);
+            var ramTotal = memoryRead ? memory.TotalPhysical : 0;
+            var ramUsed = memoryRead ? memory.TotalPhysical - Math.Min(memory.TotalPhysical, memory.AvailablePhysical) : 0;
+            var pageTotal = memoryRead ? memory.TotalPageFile : 0;
+            var pageUsed = memoryRead ? memory.TotalPageFile - Math.Min(memory.TotalPageFile, memory.AvailablePageFile) : 0;
+
+            var gpus = ReadGpus();
+            var networks = ReadNetworkAdapters();
+            var disks = ReadDisks();
+
+            return new ResourceMonitorSnapshot(
+                ReadCpuName(), ClampPercent(cpuLoad), Positive(cpuClock), Positive(cpuTemperature), Positive(cpuPower),
+                ramTotal, ramUsed, pageTotal, pageUsed, gpus, networks, disks);
+        }
+    }
+
+    private void EnsureInitialized()
+    {
+        if (_computer is null)
+        {
+            try
+            {
+                _computer = new Computer
+                {
+                    IsCpuEnabled = true,
+                    IsGpuEnabled = true,
+                    IsMemoryEnabled = true,
+                    IsStorageEnabled = true
+                };
+                _computer.Open();
+            }
+            catch
+            {
+                try { _computer?.Close(); } catch { }
+                _computer = null;
+            }
+        }
+
+        if (_cpuUsageCounter is null)
+        {
+            try
+            {
+                _cpuUsageCounter = new PerformanceCounter("Processor", "% Processor Time", "_Total", true);
+                _cpuUsageCounter.NextValue();
+            }
+            catch
+            {
+                _cpuUsageCounter?.Dispose();
+                _cpuUsageCounter = null;
+            }
+        }
+
+        if (_diskCounters.Count == 0)
+            InitializeDiskCounters();
+    }
+
+    private void UpdateHardware()
+    {
+        if (_computer is null)
+            return;
+
+        try
+        {
+            foreach (var hardware in _computer.Hardware)
+                UpdateHardwareRecursive(hardware);
+        }
+        catch
+        {
+            // Hardware sensor access is optional; missing or blocked sensors remain unavailable.
+        }
+    }
+
+    private static void UpdateHardwareRecursive(IHardware hardware)
+    {
+        hardware.Update();
+        foreach (var child in hardware.SubHardware)
+            UpdateHardwareRecursive(child);
+    }
+
+    private IReadOnlyList<ResourceGpuSnapshot> ReadGpus()
+    {
+        if (_computer is null)
+            return Array.Empty<ResourceGpuSnapshot>();
+
+        var result = new List<ResourceGpuSnapshot>();
+        foreach (var hardware in _computer.Hardware.Where(h => h.HardwareType.ToString().StartsWith("Gpu", StringComparison.OrdinalIgnoreCase)))
+        {
+            var id = hardware.Identifier.ToString();
+            result.Add(new ResourceGpuSnapshot(
+                id,
+                hardware.Name,
+                ClampPercent(ReadSensor(hardware, SensorType.Load, "GPU Core", "Core", "D3D 3D")),
+                ClampPercent(ReadSensor(hardware, SensorType.Load, "GPU Memory", "Memory Controller", "Memory")),
+                Positive(ReadSensor(hardware, SensorType.Temperature, "GPU Core", "GPU")),
+                Positive(ReadSensor(hardware, SensorType.Power, "GPU Package", "GPU Core", "GPU")),
+                Positive(ReadSensor(hardware, SensorType.Clock, "GPU Core", "Core")),
+                ClampPercent(ReadSensor(hardware, SensorType.Load, "Video Engine", "Encoder", "Video Encode"))));
+        }
+
+        return result;
+    }
+
+    private static double? ReadSensor(IHardware? hardware, SensorType sensorType, params string[] preferredNames)
+    {
+        if (hardware is null)
+            return null;
+
+        var sensors = GetSensorsRecursive(hardware)
+            .Where(sensor => sensor.SensorType == sensorType && sensor.Value.HasValue)
+            .ToList();
+
+        foreach (var preferred in preferredNames)
+        {
+            var match = sensors.FirstOrDefault(sensor =>
+                sensor.Name.Contains(preferred, StringComparison.OrdinalIgnoreCase));
+            if (match?.Value is float value)
+                return value;
+        }
+
+        return sensors.FirstOrDefault()?.Value;
+    }
+
+    private static IEnumerable<ISensor> GetSensorsRecursive(IHardware hardware)
+    {
+        foreach (var sensor in hardware.Sensors)
+            yield return sensor;
+        foreach (var child in hardware.SubHardware)
+        {
+            foreach (var sensor in GetSensorsRecursive(child))
+                yield return sensor;
+        }
+    }
+
+    private double? ReadCpuCounter()
+    {
+        try { return _cpuUsageCounter?.NextValue(); }
+        catch { return null; }
+    }
+
+    private void InitializeDiskCounters()
+    {
+        try
+        {
+            var category = new PerformanceCounterCategory("PhysicalDisk");
+            foreach (var instance in category.GetInstanceNames())
+            {
+                try
+                {
+                    var active = new PerformanceCounter("PhysicalDisk", "% Disk Time", instance, true);
+                    var read = new PerformanceCounter("PhysicalDisk", "Disk Read Bytes/sec", instance, true);
+                    var write = new PerformanceCounter("PhysicalDisk", "Disk Write Bytes/sec", instance, true);
+                    active.NextValue();
+                    read.NextValue();
+                    write.NextValue();
+                    _diskCounters[instance] = (active, read, write);
+                }
+                catch
+                {
+                    // A device can disappear while counters are being created.
+                }
+            }
+        }
+        catch
+        {
+            // Performance counters may be disabled or unavailable on this Windows installation.
+        }
+    }
+
+    private IReadOnlyList<ResourceDiskSnapshot> ReadDisks()
+    {
+        var result = new List<ResourceDiskSnapshot>();
+        foreach (var entry in _diskCounters.ToArray())
+        {
+            try
+            {
+                var active = entry.Value.Active.NextValue();
+                var read = entry.Value.Read.NextValue();
+                var write = entry.Value.Write.NextValue();
+                var display = string.Equals(entry.Key, "_Total", StringComparison.OrdinalIgnoreCase)
+                    ? "Все физические диски"
+                    : entry.Key;
+                result.Add(new ResourceDiskSnapshot(
+                    entry.Key, display, ClampPercent(active), Math.Max(0, read), Math.Max(0, write)));
+            }
+            catch
+            {
+                // Keep unavailable counters out of the current snapshot.
+            }
+        }
+
+        return result;
+    }
+
+    private static IReadOnlyList<ResourceNetworkAdapter> ReadNetworkAdapters()
+    {
+        var adapters = new List<ResourceNetworkAdapter>();
+        long totalReceived = 0;
+        long totalSent = 0;
+
+        foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces()
+            .Where(a => a.NetworkInterfaceType is not NetworkInterfaceType.Loopback and not NetworkInterfaceType.Tunnel)
+            .Where(a => a.OperationalStatus == OperationalStatus.Up))
+        {
+            try
+            {
+                var statistics = adapter.GetIPv4Statistics();
+                var ipv4 = adapter.GetIPProperties().UnicastAddresses
+                    .FirstOrDefault(address => address.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+                    ?.Address.ToString() ?? "н/д";
+                var mac = adapter.GetPhysicalAddress().ToString();
+                if (mac.Length == 12)
+                    mac = string.Join("-", Enumerable.Range(0, 6).Select(i => mac.Substring(i * 2, 2)));
+
+                adapters.Add(new ResourceNetworkAdapter(
+                    adapter.Id, adapter.Name, statistics.BytesReceived, statistics.BytesSent, ipv4,
+                    string.IsNullOrEmpty(mac) ? "н/д" : mac));
+                totalReceived += statistics.BytesReceived;
+                totalSent += statistics.BytesSent;
+            }
+            catch
+            {
+                // Ignore adapters that cannot expose statistics.
+            }
+        }
+
+        adapters.Insert(0, new ResourceNetworkAdapter(
+            "*", "Все активные адаптеры", totalReceived, totalSent, "—", "—"));
+        return adapters;
+    }
+
+    private static string ReadCpuName()
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher("SELECT Name FROM Win32_Processor");
+            foreach (ManagementObject item in searcher.Get())
+            {
+                using (item)
+                    return Convert.ToString(item["Name"], CultureInfo.InvariantCulture)?.Trim() ?? "Процессор";
+            }
+        }
+        catch { }
+        return "Процессор";
+    }
+
+    private static double? ClampPercent(double? value) =>
+        value.HasValue && double.IsFinite(value.Value) ? Math.Clamp(value.Value, 0, 100) : null;
+
+    private static double? Positive(double? value) =>
+        value.HasValue && double.IsFinite(value.Value) && value.Value > 0 ? value : null;
+
+    public void Dispose()
+    {
+        lock (_sync)
+        {
+            if (_disposed)
+                return;
+            _disposed = true;
+
+            foreach (var counters in _diskCounters.Values)
+            {
+                counters.Active.Dispose();
+                counters.Read.Dispose();
+                counters.Write.Dispose();
+            }
+            _diskCounters.Clear();
+            _cpuUsageCounter?.Dispose();
+            _cpuUsageCounter = null;
+            try { _computer?.Close(); } catch { }
+            _computer = null;
+        }
+    }
+}
