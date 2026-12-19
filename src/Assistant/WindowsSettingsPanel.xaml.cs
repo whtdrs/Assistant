@@ -267,7 +267,7 @@ public partial class WindowsSettingsPanel : UserControl
             }
         }
 
-        await ApplyWindowsUpdateToggleAsync(toggle, setting, toggle.IsChecked == true);
+        await ApplyWindowsUpdateToggleAsync(setting, toggle.IsChecked == true);
     }
 
     private void CancelWindowsUpdateDisable_Click(object sender, RoutedEventArgs e)
@@ -283,10 +283,10 @@ public partial class WindowsSettingsPanel : UserControl
             return;
         _pendingWindowsUpdateDisableConfirmation = false;
         WindowsUpdateDisableConfirmationPanel.Visibility = Visibility.Collapsed;
-        await ApplyWindowsUpdateToggleAsync(DisableWindowsUpdateToggle, "UpdateDisabled", desired: true);
+        await ApplyWindowsUpdateToggleAsync("UpdateDisabled", desired: true);
     }
 
-    private async Task ApplyWindowsUpdateToggleAsync(ToggleButton toggle, string setting, bool desired)
+    private async Task ApplyWindowsUpdateToggleAsync(string setting, bool desired)
     {
         var restoredOriginalRestrictions = false;
         var operationSucceeded = await RunOperationAsync(
