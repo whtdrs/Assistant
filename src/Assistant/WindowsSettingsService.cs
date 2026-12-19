@@ -1535,8 +1535,13 @@ if ($document.BcdExists) {
     & bcdedit.exe /set '{current}' hypervisorlaunchtype ([string]$document.BcdValue) 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить hypervisorlaunchtype.' }
 } else {
-    & bcdedit.exe /deletevalue '{current}' hypervisorlaunchtype 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Не удалось удалить ранее отсутствовавший hypervisorlaunchtype.' }
+    $currentBcd = & bcdedit.exe /enum '{current}' 2>&1
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось проверить hypervisorlaunchtype перед восстановлением.' }
+    $currentMatch = [regex]::Match(($currentBcd -join [Environment]::NewLine), '(?im)^\s*hypervisorlaunchtype\s+(\S+)\s*$')
+    if ($currentMatch.Success) {
+        & bcdedit.exe /deletevalue '{current}' hypervisorlaunchtype 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'Не удалось удалить ранее отсутствовавший hypervisorlaunchtype.' }
+    }
 }
 $verifyBcd = & bcdedit.exe /enum '{current}' 2>&1
 if ($LASTEXITCODE -ne 0) { throw 'Не удалось проверить восстановление BCD.' }
