@@ -451,22 +451,31 @@ $explorer -ne 'Off'
         return RunElevatedPowerShellAsync(script);
     }
 
-    public async Task<bool> GetBingSearchDisabledAsync()
+    public Task<bool> GetBingSearchDisabledAsync()
     {
-        const string script = @"
-$value = (Get-ItemProperty -Path 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' -Name DisableSearchBoxSuggestions -ErrorAction SilentlyContinue).DisableSearchBoxSuggestions
-$value -eq 1
-";
-        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var disabled) && disabled;
+        using var key = Registry.CurrentUser.OpenSubKey(
+            @"Software\Policies\Microsoft\Windows\Explorer",
+            writable: false);
+        var value = key?.GetValue("DisableSearchBoxSuggestions");
+        return Task.FromResult(value is int number && number == 1);
     }
 
     public Task SetBingSearchDisabledAsync(bool disabled)
     {
-        const string path = "HKCU:\\Software\\Policies\\Microsoft\\Windows\\Explorer";
-        var script = disabled
-            ? $"if (-not (Test-Path -LiteralPath '{path}')) {{ New-Item -Path '{path}' -Force | Out-Null }}; New-ItemProperty -LiteralPath '{path}' -Name DisableSearchBoxSuggestions -PropertyType DWord -Value 1 -Force | Out-Null"
-            : $"if (Test-Path -LiteralPath '{path}') {{ Remove-ItemProperty -LiteralPath '{path}' -Name DisableSearchBoxSuggestions -ErrorAction SilentlyContinue }}";
-        return RunPowerShellAsync(script);
+        const string subKeyPath = @"Software\Policies\Microsoft\Windows\Explorer";
+        if (disabled)
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(subKeyPath, writable: true)
+                ?? throw new InvalidOperationException("Не удалось открыть раздел реестра настроек Проводника.");
+            key.SetValue("DisableSearchBoxSuggestions", 1, RegistryValueKind.DWord);
+        }
+        else
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(subKeyPath, writable: true);
+            key?.DeleteValue("DisableSearchBoxSuggestions", throwOnMissingValue: false);
+        }
+
+        return Task.CompletedTask;
     }
 
     public async Task<bool> GetChkdskTimeoutIs60Async()
