@@ -1,0 +1,281 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using Microsoft.Win32;
+using System.Management;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+
+namespace Assistant.Services;
+
+public sealed record DiskSensor(string Name, string Label, double TotalGb, double FreeGb);
+
+public sealed record HardwareSnapshot(
+    string CpuName,
+    double? CpuUsage,
+    string GpuName,
+    string GpuMemorySummary,
+    double? GpuUsage,
+    double RamTotalGb,
+    double RamUsedGb,
+    string MemoryType,
+    IReadOnlyList<DiskSensor> Disks);
+
+public sealed class HardwareMonitorService
+{
+    private const int MemoryStatusLength = 64;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+    private struct MemoryStatus
+    {
+        public uint Length;
+        public uint MemoryLoad;
+        public ulong TotalPhysical;
+        public ulong AvailablePhysical;
+        public ulong TotalPageFile;
+        public ulong AvailablePageFile;
+        public ulong TotalVirtual;
+        public ulong AvailableVirtual;
+        public ulong AvailableExtendedVirtual;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GlobalMemoryStatusEx(ref MemoryStatus buffer);
+
+    private readonly string _cpuName;
+    private readonly string _gpuName;
+    private readonly string _gpuMemorySummary;
+    private readonly string _memoryType;
+
+    public HardwareMonitorService()
+    {
+        _cpuName = ReadFirst("SELECT Name FROM Win32_Processor", "Name") ?? "Процессор не определён";
+        (_gpuName, _gpuMemorySummary) = ReadGpuInfo();
+        _memoryType = ReadMemoryType();
+    }
+
+    public Task<HardwareSnapshot> ReadSnapshotAsync()
+    {
+        return Task.Run(() =>
+        {
+            var memory = new MemoryStatus { Length = MemoryStatusLength };
+            var memoryAvailable = GlobalMemoryStatusEx(ref memory);
+            var totalRam = memoryAvailable ? ToGb(memory.TotalPhysical) : 0;
+            var usedRam = memoryAvailable ? ToGb(memory.TotalPhysical - memory.AvailablePhysical) : 0;
+
+            return new HardwareSnapshot(
+                _cpuName,
+                ReadCpuUsage(),
+                _gpuName,
+                _gpuMemorySummary,
+                ReadGpuUsage(),
+                totalRam,
+                usedRam,
+                _memoryType,
+                ReadDisks());
+        });
+    }
+
+    private static double? ReadCpuUsage()
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                "SELECT PercentProcessorTime FROM Win32_PerfFormattedData_PerfOS_Processor WHERE Name='_Total'");
+            foreach (ManagementObject item in searcher.Get())
+            {
+                using (item)
+                {
+                    if (double.TryParse(Convert.ToString(item["PercentProcessorTime"], CultureInfo.InvariantCulture),
+                        NumberStyles.Any, CultureInfo.InvariantCulture, out var value))
+                        return Math.Clamp(value, 0, 100);
+                }
+            }
+        }
+        catch { }
+        return null;
+    }
+
+    private static double? ReadGpuUsage()
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                "SELECT Name, UtilizationPercentage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine");
+            var total = 0d;
+            var found = false;
+            foreach (ManagementObject item in searcher.Get())
+            {
+                using (item)
+                {
+                    var name = Convert.ToString(item["Name"], CultureInfo.InvariantCulture) ?? string.Empty;
+                    if (!name.Contains("engtype_3D", StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    if (double.TryParse(Convert.ToString(item["UtilizationPercentage"], CultureInfo.InvariantCulture),
+                        NumberStyles.Any, CultureInfo.InvariantCulture, out var value))
+                    {
+                        total += Math.Max(0, value);
+                        found = true;
+                    }
+                }
+            }
+            return found ? Math.Clamp(total, 0, 100) : null;
+        }
+        catch { return null; }
+    }
+
+    private static string? ReadFirst(string query, string property)
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(query);
+            foreach (ManagementObject item in searcher.Get())
+            {
+                using (item)
+                    return Convert.ToString(item[property], CultureInfo.InvariantCulture)?.Trim();
+            }
+        }
+        catch { }
+        return null;
+    }
+
+    private static (string Name, string MemorySummary) ReadGpuInfo()
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                "SELECT Name, AdapterRAM FROM Win32_VideoController WHERE Name IS NOT NULL");
+            var adapters = new List<(string Name, ulong? MemoryBytes)>();
+            foreach (ManagementObject item in searcher.Get())
+            {
+                using (item)
+                {
+                    var name = Convert.ToString(item["Name"], CultureInfo.InvariantCulture)?.Trim();
+                    if (string.IsNullOrWhiteSpace(name) ||
+                        adapters.Any(adapter => string.Equals(adapter.Name, name, StringComparison.OrdinalIgnoreCase)))
+                        continue;
+
+                    ulong? memoryBytes = ReadRegistryVideoMemory(name);
+                    if (!memoryBytes.HasValue && item["AdapterRAM"] != null &&
+                        ulong.TryParse(Convert.ToString(item["AdapterRAM"], CultureInfo.InvariantCulture),
+                            NumberStyles.Any, CultureInfo.InvariantCulture, out var adapterRam) &&
+                        adapterRam > 0 && adapterRam < uint.MaxValue)
+                        memoryBytes = adapterRam;
+
+                    adapters.Add((name, memoryBytes));
+                }
+            }
+
+            if (adapters.Count == 0)
+                return ("Видеокарта не определена", "объём не определён");
+
+            return (
+                string.Join(" / ", adapters.Select(adapter => adapter.Name)),
+                string.Join(" · ", adapters.Select(adapter => adapter.MemoryBytes.HasValue
+                    ? FormatMemoryGb(adapter.MemoryBytes.Value)
+                    : "объём не определён")));
+        }
+        catch
+        {
+            return ("Данные видеокарты недоступны", "объём не определён");
+        }
+    }
+
+    // WMI AdapterRAM is 32-bit; prefer the driver's 64-bit registry value for GPUs above 4 GB.
+    private static ulong? ReadRegistryVideoMemory(string adapterName)
+    {
+        try
+        {
+            using var videoRoot = Registry.LocalMachine.OpenSubKey(
+                @"SYSTEM\CurrentControlSet\Control\Video");
+            if (videoRoot is null) return null;
+
+            foreach (var adapterKeyName in videoRoot.GetSubKeyNames())
+            {
+                using var adapterKey = videoRoot.OpenSubKey(adapterKeyName);
+                if (adapterKey is null) continue;
+
+                foreach (var instanceName in adapterKey.GetSubKeyNames())
+                {
+                    using var instance = adapterKey.OpenSubKey(instanceName);
+                    if (instance is null) continue;
+
+                    var registryName = Convert.ToString(
+                        instance.GetValue("HardwareInformation.AdapterString"), CultureInfo.InvariantCulture);
+                    if (string.IsNullOrWhiteSpace(registryName) ||
+                        (!adapterName.Contains(registryName, StringComparison.OrdinalIgnoreCase) &&
+                         !registryName.Contains(adapterName, StringComparison.OrdinalIgnoreCase)))
+                        continue;
+
+                    var raw = instance.GetValue("HardwareInformation.qwMemorySize");
+                    if (raw is ulong qword && qword > 0) return qword;
+                    if (raw is long signed && signed > 0) return (ulong)signed;
+                    if (raw is int dword && dword > 0) return (ulong)dword;
+                    if (raw is byte[] bytes && bytes.Length >= 8)
+                    {
+                        var parsed = BitConverter.ToUInt64(bytes, 0);
+                        if (parsed > 0) return parsed;
+                    }
+                }
+            }
+        }
+        catch { }
+
+        return null;
+    }
+
+    private static string FormatMemoryGb(ulong bytes) =>
+        (bytes / 1024d / 1024d / 1024d).ToString("0.#", CultureInfo.GetCultureInfo("ru-RU")) + " ГБ";
+
+    private static string ReadMemoryType()
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                "SELECT SMBIOSMemoryType FROM Win32_PhysicalMemory");
+            var types = new HashSet<ushort>();
+            foreach (ManagementObject item in searcher.Get())
+            {
+                using (item)
+                {
+                    if (item["SMBIOSMemoryType"] != null &&
+                        ushort.TryParse(Convert.ToString(item["SMBIOSMemoryType"], CultureInfo.InvariantCulture), out var type) &&
+                        type != 0)
+                        types.Add(type);
+                }
+            }
+
+            if (types.Contains(34)) return "DDR5";
+            if (types.Contains(26)) return "DDR4";
+            if (types.Contains(24)) return "DDR3";
+            if (types.Contains(35)) return "LPDDR5";
+            if (types.Contains(30)) return "LPDDR4";
+            return "тип не определён";
+        }
+        catch { return "тип не определён"; }
+    }
+
+    private static IReadOnlyList<DiskSensor> ReadDisks()
+    {
+        var disks = new List<DiskSensor>();
+        foreach (var drive in DriveInfo.GetDrives())
+        {
+            try
+            {
+                if (!drive.IsReady || drive.DriveType != DriveType.Fixed)
+                    continue;
+
+                var total = ToGb((ulong)drive.TotalSize);
+                var free = ToGb((ulong)drive.AvailableFreeSpace);
+                disks.Add(new DiskSensor(drive.Name.TrimEnd('\\'), drive.VolumeLabel, total, free));
+            }
+            catch { }
+        }
+        return disks;
+    }
+
+    private static double ToGb(ulong bytes) => bytes / 1024d / 1024d / 1024d;
+}

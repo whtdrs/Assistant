@@ -1,11 +1,15 @@
 using System;
+using System.IO;
+using Microsoft.Win32;
+using System.Windows.Media.Imaging;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
-using System.Collections.Generic;
-using System.Linq;
 using System.Globalization;
+using System.Collections.Generic;
+using System.Windows.Controls;
+using System.Windows.Shapes;
 using System.Threading.Tasks;
 using Assistant.Services;
 
@@ -13,22 +17,27 @@ namespace Assistant;
 
 public partial class HomeWindow : Window
 {
-    private readonly AuthSession _session;
+    private AuthSession _session;
     private readonly AuthService _authService = new();
+    private readonly ProfileService _profileService = new();
+    private bool _profileOperationInProgress;
     private bool _logoGlitchPlayed;
     private HardwareMonitorService? _hardwareMonitor;
     private readonly DispatcherTimer _sensorTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private bool _sensorReadInProgress;
     private readonly Queue<double> _cpuHistory = new();
     private readonly Queue<double> _gpuHistory = new();
+    private readonly Queue<double> _ramHistory = new();
 
     public HomeWindow(AuthSession session)
     {
         InitializeComponent();
         _session = session;
         SidebarUsernameText.Text = session.Username;
+        UsernameInput.Text = session.Username;
+        SidebarAvatarFallbackText.Text = GetAvatarInitials(session.Username);
+        SettingsAvatarFallbackText.Text = GetAvatarInitials(session.Username);
         Loaded += HomeWindow_Loaded;
-        Closed += (_, _) => _sensorTimer.Stop();
     }
 
     private void HomeWindow_Loaded(object sender, RoutedEventArgs e)
@@ -36,11 +45,254 @@ public partial class HomeWindow : Window
         PlayLogoGlitchOnce();
         PlayWelcomeSequence();
         StartHardwareMonitoring();
+        _ = LoadAvatarAsync();
+    }
+
+    private static string GetAvatarInitials(string username)
+    {
+        if (string.IsNullOrWhiteSpace(username))
+            return "?";
+
+        return username.Trim().Substring(0, 1).ToUpperInvariant();
+    }
+
+    private async Task LoadAvatarAsync()
+    {
+        try
+        {
+            await EnsureFreshSessionAsync();
+            var avatarPath = await _profileService.GetAvatarPathAsync(_session);
+            if (string.IsNullOrWhiteSpace(avatarPath))
+            {
+                SetAvatarImage(null);
+                return;
+            }
+
+            var url = ProfileService.GetAvatarUrl(_session.UserId, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString());
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.UriSource = new Uri(url, UriKind.Absolute);
+            image.EndInit();
+            image.Freeze();
+            SetAvatarImage(image);
+        }
+        catch
+        {
+            // Profile imagery is optional; the account remains usable if Storage is unavailable.
+            SetAvatarImage(null);
+        }
+    }
+
+    private void SetAvatarImage(BitmapImage? image)
+    {
+        var avatarFill = image is null
+            ? new SolidColorBrush(Color.FromRgb(22, 13, 32))
+            : new ImageBrush(image) { Stretch = Stretch.UniformToFill };
+        SidebarAvatarEllipse.Fill = avatarFill;
+        SettingsAvatarEllipse.Fill = avatarFill;
+        SidebarAvatarFallbackText.Visibility = image is null ? Visibility.Visible : Visibility.Collapsed;
+        SettingsAvatarFallbackText.Visibility = image is null ? Visibility.Visible : Visibility.Collapsed;
+        RemoveAvatarButton.IsEnabled = image is not null;
+    }
+
+    private async Task EnsureFreshSessionAsync()
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        if (_session.ExpiresAt > now + 90)
+            return;
+
+        var refreshed = await _authService.RefreshAsync(_session.RefreshToken, _session.Username);
+        if (refreshed is null)
+            throw new ProfileServiceException("Сессия истекла. Войдите в аккаунт заново.");
+
+        _session = refreshed;
+        AuthSessionStore.Save(_session);
+    }
+
+    private void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        var openingSettings = SettingsPanel.Visibility != Visibility.Visible;
+        DashboardPanel.Visibility = openingSettings ? Visibility.Collapsed : Visibility.Visible;
+        SettingsPanel.Visibility = openingSettings ? Visibility.Visible : Visibility.Collapsed;
+
+        if (openingSettings)
+        {
+            UsernameInput.Text = _session.Username;
+            SettingsStatusText.Text = string.Empty;
+            NewPasswordInput.Clear();
+            ConfirmNewPasswordInput.Clear();
+        }
+    }
+
+    private async void SaveUsername_Click(object sender, RoutedEventArgs e)
+    {
+        if (_profileOperationInProgress)
+            return;
+
+        var username = UsernameInput.Text.Trim();
+        if (username.Length is < 3 or > 24 ||
+            !username.All(character => character is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or
+                >= '0' and <= '9' or '.' or '_' or '-'))
+        {
+            SettingsStatusText.Text = "Ник должен содержать от 3 до 24 символов: латинские буквы, цифры, точку, дефис или подчёркивание.";
+            return;
+        }
+
+        await RunProfileOperationAsync(SaveUsernameButton, "Сохраняем ник...", async () =>
+        {
+            var updatedUsername = await _profileService.ChangeUsernameAsync(_session, username);
+            _session = _session with { Username = updatedUsername };
+            AuthSessionStore.Save(_session);
+            SidebarUsernameText.Text = updatedUsername;
+            SidebarAvatarFallbackText.Text = GetAvatarInitials(updatedUsername);
+            SettingsAvatarFallbackText.Text = GetAvatarInitials(updatedUsername);
+            WelcomeUsernameText.Text = updatedUsername;
+            UsernameInput.Text = updatedUsername;
+            SettingsStatusText.Text = "Ник успешно изменён.";
+        });
+    }
+
+    private async void SavePassword_Click(object sender, RoutedEventArgs e)
+    {
+        if (_profileOperationInProgress)
+            return;
+
+        var password = NewPasswordInput.Password;
+        var confirmation = ConfirmNewPasswordInput.Password;
+
+        if (password.Length is < 10 or > 128)
+        {
+            SettingsStatusText.Text = "Пароль должен содержать от 10 до 128 символов.";
+            return;
+        }
+
+        if (!string.Equals(password, confirmation, StringComparison.Ordinal))
+        {
+            SettingsStatusText.Text = "Пароли не совпадают.";
+            return;
+        }
+
+        await RunProfileOperationAsync(SavePasswordButton, "Изменяем пароль...", async () =>
+        {
+            await _profileService.ChangePasswordAsync(_session, password);
+            NewPasswordInput.Clear();
+            ConfirmNewPasswordInput.Clear();
+            SettingsStatusText.Text = "Пароль успешно изменён.";
+        });
+    }
+
+    private async void ChooseAvatar_Click(object sender, RoutedEventArgs e)
+    {
+        if (_profileOperationInProgress)
+            return;
+
+        var dialog = new OpenFileDialog
+        {
+            Title = "Выберите аватарку",
+            Filter = "Изображения PNG и JPEG|*.png;*.jpg;*.jpeg",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        var fileInfo = new FileInfo(dialog.FileName);
+        if (fileInfo.Length is <= 0 or > 5 * 1024 * 1024)
+        {
+            SettingsStatusText.Text = "Размер изображения должен быть не более 5 МБ.";
+            return;
+        }
+
+        var extension = Path.GetExtension(dialog.FileName).ToLowerInvariant();
+        var contentType = extension == ".png" ? "image/png" :
+            extension is ".jpg" or ".jpeg" ? "image/jpeg" : string.Empty;
+
+        if (string.IsNullOrEmpty(contentType))
+        {
+            SettingsStatusText.Text = "Поддерживаются только PNG и JPEG.";
+            return;
+        }
+
+        try
+        {
+            var preview = new BitmapImage();
+            preview.BeginInit();
+            preview.CacheOption = BitmapCacheOption.OnLoad;
+            preview.UriSource = new Uri(dialog.FileName, UriKind.Absolute);
+            preview.EndInit();
+            preview.Freeze();
+
+            var bytes = await File.ReadAllBytesAsync(dialog.FileName);
+            await RunProfileOperationAsync(SettingsButton, "Загружаем аватарку...", async () =>
+            {
+                await _profileService.UploadAvatarAsync(_session, bytes, contentType);
+                SetAvatarImage(preview);
+                SettingsStatusText.Text = "Аватарка обновлена.";
+            });
+        }
+        catch
+        {
+            SettingsStatusText.Text = "Не удалось открыть это изображение. Выберите другой PNG или JPEG файл.";
+        }
+    }
+
+    private async void RemoveAvatar_Click(object sender, RoutedEventArgs e)
+    {
+        if (_profileOperationInProgress)
+            return;
+
+        await RunProfileOperationAsync(SettingsButton, "Удаляем аватарку...", async () =>
+        {
+            await _profileService.RemoveAvatarAsync(_session);
+            SetAvatarImage(null);
+            SettingsStatusText.Text = "Аватарка удалена.";
+        });
+    }
+
+    private async Task RunProfileOperationAsync(Button button, string busyText, Func<Task> operation)
+    {
+        if (_profileOperationInProgress)
+            return;
+
+        _profileOperationInProgress = true;
+        button.IsEnabled = false;
+        SettingsStatusText.Text = busyText;
+
+        try
+        {
+            await EnsureFreshSessionAsync();
+            await operation();
+        }
+        catch (ProfileServiceException exception)
+        {
+            SettingsStatusText.Text = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            SettingsStatusText.Text = "Не удалось подключиться к серверу. Проверьте интернет-соединение.";
+        }
+        catch (TaskCanceledException)
+        {
+            SettingsStatusText.Text = "Сервер не ответил вовремя. Попробуйте ещё раз.";
+        }
+        catch
+        {
+            SettingsStatusText.Text = "Не удалось сохранить изменения. Попробуйте ещё раз.";
+        }
+        finally
+        {
+            _profileOperationInProgress = false;
+            if (IsVisible)
+            {
+                button.IsEnabled = true;
+            }
+        }
     }
 
     private async void StartHardwareMonitoring()
     {
-        SensorStatusText.Text = "ЗАПУСК ЛОКАЛЬНЫХ ДАТЧИКОВ";
         try
         {
             _hardwareMonitor = await Task.Run(() => new HardwareMonitorService());
@@ -50,7 +302,6 @@ public partial class HomeWindow : Window
         }
         catch
         {
-            SensorStatusText.Text = "ЧАСТЬ ДАТЧИКОВ НЕДОСТУПНА";
         }
     }
 
@@ -62,56 +313,197 @@ public partial class HomeWindow : Window
         {
             var snapshot = await _hardwareMonitor.ReadSnapshotAsync();
             CpuNameText.Text = snapshot.CpuName;
-            GpuNameText.Text = snapshot.GpuName;
+            GpuNameText.Text = snapshot.GpuName + " | " + snapshot.GpuMemorySummary;
             CpuUsageText.Text = FormatPercent(snapshot.CpuUsage);
             GpuUsageText.Text = FormatPercent(snapshot.GpuUsage);
-            SetProgress(CpuUsageBar, snapshot.CpuUsage);
-            SetProgress(GpuUsageBar, snapshot.GpuUsage);
             RamSummaryText.Text = FormatGb(snapshot.RamTotalGb) + " | " + snapshot.MemoryType;
             RamUsageText.Text = FormatGb(snapshot.RamUsedGb) + " / " + FormatGb(snapshot.RamTotalGb);
-            SetProgress(RamUsageBar, snapshot.RamTotalGb > 0 ? snapshot.RamUsedGb / snapshot.RamTotalGb * 100 : null);
             DiskSummaryText.Text = snapshot.Disks.Count == 0
                 ? "Накопители не обнаружены"
                 : string.Join(Environment.NewLine, snapshot.Disks.Select(d => d.Name + " · " + FormatGb(d.FreeGb) + " свободно из " + FormatGb(d.TotalGb)));
-            AddHistory(_cpuHistory, snapshot.CpuUsage);
-            AddHistory(_gpuHistory, snapshot.GpuUsage);
-            UpdateGraph(UsageGraphCpu, _cpuHistory);
-            UpdateGraph(UsageGraphGpu, _gpuHistory);
-            GraphEmptyText.Visibility = _cpuHistory.Count > 1 || _gpuHistory.Count > 1 ? Visibility.Collapsed : Visibility.Visible;
-            SensorStatusText.Text = snapshot.CpuUsage.HasValue && snapshot.GpuUsage.HasValue ? "ДАТЧИКИ АКТИВНЫ" : "ЧАСТЬ ДАННЫХ НЕДОСТУПНА";
+            UpdateChart(CpuChart, _cpuHistory, snapshot.CpuUsage, "#B56CFF");
+            UpdateChart(GpuChart, _gpuHistory, snapshot.GpuUsage, "#D0A0FF");
+            UpdateChart(RamChart, _ramHistory,
+                snapshot.RamTotalGb > 0 ? snapshot.RamUsedGb / snapshot.RamTotalGb * 100 : null, "#9B6BFF");
+
         }
         catch
         {
-            SensorStatusText.Text = "ОШИБКА ЧТЕНИЯ ДАТЧИКОВ";
+
         }
         finally { _sensorReadInProgress = false; }
     }
 
+    private sealed class ChartAnimationState
+    {
+        public double[] DisplayedValues { get; set; } = Array.Empty<double>();
+        public double[] TargetValues { get; set; } = Array.Empty<double>();
+        public DateTime StartedAt { get; set; }
+        public DispatcherTimer? Timer { get; set; }
+    }
+
+    private static readonly Dictionary<Canvas, ChartAnimationState> ChartStates = new();
+
+    private static void UpdateChart(Canvas canvas, Queue<double> history, double? value, string color)
+    {
+        if (!value.HasValue)
+            return;
+
+        var target = Math.Clamp(value.Value, 0, 100);
+        var previousSample = history.Count == 0 ? target : history.Last();
+        var filtered = previousSample + (target - previousSample) * 0.18;
+
+        if (history.Count == 0)
+        {
+            // Start with a full-width baseline so the first real update can animate smoothly.
+            for (var i = 0; i < 36; i++)
+                history.Enqueue(filtered);
+        }
+        else
+        {
+            history.Dequeue();
+            history.Enqueue(filtered);
+        }
+
+        var targetValues = history.ToArray();
+        if (!ChartStates.TryGetValue(canvas, out var state))
+        {
+            state = new ChartAnimationState
+            {
+                DisplayedValues = (double[])targetValues.Clone(),
+                TargetValues = (double[])targetValues.Clone()
+            };
+            ChartStates[canvas] = state;
+        }
+
+        state.Timer?.Stop();
+
+        // Begin from the exact shape currently on screen, not from an old sensor sample.
+        var fromValues = state.DisplayedValues.Length == targetValues.Length
+            ? (double[])state.DisplayedValues.Clone()
+            : (double[])targetValues.Clone();
+
+        state.TargetValues = targetValues;
+        state.StartedAt = DateTime.UtcNow;
+
+        var accent = (Color)ColorConverter.ConvertFromString(color);
+
+        void Render(IReadOnlyList<double> values)
+        {
+            var width = canvas.ActualWidth;
+            var height = canvas.ActualHeight;
+            canvas.Children.Clear();
+            if (width <= 1 || height <= 1 || values.Count < 2)
+                return;
+
+            for (var row = 1; row <= 2; row++)
+            {
+                canvas.Children.Add(new Line
+                {
+                    X1 = 0,
+                    X2 = width,
+                    Y1 = row * height / 3,
+                    Y2 = row * height / 3,
+                    Stroke = new SolidColorBrush(Color.FromArgb(16, 190, 150, 225)),
+                    StrokeThickness = 1,
+                    StrokeDashArray = new DoubleCollection { 2, 6 }
+                });
+            }
+
+            var points = new List<Point>(values.Count);
+            for (var i = 0; i < values.Count; i++)
+            {
+                points.Add(new Point(
+                    i * width / (values.Count - 1),
+                    height - 5 - values[i] / 100d * (height - 10)));
+            }
+
+            var curve = new PathFigure { StartPoint = points[0], IsClosed = false };
+            for (var i = 0; i < points.Count - 1; i++)
+            {
+                var p0 = points[Math.Max(0, i - 1)];
+                var p1 = points[i];
+                var p2 = points[i + 1];
+                var p3 = points[Math.Min(points.Count - 1, i + 2)];
+
+                var c1 = new Point(
+                    p1.X + (p2.X - p0.X) / 6d,
+                    p1.Y + (p2.Y - p0.Y) / 6d);
+                var c2 = new Point(
+                    p2.X - (p3.X - p1.X) / 6d,
+                    p2.Y - (p3.Y - p1.Y) / 6d);
+
+                curve.Segments.Add(new BezierSegment(c1, c2, p2, true));
+            }
+
+            var geometry = new PathGeometry(new[] { curve });
+            var fill = new PathFigure
+            {
+                StartPoint = new Point(points[0].X, height),
+                IsClosed = true
+            };
+            fill.Segments.Add(new LineSegment(points[0], true));
+            foreach (var segment in curve.Segments)
+                fill.Segments.Add(segment.Clone());
+            fill.Segments.Add(new LineSegment(new Point(points[^1].X, height), true));
+
+            canvas.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = new PathGeometry(new[] { fill }),
+                Fill = new LinearGradientBrush(
+                    Color.FromArgb(24, accent.R, accent.G, accent.B),
+                    Color.FromArgb(0, accent.R, accent.G, accent.B),
+                    new Point(0, 0),
+                    new Point(0, 1))
+            });
+
+            // One crisp stroke only: no blurred underlay, halo, or endpoint marker.
+            canvas.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = geometry,
+                Stroke = new SolidColorBrush(accent),
+                StrokeThickness = 2,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round
+            });
+        }
+
+        if (fromValues.Length != targetValues.Length)
+            fromValues = (double[])targetValues.Clone();
+
+        Render(fromValues);
+        state.Timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        state.Timer.Tick += (_, _) =>
+        {
+            const double durationMs = 1900d;
+            var progress = Math.Clamp(
+                (DateTime.UtcNow - state.StartedAt).TotalMilliseconds / durationMs,
+                0,
+                1);
+
+            // Smoothly interpolate every historical point so the whole curve scrolls,
+            // rather than snapping the history and animating only its endpoint.
+            var eased = progress * progress * (3d - 2d * progress);
+            var frame = new double[targetValues.Length];
+            for (var i = 0; i < frame.Length; i++)
+                frame[i] = fromValues[i] + (targetValues[i] - fromValues[i]) * eased;
+
+            state.DisplayedValues = frame;
+            Render(frame);
+
+            if (progress >= 1)
+            {
+                state.DisplayedValues = (double[])targetValues.Clone();
+                state.Timer?.Stop();
+                state.Timer = null;
+            }
+        };
+        state.Timer.Start();
+    }
+
     private static string FormatPercent(double? value) => value.HasValue ? value.Value.ToString("0", CultureInfo.GetCultureInfo("ru-RU")) + "%" : "Н/Д";
     private static string FormatGb(double value) => value.ToString("0.0", CultureInfo.GetCultureInfo("ru-RU")) + " ГБ";
-
-    private static void SetProgress(System.Windows.Controls.Border bar, double? value)
-    {
-        var percentage = value.HasValue ? Math.Clamp(value.Value, 0, 100) : 0;
-        bar.Width = bar.Parent is FrameworkElement parent ? Math.Max(0, parent.ActualWidth * percentage / 100) : 0;
-    }
-
-    private static void AddHistory(Queue<double> history, double? value)
-    {
-        if (!value.HasValue) return;
-        history.Enqueue(Math.Clamp(value.Value, 0, 100));
-        while (history.Count > 60) history.Dequeue();
-    }
-
-    private static void UpdateGraph(System.Windows.Shapes.Polyline graph, Queue<double> history)
-    {
-        if (history.Count < 2) return;
-        var values = history.ToArray();
-        var points = new PointCollection();
-        for (var i = 0; i < values.Length; i++)
-            points.Add(new Point(i * 100d / (values.Length - 1), 100d - values[i]));
-        graph.Points = points;
-    }
 
     private void PlayWelcomeSequence()
     {
@@ -120,7 +512,7 @@ public partial class HomeWindow : Window
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         void Fade(UIElement element, int delay, int duration = 650)
         {
-            element.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(duration))
+            element.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(Math.Max(180, duration * 0.65)))
             {
                 BeginTime = TimeSpan.FromMilliseconds(delay),
                 EasingFunction = ease
@@ -128,23 +520,22 @@ public partial class HomeWindow : Window
         }
 
 
-        Fade(WelcomeStatusText, 120, 600);
-        Fade(WelcomeLogoText, 180, 800);
-        WelcomeLogoScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.86, 1, TimeSpan.FromMilliseconds(1050)) { BeginTime = TimeSpan.FromMilliseconds(150), EasingFunction = ease });
-        WelcomeLogoScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.86, 1, TimeSpan.FromMilliseconds(1050)) { BeginTime = TimeSpan.FromMilliseconds(150), EasingFunction = ease });
+        Fade(WelcomeLogoText, 100, 520);
+        WelcomeLogoScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.86, 1, TimeSpan.FromMilliseconds(680)) { BeginTime = TimeSpan.FromMilliseconds(90), EasingFunction = ease });
+        WelcomeLogoScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.86, 1, TimeSpan.FromMilliseconds(680)) { BeginTime = TimeSpan.FromMilliseconds(90), EasingFunction = ease });
 
-        WelcomeAccentLine.BeginAnimation(WidthProperty, new DoubleAnimation(0, 250, TimeSpan.FromMilliseconds(850))
+        WelcomeAccentLine.BeginAnimation(WidthProperty, new DoubleAnimation(0, 250, TimeSpan.FromMilliseconds(560))
         {
-            BeginTime = TimeSpan.FromMilliseconds(700),
+            BeginTime = TimeSpan.FromMilliseconds(450),
             EasingFunction = ease
         });
-        Fade(WelcomeAccentLine, 700, 500);
-        Fade(WelcomeMessageText, 1050, 700);
-        Fade(WelcomeUserPlate, 1650, 700);
+        Fade(WelcomeAccentLine, 450, 350);
+        Fade(WelcomeMessageText, 700, 450);
+        Fade(WelcomeUserPlate, 1050, 450);
 
-        var overlayFade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(850))
+        var overlayFade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(550))
         {
-            BeginTime = TimeSpan.FromMilliseconds(4300),
+            BeginTime = TimeSpan.FromMilliseconds(2750),
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         };
         overlayFade.Completed += (_, _) => WelcomeOverlay.Visibility = Visibility.Collapsed;
