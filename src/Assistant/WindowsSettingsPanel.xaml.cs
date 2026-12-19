@@ -1199,12 +1199,21 @@ public partial class WindowsSettingsPanel : UserControl
                 : "Автоматическое шифрование не запрещено";
             BitLockerAutoToggle.IsEnabled = !_operationInProgress;
         }
-        catch
+        catch (Exception exception)
         {
-            UacStatusText.Text = "Не удалось прочитать состояние";
-            SmartScreenStatusText.Text = "Не удалось прочитать состояние";
-            MemoryIntegrityStatusText.Text = "Не удалось прочитать состояние";
-            BitLockerAutoStatusText.Text = "Не удалось прочитать состояние";
+            UacToggle.IsChecked = null;
+            SmartScreenToggle.IsChecked = null;
+            MemoryIntegrityToggle.IsChecked = null;
+            BitLockerAutoToggle.IsChecked = null;
+            UacToggle.IsEnabled = false;
+            SmartScreenToggle.IsEnabled = false;
+            MemoryIntegrityToggle.IsEnabled = false;
+            BitLockerAutoToggle.IsEnabled = false;
+            var message = "Не удалось достоверно прочитать состояние: " + exception.Message;
+            UacStatusText.Text = message;
+            SmartScreenStatusText.Text = message;
+            MemoryIntegrityStatusText.Text = message;
+            BitLockerAutoStatusText.Text = message;
         }
     }
 
