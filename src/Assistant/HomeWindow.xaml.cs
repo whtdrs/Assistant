@@ -60,6 +60,7 @@ public partial class HomeWindow : Window
     {
         try
         {
+            await EnsureFreshSessionAsync();
             var avatarPath = await _profileService.GetAvatarPathAsync(_session);
             if (string.IsNullOrWhiteSpace(avatarPath))
             {
@@ -92,6 +93,20 @@ public partial class HomeWindow : Window
         SettingsAvatarEllipse.Fill = avatarFill;
         SidebarAvatarFallbackText.Visibility = image is null ? Visibility.Visible : Visibility.Collapsed;
         SettingsAvatarFallbackText.Visibility = image is null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async Task EnsureFreshSessionAsync()
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        if (_session.ExpiresAt > now + 90)
+            return;
+
+        var refreshed = await _authService.RefreshAsync(_session.RefreshToken, _session.Username);
+        if (refreshed is null)
+            throw new ProfileServiceException("Сессия истекла. Войдите в аккаунт заново.");
+
+        _session = refreshed;
+        AuthSessionStore.Save(_session);
     }
 
     private void Settings_Click(object sender, RoutedEventArgs e)
@@ -246,6 +261,7 @@ public partial class HomeWindow : Window
 
         try
         {
+            await EnsureFreshSessionAsync();
             await operation();
         }
         catch (ProfileServiceException exception)
