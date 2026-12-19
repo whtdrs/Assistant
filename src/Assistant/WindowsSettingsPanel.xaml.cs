@@ -1053,6 +1053,7 @@ public partial class WindowsSettingsPanel : UserControl
         CpuBenchmarkSingleButton.IsEnabled = false;
         CpuBenchmarkMultiButton.IsEnabled = false;
         SystemDiskBenchmarkButton.IsEnabled = false;
+        SystemRatingButton.IsEnabled = false;
         SystemDiskBenchmarkStatusText.Text = "Тестирует системный том: запись и чтение временного файла 128 МБ...";
         try
         {
@@ -1072,6 +1073,7 @@ public partial class WindowsSettingsPanel : UserControl
             CpuBenchmarkSingleButton.IsEnabled = !_systemRatingRunning;
             CpuBenchmarkMultiButton.IsEnabled = !_systemRatingRunning;
             SystemDiskBenchmarkButton.IsEnabled = !_systemRatingRunning;
+            SystemRatingButton.IsEnabled = !_systemRatingRunning;
         }
     }
 
@@ -1081,6 +1083,8 @@ public partial class WindowsSettingsPanel : UserControl
         _cpuBenchmarkRunning = true;
         CpuBenchmarkSingleButton.IsEnabled = false;
         CpuBenchmarkMultiButton.IsEnabled = false;
+        SystemDiskBenchmarkButton.IsEnabled = false;
+        SystemRatingButton.IsEnabled = false;
         CpuBenchmarkResultText.Text = "Выполняется тест...";
         CpuBenchmarkStatusText.Text = "Измерение длится 10 секунд. Во время теста загрузка процессора будет высокой.";
         try
@@ -1146,6 +1150,8 @@ public partial class WindowsSettingsPanel : UserControl
             _cpuBenchmarkRunning = false;
             CpuBenchmarkSingleButton.IsEnabled = !_systemRatingRunning;
             CpuBenchmarkMultiButton.IsEnabled = !_systemRatingRunning;
+            SystemDiskBenchmarkButton.IsEnabled = !_systemRatingRunning && DiskBenchmarkDriveCombo.Items.Count > 0;
+            SystemRatingButton.IsEnabled = !_systemRatingRunning;
         }
     }
 
@@ -1166,6 +1172,11 @@ public partial class WindowsSettingsPanel : UserControl
     {
         if (_systemRatingRunning || _operationInProgress)
             return;
+        if (_cpuBenchmarkRunning)
+        {
+            SystemRatingStatusText.Text = "Дождитесь завершения текущего теста CPU или диска.";
+            return;
+        }
 
         _systemRatingRunning = true;
         SystemRatingButton.IsEnabled = false;
