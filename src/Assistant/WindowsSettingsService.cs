@@ -981,7 +981,7 @@ if ($failures.Count -gt 0) {
     {
         var tempPath = Path.GetTempPath();
         if (!Directory.Exists(tempPath))
-            return 0L;
+            throw new DirectoryNotFoundException("Папка TEMP не найдена или недоступна.");
 
         long totalBytes = 0;
         var pending = new Stack<string>();
