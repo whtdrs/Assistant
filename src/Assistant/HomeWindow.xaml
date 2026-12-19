@@ -477,7 +477,7 @@
                             <Ellipse Width="6" Height="6" Fill="#A855F7" Margin="0,3,9,0"
                                      VerticalAlignment="Center"/>
                             <TextBlock x:Name="WelcomeUsernameText"
-                                       Foreground="#FF5278" FontSize="16" FontWeight="SemiBold"
+                                       Foreground="#D8B4FE" FontSize="16" FontWeight="SemiBold"
                                        HorizontalAlignment="Center"/>
                         </StackPanel>
                     </Border>
