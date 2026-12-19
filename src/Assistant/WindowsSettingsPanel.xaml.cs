@@ -592,7 +592,13 @@ public partial class WindowsSettingsPanel : UserControl
             var state = await _service.ReadSnapshotAsync();
             HyperVStatusText.Text = state.HyperVEnabled ? "Состояние: включён" : "Состояние: отключён";
             HyperVToggleButton.Content = state.HyperVEnabled ? "Выключить" : "Включить";
-            VbsStatusText.Text = state.VbsEnabled ? "Состояние: включена" : "Состояние: отключена";
+            VbsStatusText.Text = state.VbsEnabled
+                ? state.VbsRunning
+                    ? "Конфигурация включена, VBS работает."
+                    : "Конфигурация включена, но VBS сейчас не работает."
+                : state.VbsRunning
+                    ? "Конфигурация отключена; VBS остаётся активной до перезагрузки."
+                    : "Конфигурация отключена, VBS не работает.";
             VbsToggleButton.Content = state.VbsEnabled ? "Выключить" : "Включить";
             IndexingStatusText.Text = !state.IndexingEnabled
                 ? "Служба индексирования отключена."
