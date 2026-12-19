@@ -12,6 +12,7 @@ using Assistant.Services;
 namespace Assistant;
 
 public sealed record TaskManagerProcessView(int ProcessId, string Name, string CpuText, string MemoryText, long MemoryBytes, bool CanTerminate, bool? IsResponding, bool IsHiddenByDefault);
+public sealed record DiskBenchmarkDriveOption(string DisplayName, string RootPath);
 
 public partial class WindowsSettingsPanel : UserControl
 {
@@ -88,6 +89,7 @@ public partial class WindowsSettingsPanel : UserControl
         Loaded += async (_, _) =>
         {
             LoadRemovedUwpPackages();
+            LoadDiskBenchmarkDrives();
             LoadTaskManagerProcessExclusions();
             RestoreShutdownScheduleState();
             await RefreshNewObjectNameTemplateAsync();
@@ -866,6 +868,28 @@ public partial class WindowsSettingsPanel : UserControl
             SetResourceMonitorSection(section);
     }
 
+    private void LoadDiskBenchmarkDrives()
+    {
+        try
+        {
+            var drives = DriveInfo.GetDrives()
+                .Where(drive => drive.IsReady && drive.DriveType == DriveType.Fixed)
+                .Select(drive => new DiskBenchmarkDriveOption(
+                    string.IsNullOrWhiteSpace(drive.VolumeLabel) ? drive.Name : $"{drive.Name} — {drive.VolumeLabel}",
+                    drive.RootDirectory.FullName))
+                .ToArray();
+            DiskBenchmarkDriveCombo.ItemsSource = drives;
+            DiskBenchmarkDriveCombo.SelectedIndex = drives.Length > 0 ? 0 : -1;
+            SystemDiskBenchmarkStatusText.Text = drives.Length > 0
+                ? "Выберите локальный диск для теста."
+                : "Не найдено доступных локальных фиксированных дисков.";
+        }
+        catch (Exception exception)
+        {
+            SystemDiskBenchmarkStatusText.Text = "Не удалось получить список дисков: " + exception.Message;
+        }
+    }
+
     private async void SystemDiskBenchmark_Click(object sender, RoutedEventArgs e)
     {
         if (_cpuBenchmarkRunning)
@@ -878,7 +902,9 @@ public partial class WindowsSettingsPanel : UserControl
         SystemDiskBenchmarkStatusText.Text = "Тестирует системный том: запись и чтение временного файла 128 МБ...";
         try
         {
-            var result = await _service.MeasureSystemDriveSpeedAsync();
+            if (DiskBenchmarkDriveCombo.SelectedValue is not string driveRoot)
+                throw new InvalidOperationException("Сначала выберите диск для тестирования.");
+            var result = await _service.MeasureDriveSpeedAsync(driveRoot);
             SystemDiskBenchmarkStatusText.Text =
                 $"{result.Drive} · запись {result.WriteMegabytesPerSecond:N1} МБ/с · чтение {result.ReadMegabytesPerSecond:N1} МБ/с. Временный файл удалён.";
         }
