@@ -842,9 +842,35 @@
        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
         <Button Content="Обновить список" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="RefreshUwpApps_Click" Margin="0,0,8,0"/>
         <Button x:Name="RemoveSelectedUwpAppButton" Content="Удалить выбранное" Style="{StaticResource ProfileActionButtonStyle}" IsEnabled="False" Click="RemoveSelectedUwpApp_Click"/>
+       <Border x:Name="UwpRemovalConfirmPanel" Visibility="Collapsed" Background="#171020" BorderBrush="#8B5CF6" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,10">
+        <StackPanel>
+         <TextBlock Text="Пакет будет удалён для всех пользователей Windows, а не только для текущей учётной записи. Некоторые встроенные приложения могут зависеть от системных компонентов. Продолжить?" Foreground="#E9D5FF" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+         <WrapPanel>
+          <Button Content="Удалить для всех" Style="{StaticResource ProfileActionButtonStyle}" Click="ConfirmRemoveSelectedUwpApp_Click" Margin="0,0,8,0"/>
+          <Button Content="Отмена" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="CancelUwpRemoval_Click"/>
+         </WrapPanel>
+        </StackPanel>
+       </Border>
        </StackPanel>
        <ListBox x:Name="UwpAppsList" Height="300" Background="#050407" Foreground="#E9D5FF" BorderBrush="#352044" BorderThickness="1" Padding="6" DisplayMemberPath="DisplayName" SelectionMode="Single" SelectionChanged="UwpAppsList_SelectionChanged"/>
        <TextBlock x:Name="UwpStatusText" Text="Нажмите «Обновить список», чтобы получить перечень приложений." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="14" Margin="0,14,0,0">
+        <StackPanel>
+         <TextBlock Text="Клиент OneDrive" Foreground="#F5EFFA" FontSize="14" FontWeight="SemiBold"/>
+         <TextBlock Text="Удаляет клиент синхронизации Windows. Папка OneDrive, локальные файлы и пользовательские данные не удаляются." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,10"/>
+         <Button x:Name="OneDriveRemoveButton" Content="Удалить клиент OneDrive" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" IsEnabled="False" Click="RemoveOneDrive_Click"/>
+         <Border x:Name="OneDriveConfirmationPanel" Visibility="Collapsed" Background="#171020" BorderBrush="#8B5CF6" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,0">
+          <StackPanel>
+           <TextBlock Text="Будет запущен штатный OneDriveSetup.exe с параметром /uninstall. Папка синхронизации и файлы пользователя останутся на месте. Продолжить?" Foreground="#E9D5FF" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+           <WrapPanel>
+            <Button Content="Подтвердить удаление" Style="{StaticResource ProfileActionButtonStyle}" Click="ConfirmRemoveOneDrive_Click" Margin="0,0,8,0"/>
+            <Button Content="Отмена" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="CancelOneDriveRemoval_Click"/>
+           </WrapPanel>
+          </StackPanel>
+         </Border>
+         <TextBlock x:Name="OneDriveStatusText" Text="Состояние клиента ещё не проверено." Foreground="#74687D" FontSize="10" TextWrapping="Wrap" Margin="0,10,0,0"/>
+        </StackPanel>
+       </Border>
       </StackPanel>
       <StackPanel x:Name="QuickPage" Visibility="Collapsed">
        <TextBlock Text="Быстрая настройка Windows" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
