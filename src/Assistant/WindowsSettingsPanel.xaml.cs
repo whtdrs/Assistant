@@ -776,6 +776,7 @@ public partial class WindowsSettingsPanel : UserControl
         RegisterResourceGraph("disk-active", ResourceDiskActiveCanvas, ResourceDiskActiveLine, 100);
         RegisterResourceGraph("disk-read", ResourceDiskReadCanvas, ResourceDiskReadLine, 0);
         RegisterResourceGraph("disk-write", ResourceDiskWriteCanvas, ResourceDiskWriteLine, 0);
+        RegisterResourceGraph("disk-temperature", ResourceDiskTemperatureCanvas, ResourceDiskTemperatureLine, 110);
     }
 
     private void RegisterResourceGraph(string key, Canvas canvas, Polyline line, double fixedMaximum)
@@ -909,6 +910,7 @@ public partial class WindowsSettingsPanel : UserControl
             ResourceDiskActiveValue.Text = disk?.ActivePercent is double active ? FormatResourcePercent(active) : "н/д";
             ResourceDiskReadValue.Text = disk?.ReadBytesPerSecond is double read ? FormatResourceSpeed(read) : "н/д";
             ResourceDiskWriteValue.Text = disk?.WriteBytesPerSecond is double write ? FormatResourceSpeed(write) : "н/д";
+            ResourceDiskTemperatureValue.Text = disk?.TemperatureC is double diskTemp ? $"{diskTemp:0} °C" : "н/д";
 
             AddResourceGraphSample("cpu-load", snapshot.CpuLoadPercent);
             AddResourceGraphSample("cpu-clock", snapshot.CpuClockMhz);
@@ -926,6 +928,7 @@ public partial class WindowsSettingsPanel : UserControl
             AddResourceGraphSample("disk-active", disk?.ActivePercent);
             AddResourceGraphSample("disk-read", disk?.ReadBytesPerSecond);
             AddResourceGraphSample("disk-write", disk?.WriteBytesPerSecond);
+            AddResourceGraphSample("disk-temperature", disk?.TemperatureC);
 
             ResourceMonitorStatusText.Text = $"Обновлено: {DateTime.Now:HH:mm:ss} · история: 60 измерений · интервал: 1 сек.";
         }
@@ -1040,7 +1043,7 @@ public partial class WindowsSettingsPanel : UserControl
     private void ResourceDiskCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_resourceSelectorsUpdating) return;
-        ClearResourceGraphs("disk-active", "disk-read", "disk-write");
+        ClearResourceGraphs("disk-active", "disk-read", "disk-write", "disk-temperature");
         _ = RefreshResourceMonitorAsync();
     }
 
