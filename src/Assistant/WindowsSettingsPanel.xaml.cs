@@ -43,6 +43,7 @@ public partial class WindowsSettingsPanel : UserControl
             LoadRemovedUwpPackages();
             await RefreshNewObjectNameTemplateAsync();
             await RefreshSelectionColorAsync();
+            await RefreshTaskbarEndTaskAsync();
             RefreshExplorerTweakState();
             RefreshWindowsInfo();
             await RefreshSnapshotAsync();
@@ -453,6 +454,60 @@ public partial class WindowsSettingsPanel : UserControl
         catch (Exception exception)
         {
             SelectionColorStatusText.Text = "Не удалось прочитать цвет: " + exception.Message;
+        }
+    }
+
+    private async Task RefreshTaskbarEndTaskAsync()
+    {
+        try
+        {
+            var enabled = await _service.GetTaskbarEndTaskEnabledAsync();
+            TaskbarEndTaskToggle.IsChecked = enabled;
+            TaskbarEndTaskStatusText.Text = enabled
+                ? "Состояние: включено. Для обновления меню может потребоваться перезапуск Проводника."
+                : "Состояние: отключено.";
+        }
+        catch (Exception exception)
+        {
+            TaskbarEndTaskStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+        }
+    }
+
+    private async void TaskbarEndTaskToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton toggle)
+            return;
+
+        var requestedState = toggle.IsChecked == true;
+        toggle.IsEnabled = false;
+        try
+        {
+            await _service.SetTaskbarEndTaskEnabledAsync(requestedState);
+            var actualState = await _service.GetTaskbarEndTaskEnabledAsync();
+            if (actualState != requestedState)
+                throw new InvalidOperationException("Windows не подтвердила изменение параметра TaskbarEndTask.");
+
+            toggle.IsChecked = actualState;
+            TaskbarEndTaskStatusText.Text = actualState
+                ? "Параметр сохранён и проверен. Перезапусти Проводник или выйди и войди в систему, чтобы обновить меню панели задач."
+                : "Параметр отключён и проверен. При необходимости перезапусти Проводник.";
+        }
+        catch (Exception exception)
+        {
+            try
+            {
+                toggle.IsChecked = await _service.GetTaskbarEndTaskEnabledAsync();
+            }
+            catch
+            {
+                toggle.IsChecked = false;
+            }
+
+            TaskbarEndTaskStatusText.Text = "Не удалось изменить настройку: " + exception.Message;
+        }
+        finally
+        {
+            toggle.IsEnabled = true;
         }
     }
 
