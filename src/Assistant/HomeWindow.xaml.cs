@@ -123,6 +123,10 @@ public partial class HomeWindow : Window
         DashboardPanel.Visibility = Visibility.Visible;
         SettingsPanel.Visibility = Visibility.Collapsed;
         WindowsSettingsPanelView.Visibility = Visibility.Collapsed;
+        DashboardNavigationButton.Background = new SolidColorBrush(Color.FromRgb(27, 16, 40));
+        DashboardNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(233, 213, 255));
+        WindowsSettingsNavigationButton.Background = Brushes.Transparent;
+        WindowsSettingsNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(191, 180, 201));
     }
 
     private void WindowsSettings_Click(object sender, RoutedEventArgs e)
@@ -130,6 +134,10 @@ public partial class HomeWindow : Window
         DashboardPanel.Visibility = Visibility.Collapsed;
         SettingsPanel.Visibility = Visibility.Collapsed;
         WindowsSettingsPanelView.Visibility = Visibility.Visible;
+        DashboardNavigationButton.Background = Brushes.Transparent;
+        DashboardNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(191, 180, 201));
+        WindowsSettingsNavigationButton.Background = new SolidColorBrush(Color.FromRgb(27, 16, 40));
+        WindowsSettingsNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(233, 213, 255));
     }
 
     private void Settings_Click(object sender, RoutedEventArgs e)
@@ -138,6 +146,10 @@ public partial class HomeWindow : Window
         DashboardPanel.Visibility = Visibility.Collapsed;
         WindowsSettingsPanelView.Visibility = Visibility.Collapsed;
         SettingsPanel.Visibility = openingSettings ? Visibility.Visible : Visibility.Collapsed;
+        DashboardNavigationButton.Background = Brushes.Transparent;
+        DashboardNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(191, 180, 201));
+        WindowsSettingsNavigationButton.Background = Brushes.Transparent;
+        WindowsSettingsNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(191, 180, 201));
 
         if (openingSettings)
         {
