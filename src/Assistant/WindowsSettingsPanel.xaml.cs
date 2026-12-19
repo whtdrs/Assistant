@@ -177,28 +177,30 @@ public partial class WindowsSettingsPanel : UserControl
 
         _operationInProgress = true;
         WindowsSettingsStatusText.Text = progress;
+        var succeeded = false;
         try
         {
             await operation();
             WindowsSettingsStatusText.Text = "Команда завершилась успешно.";
-            if (refreshState)
-                await RefreshSnapshotAsync();
-            return true;
+            succeeded = true;
         }
         catch (OperationCanceledException exception)
         {
             WindowsSettingsStatusText.Text = exception.Message;
-            return false;
         }
         catch (Exception exception)
         {
             WindowsSettingsStatusText.Text = "Операция не выполнена: " + exception.Message;
-            return false;
         }
         finally
         {
             _operationInProgress = false;
         }
+
+        if (refreshState)
+            await RefreshSnapshotAsync();
+
+        return succeeded;
     }
 
     private async void ToggleHyperV_Click(object sender, RoutedEventArgs e)
