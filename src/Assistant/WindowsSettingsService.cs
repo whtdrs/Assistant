@@ -85,7 +85,8 @@ public sealed record ExplorerTweakState(
     bool HideFrequentFolders,
     bool HideRecentFiles,
     bool UseItemCheckBoxes,
-    bool ConfirmFileDelete);
+    bool ConfirmFileDelete,
+    bool HideNonRemovableFolders);
 
 
 public sealed record PcInfoEntry(string Title, string Value);
@@ -131,6 +132,9 @@ public sealed class WindowsSettingsService
     private static readonly string WindowsUpdatePauseBackupPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Assistant", "WindowsSettings", "windows-update-pause-backup.json");
+    private static readonly string HideNonRemovableFoldersBackupDirectory = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Assistant", "WindowsSettings", "non-removable-folders-backup");
 
     private static bool ParseBooleanOutput(string output, string settingName)
     {
@@ -663,6 +667,147 @@ return entries;
         return entries;
     });
 
+
+    public async Task SetNonRemovableFoldersHiddenAsync(bool hidden)
+    {
+        if (!hidden)
+        {
+            await RestoreNonRemovableFoldersAsync();
+            return;
+        }
+
+        if (Directory.Exists(HideNonRemovableFoldersBackupDirectory))
+            throw new InvalidOperationException("Резервная копия папок Проводника уже существует. Сначала восстановите её.");
+
+        var backupDirectory = HideNonRemovableFoldersBackupDirectory.Replace("'", "''");
+        var script = "$backupDirectory = '" + backupDirectory + @"'
+if (Test-Path -LiteralPath $backupDirectory) { throw 'Резервная копия уже существует.' }
+New-Item -ItemType Directory -Path $backupDirectory -Force -ErrorAction Stop | Out-Null
+$paths = @(
+'SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{A0953C92-50DC-43bf-BE83-3742FED03C9C}',
+'SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{f86fa3ab-70d2-4fc7-9c99-fcbf05467f3a}',
+'SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{A0953C92-50DC-43bf-BE83-3742FED03C9C}',
+'SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{f86fa3ab-70d2-4fc7-9c99-fcbf05467f3a}',
+'SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{A8CDFF1C-4878-43be-B5FD-F8091C1C60D0}',
+'SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{d3162b92-9365-467a-956b-92703aca08af}',
+'SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{A8CDFF1C-4878-43be-B5FD-F8091C1C60D0}',
+'SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{d3162b92-9365-467a-956b-92703aca08af}',
+'SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{374DE290-123F-4565-9164-39C4925E467B}',
+'SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{088e3905-0323-4b02-9826-5d99428e115f}',
+'SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{374DE290-123F-4565-9164-39C4925E467B}',
+'SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{088e3905-0323-4b02-9826-5d99428e115f}',
+'SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{3ADD1653-EB32-4cb0-BBD7-DFA0ABB5ACCA}',
+'SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{24ad3ad4-a569-4530-98e1-ab02f9417aa8}',
+'SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{3ADD1653-EB32-4cb0-BBD7-DFA0ABB5ACCA}',
+'SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{24ad3ad4-a569-4530-98e1-ab02f9417aa8}',
+'SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{1CF1260C-4DD0-4ebb-811F-33C572699FDE}',
+'SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{3dfdf296-dbec-4fb4-81d1-6a3438bcf4de}',
+'SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{1CF1260C-4DD0-4ebb-811F-33C572699FDE}',
+'SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{3dfdf296-dbec-4fb4-81d1-6a3438bcf4de}',
+'SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}',
+'SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}',
+'SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{0DB7E03F-FC29-4DC6-9020-FF41B59E513A}',
+'SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{0DB7E03F-FC29-4DC6-9020-FF41B59E513A}'
+)
+$manifestPath = Join-Path $backupDirectory 'manifest.json'
+$manifest = New-Object System.Collections.Generic.List[object]
+$index = 0
+foreach ($path in $paths) {
+    $providerPath = 'Registry::HKEY_LOCAL_MACHINE\' + $path
+    if (Test-Path -LiteralPath $providerPath) {
+        $file = Join-Path $backupDirectory ($index.ToString('D2') + '.reg')
+        & reg.exe export ('HKLM\' + $path) $file /y | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw ('Не удалось сохранить раздел реестра: ' + $path) }
+        $manifest.Add([pscustomobject]@{ Path = $path; File = $file })
+        ConvertTo-Json -InputObject @($manifest) -Depth 4 | Set-Content -LiteralPath $manifestPath -Encoding UTF8 -ErrorAction Stop
+        Remove-Item -LiteralPath $providerPath -Recurse -Force -ErrorAction Stop
+        $index++
+    }
+}
+if (-not (Test-Path -LiteralPath $manifestPath)) { '[]' | Set-Content -LiteralPath $manifestPath -Encoding UTF8 -ErrorAction Stop }
+$remaining = @($paths | Where-Object { Test-Path -LiteralPath ('Registry::HKEY_LOCAL_MACHINE\' + $_) })
+if ($remaining.Count -gt 0) { throw ('Не удалось скрыть все папки: ' + ($remaining -join ', ')) }
+";
+        try
+        {
+            await RunElevatedPowerShellAsync(script);
+            if (!Directory.Exists(HideNonRemovableFoldersBackupDirectory))
+                throw new InvalidOperationException("Резервная копия папок Проводника не создана.");
+            foreach (var registryPath in GetNonRemovableFolderRegistryPaths())
+            {
+                using var key = Registry.LocalMachine.OpenSubKey(registryPath, writable: false);
+                if (key is not null)
+                    throw new InvalidOperationException("Windows не подтвердила скрытие системной папки: " + registryPath);
+            }
+        }
+        catch (Exception applyException)
+        {
+            try
+            {
+                if (Directory.Exists(HideNonRemovableFoldersBackupDirectory))
+                    await RestoreNonRemovableFoldersAsync();
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException("Не удалось скрыть системные папки и подтвердить восстановление исходного реестра. Резервная копия сохранена.", applyException, rollbackException);
+            }
+            throw;
+        }
+    }
+
+    private static IReadOnlyList<string> GetNonRemovableFolderRegistryPaths() =>
+    [
+        @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{A0953C92-50DC-43bf-BE83-3742FED03C9C}",
+        @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{f86fa3ab-70d2-4fc7-9c99-fcbf05467f3a}",
+        @"SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{A0953C92-50DC-43bf-BE83-3742FED03C9C}",
+        @"SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{f86fa3ab-70d2-4fc7-9c99-fcbf05467f3a}",
+        @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{A8CDFF1C-4878-43be-B5FD-F8091C1C60D0}",
+        @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{d3162b92-9365-467a-956b-92703aca08af}",
+        @"SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{A8CDFF1C-4878-43be-B5FD-F8091C1C60D0}",
+        @"SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{d3162b92-9365-467a-956b-92703aca08af}",
+        @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{374DE290-123F-4565-9164-39C4925E467B}",
+        @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{088e3905-0323-4b02-9826-5d99428e115f}",
+        @"SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{374DE290-123F-4565-9164-39C4925E467B}",
+        @"SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{088e3905-0323-4b02-9826-5d99428e115f}",
+        @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{3ADD1653-EB32-4cb0-BBD7-DFA0ABB5ACCA}",
+        @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{24ad3ad4-a569-4530-98e1-ab02f9417aa8}",
+        @"SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{3ADD1653-EB32-4cb0-BBD7-DFA0ABB5ACCA}",
+        @"SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{24ad3ad4-a569-4530-98e1-ab02f9417aa8}",
+        @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{1CF1260C-4DD0-4ebb-811F-33C572699FDE}",
+        @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{3dfdf296-dbec-4fb4-81d1-6a3438bcf4de}",
+        @"SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{1CF1260C-4DD0-4ebb-811F-33C572699FDE}",
+        @"SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{3dfdf296-dbec-4fb4-81d1-6a3438bcf4de}",
+        @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}",
+        @"SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}",
+        @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{0DB7E03F-FC29-4DC6-9020-FF41B59E513A}",
+        @"SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{0DB7E03F-FC29-4DC6-9020-FF41B59E513A}"
+    ];
+
+    private async Task RestoreNonRemovableFoldersAsync()
+    {
+        if (!Directory.Exists(HideNonRemovableFoldersBackupDirectory))
+            throw new InvalidOperationException("Резервная копия системных папок не найдена.");
+        var backupDirectory = HideNonRemovableFoldersBackupDirectory.Replace("'", "''");
+        var script = "$backupDirectory = '" + backupDirectory + @"'
+$manifestPath = Join-Path $backupDirectory 'manifest.json'
+if (-not (Test-Path -LiteralPath $manifestPath)) { throw 'Файл манифеста резервной копии не найден.' }
+$manifest = @(Get-Content -LiteralPath $manifestPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop)
+foreach ($entry in $manifest) {
+    if (-not (Test-Path -LiteralPath $entry.File)) { throw ('Файл резервной копии отсутствует: ' + $entry.File) }
+    & reg.exe import $entry.File | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw ('Не удалось восстановить раздел реестра: ' + $entry.Path) }
+}
+foreach ($entry in $manifest) {
+    $providerPath = 'Registry::HKEY_LOCAL_MACHINE\' + $entry.Path
+    if (-not (Test-Path -LiteralPath $providerPath)) { throw ('Windows не подтвердила восстановление: ' + $entry.Path) }
+}
+Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
+";
+        await RunElevatedPowerShellAsync(script);
+        if (Directory.Exists(HideNonRemovableFoldersBackupDirectory))
+            throw new InvalidOperationException("Резервная копия не удалена после восстановления.");
+    }
+
     public ExplorerTweakState ReadExplorerTweakState()
     {
         const string advancedPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
@@ -691,7 +836,8 @@ return entries;
         var confirmDelete = Convert.ToInt32(policiesKey?.GetValue("ConfirmFileDelete", 0) ?? 0) == 1;
 
         return new ExplorerTweakState(hidden, hideExtensions, launchTo, hideGallery, showThisPc,
-            removeShortcutSuffix, hideFrequent, hideRecent, checkBoxes, confirmDelete);
+            removeShortcutSuffix, hideFrequent, hideRecent, checkBoxes, confirmDelete,
+            Directory.Exists(HideNonRemovableFoldersBackupDirectory));
     }
 
     public void SetExplorerTweak(string setting, bool enabled)
