@@ -975,7 +975,7 @@ if ($feature.State -eq 'Enabled') {
 }
 $actual = Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -ErrorAction Stop
 if ($actual.State -notin @('Disabled', 'DisablePending')) { throw "Hyper-V не отключён. Текущее состояние: $($actual.State)" }
-$bcd = & bcdedit.exe /enum {current}
+$bcd = & bcdedit.exe /enum '{current}'
 if ($LASTEXITCODE -ne 0 -or -not ($bcd | Where-Object { $_ -match '^\s*hypervisorlaunchtype\s+Off\s*
         "dism.exe /Online /Cleanup-Image /StartComponentCleanup");
 
