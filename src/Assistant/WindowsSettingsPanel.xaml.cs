@@ -430,7 +430,11 @@ public partial class WindowsSettingsPanel : UserControl
             HyperVToggleButton.Content = state.HyperVEnabled ? "Выключить" : "Включить";
             VbsStatusText.Text = state.VbsEnabled ? "Состояние: включена" : "Состояние: отключена";
             VbsToggleButton.Content = state.VbsEnabled ? "Выключить" : "Включить";
-            IndexingStatusText.Text = state.IndexingEnabled ? "Служба работает" : "Служба остановлена";
+            IndexingStatusText.Text = !state.IndexingEnabled
+                ? "Служба индексирования отключена."
+                : state.IndexingRunning
+                    ? "Индексирование включено, служба работает."
+                    : "Индексирование включено, служба сейчас остановлена.";
             IndexingToggleButton.Content = state.IndexingEnabled ? "Выключить" : "Включить";
             TtlStatusText.Text = $"IPv4 TTL: {state.Ipv4Ttl?.ToString() ?? "н/д"}   ·   IPv6 Hop Limit: {state.Ipv6HopLimit?.ToString() ?? "н/д"}";
             HyperVToggleButton.IsEnabled = !_operationInProgress;
