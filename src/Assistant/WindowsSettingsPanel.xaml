@@ -163,6 +163,49 @@
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
+  <Style x:Key="QuickSectionExpanderStyle" TargetType="{x:Type Expander}">
+   <Setter Property="Foreground" Value="#F5EFFA"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="{x:Type Expander}">
+      <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="16">
+       <StackPanel>
+        <ToggleButton x:Name="HeaderSite"
+                      Content="{TemplateBinding Header}"
+                      IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                      Background="Transparent" Foreground="{TemplateBinding Foreground}"
+                      BorderThickness="0" Padding="0" HorizontalContentAlignment="Stretch">
+         <ToggleButton.Template>
+          <ControlTemplate TargetType="{x:Type ToggleButton}">
+           <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <ContentPresenter VerticalAlignment="Center"/>
+            <Path x:Name="Arrow" Grid.Column="1" Data="M 0 0 L 5 5 L 10 0"
+                  Stroke="#C4B5FD" StrokeThickness="1.7" StrokeStartLineCap="Round"
+                  StrokeEndLineCap="Round" VerticalAlignment="Center" Margin="12,0,2,0"/>
+           </Grid>
+           <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+             <Setter TargetName="Arrow" Property="RenderTransform">
+              <Setter.Value><RotateTransform Angle="180" CenterX="5" CenterY="2.5"/></Setter.Value>
+             </Setter>
+            </Trigger>
+           </ControlTemplate.Triggers>
+          </ControlTemplate>
+         </ToggleButton.Template>
+        </ToggleButton>
+        <ContentPresenter x:Name="ExpandSite" ContentSource="Content" Visibility="Collapsed" Margin="0,14,0,0"/>
+       </StackPanel>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsExpanded" Value="True">
+        <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/>
+       </Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
  </UserControl.Resources>
  <Grid>
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="16"/><RowDefinition Height="*"/></Grid.RowDefinitions>
@@ -701,11 +744,9 @@
       <StackPanel x:Name="QuickPage" Visibility="Collapsed">
        <TextBlock Text="Быстрая настройка Windows" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
        <TextBlock Text="Выберите параметры и примените их одним действием. Каждое изменение проверяется по фактическому состоянию Windows." Foreground="#9D91A8" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,18"/>
-       <Border Background="#0B0810" BorderBrush="#6D28D9" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,0,0,14">
+       <Expander Header="Популярные настройки" Style="{StaticResource QuickSectionExpanderStyle}" IsExpanded="True" Margin="0,0,0,14">
         <StackPanel>
-         <TextBlock Text="Популярные настройки" Foreground="#C4B5FD" FontSize="10" FontWeight="Bold"/>
-         <TextBlock Text="Повседневные настройки Проводника и рабочего стола" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,5,0,6"/>
-         <TextBlock Text="Отметьте нужные пункты. «Активировать всё» применит только выбранные настройки из этого раздела." Foreground="#9D91A8" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
+         <TextBlock Text="Повседневные настройки Проводника и рабочего стола" Foreground="#9D91A8" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
          <UniformGrid Columns="2" Rows="3" Margin="0,0,0,12">
           <CheckBox x:Name="QuickShowHiddenCheck" Content="Показывать скрытые файлы" Tag="Hidden" Foreground="#E9D5FF" Margin="0,7,10,7"/>
           <CheckBox x:Name="QuickShowExtensionsCheck" Content="Показывать расширения файлов" Tag="HideFileExt" Foreground="#E9D5FF" Margin="0,7,10,7"/>
@@ -720,12 +761,10 @@
          </StackPanel>
          <TextBlock x:Name="PopularSettingsStatusText" Text="Состояние настроек проверяется при открытии раздела." Foreground="#A99EAF" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
         </StackPanel>
-       </Border>
-       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17">
+       </Expander>
+       <Expander Header="Редко используемые функции" Style="{StaticResource QuickSectionExpanderStyle}" IsExpanded="False">
         <StackPanel>
-         <TextBlock Text="Редко используемые функции" Foreground="#C4B5FD" FontSize="10" FontWeight="Bold"/>
-         <TextBlock Text="Дополнительные параметры Windows" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,5,0,6"/>
-         <TextBlock Text="Эти функции вынесены отдельно и не затрагиваются массовой активацией популярных настроек." Foreground="#9D91A8" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
+         <TextBlock Text="Дополнительные параметры Windows. Они не затрагиваются массовой активацией популярных настроек." Foreground="#9D91A8" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
          <UniformGrid Columns="2" Rows="2" Margin="0,0,0,12">
           <CheckBox x:Name="QuickHideGalleryCheck" Content="Скрыть раздел «Галерея»" Tag="HideGallery" Foreground="#E9D5FF" Margin="0,7,10,7"/>
           <CheckBox x:Name="QuickHideFrequentCheck" Content="Скрыть часто используемые папки" Tag="ShowFrequent" Foreground="#E9D5FF" Margin="0,7,10,7"/>
@@ -738,7 +777,7 @@
          </StackPanel>
          <TextBlock x:Name="RareSettingsStatusText" Text="Редкие функции применяются отдельно." Foreground="#A99EAF" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
         </StackPanel>
-       </Border>
+       </Expander>
       </StackPanel>
       <StackPanel x:Name="AdvancedPage" Visibility="Collapsed">
        <TextBlock Text="Продвинутые настройки" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
