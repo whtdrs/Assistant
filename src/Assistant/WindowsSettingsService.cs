@@ -670,11 +670,11 @@ $explorer -ne 'Off'
     public Task<bool> IsSmallTaskbarSupportedAsync()
     {
         using var key = Registry.LocalMachine.OpenSubKey(
-            @"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", writable: false);
+            @"SOFTWARE\Microsoft\Windows NT\CurrentVersion", writable: false);
         var buildText = key?.GetValue("CurrentBuildNumber")?.ToString();
         var ubrValue = key?.GetValue("UBR");
         if (!int.TryParse(buildText, out var build) || ubrValue is not int ubr || build < 26100)
-            return false;
+            return Task.FromResult(false);
 
         return Task.FromResult(build > 26200 || (build >= 26100 && ubr >= 9278));
     }
@@ -682,7 +682,7 @@ $explorer -ne 'Off'
     public Task<bool> GetSmallTaskbarEnabledAsync()
     {
         using var key = Registry.CurrentUser.OpenSubKey(
-            @"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", writable: false);
+            @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", writable: false);
         return Task.FromResult(key?.GetValue("TaskbarSize") is int value && value == 1);
     }
 
@@ -692,502 +692,58 @@ $explorer -ne 'Off'
             throw new NotSupportedException("Текущая сборка Windows не поддерживает новую настройку размера панели задач.");
 
         using var key = Registry.CurrentUser.CreateSubKey(
-            @"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", writable: true)
+            @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть настройки панели задач.");
         key.SetValue("TaskbarSize", enabled ? 1 : 0, RegistryValueKind.DWord);
     }
 
     public async Task<bool> GetBootLogoDisabledAsync()
     {
-        const string script = @"
+        const string script = """
 $output = & bcdedit.exe /enum {globalsettings} 2>&1
 if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
-$text = $output -join [Environment]::NewLine
-[regex]::IsMatch($text, '(?im)^\s*bootuxdisabled\s+(Yes|On)\s*
-    {
-        const string script = @"
-$value = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name VerboseStatus -ErrorAction SilentlyContinue).VerboseStatus
-$value -eq 1
-";
-        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var enabled) && enabled;
-    }
-
-    public Task SetVerboseStatusEnabledAsync(bool enabled)
-    {
-        const string path = @"HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System";
-        var script = enabled
-            ? $"New-Item -Path '{path}' -Force | Out-Null; New-ItemProperty -Path '{path}' -Name VerboseStatus -PropertyType DWord -Value 1 -Force | Out-Null"
-            : $"if (Test-Path '{path}') {{ Remove-ItemProperty -Path '{path}' -Name VerboseStatus -ErrorAction SilentlyContinue }}";
-        return RunElevatedPowerShellAsync(script);
-    }
-
-    private static void NotifyPersonalizationChanged()
-    {
-        SendMessageTimeout(new IntPtr(0xFFFF), 0x001A, UIntPtr.Zero, "ImmersiveColorSet", 0x0002, 5000, out _);
-    }
-
-    public Task<bool> GetBingSearchDisabledAsync()
-    {
-        using var key = Registry.CurrentUser.OpenSubKey(
-            @"Software\Policies\Microsoft\Windows\Explorer",
-            writable: false);
-        var value = key?.GetValue("DisableSearchBoxSuggestions");
-        return Task.FromResult(value is int number && number == 1);
-    }
-
-    public Task SetBingSearchDisabledAsync(bool disabled)
-    {
-        const string keyPath = @"HKCU\Software\Policies\Microsoft\Windows\Explorer";
-        var script = disabled
-            ? $"& reg.exe add '{keyPath}' /v DisableSearchBoxSuggestions /t REG_DWORD /d 1 /f; if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }}"
-            : $"& reg.exe query '{keyPath}' /v DisableSearchBoxSuggestions *> $null; if ($LASTEXITCODE -eq 0) {{ & reg.exe delete '{keyPath}' /v DisableSearchBoxSuggestions /f; if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }} }}";
-        return RunElevatedPowerShellAsync(script);
-    }
-
-    public async Task<bool> GetChkdskTimeoutIs60Async()
-    {
-        const string script = @"
-$value = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name AutoChkTimeOut -ErrorAction SilentlyContinue).AutoChkTimeOut
-$value -eq 60
-";
-        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var is60) && is60;
-    }
-
-    public Task SetChkdskTimeoutIs60Async(bool enabled)
-    {
-        const string path = "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager";
-        var script = enabled
-            ? $"New-Item -Path '{path}' -Force | Out-Null; Set-ItemProperty -Path '{path}' -Name AutoChkTimeOut -Type DWord -Value 60"
-            : $"if (Test-Path '{path}') {{ Remove-ItemProperty -Path '{path}' -Name AutoChkTimeOut -ErrorAction SilentlyContinue }}";
-        return RunElevatedPowerShellAsync(script);
-    }
-
-    public async Task<bool> GetStickyKeysEnabledAsync()
-    {
-        const string script = @"
-$flags = (Get-ItemProperty -Path 'HKCU:\Control Panel\Accessibility\StickyKeys' -Name Flags -ErrorAction SilentlyContinue).Flags
-if ($null -eq $flags) { 'False' } else { ([int]$flags -band 1) -eq 1 }
-";
-        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var enabled) && enabled;
-    }
-
-    public Task SetStickyKeysEnabledAsync(bool enabled)
-    {
-        var flags = enabled ? "511" : "506";
-        var script = $"New-Item -Path 'HKCU:\\Control Panel\\Accessibility\\StickyKeys' -Force | Out-Null; Set-ItemProperty -Path 'HKCU:\\Control Panel\\Accessibility\\StickyKeys' -Name Flags -Value '{flags}'";
-        return RunPowerShellAsync(script);
-    }
-
-    public async Task<bool> GetHibernationEnabledAsync()
-    {
-        const string script = @"
-$value = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' -Name HibernateEnabled -ErrorAction SilentlyContinue).HibernateEnabled
-$value -eq 1
-";
-        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var enabled) && enabled;
-    }
-
-    public Task SetHibernationEnabledAsync(bool enabled) =>
-        RunElevatedPowerShellAsync(enabled ? "powercfg.exe /hibernate on" : "powercfg.exe /hibernate off");
-
-    public Task RunSfcAsync() => RunElevatedPowerShellAsync("sfc.exe /scannow");
-
-    public Task RunDismRestoreHealthAsync() => RunElevatedPowerShellAsync(
-        "dism.exe /Online /Cleanup-Image /RestoreHealth");
-
-    public async Task CleanupUserTempAsync()
-    {
-        const string script = @"
-$tempPath = [System.IO.Path]::GetTempPath()
-if (Test-Path -LiteralPath $tempPath) {
-    Get-ChildItem -LiteralPath $tempPath -Force -ErrorAction SilentlyContinue |
-        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-}
-";
-        await RunPowerShellAsync(script);
-    }
-
-    public Task<long> GetUserTempSizeAsync() => Task.Run(() =>
-    {
-        var tempPath = Path.GetTempPath();
-        if (!Directory.Exists(tempPath))
-            return 0L;
-
-        long totalBytes = 0;
-        var pending = new Stack<string>();
-        pending.Push(tempPath);
-        while (pending.Count > 0)
-        {
-            var directory = pending.Pop();
-            try
-            {
-                foreach (var file in Directory.EnumerateFiles(directory))
-                {
-                    try { totalBytes += new FileInfo(file).Length; }
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
-                }
-
-                foreach (var child in Directory.EnumerateDirectories(directory))
-                    pending.Push(child);
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
-        }
-
-        return totalBytes;
-    });
-
-    public Task CleanupWinSxsAsync() => RunElevatedPowerShellAsync(
-        "dism.exe /Online /Cleanup-Image /StartComponentCleanup");
-
-    public Task RemoveUwpAppAsync(string packageName)
-    {
-        if (!Regex.IsMatch(packageName, "^[A-Za-z0-9._-]+$"))
-            throw new ArgumentException("Некорректное имя UWP-пакета.", nameof(packageName));
-
-        var script =
-            $"Get-AppxPackage -Name '{packageName}' | Remove-AppxPackage -ErrorAction Stop";
-        return RunElevatedPowerShellAsync(script);
-    }
-
-    private static async Task<string> RunPowerShellAsync(string script)
-    {
-        script = "$ErrorActionPreference = 'Stop'; " + script;
-        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = "powershell.exe",
-            Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}",
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true
-        };
-
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Не удалось запустить PowerShell.");
-        var outputTask = process.StandardOutput.ReadToEndAsync();
-        var errorTask = process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        var output = await outputTask;
-        var error = await errorTask;
-
-        if (process.ExitCode != 0)
-        {
-            var cleanError = error;
-            var clixmlError = Regex.Match(
-                cleanError,
-                @"<S S=""Error"">(?<message>.*?)</S>",
-                RegexOptions.IgnoreCase | RegexOptions.Singleline);
-
-            if (clixmlError.Success)
-            {
-                cleanError = System.Net.WebUtility.HtmlDecode(clixmlError.Groups["message"].Value);
-            }
-            else
-            {
-                var clixmlStart = cleanError.IndexOf("#< CLIXML", StringComparison.OrdinalIgnoreCase);
-                if (clixmlStart >= 0)
-                    cleanError = cleanError[..clixmlStart];
-
-                cleanError = cleanError.Trim();
-            }
-
-            var firstLine = cleanError.Split(new[] { "\r", "\n" }, StringSplitOptions.RemoveEmptyEntries)
-                .FirstOrDefault(line => !string.IsNullOrWhiteSpace(line));
-            throw new InvalidOperationException(string.IsNullOrWhiteSpace(firstLine)
-                ? "Команда PowerShell не выполнена. Проверьте права администратора и доступность компонента Windows."
-                : firstLine.Trim());
-        }
-
-        return output;
-    }
-
-    private static async Task RunElevatedPowerShellAsync(string script)
-    {
-        script = "$ErrorActionPreference = 'Stop'; " + script +
-            "; if ($LASTEXITCODE -ne $null -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }";
-        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = "powershell.exe",
-            Arguments = $"-NoProfile -ExecutionPolicy Bypass -EncodedCommand {encoded}",
-            UseShellExecute = true,
-            Verb = "runas",
-            WindowStyle = ProcessWindowStyle.Hidden
-        };
-
-        try
-        {
-            using var process = Process.Start(startInfo)
-                ?? throw new InvalidOperationException("Не удалось запустить процесс с правами администратора.");
-            await process.WaitForExitAsync();
-            if (process.ExitCode != 0)
-                throw new InvalidOperationException($"Операция завершилась с кодом {process.ExitCode}.");
-        }
-        catch (Win32Exception exception) when (exception.NativeErrorCode == 1223)
-        {
-            throw new OperationCanceledException("Запрос прав администратора был отменён.");
-        }
-    }
-}
-)
-";
+$match = $output | Where-Object { $_ -match '^\s*bootuxdisabled\s+(Yes|On)\s*$' }
+if ($match) { 'True' } else { 'False' }
+""";
         return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var disabled) && disabled;
     }
 
     public Task SetBootLogoDisabledAsync(bool disabled)
     {
         const string setScript = "& bcdedit.exe /set {globalsettings} bootuxdisabled on; if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить bootuxdisabled.' }";
-        const string restoreScript = "$output = & bcdedit.exe /enum {globalsettings} 2>&1; if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }; if ([regex]::IsMatch(($output -join [Environment]::NewLine), '(?im)^\s*bootuxdisabled\s+')) { & bcdedit.exe /deletevalue {globalsettings} bootuxdisabled; if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить параметр bootuxdisabled.' } }";
+        const string restoreScript = """
+$output = & bcdedit.exe /enum {globalsettings} 2>&1
+if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
+if ($output | Where-Object { $_ -match '^\s*bootuxdisabled\s+' }) {
+    & bcdedit.exe /deletevalue {globalsettings} bootuxdisabled
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить параметр bootuxdisabled.' }
+}
+""";
         return RunElevatedPowerShellAsync(disabled ? setScript : restoreScript);
     }
 
     public async Task<bool> GetBootAnimationDisabledAsync()
     {
-        const string script = @"
+        const string script = """
 $output = & bcdedit.exe /enum {current} 2>&1
 if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
-$text = $output -join [Environment]::NewLine
-[regex]::IsMatch($text, '(?im)^\s*quietboot\s+(Yes|On)\s*
-    {
-        const string script = @"
-$value = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name VerboseStatus -ErrorAction SilentlyContinue).VerboseStatus
-$value -eq 1
-";
-        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var enabled) && enabled;
-    }
-
-    public Task SetVerboseStatusEnabledAsync(bool enabled)
-    {
-        const string path = @"HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System";
-        var script = enabled
-            ? $"New-Item -Path '{path}' -Force | Out-Null; New-ItemProperty -Path '{path}' -Name VerboseStatus -PropertyType DWord -Value 1 -Force | Out-Null"
-            : $"if (Test-Path '{path}') {{ Remove-ItemProperty -Path '{path}' -Name VerboseStatus -ErrorAction SilentlyContinue }}";
-        return RunElevatedPowerShellAsync(script);
-    }
-
-    private static void NotifyPersonalizationChanged()
-    {
-        SendMessageTimeout(new IntPtr(0xFFFF), 0x001A, UIntPtr.Zero, "ImmersiveColorSet", 0x0002, 5000, out _);
-    }
-
-    public Task<bool> GetBingSearchDisabledAsync()
-    {
-        using var key = Registry.CurrentUser.OpenSubKey(
-            @"Software\Policies\Microsoft\Windows\Explorer",
-            writable: false);
-        var value = key?.GetValue("DisableSearchBoxSuggestions");
-        return Task.FromResult(value is int number && number == 1);
-    }
-
-    public Task SetBingSearchDisabledAsync(bool disabled)
-    {
-        const string keyPath = @"HKCU\Software\Policies\Microsoft\Windows\Explorer";
-        var script = disabled
-            ? $"& reg.exe add '{keyPath}' /v DisableSearchBoxSuggestions /t REG_DWORD /d 1 /f; if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }}"
-            : $"& reg.exe query '{keyPath}' /v DisableSearchBoxSuggestions *> $null; if ($LASTEXITCODE -eq 0) {{ & reg.exe delete '{keyPath}' /v DisableSearchBoxSuggestions /f; if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }} }}";
-        return RunElevatedPowerShellAsync(script);
-    }
-
-    public async Task<bool> GetChkdskTimeoutIs60Async()
-    {
-        const string script = @"
-$value = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name AutoChkTimeOut -ErrorAction SilentlyContinue).AutoChkTimeOut
-$value -eq 60
-";
-        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var is60) && is60;
-    }
-
-    public Task SetChkdskTimeoutIs60Async(bool enabled)
-    {
-        const string path = "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager";
-        var script = enabled
-            ? $"New-Item -Path '{path}' -Force | Out-Null; Set-ItemProperty -Path '{path}' -Name AutoChkTimeOut -Type DWord -Value 60"
-            : $"if (Test-Path '{path}') {{ Remove-ItemProperty -Path '{path}' -Name AutoChkTimeOut -ErrorAction SilentlyContinue }}";
-        return RunElevatedPowerShellAsync(script);
-    }
-
-    public async Task<bool> GetStickyKeysEnabledAsync()
-    {
-        const string script = @"
-$flags = (Get-ItemProperty -Path 'HKCU:\Control Panel\Accessibility\StickyKeys' -Name Flags -ErrorAction SilentlyContinue).Flags
-if ($null -eq $flags) { 'False' } else { ([int]$flags -band 1) -eq 1 }
-";
-        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var enabled) && enabled;
-    }
-
-    public Task SetStickyKeysEnabledAsync(bool enabled)
-    {
-        var flags = enabled ? "511" : "506";
-        var script = $"New-Item -Path 'HKCU:\\Control Panel\\Accessibility\\StickyKeys' -Force | Out-Null; Set-ItemProperty -Path 'HKCU:\\Control Panel\\Accessibility\\StickyKeys' -Name Flags -Value '{flags}'";
-        return RunPowerShellAsync(script);
-    }
-
-    public async Task<bool> GetHibernationEnabledAsync()
-    {
-        const string script = @"
-$value = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' -Name HibernateEnabled -ErrorAction SilentlyContinue).HibernateEnabled
-$value -eq 1
-";
-        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var enabled) && enabled;
-    }
-
-    public Task SetHibernationEnabledAsync(bool enabled) =>
-        RunElevatedPowerShellAsync(enabled ? "powercfg.exe /hibernate on" : "powercfg.exe /hibernate off");
-
-    public Task RunSfcAsync() => RunElevatedPowerShellAsync("sfc.exe /scannow");
-
-    public Task RunDismRestoreHealthAsync() => RunElevatedPowerShellAsync(
-        "dism.exe /Online /Cleanup-Image /RestoreHealth");
-
-    public async Task CleanupUserTempAsync()
-    {
-        const string script = @"
-$tempPath = [System.IO.Path]::GetTempPath()
-if (Test-Path -LiteralPath $tempPath) {
-    Get-ChildItem -LiteralPath $tempPath -Force -ErrorAction SilentlyContinue |
-        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-}
-";
-        await RunPowerShellAsync(script);
-    }
-
-    public Task<long> GetUserTempSizeAsync() => Task.Run(() =>
-    {
-        var tempPath = Path.GetTempPath();
-        if (!Directory.Exists(tempPath))
-            return 0L;
-
-        long totalBytes = 0;
-        var pending = new Stack<string>();
-        pending.Push(tempPath);
-        while (pending.Count > 0)
-        {
-            var directory = pending.Pop();
-            try
-            {
-                foreach (var file in Directory.EnumerateFiles(directory))
-                {
-                    try { totalBytes += new FileInfo(file).Length; }
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
-                }
-
-                foreach (var child in Directory.EnumerateDirectories(directory))
-                    pending.Push(child);
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
-        }
-
-        return totalBytes;
-    });
-
-    public Task CleanupWinSxsAsync() => RunElevatedPowerShellAsync(
-        "dism.exe /Online /Cleanup-Image /StartComponentCleanup");
-
-    public Task RemoveUwpAppAsync(string packageName)
-    {
-        if (!Regex.IsMatch(packageName, "^[A-Za-z0-9._-]+$"))
-            throw new ArgumentException("Некорректное имя UWP-пакета.", nameof(packageName));
-
-        var script =
-            $"Get-AppxPackage -Name '{packageName}' | Remove-AppxPackage -ErrorAction Stop";
-        return RunElevatedPowerShellAsync(script);
-    }
-
-    private static async Task<string> RunPowerShellAsync(string script)
-    {
-        script = "$ErrorActionPreference = 'Stop'; " + script;
-        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = "powershell.exe",
-            Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}",
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true
-        };
-
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Не удалось запустить PowerShell.");
-        var outputTask = process.StandardOutput.ReadToEndAsync();
-        var errorTask = process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        var output = await outputTask;
-        var error = await errorTask;
-
-        if (process.ExitCode != 0)
-        {
-            var cleanError = error;
-            var clixmlError = Regex.Match(
-                cleanError,
-                @"<S S=""Error"">(?<message>.*?)</S>",
-                RegexOptions.IgnoreCase | RegexOptions.Singleline);
-
-            if (clixmlError.Success)
-            {
-                cleanError = System.Net.WebUtility.HtmlDecode(clixmlError.Groups["message"].Value);
-            }
-            else
-            {
-                var clixmlStart = cleanError.IndexOf("#< CLIXML", StringComparison.OrdinalIgnoreCase);
-                if (clixmlStart >= 0)
-                    cleanError = cleanError[..clixmlStart];
-
-                cleanError = cleanError.Trim();
-            }
-
-            var firstLine = cleanError.Split(new[] { "\r", "\n" }, StringSplitOptions.RemoveEmptyEntries)
-                .FirstOrDefault(line => !string.IsNullOrWhiteSpace(line));
-            throw new InvalidOperationException(string.IsNullOrWhiteSpace(firstLine)
-                ? "Команда PowerShell не выполнена. Проверьте права администратора и доступность компонента Windows."
-                : firstLine.Trim());
-        }
-
-        return output;
-    }
-
-    private static async Task RunElevatedPowerShellAsync(string script)
-    {
-        script = "$ErrorActionPreference = 'Stop'; " + script +
-            "; if ($LASTEXITCODE -ne $null -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }";
-        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = "powershell.exe",
-            Arguments = $"-NoProfile -ExecutionPolicy Bypass -EncodedCommand {encoded}",
-            UseShellExecute = true,
-            Verb = "runas",
-            WindowStyle = ProcessWindowStyle.Hidden
-        };
-
-        try
-        {
-            using var process = Process.Start(startInfo)
-                ?? throw new InvalidOperationException("Не удалось запустить процесс с правами администратора.");
-            await process.WaitForExitAsync();
-            if (process.ExitCode != 0)
-                throw new InvalidOperationException($"Операция завершилась с кодом {process.ExitCode}.");
-        }
-        catch (Win32Exception exception) when (exception.NativeErrorCode == 1223)
-        {
-            throw new OperationCanceledException("Запрос прав администратора был отменён.");
-        }
-    }
-}
-)
-";
+$match = $output | Where-Object { $_ -match '^\s*quietboot\s+(Yes|On)\s*$' }
+if ($match) { 'True' } else { 'False' }
+""";
         return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var disabled) && disabled;
     }
 
     public Task SetBootAnimationDisabledAsync(bool disabled)
     {
         const string setScript = "& bcdedit.exe /set {current} quietboot on; if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить quietboot.' }";
-        const string restoreScript = "$output = & bcdedit.exe /enum {current} 2>&1; if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }; if ([regex]::IsMatch(($output -join [Environment]::NewLine), '(?im)^\s*quietboot\s+')) { & bcdedit.exe /deletevalue {current} quietboot; if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить параметр quietboot.' } }";
+        const string restoreScript = """
+$output = & bcdedit.exe /enum {current} 2>&1
+if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
+if ($output | Where-Object { $_ -match '^\s*quietboot\s+' }) {
+    & bcdedit.exe /deletevalue {current} quietboot
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить параметр quietboot.' }
+}
+""";
         return RunElevatedPowerShellAsync(disabled ? setScript : restoreScript);
     }
 
