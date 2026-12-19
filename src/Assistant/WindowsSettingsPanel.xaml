@@ -1219,7 +1219,18 @@
          <Button x:Name="SystemDiskBenchmarkButton" Grid.Column="2" Content="Проверить диск" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" Click="SystemDiskBenchmark_Click"/>
         </Grid>
         <TextBlock x:Name="SystemDiskBenchmarkStatusText" Text="Тест ещё не запускался." Foreground="#C4B5FD" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
-       </StackPanel>
+ <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,12">
+         <StackPanel>
+          <TextBlock Text="СХЕМА МАКСИМАЛЬНОЙ ПРОИЗВОДИТЕЛЬНОСТИ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+          <TextBlock Text="Включает встроенный план Ultimate Performance, если он доступен в Windows. Assistant сохраняет GUID предыдущей активной схемы и возвращает именно её, а не навязывает Balanced." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,12"/>
+          <WrapPanel>
+           <Button x:Name="UltimatePerformanceEnableButton" Content="Включить максимальную производительность" Style="{StaticResource ProfileActionButtonStyle}" Click="EnableUltimatePerformance_Click" Margin="0,0,8,8"/>
+           <Button x:Name="UltimatePerformanceRestoreButton" Content="Восстановить предыдущую схему" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="RestorePreviousPowerPlan_Click" IsEnabled="False" Margin="0,0,0,8"/>
+          </WrapPanel>
+          <TextBlock x:Name="UltimatePerformanceStatusText" Text="Состояние схемы ещё не загружено." Foreground="#C4B5FD" FontSize="11" TextWrapping="Wrap"/>
+         </StackPanel>
+        </Border>
+      </StackPanel>
       </Border>
 </StackPanel>
       <StackPanel x:Name="MaintenancePage" Visibility="Collapsed">
@@ -1274,17 +1285,7 @@
         </StackPanel>
        </Border>
        <TextBlock x:Name="MaintenanceStatusText" Foreground="#D8B4FE" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
-        <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,12">
-         <StackPanel>
-          <TextBlock Text="СХЕМА МАКСИМАЛЬНОЙ ПРОИЗВОДИТЕЛЬНОСТИ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-          <TextBlock Text="Включает встроенный план Ultimate Performance, если он доступен в Windows. Assistant сохраняет GUID предыдущей активной схемы и возвращает именно её, а не навязывает Balanced." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,12"/>
-          <WrapPanel>
-           <Button x:Name="UltimatePerformanceEnableButton" Content="Включить максимальную производительность" Style="{StaticResource ProfileActionButtonStyle}" Click="EnableUltimatePerformance_Click" Margin="0,0,8,8"/>
-           <Button x:Name="UltimatePerformanceRestoreButton" Content="Восстановить предыдущую схему" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="RestorePreviousPowerPlan_Click" IsEnabled="False" Margin="0,0,0,8"/>
-          </WrapPanel>
-          <TextBlock x:Name="UltimatePerformanceStatusText" Text="Состояние схемы ещё не загружено." Foreground="#C4B5FD" FontSize="11" TextWrapping="Wrap"/>
-         </StackPanel>
-        </Border>
+        
       </StackPanel>
       <StackPanel x:Name="ShutdownPage" Visibility="Collapsed">
        <TextBlock Text="Таймер выключения" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
