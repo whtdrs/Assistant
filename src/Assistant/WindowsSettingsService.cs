@@ -3328,7 +3328,10 @@ catch {
             Disable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -Remove -NoRestart -ErrorAction Stop | Out-Null
         }
         $featureRestored = [string](Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -ErrorAction Stop).State
-        if ($featureRestored -notin @($featureBefore, 'DisablePending', 'EnablePending')) {
+        if ($featureRestored -in @('DisablePending', 'EnablePending')) {
+            throw ('Откат Hyper-V ожидает перезагрузки: ' + $featureRestored)
+        }
+        if ($featureRestored -ne $featureBefore) {
             throw ('Исходное состояние Hyper-V не восстановлено: ' + $featureRestored)
         }
     } catch { $rollbackErrors.Add('Hyper-V: ' + $_.Exception.Message) }
@@ -3402,6 +3405,9 @@ if ($verify | Where-Object { $_ -match '^\s*hypervisorlaunchtype\s+' }) {
         var script = "$backupPath = '" + backupPath + @"'
 $document = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
 $currentFeature = [string](Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -ErrorAction Stop).State
+if ($currentFeature -in @('EnablePending', 'DisablePending')) {
+    throw 'Сначала перезагрузите Windows, чтобы завершить текущее изменение Hyper-V.'
+}
 switch ([string]$document.FeatureState) {
     'Enabled' {
         if ($currentFeature -ne 'Enabled') {
