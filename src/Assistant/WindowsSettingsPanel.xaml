@@ -909,7 +909,19 @@
          <TextBlock Text="65 часто используют для мобильной раздачи, но это не универсальное значение и оно не ускоряет интернет. Для возврата системных значений параметры реестра удаляются." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
         </StackPanel>
        </Border>
-       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,14,0,10">
+               <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,0,0,10">
+         <StackPanel>
+          <TextBlock Text="Расширенные параметры загрузки" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold"/>
+          <TextBlock Text="Управляет параметром advancedoptions в BCD для экрана дополнительных параметров загрузки. Assistant сохраняет исходное значение, включая ситуацию, когда параметр вообще не был задан. Может потребоваться перезагрузка." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,12"/>
+          <WrapPanel>
+           <Button x:Name="AdvancedBootEnableButton" Content="Включить" Style="{StaticResource ProfileActionButtonStyle}" Click="EnableAdvancedBootOptions_Click" Margin="0,0,8,8"/>
+           <Button x:Name="AdvancedBootDisableButton" Content="Отключить" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="DisableAdvancedBootOptions_Click" Margin="0,0,8,8"/>
+           <Button x:Name="AdvancedBootRestoreButton" Content="Восстановить исходное" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="RestoreAdvancedBootOptions_Click" IsEnabled="False" Margin="0,0,0,8"/>
+          </WrapPanel>
+          <TextBlock x:Name="AdvancedBootOptionsStatusText" Text="Состояние не проверено." Foreground="#A99EAF" FontSize="11" TextWrapping="Wrap"/>
+         </StackPanel>
+        </Border>
+<Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,14,0,10">
         <StackPanel>
          <TextBlock Text="Старое меню загрузки Windows" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold"/>
          <TextBlock Text="Включает классическое меню F8 для дополнительных вариантов загрузки. Изменение BCD требует прав администратора и перезагрузки. Перед изменением сохраняется прежнее значение для отката при ошибке." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,12"/>
