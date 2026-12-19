@@ -466,7 +466,7 @@ if (" + (disabled ? "$true" : "$false") + @") {
 
     public Task SetReservedStorageDisabledAsync(bool disabled) => RunElevatedPowerShellAsync(@"
 $requestedState = '" + (disabled ? "Disabled" : "Enabled") + @"'
-Set-WindowsReservedStorageState -State $requestedState -ErrorAction Stop | Out-Null
+Set-WindowsReservedStorageState -State $requestedState -Online -ErrorAction Stop | Out-Null
 $actualState = [string](Get-WindowsReservedStorageState -ErrorAction Stop).ReservedStorageState
 if ($actualState -ne $requestedState) {
     throw ('Windows не подтвердила состояние Reserved Storage. Запрошено: ' + $requestedState + '; фактически: ' + $actualState)
