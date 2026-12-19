@@ -1037,12 +1037,23 @@ if ($null -eq $targetFlag -or ($targetFlag -is [int] -and $targetFlag -eq 0)) {
 } else {
     throw 'Windows вернула неполную или некорректную политику целевого выпуска Windows.'
 }
+$auPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
+$noAutoUpdate = 0
+if (Test-Path -LiteralPath $auPath) {
+    $au = Get-Item -LiteralPath $auPath -ErrorAction Stop
+    if ($au.GetValueNames() -contains 'NoAutoUpdate') { $noAutoUpdate = $au.GetValue('NoAutoUpdate') }
+}
+$disableAccess = 0
+if ($null -ne $policy -and $policy.GetValueNames() -contains 'DisableWindowsUpdateAccess') {
+    $disableAccess = $policy.GetValue('DisableWindowsUpdateAccess')
+}
+$policyDisabled = ($noAutoUpdate -is [int] -and $noAutoUpdate -eq 1) -or ($disableAccess -is [int] -and $disableAccess -eq 1)
 $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue Pending', 'Pause Pending')
-'{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}' -f ($startMode -eq 'Disabled'),($serviceState -eq 'Running'),$servicePending,$serviceState,$startMode,$driversDisabled,$reservedState,$target
+'{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}|{8}' -f ($startMode -eq 'Disabled'),($serviceState -eq 'Running'),$servicePending,$serviceState,$startMode,$driversDisabled,$reservedState,$target,$policyDisabled
 ";
         var output = await RunPowerShellAsync(script);
         var values = output.Trim().Split('|');
-        if (values.Length != 8)
+        if (values.Length != 9)
             throw new InvalidOperationException("Не удалось прочитать параметры Windows Update.");
 
         if (!bool.TryParse(values[0].Trim(), out var updateDisabled) ||
@@ -1051,12 +1062,13 @@ $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue
             string.IsNullOrWhiteSpace(values[3]) ||
             string.IsNullOrWhiteSpace(values[4]) ||
             !bool.TryParse(values[5].Trim(), out var driversDisabled) ||
-            !bool.TryParse(values[6].Trim(), out var reservedDisabled))
+            !bool.TryParse(values[6].Trim(), out var reservedDisabled) ||
+            !bool.TryParse(values[8].Trim(), out var policyDisabled))
         {
             throw new InvalidOperationException("Windows вернула некорректное состояние параметров Windows Update.");
         }
 
-        updateDisabled = updateDisabled || File.Exists(WindowsUpdateDisableBackupPath);
+        updateDisabled = updateDisabled || policyDisabled || File.Exists(WindowsUpdateDisableBackupPath);
 
         return new WindowsUpdateSnapshot(
             updateDisabled,
