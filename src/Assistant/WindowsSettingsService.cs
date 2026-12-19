@@ -202,9 +202,11 @@ $hopText = if ($null -eq $hop) { '128' } else { [string]$hop }
         const string script = @"
 $wu = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
 $driver = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -Name ExcludeWUDriversInQualityUpdate -ErrorAction SilentlyContinue).ExcludeWUDriversInQualityUpdate
-$reservedState = try { (Get-WindowsReservedStorageState -ErrorAction Stop).State -eq 'Disabled' } catch { $false }
-$target = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -Name TargetReleaseVersionInfo -ErrorAction SilentlyContinue).TargetReleaseVersionInfo
-'{0}|{1}|{2}|{3}' -f ($wu.StartMode -eq 'Disabled'),($driver -eq 1),$reservedState,[string]$target
+$reserved = Get-WindowsReservedStorageState -ErrorAction Stop
+$reservedState = $reserved.State -eq 'Disabled'
+$policy = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -ErrorAction SilentlyContinue
+$target = if ($policy.TargetReleaseVersion -eq 1 -and -not [string]::IsNullOrWhiteSpace([string]$policy.TargetReleaseVersionInfo)) { [string]$policy.TargetReleaseVersionInfo } else { '' }
+'{0}|{1}|{2}|{3}' -f ($wu.StartMode -eq 'Disabled'),($driver -eq 1),$reservedState,$target
 ";
         var output = await RunPowerShellAsync(script);
         var values = output.Trim().Split('|');
