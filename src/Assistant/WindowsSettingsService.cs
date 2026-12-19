@@ -488,9 +488,11 @@ foreach ($entry in $values) {
         const string script = @"
 $path = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
 $registryValue = $null
-if (Test-Path -LiteralPath $path) {
-    $registryKey = Get-ItemProperty -Path $path -ErrorAction Stop
-    $registryValue = $registryKey.Enabled
+if (Test-Path -LiteralPath $path -ErrorAction Stop) {
+    $registryKey = Get-Item -LiteralPath $path -ErrorAction Stop
+    if ($registryKey.GetValueNames() -contains 'Enabled') {
+        $registryValue = $registryKey.GetValue('Enabled')
+    }
 }
 $deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
 if ($null -eq $deviceGuard) { throw 'Windows не вернула состояние целостности памяти.' }
@@ -532,9 +534,11 @@ $running = @($deviceGuard.SecurityServicesRunning) -contains 2
         const string script = @"
 $path = 'HKLM:\SYSTEM\CurrentControlSet\Control\BitLocker'
 $value = $null
-if (Test-Path -LiteralPath $path) {
-    $key = Get-ItemProperty -Path $path -ErrorAction Stop
-    $value = $key.PreventDeviceEncryption
+if (Test-Path -LiteralPath $path -ErrorAction Stop) {
+    $key = Get-Item -LiteralPath $path -ErrorAction Stop
+    if ($key.GetValueNames() -contains 'PreventDeviceEncryption') {
+        $value = $key.GetValue('PreventDeviceEncryption')
+    }
 }
 if ($null -eq $value) { 'False' }
 elseif ($value -is [int] -and $value -in @(0, 1)) { $value -eq 1 }
@@ -575,10 +579,12 @@ else { throw 'Windows вернула некорректное значение E
     {
         const string script = @"
 $policyPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'
-$policyKey = if (Test-Path -LiteralPath $policyPath) {
-    Get-ItemProperty -Path $policyPath -ErrorAction Stop
+$policyKey = if (Test-Path -LiteralPath $policyPath -ErrorAction Stop) {
+    Get-Item -LiteralPath $policyPath -ErrorAction Stop
 } else { $null }
-$policy = if ($null -ne $policyKey) { $policyKey.EnableSmartScreen } else { $null }
+$policy = if ($null -ne $policyKey -and $policyKey.GetValueNames() -contains 'EnableSmartScreen') {
+    $policyKey.GetValue('EnableSmartScreen')
+} else { $null }
 if ($null -ne $policy) {
     if ($policy -isnot [int] -or $policy -notin @(0, 1)) {
         throw 'Windows вернула некорректное значение политики SmartScreen.'
@@ -1323,11 +1329,16 @@ if ($feature -ne 'Disabled' -or $bcd -notmatch 'hypervisorlaunchtype\s+Off') {
 ");
 
     public Task RestoreHyperVStartupAsync() => RunElevatedPowerShellAsync(@"
-& bcdedit.exe /deletevalue '{current}' hypervisorlaunchtype
-if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 1) { throw 'Не удалось восстановить стандартное значение hypervisorlaunchtype.' }
-$bcd = (& bcdedit.exe /enum '{current}' 2>&1 | Out-String)
-if ($bcd -match 'hypervisorlaunchtype\s+') {
-  throw 'Параметр hypervisorlaunchtype всё ещё присутствует в BCD.'
+$output = & bcdedit.exe /enum '{current}' 2>&1
+if ($LASTEXITCODE -ne 0) { throw ('Не удалось прочитать BCD перед восстановлением: ' + ($output -join ' ')) }
+if ($output | Where-Object { $_ -match '^\s*hypervisorlaunchtype\s+' }) {
+    & bcdedit.exe /deletevalue '{current}' hypervisorlaunchtype
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить стандартное значение hypervisorlaunchtype.' }
+}
+$verify = & bcdedit.exe /enum '{current}' 2>&1
+if ($LASTEXITCODE -ne 0) { throw ('Не удалось проверить BCD после восстановления: ' + ($verify -join ' ')) }
+if ($verify | Where-Object { $_ -match '^\s*hypervisorlaunchtype\s+' }) {
+    throw 'Параметр hypervisorlaunchtype всё ещё присутствует в BCD.'
 }
 ");
 
