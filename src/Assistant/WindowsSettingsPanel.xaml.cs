@@ -516,6 +516,7 @@ public partial class WindowsSettingsPanel : UserControl
     {
         UacToggle.IsEnabled = false;
         SmartScreenToggle.IsEnabled = false;
+        MemoryIntegrityToggle.IsEnabled = false;
         try
         {
             var uacEnabled = await _service.GetUacEnabledAsync();
@@ -527,11 +528,17 @@ public partial class WindowsSettingsPanel : UserControl
             SmartScreenToggle.IsChecked = !smartScreenEnabled;
             SmartScreenStatusText.Text = smartScreenEnabled ? "SmartScreen включён" : "SmartScreen отключён";
             SmartScreenToggle.IsEnabled = !_operationInProgress;
+
+            var memoryIntegrity = await _service.GetMemoryIntegrityStateAsync();
+            MemoryIntegrityToggle.IsChecked = !memoryIntegrity.Configured;
+            MemoryIntegrityStatusText.Text = $"Настроено: {(memoryIntegrity.Configured ? "включено" : "отключено")} · Активно сейчас: {(memoryIntegrity.Running ? "да" : "нет")}";
+            MemoryIntegrityToggle.IsEnabled = !_operationInProgress;
         }
         catch
         {
             UacStatusText.Text = "Не удалось прочитать состояние";
             SmartScreenStatusText.Text = "Не удалось прочитать состояние";
+            MemoryIntegrityStatusText.Text = "Не удалось прочитать состояние";
         }
     }
 
@@ -562,6 +569,37 @@ public partial class WindowsSettingsPanel : UserControl
         {
             await _service.SetSmartScreenEnabledAsync(!disable);
             SmartScreenStatusText.Text = disable ? "SmartScreen отключён" : "SmartScreen включён";
+        }
+        catch (Exception exception)
+        {
+            WindowsSettingsStatusText.Text = exception.Message;
+            await RefreshSecuritySwitchesAsync();
+        }
+        finally { toggle.IsEnabled = !_operationInProgress; }
+    }
+
+    private async void MemoryIntegrityToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool disable)
+            return;
+
+        if (disable && MessageBox.Show(
+            "Отключение целостности памяти ослабит защиту ядра Windows. Для изменения потребуется перезагрузка. Продолжить?",
+            "Безопасность Windows",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning) != MessageBoxResult.Yes)
+        {
+            toggle.IsChecked = false;
+            return;
+        }
+
+        toggle.IsEnabled = false;
+        try
+        {
+            await _service.SetMemoryIntegrityEnabledAsync(!disable);
+            MemoryIntegrityStatusText.Text = disable
+                ? "Настройка отключена; перезагрузите Windows для применения"
+                : "Настройка включена; перезагрузите Windows для применения";
         }
         catch (Exception exception)
         {
