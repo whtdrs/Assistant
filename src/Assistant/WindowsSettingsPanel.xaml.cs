@@ -42,7 +42,6 @@ public partial class WindowsSettingsPanel : UserControl
         {
             LoadRemovedUwpPackages();
             RefreshExplorerTweakState();
-            await RefreshWindowsUpdateStateAsync();
             RefreshWindowsInfo();
             await RefreshSnapshotAsync();
         };
@@ -56,7 +55,7 @@ public partial class WindowsSettingsPanel : UserControl
             DisableWindowsUpdateToggle.IsChecked = state.UpdateDisabled;
             DisableDriverUpdatesToggle.IsChecked = state.DriverUpdatesDisabled;
             DisableReservedStorageToggle.IsChecked = state.ReservedStorageDisabled;
-            UpdateCacheSizeText.Text = "Размер кэша: " + FormatBytes(state.CacheSizeBytes);
+            UpdateCacheSizeText.Text = "Размер кэша: подсчёт...";
             UpdateVersionStatusText.Text = string.IsNullOrWhiteSpace(state.TargetReleaseVersion)
                 ? "Целевой выпуск не задан."
                 : "Ограничение включено: Windows " + state.TargetReleaseVersion;
@@ -71,10 +70,14 @@ public partial class WindowsSettingsPanel : UserControl
                     }
                 }
             }
+
+            var cacheSize = await _service.GetWindowsUpdateCacheSizeAsync();
+            UpdateCacheSizeText.Text = "Размер кэша: " + FormatBytes(cacheSize);
         }
-        catch (Exception exception)
+        catch (Exception)
         {
-            UpdateVersionStatusText.Text = "Не удалось прочитать параметры Windows Update: " + exception.Message;
+            UpdateVersionStatusText.Text = "Не удалось прочитать параметры Windows Update. Проверьте права доступа и состояние службы.";
+            UpdateCacheSizeText.Text = "Размер кэша: недоступен";
         }
     }
 
@@ -268,6 +271,9 @@ public partial class WindowsSettingsPanel : UserControl
                 ? new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#E9D5FF"))
                 : new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#BFB4C9"));
         }
+
+        if (category == "Update")
+            _ = RefreshWindowsUpdateStateAsync();
 
         if (category == "Uwp" && UwpAppsList.ItemsSource is null)
             _ = RefreshUwpAppsAsync();
