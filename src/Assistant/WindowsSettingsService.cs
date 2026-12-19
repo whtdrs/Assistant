@@ -394,6 +394,20 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         entries.Add(new PcInfoEntry("VBS", vbs == "1" ? "Включена в конфигурации" : vbs == "0" ? "Отключена в конфигурации" : "Состояние не определено"));
         var memoryIntegrity = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity", "Enabled", "Не задано");
         entries.Add(new PcInfoEntry("Целостность памяти", memoryIntegrity == "1" ? "Включена в конфигурации" : memoryIntegrity == "0" ? "Отключена в конфигурации" : "Состояние не определено"));
+        var credentialGuard = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\Lsa", "LsaCfgFlags", "Не задано");
+        entries.Add(new PcInfoEntry("Credential Guard", credentialGuard switch
+        {
+            "0" => "Отключён",
+            "1" => "Включён с UEFI lock",
+            "2" => "Включён без UEFI lock",
+            _ => "Не задано (значение: " + credentialGuard + ")"
+        }));
+        var dmaProtection = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\DeviceGuard", "KernelDMAProtection", "Не задано");
+        entries.Add(new PcInfoEntry("Kernel DMA Protection", dmaProtection == "1" ? "Включена в конфигурации" : dmaProtection == "0" ? "Отключена в конфигурации" : "Состояние не определено"));
+        var signedBoot = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\DeviceGuard", "RequireMicrosoftSignedBootChain", "Не задано");
+        entries.Add(new PcInfoEntry("Microsoft signed boot chain", signedBoot == "1" ? "Требуется" : signedBoot == "0" ? "Не требуется" : "Состояние не определено"));
+        var platformFeatures = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\DeviceGuard", "RequirePlatformSecurityFeatures", "Не задано");
+        entries.Add(new PcInfoEntry("VBS — требования к платформе", platformFeatures));
 
         try
         {
