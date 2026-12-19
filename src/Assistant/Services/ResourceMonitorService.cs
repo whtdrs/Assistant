@@ -15,6 +15,8 @@ public sealed record ResourceGpuSnapshot(
     string Id, string DisplayName, double? LoadPercent, double? MemoryLoadPercent,
     double? TemperatureC, double? PowerWatts, double? ClockMhz, double? EncoderLoadPercent, double? MemoryUsedBytes);
 
+public sealed record ResourceCpuThreadSnapshot(string Name, double? LoadPercent);
+
 public sealed record ResourceNetworkAdapter(
     string Id, string DisplayName, long BytesReceived, long BytesSent, string Ipv4Address, string MacAddress);
 
@@ -24,6 +26,7 @@ public sealed record ResourceDiskSnapshot(
 
 public sealed record ResourceMonitorSnapshot(
     string CpuName, double? CpuLoadPercent, double? CpuClockMhz, double? CpuTemperatureC, double? CpuPowerWatts,
+    IReadOnlyList<ResourceCpuThreadSnapshot> CpuThreads,
     ulong RamTotalBytes, ulong RamUsedBytes, ulong PageFileTotalBytes, ulong PageFileUsedBytes,
     IReadOnlyList<ResourceGpuSnapshot> Gpus,
     IReadOnlyList<ResourceNetworkAdapter> NetworkAdapters,
@@ -57,6 +60,8 @@ public sealed class ResourceMonitorService : IDisposable
         new(StringComparer.OrdinalIgnoreCase);
     private bool _disposed;
     private bool _diskCountersInitialized;
+    private bool _cpuThreadCountersInitialized;
+    private readonly Dictionary<string, PerformanceCounter> _cpuThreadCounters = new(StringComparer.OrdinalIgnoreCase);
     private string? _cpuName;
     private DateTimeOffset _nextHardwareInitializationAttempt;
 
@@ -79,6 +84,7 @@ public sealed class ResourceMonitorService : IDisposable
             var cpuClock = ReadSensor(cpu, SensorType.Clock, "Core Average", "CPU Core", "Core") ?? ReadCpuClockWmi();
             var cpuTemperature = ReadSensor(cpu, SensorType.Temperature, "CPU Package", "CPU Die", "Core Average", "Core");
             var cpuPower = ReadSensor(cpu, SensorType.Power, "CPU Package", "Package", "CPU");
+            var cpuThreads = ReadCpuThreadLoads();
 
             var memory = new MemoryStatus { Length = MemoryStatusLength };
             var memoryRead = GlobalMemoryStatusEx(ref memory);
@@ -93,7 +99,7 @@ public sealed class ResourceMonitorService : IDisposable
             _cpuName ??= ReadCpuName();
             return new ResourceMonitorSnapshot(
                 _cpuName, ClampPercent(cpuLoad), Positive(cpuClock), Positive(cpuTemperature), Positive(cpuPower),
-                ramTotal, ramUsed, pageTotal, pageUsed, gpus, networks, disks);
+                cpuThreads, ramTotal, ramUsed, pageTotal, pageUsed, gpus, networks, disks);
         }
     }
 
@@ -138,6 +144,12 @@ public sealed class ResourceMonitorService : IDisposable
         {
             _diskCountersInitialized = true;
             InitializeDiskCounters();
+        }
+
+        if (!_cpuThreadCountersInitialized)
+        {
+            _cpuThreadCountersInitialized = true;
+            InitializeCpuThreadCounters();
         }
     }
 
@@ -362,6 +374,46 @@ public sealed class ResourceMonitorService : IDisposable
         catch { return null; }
     }
 
+    private void InitializeCpuThreadCounters()
+    {
+        try
+        {
+            var category = new PerformanceCounterCategory("Processor");
+            foreach (var instance in category.GetInstanceNames()
+                .Where(name => !string.Equals(name, "_Total", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(name => int.TryParse(name, out var index) ? index : int.MaxValue))
+            {
+                try
+                {
+                    var counter = new PerformanceCounter("Processor", "% Processor Time", instance, true);
+                    counter.NextValue();
+                    _cpuThreadCounters[instance] = counter;
+                }
+                catch { }
+            }
+        }
+        catch { }
+    }
+
+    private IReadOnlyList<ResourceCpuThreadSnapshot> ReadCpuThreadLoads()
+    {
+        var result = new List<ResourceCpuThreadSnapshot>(_cpuThreadCounters.Count);
+        foreach (var entry in _cpuThreadCounters)
+        {
+            try
+            {
+                result.Add(new ResourceCpuThreadSnapshot(
+                    "Поток " + (int.TryParse(entry.Key, out var index) ? index + 1 : entry.Key),
+                    ClampPercent(entry.Value.NextValue())));
+            }
+            catch
+            {
+                result.Add(new ResourceCpuThreadSnapshot("Поток " + entry.Key, null));
+            }
+        }
+        return result;
+    }
+
     private void InitializeDiskCounters()
     {
         try
@@ -527,6 +579,9 @@ public sealed class ResourceMonitorService : IDisposable
             _diskCounters.Clear();
             _cpuUsageCounter?.Dispose();
             _cpuUsageCounter = null;
+            foreach (var counter in _cpuThreadCounters.Values)
+                counter.Dispose();
+            _cpuThreadCounters.Clear();
             try { _computer?.Close(); } catch { }
             _computer = null;
         }
