@@ -385,6 +385,41 @@ public partial class WindowsSettingsPanel : UserControl
     private async void RunDism_Click(object sender, RoutedEventArgs e) =>
         await RunOperationAsync("Запускается восстановление образа Windows через DISM. Операция может занять продолжительное время...", _service.RunDismRestoreHealthAsync, false);
 
+    private async Task ApplyAndVerifyToggleAsync(
+        ToggleButton toggle,
+        string progress,
+        Func<Task> apply,
+        Func<Task<bool>> readState,
+        bool expectedState,
+        Action updateStatus,
+        Func<Task> refreshState)
+    {
+        if (_operationInProgress)
+            return;
+
+        toggle.IsEnabled = false;
+        WindowsSettingsStatusText.Text = progress;
+        try
+        {
+            await apply();
+            var actualState = await readState();
+            if (actualState != expectedState)
+                throw new InvalidOperationException("Windows не подтвердила применение настройки. Проверьте права доступа и требования к перезагрузке.");
+
+            updateStatus();
+            WindowsSettingsStatusText.Text = "Настройка применена и проверена.";
+        }
+        catch (Exception exception)
+        {
+            WindowsSettingsStatusText.Text = "Настройка не применена: " + exception.Message;
+        }
+        finally
+        {
+            await refreshState();
+            toggle.IsEnabled = !_operationInProgress;
+        }
+    }
+
     private async Task RefreshAccessibilityAndPowerStateAsync()
     {
         StickyKeysToggle.IsEnabled = false;
@@ -413,22 +448,13 @@ public partial class WindowsSettingsPanel : UserControl
         if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool enabled)
             return;
 
-        toggle.IsEnabled = false;
-        try
-        {
-            await _service.SetStickyKeysEnabledAsync(enabled);
-            StickyKeysStatusText.Text = enabled ? "Состояние: включено" : "Состояние: отключено";
-        }
-        catch (Exception exception)
-        {
-            StickyKeysStatusText.Text = "Не удалось изменить настройку";
-            WindowsSettingsStatusText.Text = exception.Message;
-            await RefreshAccessibilityAndPowerStateAsync();
-        }
-        finally
-        {
-            toggle.IsEnabled = !_operationInProgress;
-        }
+        await ApplyAndVerifyToggleAsync(
+            toggle, "Применяем настройку залипания клавиш...",
+            () => _service.SetStickyKeysEnabledAsync(enabled),
+            () => _service.GetStickyKeysEnabledAsync(),
+            enabled,
+            () => StickyKeysStatusText.Text = enabled ? "Состояние: включено" : "Состояние: отключено",
+            RefreshAccessibilityAndPowerStateAsync);
     }
 
     private async void HibernationToggle_Changed(object sender, RoutedEventArgs e)
@@ -436,21 +462,13 @@ public partial class WindowsSettingsPanel : UserControl
         if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool enabled)
             return;
 
-        toggle.IsEnabled = false;
-        try
-        {
-            await _service.SetHibernationEnabledAsync(enabled);
-            HibernationStatusText.Text = enabled ? "Состояние: включена" : "Состояние: отключена";
-        }
-        catch (Exception exception)
-        {
-            WindowsSettingsStatusText.Text = exception.Message;
-            await RefreshAccessibilityAndPowerStateAsync();
-        }
-        finally
-        {
-            toggle.IsEnabled = !_operationInProgress;
-        }
+        await ApplyAndVerifyToggleAsync(
+            toggle, "Применяем настройку гибернации...",
+            () => _service.SetHibernationEnabledAsync(enabled),
+            () => _service.GetHibernationEnabledAsync(),
+            enabled,
+            () => HibernationStatusText.Text = enabled ? "Состояние: включена" : "Состояние: отключена",
+            RefreshAccessibilityAndPowerStateAsync);
     }
 
     private async Task RefreshBingAndChkdskStateAsync()
@@ -480,18 +498,14 @@ public partial class WindowsSettingsPanel : UserControl
     {
         if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool enabled)
             return;
-        toggle.IsEnabled = false;
-        try
-        {
-            await _service.SetBingSearchDisabledAsync(enabled);
-            BingSearchStatusText.Text = enabled ? "Веб-поиск отключён" : "Веб-поиск включён";
-        }
-        catch (Exception exception)
-        {
-            WindowsSettingsStatusText.Text = exception.Message;
-            await RefreshBingAndChkdskStateAsync();
-        }
-        finally { toggle.IsEnabled = !_operationInProgress; }
+
+        await ApplyAndVerifyToggleAsync(
+            toggle, "Применяем настройку онлайн-поиска Bing...",
+            () => _service.SetBingSearchDisabledAsync(enabled),
+            () => _service.GetBingSearchDisabledAsync(),
+            enabled,
+            () => BingSearchStatusText.Text = enabled ? "Веб-поиск отключён" : "Веб-поиск включён",
+            RefreshBingAndChkdskStateAsync);
     }
 
     private async void ChkdskTimeoutToggle_Changed(object sender, RoutedEventArgs e)
