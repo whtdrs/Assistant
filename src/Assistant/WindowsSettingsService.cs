@@ -3605,16 +3605,27 @@ if ($remaining.Count -gt 0) {{
         return RunElevatedPowerShellAsync(script);
     }
 
-    public Task<bool> IsOneDriveClientInstalledAsync()
+    public Task<bool> IsOneDriveClientInstalledAsync() => Task.Run(() =>
     {
+        var localRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "OneDrive");
         var paths = new[]
         {
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "OneDrive", "OneDrive.exe"),
+            Path.Combine(localRoot, "OneDrive.exe"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft OneDrive", "OneDrive.exe"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft OneDrive", "OneDrive.exe")
         };
-        return Task.FromResult(paths.Any(File.Exists));
-    }
+        if (paths.Any(File.Exists))
+            return true;
+        try
+        {
+            return Directory.Exists(localRoot) &&
+                Directory.EnumerateFiles(localRoot, "OneDrive.exe", SearchOption.AllDirectories).Any();
+        }
+        catch
+        {
+            return false;
+        }
+    });
 
     public async Task UninstallOneDriveAsync()
     {
