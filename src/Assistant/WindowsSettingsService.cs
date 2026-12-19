@@ -235,12 +235,21 @@ $hopText = if ($null -eq $hop) { '128' } else { [string]$hop }
         const string script = @"
 $wu = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
 $driver = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -Name ExcludeWUDriversInQualityUpdate -ErrorAction SilentlyContinue).ExcludeWUDriversInQualityUpdate
+if ($null -eq $driver) {
+    $driversDisabled = $false
+} elseif ($driver -is [int] -and $driver -in @(0, 1)) {
+    $driversDisabled = $driver -eq 1
+} else {
+    throw 'Windows вернула некорректное значение политики обновления драйверов.'
+}
 $reserved = Get-WindowsReservedStorageState -ErrorAction Stop
 if ($null -eq $reserved -or $null -eq $reserved.ReservedStorageState) { throw 'Windows не вернула состояние Reserved Storage.' }
-$reservedState = [string]$reserved.ReservedStorageState -eq 'Disabled'
+$reservedText = [string]$reserved.ReservedStorageState
+if ($reservedText -notin @('Enabled', 'Disabled')) { throw ('Неизвестное состояние Reserved Storage: ' + $reservedText) }
+$reservedState = $reservedText -eq 'Disabled'
 $policy = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -ErrorAction SilentlyContinue
 $target = if ($null -ne $policy -and $policy.TargetReleaseVersion -eq 1 -and -not [string]::IsNullOrWhiteSpace([string]$policy.TargetReleaseVersionInfo)) { [string]$policy.TargetReleaseVersionInfo } else { '' }
-'{0}|{1}|{2}|{3}|{4}' -f ($wu.StartMode -eq 'Disabled'),($wu.State -eq 'Running'),($driver -eq 1),$reservedState,$target
+'{0}|{1}|{2}|{3}|{4}' -f ($wu.StartMode -eq 'Disabled'),($wu.State -eq 'Running'),$driversDisabled,$reservedState,$target
 ";
         var output = await RunPowerShellAsync(script);
         var values = output.Trim().Split('|');
