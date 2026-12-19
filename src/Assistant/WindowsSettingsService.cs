@@ -542,7 +542,6 @@ $explorer -ne 'Off'
             return Task.FromResult(false);
 
         return Task.FromResult(
-            key.GetValueKind(string.Empty) == RegistryValueKind.String &&
             string.Equals(key.GetValue(string.Empty) as string, string.Empty, StringComparison.Ordinal));
     }
 
