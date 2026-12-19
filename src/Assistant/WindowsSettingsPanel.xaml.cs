@@ -2589,10 +2589,11 @@ public partial class WindowsSettingsPanel : UserControl
         var hasBackup = _service.HasHyperVForceDisableBackup();
         ForceDisableHyperVButton.IsEnabled = !hasBackup && !_operationInProgress;
         RestoreHyperVButton.IsEnabled = !_operationInProgress;
+        RestoreHyperVButton.Content = hasBackup ? "Восстановить исходные параметры" : "Сбросить параметр BCD";
         if (ForceHyperVStatusText.Text == "Состояние не проверено.")
             ForceHyperVStatusText.Text = hasBackup
                 ? "Исходная конфигурация сохранена; доступно полное восстановление."
-                : "Резервная копия отсутствует.";
+                : "Резервная копия отсутствует. Можно сбросить явный параметр BCD.";
     }
 
     private void ForceDisableHyperV_Click(object sender, RoutedEventArgs e)
