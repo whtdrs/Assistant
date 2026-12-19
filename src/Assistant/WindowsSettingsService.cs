@@ -704,7 +704,7 @@ $output = & bcdedit.exe /enum {globalsettings} 2>&1
 if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
 $match = $output | Where-Object { $_ -match '^\s*bootuxdisabled\s+(Yes|On)\s*$' }
 if ($match) { 'True' } else { 'False' }
-""";
+        """;
         return bool.TryParse((await RunElevatedPowerShellWithOutputAsync(script)).Trim(), out var disabled) && disabled;
     }
 
@@ -722,13 +722,13 @@ if ($output | Where-Object { $_ -match '^\s*bootuxdisabled\s+' }) {
     & bcdedit.exe /deletevalue {globalsettings} bootuxdisabled | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить параметр bootuxdisabled.' }
 }
-""";
+        """;
         const string verify = """
 $output = & bcdedit.exe /enum {globalsettings} 2>&1
 if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
 $match = $output | Where-Object { $_ -match '^\s*bootuxdisabled\s+(Yes|On)\s*$' }
 if ($match) { 'True' } else { 'False' }
-""";
+        """;
         var actual = await RunElevatedPowerShellWithOutputAsync(script + Environment.NewLine + verify);
         return bool.TryParse(actual.Trim(), out var result) && result;
     }
@@ -740,7 +740,7 @@ $output = & bcdedit.exe /enum {current} 2>&1
 if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
 $match = $output | Where-Object { $_ -match '^\s*quietboot\s+(Yes|On)\s*$' }
 if ($match) { 'True' } else { 'False' }
-""";
+        """;
         return bool.TryParse((await RunElevatedPowerShellWithOutputAsync(script)).Trim(), out var disabled) && disabled;
     }
 
@@ -758,13 +758,13 @@ if ($output | Where-Object { $_ -match '^\s*quietboot\s+' }) {
     & bcdedit.exe /deletevalue {current} quietboot | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить параметр quietboot.' }
 }
-""";
+        """;
         const string verify = """
 $output = & bcdedit.exe /enum {current} 2>&1
 if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
 $match = $output | Where-Object { $_ -match '^\s*quietboot\s+(Yes|On)\s*$' }
 if ($match) { 'True' } else { 'False' }
-""";
+        """;
         var actual = await RunElevatedPowerShellWithOutputAsync(script + Environment.NewLine + verify);
         return bool.TryParse(actual.Trim(), out var result) && result;
     }
