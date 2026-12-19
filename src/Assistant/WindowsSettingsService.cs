@@ -1627,8 +1627,54 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Не удалось установить hypervisorlaunchtype Off в BCD.' }
     $bcd = (& bcdedit.exe /enum '{current}' 2>&1 | Out-String)
     if ($LASTEXITCODE -ne 0) { throw ('Не удалось проверить BCD после изменения: ' + $bcd) }
-    if ($bcd -notmatch '(?im)^\s*hypervisorlaunchtype\s+Off\s*
+    if ($bcd -notmatch '(?im)^\s*hypervisorlaunchtype\s+Off\s*$') {
+        throw ('Не подтверждено отключение запуска гипервизора в BCD: ' + $bcd)
+    }
+    if ($feature -eq 'DisablePending') { exit 3010 }
+}
+catch {
+    $applyError = $_.Exception.Message
+    $rollbackErrors = [System.Collections.Generic.List[string]]::new()
+    try {
+        $currentFeature = [string](Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -ErrorAction Stop).State
+        if ($featureBefore -eq 'Enabled' -and $currentFeature -ne 'Enabled') {
+            Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -All -NoRestart -ErrorAction Stop | Out-Null
+        } elseif ($featureBefore -in @('Disabled', 'DisabledWithPayloadRemoved') -and $currentFeature -notin @('Disabled', 'DisabledWithPayloadRemoved')) {
+            Disable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -NoRestart -ErrorAction Stop | Out-Null
+        }
+        $featureRestored = [string](Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -ErrorAction Stop).State
+        $featureMatches = if ($featureBefore -eq 'Enabled') { $featureRestored -eq 'Enabled' } else { $featureRestored -in @('Disabled', 'DisabledWithPayloadRemoved') }
+        if (-not $featureMatches) { throw ('Исходное состояние Hyper-V не восстановлено: ' + $featureRestored) }
+    } catch { $rollbackErrors.Add('Hyper-V: ' + $_.Exception.Message) }
 
+    try {
+        if ($bcdHadExplicitValue) {
+            & bcdedit.exe /set '{current}' hypervisorlaunchtype $bcdPreviousValue
+            if ($LASTEXITCODE -ne 0) { throw 'Не удалось вернуть прежнее значение hypervisorlaunchtype.' }
+        } else {
+            & bcdedit.exe /deletevalue '{current}' hypervisorlaunchtype 2>$null
+            if ($LASTEXITCODE -notin @(0, 1)) { throw 'Не удалось удалить временно добавленный hypervisorlaunchtype.' }
+        }
+        $bcdRestoredOutput = & bcdedit.exe /enum '{current}' 2>&1
+        if ($LASTEXITCODE -ne 0) { throw ('Не удалось проверить восстановленный BCD: ' + ($bcdRestoredOutput -join ' ')) }
+        $bcdRestoredText = $bcdRestoredOutput -join [Environment]::NewLine
+        $bcdRestoredMatch = [regex]::Match($bcdRestoredText, '(?im)^\s*hypervisorlaunchtype\s+(\S+)')
+        if ($bcdHadExplicitValue) {
+            if (-not $bcdRestoredMatch.Success -or $bcdRestoredMatch.Groups[1].Value -ne $bcdPreviousValue) {
+                throw 'Прежнее значение hypervisorlaunchtype не подтверждено.'
+            }
+        } elseif ($bcdRestoredMatch.Success) {
+            throw 'Временный параметр hypervisorlaunchtype остался в BCD.'
+        }
+    } catch { $rollbackErrors.Add('BCD: ' + $_.Exception.Message) }
+
+    if ($rollbackErrors.Count -gt 0) {
+        throw ('Отключение Hyper-V не выполнено: ' + $applyError +
+            '. Ошибки отката: ' + ($rollbackErrors -join '; '))
+    }
+    throw ('Отключение Hyper-V не выполнено; исходные настройки восстановлены. Причина: ' + $applyError)
+}
+");
     public Task RestoreHyperVStartupAsync() => RunElevatedPowerShellAsync(@"
 $output = & bcdedit.exe /enum '{current}' 2>&1
 if ($LASTEXITCODE -ne 0) { throw ('Не удалось прочитать BCD перед восстановлением: ' + ($output -join ' ')) }
