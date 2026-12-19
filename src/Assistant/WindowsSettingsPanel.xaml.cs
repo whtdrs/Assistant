@@ -329,8 +329,7 @@ public partial class WindowsSettingsPanel : UserControl
             _ = RefreshDarkThemeAsync();
             _ = RefreshVerboseStatusAsync();
             _ = RefreshSmallTaskbarAsync();
-            _ = RefreshBootLogoAsync();
-            _ = RefreshBootAnimationAsync();
+            // BCD reads are intentionally user-initiated because they require elevation.
         }
 
         if (category == "Quick" || category == "Advanced")
