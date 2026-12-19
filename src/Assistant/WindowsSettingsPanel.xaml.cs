@@ -898,12 +898,16 @@ public partial class WindowsSettingsPanel : UserControl
 
             status.Text = (applied.Count > 0
                 ? "Подтверждённо применено: " + string.Join(", ", applied) + ". "
-                : "Ни одна настройка не была подтверждена. ") +
+                : skipped.Count > 0 && failed.Count == 0
+                    ? "Изменения не выполнялись: подтверждение отклонено. "
+                    : "Ни одна настройка не была подтверждена. ") +
                 (failed.Count > 0 ? "Ошибки: " + string.Join(" | ", failed) : "Все выбранные настройки проверены.") +
                 (skipped.Count > 0 ? " Пропущено по отказу от подтверждения: " + string.Join(", ", skipped) + "." : string.Empty);
-            WindowsSettingsStatusText.Text = failed.Count == 0
-                ? "Быстрые настройки применены и проверены."
-                : "Часть быстрых настроек не применена. Подробности указаны в соответствующем разделе.";
+            WindowsSettingsStatusText.Text = failed.Count > 0
+                ? "Часть быстрых настроек не применена. Подробности указаны в соответствующем разделе."
+                : skipped.Count > 0
+                    ? "Часть настроек пропущена по вашему выбору; остальные проверены."
+                    : "Быстрые настройки применены и проверены.";
         }
         finally
         {
