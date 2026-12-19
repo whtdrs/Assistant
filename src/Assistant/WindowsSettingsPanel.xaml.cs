@@ -34,6 +34,7 @@ public partial class WindowsSettingsPanel : UserControl
     private List<TaskManagerProcessView> _taskManagerLastProcesses = new();
     private readonly HashSet<string> _taskManagerExcludedNames = new(StringComparer.OrdinalIgnoreCase);
     private bool _taskManagerPaused;
+    private TaskManagerProcessView? _pendingTaskManagerTermination;
     private string TaskManagerExclusionsFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant", "task-manager-exclusions.txt");
     private System.Windows.Threading.DispatcherTimer? _shutdownCountdownTimer;
     private DateTimeOffset _shutdownDeadline;
@@ -2776,7 +2777,7 @@ public partial class WindowsSettingsPanel : UserControl
         TaskManagerExcludeButton.IsEnabled = selected is not null;
     }
 
-    private async void EndTaskManagerProcess_Click(object sender, RoutedEventArgs e)
+    private void EndTaskManagerProcess_Click(object sender, RoutedEventArgs e)
     {
         if (TaskManagerProcessesList.SelectedItem is not TaskManagerProcessView selected || !selected.CanTerminate)
         {
@@ -2784,13 +2785,18 @@ public partial class WindowsSettingsPanel : UserControl
             return;
         }
 
-        var confirmation = MessageBox.Show(
-            $"Завершить процесс «{selected.Name}» (PID {selected.ProcessId})? Несохранённые данные приложения могут быть потеряны.",
-            "Assistant — Диспетчер задач",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
+        _pendingTaskManagerTermination = selected;
+        TaskManagerConfirmText.Text =
+            $"Завершить «{selected.Name}» (PID {selected.ProcessId})? Несохранённые данные приложения могут быть потеряны.";
+        TaskManagerConfirmPanel.Visibility = Visibility.Visible;
+    }
 
-        if (confirmation != MessageBoxResult.Yes)
+    private async void ConfirmEndTaskManagerProcess_Click(object sender, RoutedEventArgs e)
+    {
+        var selected = _pendingTaskManagerTermination;
+        _pendingTaskManagerTermination = null;
+        TaskManagerConfirmPanel.Visibility = Visibility.Collapsed;
+        if (selected is null || !selected.CanTerminate)
             return;
 
         var terminated = await RunOperationAsync(
@@ -2802,6 +2808,12 @@ public partial class WindowsSettingsPanel : UserControl
             _taskManagerCpuSamples.Remove(selected.ProcessId);
 
         await RefreshTaskManagerProcessesAsync();
+    }
+
+    private void CancelEndTaskManagerProcess_Click(object sender, RoutedEventArgs e)
+    {
+        _pendingTaskManagerTermination = null;
+        TaskManagerConfirmPanel.Visibility = Visibility.Collapsed;
     }
 
     private void TaskManagerOpenLocation_Click(object sender, RoutedEventArgs e)
