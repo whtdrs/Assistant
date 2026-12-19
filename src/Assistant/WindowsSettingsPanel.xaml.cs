@@ -114,6 +114,8 @@ public partial class WindowsSettingsPanel : UserControl
         DisableDriverUpdatesToggle.IsEnabled = false;
         DisableReservedStorageToggle.IsEnabled = false;
         PauseWindowsUpdateButton.IsEnabled = false;
+        RestoreWindowsUpdatePauseButton.IsEnabled = false;
+        WindowsUpdatePauseStatusText.Text = "Читаем срок приостановки обновлений...";
         TargetWindowsVersionCombo.IsEnabled = false;
         ApplyTargetWindowsVersionButton.IsEnabled = false;
         ClearTargetWindowsVersionButton.IsEnabled = false;
@@ -124,14 +126,21 @@ public partial class WindowsSettingsPanel : UserControl
         try
         {
             var state = await _service.ReadWindowsUpdateSnapshotAsync();
+            var pauseState = await _service.ReadWindowsUpdatePauseStateAsync();
             DisableWindowsUpdateToggle.IsChecked = state.UpdateDisabled;
             DisableDriverUpdatesToggle.IsChecked = state.DriverUpdatesDisabled;
             DisableReservedStorageToggle.IsChecked = state.ReservedStorageDisabled;
             DisableWindowsUpdateToggle.IsEnabled = !_operationInProgress && !state.UpdateServicePending;
             DisableDriverUpdatesToggle.IsEnabled = !_operationInProgress;
             DisableReservedStorageToggle.IsEnabled = !_operationInProgress;
-            PauseWindowsUpdateButton.IsEnabled = !_operationInProgress &&
-                !state.UpdateServicePending && state.UpdateServiceState != "Stopped";
+            PauseWindowsUpdateButton.IsEnabled = !_operationInProgress && !pauseState.HasBackup &&
+                (!pauseState.PauseUntil.HasValue || pauseState.PauseUntil.Value <= DateTimeOffset.UtcNow);
+            RestoreWindowsUpdatePauseButton.IsEnabled = !_operationInProgress && pauseState.HasBackup;
+            WindowsUpdatePauseStatusText.Text = pauseState.PauseUntil is { } pauseUntil && pauseUntil > DateTimeOffset.UtcNow
+                ? "Обновления приостановлены до " + pauseUntil.ToLocalTime().ToString("dd.MM.yyyy HH:mm") + "."
+                : pauseState.HasBackup
+                    ? "Период приостановки завершён или не подтверждён; можно восстановить исходные параметры."
+                    : "Обновления не приостановлены.";
             TargetWindowsVersionCombo.IsEnabled = !_operationInProgress;
             ApplyTargetWindowsVersionButton.IsEnabled = !_operationInProgress;
             ClearTargetWindowsVersionButton.IsEnabled = !_operationInProgress;
@@ -201,6 +210,8 @@ public partial class WindowsSettingsPanel : UserControl
             DisableDriverUpdatesToggle.IsChecked = null;
             DisableReservedStorageToggle.IsChecked = null;
             PauseWindowsUpdateButton.IsEnabled = false;
+            RestoreWindowsUpdatePauseButton.IsEnabled = false;
+            WindowsUpdatePauseStatusText.Text = "Не удалось прочитать состояние приостановки.";
             TargetWindowsVersionCombo.SelectedIndex = -1;
             TargetWindowsVersionCombo.IsEnabled = false;
             ApplyTargetWindowsVersionButton.IsEnabled = false;
@@ -282,16 +293,22 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async void PauseWindowsUpdate_Click(object sender, RoutedEventArgs e)
     {
-        var paused = await RunOperationAsync("Останавливаем службу Windows Update...", _service.PauseWindowsUpdateAsync, false);
+        var paused = await RunOperationAsync("Приостанавливаем обновления Windows на 35 дней...", _service.PauseWindowsUpdateAsync, false);
         if (paused)
         {
-            var state = await ReadWindowsUpdateStateAsync();
-            WindowsSettingsStatusText.Text = state is not null && state.UpdateServiceState == "Stopped"
-                ? "Служба Windows Update остановлена и проверена."
-                : state is not null && state.UpdateServicePending
-                    ? "Служба Windows Update ещё выполняет переход состояния."
-                    : "Windows не подтвердила остановку службы Windows Update.";
+            var state = await _service.ReadWindowsUpdatePauseStateAsync();
+            WindowsSettingsStatusText.Text = state.PauseUntil is { } until && until > DateTimeOffset.UtcNow
+                ? "Windows Update приостановлена до " + until.ToLocalTime().ToString("dd.MM.yyyy HH:mm") + "."
+                : "Windows не подтвердила срок приостановки обновлений.";
         }
+        await RefreshWindowsUpdateStateAsync();
+    }
+
+    private async void RestoreWindowsUpdatePause_Click(object sender, RoutedEventArgs e)
+    {
+        var restored = await RunOperationAsync("Восстанавливаем прежние параметры Windows Update...", _service.RestoreWindowsUpdatePauseAsync, false);
+        if (restored)
+            WindowsSettingsStatusText.Text = "Исходные параметры приостановки Windows Update восстановлены.";
         await RefreshWindowsUpdateStateAsync();
     }
 
