@@ -321,7 +321,7 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         const int totalMegabytes = 128;
         var normalizedRoot = Path.GetFullPath(driveRoot);
         var drive = DriveInfo.GetDrives().FirstOrDefault(candidate =>
-            candidate.IsReady && candidate.DriveType is DriveType.Fixed or DriveType.Removable &&
+            candidate.IsReady && (candidate.DriveType is DriveType.Fixed or DriveType.Removable) &&
             string.Equals(Path.GetFullPath(candidate.Name), normalizedRoot, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException("Выберите доступный локальный диск или USB-накопитель.");
         var root = drive.RootDirectory.FullName;
