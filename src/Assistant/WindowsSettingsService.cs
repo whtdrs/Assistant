@@ -562,7 +562,7 @@ return entries;
         if (string.IsNullOrWhiteSpace(label))
         {
             var fallback = (name + " " + mediaText + " " + deviceId).ToLowerInvariant();
-            if (new[] { "raid", "adaptec", "aacraid", "megaraid", "smart array", "perc", "lsi", "broadcom", "areca", "3ware" }.Any(fallback.Contains))
+            if (new[] { "raid", "adaptec", "aacraid", "megaraid", "smart array", "perc", "lsi", "broadcom", "areca", "3ware" }.Any(part => fallback.Contains(part, StringComparison.Ordinal)))
                 label = "RAID";
             else if (fallback.Contains("nvme", StringComparison.Ordinal))
                 label = "NVMe SSD";
