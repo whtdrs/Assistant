@@ -13,6 +13,10 @@ public partial class WindowsSettingsPanel : UserControl
 {
     private readonly WindowsSettingsService _service = new();
     private bool _operationInProgress;
+    private System.Windows.Threading.DispatcherTimer? _shutdownCountdownTimer;
+    private DateTimeOffset _shutdownDeadline;
+    private bool _shutdownIsRestart;
+    private bool _shutdownOperationBusy;
     private readonly Dictionary<string, FrameworkElement> _categoryPages = new(StringComparer.Ordinal)
     {
         ["Explorer"] = null!, ["Update"] = null!, ["System"] = null!, ["Personalization"] = null!,
@@ -1517,4 +1521,132 @@ public partial class WindowsSettingsPanel : UserControl
             UwpStatusText.Text = "Не удалось сохранить историю удалённых приложений.";
         }
     }
+
+    private async void ScheduleShutdown_Click(object sender, RoutedEventArgs e) =>
+        await ScheduleSystemShutdownAsync(restart: false);
+
+    private async void ScheduleRestart_Click(object sender, RoutedEventArgs e) =>
+        await ScheduleSystemShutdownAsync(restart: true);
+
+    private async Task ScheduleSystemShutdownAsync(bool restart)
+    {
+        if (_shutdownOperationBusy)
+            return;
+
+        if (!int.TryParse(ShutdownHoursInput.Text, out var hours) ||
+            !int.TryParse(ShutdownMinutesInput.Text, out var minutes) ||
+            hours < 0 || hours > 168 || minutes < 0 || minutes > 59)
+        {
+            WindowsSettingsStatusText.Text = "Укажите часы от 0 до 168 и минуты от 0 до 59.";
+            return;
+        }
+
+        var totalSeconds = ((long)hours * 60 + minutes) * 60;
+        if (totalSeconds < 60 || totalSeconds > 7L * 24 * 60 * 60)
+        {
+            WindowsSettingsStatusText.Text = "Таймер должен быть установлен минимум на 1 минуту и максимум на 7 дней.";
+            return;
+        }
+
+        var actionName = restart ? "перезагрузку" : "выключение";
+        if (MessageBox.Show(
+            $"Windows выполнит {actionName} через {hours} ч. {minutes} мин. Сохраните открытые документы. Продолжить?",
+            "Подтверждение системного действия",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
+        _shutdownOperationBusy = true;
+        CancelShutdownButton.IsEnabled = false;
+        try
+        {
+            await _service.ScheduleShutdownAsync((int)totalSeconds, restart);
+            _shutdownIsRestart = restart;
+            _shutdownDeadline = DateTimeOffset.Now.AddSeconds(totalSeconds);
+            ShutdownActionText.Text = restart ? "Запланирована перезагрузка Windows." : "Запланировано выключение Windows.";
+            StartShutdownCountdown();
+            WindowsSettingsStatusText.Text = "Системное расписание создано командой Windows.";
+        }
+        catch (Exception exception)
+        {
+            StopShutdownCountdown();
+            ShutdownCountdownText.Text = "Не удалось создать расписание.";
+            ShutdownActionText.Text = exception.Message;
+            WindowsSettingsStatusText.Text = "Ошибка планирования: " + exception.Message;
+        }
+        finally
+        {
+            _shutdownOperationBusy = false;
+            CancelShutdownButton.IsEnabled = _shutdownCountdownTimer is not null;
+        }
+    }
+
+    private void StartShutdownCountdown()
+    {
+        StopShutdownCountdown();
+        _shutdownCountdownTimer = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(1)
+        };
+        _shutdownCountdownTimer.Tick += ShutdownCountdownTimer_Tick;
+        _shutdownCountdownTimer.Start();
+        UpdateShutdownCountdown();
+    }
+
+    private void ShutdownCountdownTimer_Tick(object? sender, EventArgs e) => UpdateShutdownCountdown();
+
+    private void UpdateShutdownCountdown()
+    {
+        var remaining = _shutdownDeadline - DateTimeOffset.Now;
+        if (remaining <= TimeSpan.Zero)
+        {
+            ShutdownCountdownText.Text = "Время выполнения наступило.";
+            ShutdownActionText.Text = _shutdownIsRestart ? "Windows начинает перезагрузку." : "Windows начинает выключение.";
+            StopShutdownCountdown();
+            return;
+        }
+
+        var totalHours = (int)Math.Floor(remaining.TotalHours);
+        ShutdownCountdownText.Text = $"Осталось: {totalHours:D2}:{remaining.Minutes:D2}:{remaining.Seconds:D2}";
+        ShutdownActionText.Text = _shutdownIsRestart ? "Ожидается перезагрузка Windows." : "Ожидается выключение Windows.";
+    }
+
+    private void StopShutdownCountdown()
+    {
+        if (_shutdownCountdownTimer is null)
+            return;
+
+        _shutdownCountdownTimer.Stop();
+        _shutdownCountdownTimer.Tick -= ShutdownCountdownTimer_Tick;
+        _shutdownCountdownTimer = null;
+        CancelShutdownButton.IsEnabled = false;
+    }
+
+    private async void CancelShutdown_Click(object sender, RoutedEventArgs e)
+    {
+        if (_shutdownOperationBusy || _shutdownCountdownTimer is null)
+            return;
+
+        _shutdownOperationBusy = true;
+        CancelShutdownButton.IsEnabled = false;
+        try
+        {
+            await _service.CancelScheduledShutdownAsync();
+            StopShutdownCountdown();
+            ShutdownCountdownText.Text = "Расписание отменено.";
+            ShutdownActionText.Text = "Windows подтвердила отмену команды.";
+            WindowsSettingsStatusText.Text = "Системное расписание выключения/перезагрузки отменено.";
+        }
+        catch (Exception exception)
+        {
+            ShutdownActionText.Text = "Не удалось отменить расписание: " + exception.Message;
+            WindowsSettingsStatusText.Text = "Ошибка отмены таймера: " + exception.Message;
+            CancelShutdownButton.IsEnabled = true;
+        }
+        finally
+        {
+            _shutdownOperationBusy = false;
+        }
+    }
+
 }
