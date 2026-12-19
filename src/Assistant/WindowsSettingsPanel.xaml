@@ -1301,6 +1301,7 @@
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
            <CheckBox x:Name="TaskManagerCompactViewCheck" Content="Компактный список" Foreground="#BFB4C9" VerticalAlignment="Center" Margin="0,0,12,0"/>
            <CheckBox x:Name="TaskManagerOnlyNotRespondingCheck" Content="Только зависшие" Foreground="#BFB4C9" VerticalAlignment="Center" Checked="TaskManagerFilters_Changed" Unchecked="TaskManagerFilters_Changed"/>
+           <CheckBox x:Name="TaskManagerShowHiddenProcessesCheck" Content="Показывать скрытые" Foreground="#BFB4C9" VerticalAlignment="Center" Checked="TaskManagerFilters_Changed" Unchecked="TaskManagerFilters_Changed" Margin="12,0,0,0"/>
           </StackPanel>
           <Button Grid.Column="1" x:Name="TaskManagerOpenLocationButton" Content="Расположение файла" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerOpenLocation_Click" IsEnabled="False"/>
           <Button Grid.Column="3" x:Name="TaskManagerExcludeButton" Content="В исключения" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerExcludeSelected_Click" IsEnabled="False"/>
