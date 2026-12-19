@@ -30,6 +30,8 @@ public sealed class WindowsRestartRequiredException : Exception
 }
 
 public sealed record MemoryIntegrityState(bool Configured, bool? Running);
+public sealed record UltimatePerformancePlanState(bool IsActive, bool HasPreviousPlanBackup);
+public sealed record AdvancedBootOptionsState(bool? Enabled, bool HasBackup);
 
 public sealed record WindowsPerformanceSnapshot(
     int ProcessorAcPercent,
@@ -118,6 +120,12 @@ public sealed class WindowsSettingsService
     private static readonly string PowerTimerBackupPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Assistant", "power-timer-backup.json");
+    private static readonly string UltimatePerformanceBackupPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Assistant", "WindowsSettings", "ultimate-performance-backup.txt");
+    private static readonly string AdvancedBootOptionsBackupPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Assistant", "WindowsSettings", "advanced-boot-options-backup.txt");
 
     private static bool ParseBooleanOutput(string output, string settingName)
     {
@@ -2062,6 +2070,160 @@ if ($failures.Count -gt 0) {
 
         return totalBytes;
     });
+
+
+    private static async Task<string> RunPowerCfgAsync(params string[] arguments)
+    {
+        var startInfo = new ProcessStartInfo { FileName = "powercfg.exe", UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
+        using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Не удалось запустить powercfg.exe.");
+        var outputTask = process.StandardOutput.ReadToEndAsync();
+        var errorTask = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        var output = await outputTask;
+        var error = await errorTask;
+        if (process.ExitCode != 0) throw new InvalidOperationException(string.Join(" ", new[] { error, output }.Where(value => !string.IsNullOrWhiteSpace(value))).Trim());
+        return output.Trim();
+    }
+
+    private static Guid ParsePowerCfgGuid(string output, string description)
+    {
+        var match = Regex.Match(output, @"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+        return match.Success && Guid.TryParse(match.Value, out var value) ? value : throw new InvalidOperationException("Не удалось определить GUID: " + description + ".");
+    }
+
+    private static Guid? FindUltimatePerformanceGuid(string output)
+    {
+        foreach (var line in output.Split(new[] { "\r", "\n" }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!line.Contains("Ultimate Performance", StringComparison.OrdinalIgnoreCase) && !line.Contains("Максимальная производительность", StringComparison.OrdinalIgnoreCase)) continue;
+            var match = Regex.Match(line, @"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+            if (match.Success && Guid.TryParse(match.Value, out var value)) return value;
+        }
+        return null;
+    }
+
+    public async Task<UltimatePerformancePlanState> ReadUltimatePerformancePlanStateAsync()
+    {
+        var active = ParsePowerCfgGuid(await RunPowerCfgAsync("/getactivescheme"), "активная схема");
+        var target = FindUltimatePerformanceGuid(await RunPowerCfgAsync("/list"));
+        return new UltimatePerformancePlanState(target.HasValue && active == target.Value, File.Exists(UltimatePerformanceBackupPath));
+    }
+
+    public async Task EnableUltimatePerformancePlanAsync()
+    {
+        if (File.Exists(UltimatePerformanceBackupPath)) throw new InvalidOperationException("Сначала восстановите предыдущую схему питания.");
+        var previous = ParsePowerCfgGuid(await RunPowerCfgAsync("/getactivescheme"), "активная схема");
+        var target = FindUltimatePerformanceGuid(await RunPowerCfgAsync("/list"));
+        if (!target.HasValue) target = ParsePowerCfgGuid(await RunPowerCfgAsync("/duplicatescheme", "e9a42b02-d5df-448d-aa00-03f14749eb61"), "созданная схема");
+        if (target.Value == previous) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(UltimatePerformanceBackupPath)!);
+        await File.WriteAllTextAsync(UltimatePerformanceBackupPath, previous.ToString("D"));
+        try
+        {
+            await RunPowerCfgAsync("/setactive", target.Value.ToString("D"));
+            if (ParsePowerCfgGuid(await RunPowerCfgAsync("/getactivescheme"), "активная схема") != target.Value)
+                throw new InvalidOperationException("Windows не подтвердила включение схемы максимальной производительности.");
+        }
+        catch (Exception applyException)
+        {
+            try
+            {
+                await RunPowerCfgAsync("/setactive", previous.ToString("D"));
+                if (ParsePowerCfgGuid(await RunPowerCfgAsync("/getactivescheme"), "восстановленная схема") != previous)
+                    throw new InvalidOperationException("Исходная схема не восстановлена.");
+                File.Delete(UltimatePerformanceBackupPath);
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException("Не удалось включить схему и подтвердить возврат предыдущей. Резервная копия сохранена.", applyException, rollbackException);
+            }
+            throw;
+        }
+    }
+
+    public async Task RestorePreviousPowerPlanAsync()
+    {
+        if (!File.Exists(UltimatePerformanceBackupPath)) throw new InvalidOperationException("Резервная копия предыдущей схемы не найдена.");
+        var value = (await File.ReadAllTextAsync(UltimatePerformanceBackupPath)).Trim();
+        if (!Guid.TryParse(value, out var previous)) throw new InvalidOperationException("Резервная копия схемы повреждена.");
+        await RunPowerCfgAsync("/setactive", previous.ToString("D"));
+        if (ParsePowerCfgGuid(await RunPowerCfgAsync("/getactivescheme"), "восстановленная схема") != previous)
+            throw new InvalidOperationException("Windows не подтвердила восстановление предыдущей схемы.");
+        File.Delete(UltimatePerformanceBackupPath);
+    }
+
+    public async Task<AdvancedBootOptionsState> ReadAdvancedBootOptionsStateAsync()
+    {
+        const string script = @"
+$output = & bcdedit.exe /enum '{globalsettings}' 2>&1
+if ($LASTEXITCODE -ne 0) { throw ('Не удалось прочитать BCD: ' + ($output -join ' ')) }
+$match = [regex]::Match(($output -join [Environment]::NewLine), '(?im)^\s*advancedoptions\s+(Yes|No|true|false)\s*$')
+if (-not $match.Success) { 'Absent' } else { $match.Groups[1].Value }
+";
+        var value = (await RunElevatedPowerShellWithOutputAsync(script)).Trim();
+        bool? enabled = value.Equals("Yes", StringComparison.OrdinalIgnoreCase) || value.Equals("true", StringComparison.OrdinalIgnoreCase) ? true :
+            value.Equals("No", StringComparison.OrdinalIgnoreCase) || value.Equals("false", StringComparison.OrdinalIgnoreCase) ? false :
+            value.Equals("Absent", StringComparison.OrdinalIgnoreCase) ? null :
+            throw new InvalidOperationException("Не удалось распознать advancedoptions.");
+        return new AdvancedBootOptionsState(enabled, File.Exists(AdvancedBootOptionsBackupPath));
+    }
+
+    private async Task ApplyAdvancedBootValueAsync(string value)
+    {
+        if (value is not ("Absent" or "Yes" or "No" or "true" or "false")) throw new InvalidOperationException("Недопустимое значение advancedoptions.");
+        var script = value == "Absent"
+            ? @"
+$output = & bcdedit.exe /enum '{globalsettings}' 2>&1
+if ($LASTEXITCODE -ne 0) { throw ('Не удалось прочитать BCD: ' + ($output -join ' ')) }
+$match = [regex]::Match(($output -join [Environment]::NewLine), '(?im)^\s*advancedoptions\s+(Yes|No|true|false)\s*$')
+if ($match.Success) {
+    & bcdedit.exe /deletevalue '{globalsettings}' advancedoptions 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось удалить advancedoptions.' }
+}
+"
+            : "$value = '" + value + @"'
+& bcdedit.exe /set '{globalsettings}' advancedoptions $value 2>&1 | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить advancedoptions.' }
+";
+        await RunElevatedPowerShellAsync(script);
+        var actual = await ReadAdvancedBootOptionsStateAsync();
+        var expected = value == "Absent" ? (bool?)null : value == "Yes" || value == "true";
+        if (actual.Enabled != expected) throw new InvalidOperationException("Windows не подтвердила advancedoptions.");
+    }
+
+    public async Task SetAdvancedBootOptionsAsync(bool enabled)
+    {
+        var previous = await ReadAdvancedBootOptionsStateAsync();
+        if (!File.Exists(AdvancedBootOptionsBackupPath))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(AdvancedBootOptionsBackupPath)!);
+            await File.WriteAllTextAsync(AdvancedBootOptionsBackupPath, previous.Enabled switch { true => "Yes", false => "No", null => "Absent" });
+        }
+        try { await ApplyAdvancedBootValueAsync(enabled ? "Yes" : "No"); }
+        catch (Exception applyException)
+        {
+            try
+            {
+                var saved = (await File.ReadAllTextAsync(AdvancedBootOptionsBackupPath)).Trim();
+                await ApplyAdvancedBootValueAsync(saved);
+                File.Delete(AdvancedBootOptionsBackupPath);
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException("Не удалось изменить advancedoptions и подтвердить возврат исходного значения. Резервная копия сохранена.", applyException, rollbackException);
+            }
+            throw;
+        }
+    }
+
+    public async Task RestoreAdvancedBootOptionsAsync()
+    {
+        if (!File.Exists(AdvancedBootOptionsBackupPath)) throw new InvalidOperationException("Резервная копия advancedoptions не найдена.");
+        var saved = (await File.ReadAllTextAsync(AdvancedBootOptionsBackupPath)).Trim();
+        await ApplyAdvancedBootValueAsync(saved);
+        File.Delete(AdvancedBootOptionsBackupPath);
+    }
 
     public async Task<WindowsPerformanceSnapshot> ReadPerformanceSnapshotAsync()
     {
