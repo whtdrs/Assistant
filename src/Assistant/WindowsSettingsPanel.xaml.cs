@@ -759,7 +759,9 @@ public partial class WindowsSettingsPanel : UserControl
 
     private CheckBox[] RareQuickChecks =>
     [
-        QuickHideGalleryCheck, QuickHideFrequentCheck, QuickHideRecentCheck, QuickIndexingCheck
+        QuickHideGalleryCheck, QuickHideFrequentCheck, QuickHideRecentCheck, QuickIndexingCheck,
+        QuickDarkThemeCheck, QuickTransparencyCheck, QuickClassicMenuCheck,
+        QuickBingSearchCheck, QuickStickyKeysCheck, QuickHibernationCheck
     ];
 
     private async void ApplyPopularSettings_Click(object sender, RoutedEventArgs e)
@@ -803,6 +805,12 @@ public partial class WindowsSettingsPanel : UserControl
 
             var snapshot = await _service.ReadSnapshotAsync();
             SetQuickVisibility(QuickIndexingCheck, !snapshot.IndexingEnabled);
+            SetQuickVisibility(QuickDarkThemeCheck, await _service.GetDarkThemeEnabledAsync());
+            SetQuickVisibility(QuickTransparencyCheck, !await _service.GetTransparencyEnabledAsync());
+            SetQuickVisibility(QuickClassicMenuCheck, await _service.GetClassicContextMenuEnabledAsync());
+            SetQuickVisibility(QuickBingSearchCheck, await _service.GetBingSearchDisabledAsync());
+            SetQuickVisibility(QuickStickyKeysCheck, !await _service.GetStickyKeysEnabledAsync());
+            SetQuickVisibility(QuickHibernationCheck, !await _service.GetHibernationEnabledAsync());
 
             PopularSettingsStatusText.Text = PopularQuickChecks.Count(item => item.Visibility == Visibility.Visible) == 0
                 ? "Все популярные настройки уже активированы."
@@ -859,28 +867,8 @@ public partial class WindowsSettingsPanel : UserControl
                 var setting = check.Tag?.ToString();
                 try
                 {
-                    if (setting == "Indexing")
-                    {
-                        var before = await _service.ReadSnapshotAsync();
-                        if (before.IndexingEnabled)
-                        {
-                            await _service.SetIndexingAsync(false);
-                            var after = await _service.ReadSnapshotAsync();
-                            if (after.IndexingEnabled)
-                                throw new InvalidOperationException("Windows не подтвердила отключение индексирования.");
-                        }
-                    }
-                    else
-                    {
-                        var before = _service.ReadExplorerTweakState();
-                        if (!GetQuickExplorerValue(before, setting))
-                        {
-                            _service.SetExplorerTweak(setting!, true);
-                            var after = _service.ReadExplorerTweakState();
-                            if (!GetQuickExplorerValue(after, setting))
-                                throw new InvalidOperationException("Windows не подтвердила изменение параметра.");
-                        }
-                    }
+                    if (!await ApplyQuickSettingAsync(setting))
+                        throw new InvalidOperationException("Windows не подтвердила изменение параметра.");
 
                     check.Visibility = Visibility.Collapsed;
                     check.IsChecked = false;
@@ -907,6 +895,51 @@ public partial class WindowsSettingsPanel : UserControl
             foreach (var check in checks)
                 check.IsEnabled = check.Visibility == Visibility.Visible;
             await RefreshQuickSettingsAsync();
+        }
+    }
+
+    private async Task<bool> ApplyQuickSettingAsync(string? setting)
+    {
+        switch (setting)
+        {
+            case "Indexing":
+            {
+                var before = await _service.ReadSnapshotAsync();
+                if (before.IndexingEnabled)
+                    await _service.SetIndexingAsync(false);
+                return !(await _service.ReadSnapshotAsync()).IndexingEnabled;
+            }
+            case "DarkTheme":
+                if (!await _service.GetDarkThemeEnabledAsync())
+                    await _service.SetDarkThemeEnabledAsync(true);
+                return await _service.GetDarkThemeEnabledAsync();
+            case "Transparency":
+                if (await _service.GetTransparencyEnabledAsync())
+                    await _service.SetTransparencyEnabledAsync(false);
+                return !await _service.GetTransparencyEnabledAsync();
+            case "ClassicContextMenu":
+                if (!await _service.GetClassicContextMenuEnabledAsync())
+                    await _service.SetClassicContextMenuEnabledAsync(true);
+                return await _service.GetClassicContextMenuEnabledAsync();
+            case "BingSearch":
+                if (!await _service.GetBingSearchDisabledAsync())
+                    await _service.SetBingSearchDisabledAsync(true);
+                return await _service.GetBingSearchDisabledAsync();
+            case "StickyKeys":
+                if (await _service.GetStickyKeysEnabledAsync())
+                    await _service.SetStickyKeysEnabledAsync(false);
+                return !await _service.GetStickyKeysEnabledAsync();
+            case "Hibernation":
+                if (await _service.GetHibernationEnabledAsync())
+                    await _service.SetHibernationEnabledAsync(false);
+                return !await _service.GetHibernationEnabledAsync();
+            default:
+            {
+                var before = _service.ReadExplorerTweakState();
+                if (!GetQuickExplorerValue(before, setting))
+                    _service.SetExplorerTweak(setting!, true);
+                return GetQuickExplorerValue(_service.ReadExplorerTweakState(), setting);
+            }
         }
     }
 
