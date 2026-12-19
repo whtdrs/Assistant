@@ -207,7 +207,7 @@ $reserved = Get-WindowsReservedStorageState -ErrorAction Stop
 if ($null -eq $reserved -or $null -eq $reserved.ReservedStorageState) { throw 'Windows не вернула состояние Reserved Storage.' }
 $reservedState = [string]$reserved.ReservedStorageState -eq 'Disabled'
 $policy = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -ErrorAction SilentlyContinue
-$target = if ($policy.TargetReleaseVersion -eq 1 -and -not [string]::IsNullOrWhiteSpace([string]$policy.TargetReleaseVersionInfo)) { [string]$policy.TargetReleaseVersionInfo } else { '' }
+$target = if ($null -ne $policy -and $policy.TargetReleaseVersion -eq 1 -and -not [string]::IsNullOrWhiteSpace([string]$policy.TargetReleaseVersionInfo)) { [string]$policy.TargetReleaseVersionInfo } else { '' }
 '{0}|{1}|{2}|{3}' -f ($wu.StartMode -eq 'Disabled'),($driver -eq 1),$reservedState,$target
 ";
         var output = await RunPowerShellAsync(script);
