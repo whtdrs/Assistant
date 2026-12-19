@@ -280,6 +280,7 @@ public partial class WindowsSettingsPanel : UserControl
             _ = RefreshTempOccupiedSizeAsync();
             _ = RefreshAccessibilityAndPowerStateAsync();
             _ = RefreshBingAndChkdskStateAsync();
+            _ = RefreshSecuritySwitchesAsync();
         }
 
         if (category == "Uwp" && UwpAppsList.ItemsSource is null)
@@ -507,6 +508,65 @@ public partial class WindowsSettingsPanel : UserControl
         {
             WindowsSettingsStatusText.Text = exception.Message;
             await RefreshBingAndChkdskStateAsync();
+        }
+        finally { toggle.IsEnabled = !_operationInProgress; }
+    }
+
+    private async Task RefreshSecuritySwitchesAsync()
+    {
+        UacToggle.IsEnabled = false;
+        SmartScreenToggle.IsEnabled = false;
+        try
+        {
+            var uacEnabled = await _service.GetUacEnabledAsync();
+            UacToggle.IsChecked = !uacEnabled;
+            UacStatusText.Text = uacEnabled ? "UAC включён" : "UAC отключён";
+            UacToggle.IsEnabled = !_operationInProgress;
+
+            var smartScreenEnabled = await _service.GetSmartScreenEnabledAsync();
+            SmartScreenToggle.IsChecked = !smartScreenEnabled;
+            SmartScreenStatusText.Text = smartScreenEnabled ? "SmartScreen включён" : "SmartScreen отключён";
+            SmartScreenToggle.IsEnabled = !_operationInProgress;
+        }
+        catch
+        {
+            UacStatusText.Text = "Не удалось прочитать состояние";
+            SmartScreenStatusText.Text = "Не удалось прочитать состояние";
+        }
+    }
+
+    private async void UacToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool disable)
+            return;
+        toggle.IsEnabled = false;
+        try
+        {
+            await _service.SetUacEnabledAsync(!disable);
+            UacStatusText.Text = disable ? "UAC будет отключён после перезагрузки" : "UAC будет включён после перезагрузки";
+        }
+        catch (Exception exception)
+        {
+            WindowsSettingsStatusText.Text = exception.Message;
+            await RefreshSecuritySwitchesAsync();
+        }
+        finally { toggle.IsEnabled = !_operationInProgress; }
+    }
+
+    private async void SmartScreenToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool disable)
+            return;
+        toggle.IsEnabled = false;
+        try
+        {
+            await _service.SetSmartScreenEnabledAsync(!disable);
+            SmartScreenStatusText.Text = disable ? "SmartScreen отключён" : "SmartScreen включён";
+        }
+        catch (Exception exception)
+        {
+            WindowsSettingsStatusText.Text = exception.Message;
+            await RefreshSecuritySwitchesAsync();
         }
         finally { toggle.IsEnabled = !_operationInProgress; }
     }
