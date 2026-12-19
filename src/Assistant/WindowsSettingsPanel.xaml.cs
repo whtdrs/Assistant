@@ -482,13 +482,13 @@ public partial class WindowsSettingsPanel : UserControl
             // BCD reads are intentionally user-initiated because they require elevation.
         }
 
-        if (category == "Quick" || category == "Advanced")
+        if (category == "Quick")
+            _ = RefreshQuickSettingsAsync();
+
+        if (category == "Advanced")
         {
             _ = RefreshSnapshotAsync();
-            if (category == "Quick")
-                _ = RefreshQuickSettingsAsync();
-            if (category == "Advanced")
-                _ = RefreshPagingFileStateAsync();
+            _ = RefreshPagingFileStateAsync();
         }
 
         if (category == "Performance")
