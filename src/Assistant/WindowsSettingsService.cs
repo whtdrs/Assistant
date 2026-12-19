@@ -434,14 +434,22 @@ Remove-ItemProperty -Path $path -Name TargetReleaseVersionInfo -ErrorAction Sile
     {
         const string script = @"
 $path = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
-$registryValue = (Get-ItemProperty -Path $path -Name Enabled -ErrorAction SilentlyContinue).Enabled
-$deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction SilentlyContinue
-if ($null -ne $registryValue) {
-  $configured = ($registryValue -eq 1)
-} else {
-  $configured = ($null -ne $deviceGuard -and @($deviceGuard.SecurityServicesConfigured) -contains 2)
+$registryValue = $null
+if (Test-Path -LiteralPath $path) {
+    $registryKey = Get-ItemProperty -Path $path -ErrorAction Stop
+    $registryValue = $registryKey.Enabled
 }
-$running = if ($null -eq $deviceGuard) { $null } else { @($deviceGuard.SecurityServicesRunning) -contains 2 }
+$deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
+if ($null -eq $deviceGuard) { throw 'Windows не вернула состояние целостности памяти.' }
+if ($null -ne $registryValue -and ($registryValue -isnot [int] -or $registryValue -notin @(0, 1))) {
+    throw 'Windows вернула некорректное значение целостности памяти.'
+}
+if ($null -ne $registryValue) {
+    $configured = $registryValue -eq 1
+} else {
+    $configured = @($deviceGuard.SecurityServicesConfigured) -contains 2
+}
+$running = @($deviceGuard.SecurityServicesRunning) -contains 2
 [pscustomobject]@{ Configured = $configured; Running = $running } | ConvertTo-Json -Compress
 ";
         var json = (await RunPowerShellAsync(script)).Trim();
@@ -467,8 +475,15 @@ $running = if ($null -eq $deviceGuard) { $null } else { @($deviceGuard.SecurityS
     public async Task<bool> GetAutomaticDeviceEncryptionPreventedAsync()
     {
         const string script = @"
-$value = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\BitLocker' -Name PreventDeviceEncryption -ErrorAction SilentlyContinue).PreventDeviceEncryption
-$value -eq 1
+$path = 'HKLM:\SYSTEM\CurrentControlSet\Control\BitLocker'
+$value = $null
+if (Test-Path -LiteralPath $path) {
+    $key = Get-ItemProperty -Path $path -ErrorAction Stop
+    $value = $key.PreventDeviceEncryption
+}
+if ($null -eq $value) { 'False' }
+elseif ($value -is [int] -and $value -in @(0, 1)) { $value -eq 1 }
+else { throw 'Windows вернула некорректное значение политики автошифрования.' }
 ";
         return ParseBooleanOutput(await RunPowerShellAsync(script), "автошифрование устройства");
     }
@@ -485,8 +500,11 @@ $value -eq 1
     public async Task<bool> GetUacEnabledAsync()
     {
         const string script = @"
-$value = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name EnableLUA -ErrorAction SilentlyContinue).EnableLUA
-if ($null -eq $value) { 'True' } else { $value -eq 1 }
+$key = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -ErrorAction Stop
+$value = $key.EnableLUA
+if ($null -eq $value) { 'True' }
+elseif ($value -is [int] -and $value -in @(0, 1)) { $value -eq 1 }
+else { throw 'Windows вернула некорректное значение EnableLUA.' }
 ";
         return ParseBooleanOutput(await RunPowerShellAsync(script), "состояние UAC");
     }
@@ -501,10 +519,24 @@ if ($null -eq $value) { 'True' } else { $value -eq 1 }
     public async Task<bool> GetSmartScreenEnabledAsync()
     {
         const string script = @"
-$policy = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Name EnableSmartScreen -ErrorAction SilentlyContinue).EnableSmartScreen
-if ($null -ne $policy) { $policy -eq 1; return }
-$explorer = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' -Name SmartScreenEnabled -ErrorAction SilentlyContinue).SmartScreenEnabled
-$explorer -ne 'Off'
+$policyPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'
+$policyKey = if (Test-Path -LiteralPath $policyPath) {
+    Get-ItemProperty -Path $policyPath -ErrorAction Stop
+} else { $null }
+$policy = if ($null -ne $policyKey) { $policyKey.EnableSmartScreen } else { $null }
+if ($null -ne $policy) {
+    if ($policy -isnot [int] -or $policy -notin @(0, 1)) {
+        throw 'Windows вернула некорректное значение политики SmartScreen.'
+    }
+    $policy -eq 1
+    return
+}
+$explorerKey = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' -ErrorAction Stop
+$explorer = [string]$explorerKey.SmartScreenEnabled
+if ([string]::IsNullOrWhiteSpace($explorer)) { 'True' }
+elseif ($explorer -in @('Warn', 'Block', 'RequireAdmin', 'On')) { 'True' }
+elseif ($explorer -eq 'Off') { 'False' }
+else { throw ('Windows вернула неизвестное состояние SmartScreen: ' + $explorer) }
 ";
         return ParseBooleanOutput(await RunPowerShellAsync(script), "параметр Windows");
     }
