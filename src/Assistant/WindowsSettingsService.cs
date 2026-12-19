@@ -1386,7 +1386,7 @@ if ($LASTEXITCODE -ne 0 -or ($actual | Where-Object { $_ -match '^\s*hypervisorl
 function Read-Index($subgroup, $setting) {
   $query = & powercfg.exe /query SCHEME_CURRENT $subgroup $setting 2>&1
   if ($LASTEXITCODE -ne 0) { throw ('powercfg /query failed for ' + $subgroup + '/' + $setting + ': ' + ($query -join ' ')) }
-  $text = $query -join "`n"
+  $text = $query -join ' '
   $indexes = [regex]::Matches($text, '0x([0-9a-fA-F]+)')
   if ($indexes.Count -lt 2) {
     throw ('Could not parse AC/DC values returned by powercfg for ' + $subgroup + '/' + $setting + ': ' + $text)
