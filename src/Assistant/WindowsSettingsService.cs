@@ -1508,6 +1508,112 @@ if ($failures.Count -gt 0) {
         await RunPowerShellAsync(script);
     }
 
+
+    private static string PipCacheDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "pip", "Cache");
+
+    private static string ThumbnailCacheDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "Windows", "Explorer");
+
+    private static Task<long> GetDirectorySizeAsync(string directory, string searchPattern = "*") => Task.Run(() =>
+    {
+        if (!Directory.Exists(directory))
+            return 0L;
+
+        long total = 0;
+        foreach (var file in Directory.EnumerateFiles(directory, searchPattern, SearchOption.AllDirectories))
+            total = checked(total + new FileInfo(file).Length);
+        return total;
+    });
+
+    public Task<long> GetPipCacheSizeAsync() => GetDirectorySizeAsync(PipCacheDirectory);
+
+    public Task<long> GetThumbnailCacheSizeAsync() => GetDirectorySizeAsync(ThumbnailCacheDirectory, "thumbcache*.db");
+
+    private static Task CleanDirectoryContentsAsync(string directory, string searchPattern = "*") => Task.Run(() =>
+    {
+        if (!Directory.Exists(directory))
+            return;
+
+        var failures = new List<string>();
+        var files = Directory.EnumerateFiles(directory, searchPattern, SearchOption.AllDirectories).ToArray();
+        foreach (var file in files)
+        {
+            try { File.Delete(file); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                failures.Add(Path.GetFileName(file) + ": " + exception.Message);
+            }
+        }
+
+        if (searchPattern == "*")
+        {
+            var subdirectories = Directory.EnumerateDirectories(directory, "*", SearchOption.AllDirectories)
+                .OrderByDescending(path => path.Length).ToArray();
+            foreach (var subdirectory in subdirectories)
+            {
+                try { Directory.Delete(subdirectory, false); }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    failures.Add(Path.GetFileName(subdirectory) + ": " + exception.Message);
+                }
+            }
+        }
+
+        if (failures.Count > 0)
+            throw new IOException("Не удалось удалить часть файлов кэша: " + string.Join("; ", failures.Take(5)));
+    });
+
+    public Task CleanPipCacheAsync() => CleanDirectoryContentsAsync(PipCacheDirectory);
+
+    public Task CleanThumbnailCacheAsync() => CleanDirectoryContentsAsync(ThumbnailCacheDirectory, "thumbcache*.db");
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHEmptyRecycleBin(IntPtr hwnd, string? rootPath, uint flags);
+
+    public Task EmptyRecycleBinAsync() => Task.Run(() =>
+    {
+        const uint noConfirmation = 0x00000001;
+        const uint noProgressUi = 0x00000002;
+        const uint noSound = 0x00000004;
+        var result = SHEmptyRecycleBin(IntPtr.Zero, null, noConfirmation | noProgressUi | noSound);
+        if (result < 0)
+            Marshal.ThrowExceptionForHR(result);
+    });
+
+    public async Task<string> CreateBatteryReportAsync()
+    {
+        var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        if (string.IsNullOrWhiteSpace(documents) || !Directory.Exists(documents))
+            throw new DirectoryNotFoundException("Папка «Документы» недоступна.");
+
+        var reportDirectory = Path.Combine(documents, "Assistant Reports");
+        Directory.CreateDirectory(reportDirectory);
+        var reportPath = Path.Combine(reportDirectory, "battery-report-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".html");
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "powercfg.exe",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        startInfo.ArgumentList.Add("/batteryreport");
+        startInfo.ArgumentList.Add("/output");
+        startInfo.ArgumentList.Add(reportPath);
+
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("Не удалось запустить powercfg.exe.");
+        var stdoutTask = process.StandardOutput.ReadToEndAsync();
+        var stderrTask = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        var stdout = await stdoutTask;
+        var stderr = await stderrTask;
+        if (process.ExitCode != 0 || !File.Exists(reportPath) || new FileInfo(reportPath).Length == 0)
+            throw new InvalidOperationException("powercfg не сформировал отчёт. " + (stderr + " " + stdout).Trim());
+        return reportPath;
+    }
+
     public Task<long> GetUserTempSizeAsync() => Task.Run(() =>
     {
         var tempPath = Path.GetTempPath();
