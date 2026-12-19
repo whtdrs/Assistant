@@ -1274,20 +1274,29 @@ public partial class WindowsSettingsPanel : UserControl
             return;
         }
 
+        _operationInProgress = true;
         toggle.IsEnabled = false;
         try
         {
             await _service.SetMemoryIntegrityEnabledAsync(!disable);
+            var actualState = await _service.GetMemoryIntegrityStateAsync();
+            if (actualState.Configured != !disable)
+                throw new InvalidOperationException("Windows не подтвердила изменение параметра целостности памяти.");
+
             MemoryIntegrityStatusText.Text = disable
-                ? "Настройка отключена; перезагрузите Windows для применения"
-                : "Настройка включена; перезагрузите Windows для применения";
+                ? "Настройка отключена в конфигурации; перезагрузите Windows для применения."
+                : "Настройка включена в конфигурации; перезагрузите Windows для применения.";
+            WindowsSettingsStatusText.Text = "Конфигурация целостности памяти проверена.";
         }
         catch (Exception exception)
         {
-            WindowsSettingsStatusText.Text = exception.Message;
+            WindowsSettingsStatusText.Text = "Не удалось изменить целостность памяти: " + exception.Message;
+        }
+        finally
+        {
+            _operationInProgress = false;
             await RefreshSecuritySwitchesAsync();
         }
-        finally { toggle.IsEnabled = !_operationInProgress; }
     }
 
     private async void BitLockerAutoToggle_Changed(object sender, RoutedEventArgs e)
