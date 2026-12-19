@@ -29,7 +29,8 @@ public sealed record ExplorerTweakState(
     bool OpenThisPc,
     bool HideFrequentFolders,
     bool HideRecentFiles,
-    bool UseItemCheckBoxes);
+    bool UseItemCheckBoxes,
+    bool ConfirmFileDelete);
 
 
 public sealed record WindowsInfoSnapshot(
@@ -70,7 +71,8 @@ public sealed class WindowsSettingsService
         var hideFrequent = Convert.ToInt32(key?.GetValue("ShowFrequent", 1) ?? 1) == 0;
         var hideRecent = Convert.ToInt32(key?.GetValue("ShowRecent", 1) ?? 1) == 0;
         var checkBoxes = Convert.ToInt32(key?.GetValue("AutoCheckSelect", 0) ?? 0) == 1;
-        return new ExplorerTweakState(hidden, hideExtensions, launchTo, hideFrequent, hideRecent, checkBoxes);
+        var confirmDelete = Convert.ToInt32(key?.GetValue("ConfirmFileDelete", 0) ?? 0) == 1;
+        return new ExplorerTweakState(hidden, hideExtensions, launchTo, hideFrequent, hideRecent, checkBoxes, confirmDelete);
     }
 
     public void SetExplorerTweak(string setting, bool enabled)
@@ -86,6 +88,7 @@ public sealed class WindowsSettingsService
             case "ShowFrequent": key.SetValue("ShowFrequent", enabled ? 0 : 1, RegistryValueKind.DWord); break;
             case "ShowRecent": key.SetValue("ShowRecent", enabled ? 0 : 1, RegistryValueKind.DWord); break;
             case "AutoCheckSelect": key.SetValue("AutoCheckSelect", enabled ? 1 : 0, RegistryValueKind.DWord); break;
+            case "ConfirmFileDelete": key.SetValue("ConfirmFileDelete", enabled ? 1 : 0, RegistryValueKind.DWord); break;
             default: throw new ArgumentOutOfRangeException(nameof(setting), "Неизвестная настройка Проводника.");
         }
     }
