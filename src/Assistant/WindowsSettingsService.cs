@@ -465,7 +465,7 @@ if (" + (enabled ? "$true" : "$false") + @") {
     $result = Disable-WindowsOptionalFeature -Online -FeatureName $featureName -NoRestart -ErrorAction Stop
     $state = [string](Get-WindowsOptionalFeature -Online -FeatureName $featureName -ErrorAction Stop).State
     if ($state -eq 'DisablePending') { exit 3010 }
-    if ($state -ne 'Disabled') { throw ('Hyper-V не отключён. Состояние: ' + $state) }
+    if ($state -notin @('Disabled', 'DisabledWithPayloadRemoved')) { throw ('Hyper-V не отключён. Состояние: ' + $state) }
 }
 ");
 
@@ -1354,7 +1354,7 @@ if ($bcd -notmatch 'hypervisorlaunchtype\s+Off') {
   throw ('Не подтверждено отключение запуска гипервизора в BCD: ' + $bcd)
 }
 if ($feature -eq 'DisablePending') { exit 3010 }
-if ($feature -ne 'Disabled') {
+if ($feature -notin @('Disabled', 'DisabledWithPayloadRemoved')) {
   throw ('Не подтверждено отключение Hyper-V. Состояние компонента: ' + $feature)
 }
 ");
