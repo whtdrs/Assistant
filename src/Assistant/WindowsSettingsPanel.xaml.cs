@@ -1119,12 +1119,14 @@ public partial class WindowsSettingsPanel : UserControl
                 .ToArray();
             DiskBenchmarkDriveCombo.ItemsSource = drives;
             DiskBenchmarkDriveCombo.SelectedIndex = drives.Length > 0 ? 0 : -1;
+            SystemDiskBenchmarkButton.IsEnabled = drives.Length > 0 && !_cpuBenchmarkRunning && !_systemRatingRunning;
             SystemDiskBenchmarkStatusText.Text = drives.Length > 0
                 ? "Выберите локальный диск для теста."
                 : "Не найдено доступных локальных фиксированных дисков.";
         }
         catch (Exception exception)
         {
+            SystemDiskBenchmarkButton.IsEnabled = false;
             SystemDiskBenchmarkStatusText.Text = "Не удалось получить список дисков: " + exception.Message;
         }
     }
@@ -1157,7 +1159,7 @@ public partial class WindowsSettingsPanel : UserControl
             _cpuBenchmarkRunning = false;
             CpuBenchmarkSingleButton.IsEnabled = !_systemRatingRunning;
             CpuBenchmarkMultiButton.IsEnabled = !_systemRatingRunning;
-            SystemDiskBenchmarkButton.IsEnabled = !_systemRatingRunning;
+            SystemDiskBenchmarkButton.IsEnabled = !_systemRatingRunning && DiskBenchmarkDriveCombo.Items.Count > 0;
             SystemRatingButton.IsEnabled = !_systemRatingRunning;
         }
     }
