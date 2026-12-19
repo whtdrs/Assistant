@@ -454,8 +454,8 @@ $explorer -ne 'Off'
     public async Task<int?> GetDiagnosticDataPolicyLevelAsync()
     {
         const string script = @"
-$machine = (Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection' -Name AllowTelemetry -ErrorAction SilentlyContinue).AllowTelemetry
-$user = (Get-ItemProperty -Path 'HKCU:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection' -Name AllowTelemetry -ErrorAction SilentlyContinue).AllowTelemetry
+$machine = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection' -Name AllowTelemetry -ErrorAction SilentlyContinue).AllowTelemetry
+$user = (Get-ItemProperty -Path 'HKCU:\SOFTWARE\Policies\Microsoft\Windows\DataCollection' -Name AllowTelemetry -ErrorAction SilentlyContinue).AllowTelemetry
 $levels = @()
 if ($null -ne $machine) { $levels += [int]$machine }
 if ($null -ne $user) { $levels += [int]$user }
