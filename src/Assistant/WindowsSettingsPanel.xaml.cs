@@ -1618,7 +1618,7 @@ public partial class WindowsSettingsPanel : UserControl
             var lines = File.ReadAllLines(ShutdownScheduleFile);
             if (lines.Length != 2 ||
                 !DateTimeOffset.TryParse(lines[0], System.Globalization.CultureInfo.InvariantCulture,
-                    System.Globalization.DateTimeStyles.RoundtripKind, out var deadline) ||
+                    System.Globalization.DateTimeStyles.None, out var deadline) ||
                 !bool.TryParse(lines[1], out var restart))
             {
                 ClearShutdownScheduleState();
