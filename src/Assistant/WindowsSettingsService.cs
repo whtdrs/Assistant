@@ -350,6 +350,97 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         }
     }
 
+
+    public Task<IReadOnlyList<PcInfoEntry>> ReadWindowsEnvironmentInfoAsync() => Task.Run<IReadOnlyList<PcInfoEntry>>(() =>
+    {
+        var entries = new List<PcInfoEntry>
+        {
+            new("Язык интерфейса", System.Globalization.CultureInfo.CurrentUICulture.DisplayName + " (" + System.Globalization.CultureInfo.CurrentUICulture.Name + ")"),
+            new("Регион", System.Globalization.RegionInfo.CurrentRegion.DisplayName + " (" + System.Globalization.RegionInfo.CurrentRegion.Name + ")"),
+            new("Часовой пояс", TimeZoneInfo.Local.DisplayName + " · " + TimeZoneInfo.Local.Id)
+        };
+
+        static string ReadRegistryValue(string path, string name, string fallback)
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(path, writable: false);
+            return Convert.ToString(key?.GetValue(name)) ?? fallback;
+        }
+
+        var uac = ReadRegistryValue(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System", "EnableLUA", "1");
+        entries.Add(new PcInfoEntry("Контроль учётных записей (UAC)", uac == "0" ? "Отключён" : uac == "1" ? "Включён" : "Состояние не определено"));
+        var smartScreen = ReadRegistryValue(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer", "SmartScreenEnabled", "Не задано");
+        entries.Add(new PcInfoEntry("Microsoft Defender SmartScreen", smartScreen));
+        var vbs = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\DeviceGuard", "EnableVirtualizationBasedSecurity", "0");
+        entries.Add(new PcInfoEntry("VBS", vbs == "1" ? "Включена в конфигурации" : vbs == "0" ? "Отключена в конфигурации" : "Состояние не определено"));
+        var memoryIntegrity = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity", "Enabled", "0");
+        entries.Add(new PcInfoEntry("Целостность памяти", memoryIntegrity == "1" ? "Включена в конфигурации" : memoryIntegrity == "0" ? "Отключена в конфигурации" : "Состояние не определено"));
+
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                @"root\Microsoft\Windows\DeviceGuard",
+                "SELECT CodeIntegrityPolicyEnforcementStatus, UsermodeCodeIntegrityPolicyEnforcementStatus FROM Win32_DeviceGuard");
+            using var results = searcher.Get();
+            var found = false;
+            foreach (ManagementObject item in results)
+            {
+                using (item)
+                {
+                    found = true;
+                    static string EnforcementState(object? raw) => Convert.ToInt32(raw ?? 0) switch
+                    {
+                        0 => "Отключено",
+                        1 => "Режим аудита",
+                        2 => "Принудительное применение",
+                        _ => "Неизвестное состояние"
+                    };
+                    entries.Add(new PcInfoEntry("WDAC — политики режима ядра", EnforcementState(item["CodeIntegrityPolicyEnforcementStatus"])));
+                    entries.Add(new PcInfoEntry("WDAC — политики пользовательского режима", EnforcementState(item["UsermodeCodeIntegrityPolicyEnforcementStatus"])));
+                }
+            }
+            if (!found)
+                entries.Add(new PcInfoEntry("WDAC", "Windows не предоставила сведения через Win32_DeviceGuard."));
+        }
+        catch (Exception exception)
+        {
+            entries.Add(new PcInfoEntry("WDAC", "Недоступно: " + exception.Message));
+        }
+
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                @"root\Microsoft\Windows\Defender",
+                "SELECT AMServiceEnabled, AntivirusEnabled, AntispywareEnabled, RealTimeProtectionEnabled, AntivirusSignatureLastUpdated FROM MSFT_MpComputerStatus");
+            using var results = searcher.Get();
+            var found = false;
+            foreach (ManagementObject item in results)
+            {
+                using (item)
+                {
+                    found = true;
+                    entries.Add(new PcInfoEntry("Microsoft Defender — антивирус", Convert.ToBoolean(item["AntivirusEnabled"] ?? false) ? "Включён" : "Выключен"));
+                    entries.Add(new PcInfoEntry("Microsoft Defender — защита в реальном времени", Convert.ToBoolean(item["RealTimeProtectionEnabled"] ?? false) ? "Включена" : "Выключена"));
+                    entries.Add(new PcInfoEntry("Microsoft Defender — служба", Convert.ToBoolean(item["AMServiceEnabled"] ?? false) ? "Работает" : "Не активна"));
+                    var signature = item["AntivirusSignatureLastUpdated"]?.ToString() ?? string.Empty;
+                    if (signature.Length >= 8)
+                    {
+                        try { signature = ManagementDateTimeConverter.ToDateTime(signature).ToString("dd.MM.yyyy HH:mm"); }
+                        catch { }
+                    }
+                    entries.Add(new PcInfoEntry("Обновление сигнатур Defender", string.IsNullOrWhiteSpace(signature) ? "Недоступно" : signature));
+                }
+            }
+            if (!found)
+                entries.Add(new PcInfoEntry("Microsoft Defender", "Поставщик защиты не вернул состояние. Возможно, используется сторонний антивирус."));
+        }
+        catch (Exception exception)
+        {
+            entries.Add(new PcInfoEntry("Microsoft Defender", "Недоступно: " + exception.Message));
+        }
+
+        return entries;
+    });
+
     public Task<IReadOnlyList<PcInfoEntry>> ReadPcHardwareInfoAsync() => Task.Run<IReadOnlyList<PcInfoEntry>>(() =>
     {
         var entries = new List<PcInfoEntry>();
