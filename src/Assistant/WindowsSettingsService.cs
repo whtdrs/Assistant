@@ -2657,6 +2657,66 @@ else { throw 'Windows вернула некорректное значение H
     public Task SetHibernationEnabledAsync(bool enabled) =>
         RunElevatedPowerShellAsync(enabled ? "powercfg.exe /hibernate on" : "powercfg.exe /hibernate off");
 
+    public async Task RestartExplorerAsync()
+    {
+        var currentSession = Process.GetCurrentProcess().SessionId;
+
+        static bool HasExplorerInSession(int sessionId)
+        {
+            var found = false;
+            foreach (var process in Process.GetProcessesByName("explorer"))
+            {
+                try
+                {
+                    if (!process.HasExited && process.SessionId == sessionId)
+                        found = true;
+                }
+                catch
+                {
+                }
+                finally
+                {
+                    process.Dispose();
+                }
+            }
+            return found;
+        }
+
+        var processes = Process.GetProcessesByName("explorer");
+        foreach (var process in processes)
+        {
+            try
+            {
+                if (!process.HasExited && process.SessionId == currentSession)
+                {
+                    process.Kill();
+                    await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(8));
+                }
+            }
+            catch (Exception exception)
+            {
+                throw new InvalidOperationException("Не удалось корректно завершить Проводник. Перезапуск отменён: " + exception.Message, exception);
+            }
+            finally
+            {
+                process.Dispose();
+            }
+        }
+
+        await Task.Delay(800);
+        if (!HasExplorerInSession(currentSession))
+        {
+            var explorerPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+            if (!File.Exists(explorerPath))
+                throw new FileNotFoundException("Не найден файл explorer.exe.", explorerPath);
+            Process.Start(new ProcessStartInfo(explorerPath) { UseShellExecute = true });
+        }
+
+        await Task.Delay(500);
+        if (!HasExplorerInSession(currentSession))
+            throw new InvalidOperationException("Проводник не запустился после перезапуска. Запустите explorer.exe вручную.");
+    }
+
     public Task RunSfcAsync() => RunElevatedPowerShellAsync("sfc.exe /scannow");
 
     public Task RunDismRestoreHealthAsync() => RunElevatedPowerShellAsync(
