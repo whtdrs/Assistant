@@ -770,6 +770,9 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async void ApplyPopularSettings_Click(object sender, RoutedEventArgs e)
     {
+        if (_operationInProgress)
+            return;
+
         foreach (var check in PopularQuickChecks.Where(item => item.Visibility == Visibility.Visible))
             check.IsChecked = true;
         await ApplyQuickSettingsAsync(PopularQuickChecks, isPopular: true);
@@ -780,6 +783,9 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void ClearPopularSettings_Click(object sender, RoutedEventArgs e)
     {
+        if (_operationInProgress)
+            return;
+
         foreach (var check in PopularQuickChecks)
             check.IsChecked = false;
         PopularSettingsStatusText.Text = "Выбор очищен. Состояние Windows не изменялось.";
@@ -787,6 +793,9 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void ClearRareSettings_Click(object sender, RoutedEventArgs e)
     {
+        if (_operationInProgress)
+            return;
+
         foreach (var check in RareQuickChecks)
             check.IsChecked = false;
         RareSettingsStatusText.Text = "Выбор очищен. Состояние Windows не изменялось.";
@@ -853,10 +862,10 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
-    private static void SetQuickVisibility(CheckBox check, bool isAlreadyApplied)
+    private void SetQuickVisibility(CheckBox check, bool isAlreadyApplied)
     {
         check.IsChecked = false;
-        check.IsEnabled = true;
+        check.IsEnabled = !_operationInProgress;
         check.Visibility = isAlreadyApplied ? Visibility.Collapsed : Visibility.Visible;
     }
 
