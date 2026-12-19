@@ -148,8 +148,20 @@ public partial class WindowsSettingsPanel : UserControl
             "ReservedStorageDisabled" => _service.SetReservedStorageDisabledAsync(enabled),
             _ => Task.CompletedTask
         };
-        await RunOperationAsync("Применяем настройку Windows Update...", async () => await operation, false);
-        toggle.IsEnabled = true;
+        var operationSucceeded = await RunOperationAsync("Применяем настройку Windows Update...", async () => await operation, false);
+        if (operationSucceeded)
+        {
+            var updated = await ReadWindowsUpdateStateAsync();
+            var actual = updated is null ? (bool?)null : setting switch
+            {
+                "UpdateDisabled" => updated.UpdateDisabled,
+                "DriverUpdatesDisabled" => updated.DriverUpdatesDisabled,
+                "ReservedStorageDisabled" => updated.ReservedStorageDisabled,
+                _ => null
+            };
+            if (actual is null || actual.Value != enabled)
+                WindowsSettingsStatusText.Text = "Команда завершилась, но Windows не подтвердила ожидаемое состояние. Переключатель показывает фактически прочитанное значение.";
+        }
         await RefreshWindowsUpdateStateAsync();
     }
 
