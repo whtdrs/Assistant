@@ -469,7 +469,7 @@
        </Border>
        <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="14" Margin="0,0,0,10">
         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-         <StackPanel VerticalAlignment="Center"><TextBlock Text="Отключить Windows Update" Foreground="#F5EFFA" FontSize="14" FontWeight="SemiBold"/><TextBlock Text="Применяет политики запрета обновлений и отключает службу wuauserv. Исходные параметры сохраняются: при выключении переключателя Assistant восстанавливает их. Общие службы BITS, Delivery Optimization и WaaSMedicSvc не отключаются." Foreground="#91869B" FontSize="11" Margin="0,4,12,0"/></StackPanel>
+         <StackPanel VerticalAlignment="Center"><TextBlock Text="Отключить Windows Update" Foreground="#F5EFFA" FontSize="14" FontWeight="SemiBold"/><TextBlock Text="Применяет политики запрета обновлений и отключает службу wuauserv. Исходные параметры сохраняются и восстанавливаются при выключении. Общие службы BITS, Delivery Optimization и WaaSMedicSvc не отключаются; внешние политики сохраняются." Foreground="#91869B" FontSize="11" Margin="0,4,12,0"/></StackPanel>
          <ToggleButton x:Name="DisableWindowsUpdateToggle" Tag="UpdateDisabled" Grid.Column="1" Style="{StaticResource ExplorerSwitchStyle}" Click="WindowsUpdateToggle_Click"/>
         </Grid>
        </Border>
