@@ -484,7 +484,7 @@ public partial class WindowsSettingsPanel : UserControl
             _ = RefreshUwpAppsAsync();
     }
 
-    private bool _operationInProgress;
+
 
     private async Task RefreshPerformanceStateAsync()
     {
