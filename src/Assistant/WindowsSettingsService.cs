@@ -745,7 +745,13 @@ if ($remaining.Count -gt 0) { throw ('Не удалось скрыть все п
             try
             {
                 if (Directory.Exists(HideNonRemovableFoldersBackupDirectory))
-                    await RestoreNonRemovableFoldersAsync();
+                {
+                    var manifestPath = Path.Combine(HideNonRemovableFoldersBackupDirectory, "manifest.json");
+                    if (File.Exists(manifestPath))
+                        await RestoreNonRemovableFoldersAsync();
+                    else
+                        Directory.Delete(HideNonRemovableFoldersBackupDirectory, recursive: true);
+                }
             }
             catch (Exception rollbackException)
             {
@@ -791,15 +797,17 @@ if ($remaining.Count -gt 0) { throw ('Не удалось скрыть все п
         var script = "$backupDirectory = '" + backupDirectory + @"'
 $manifestPath = Join-Path $backupDirectory 'manifest.json'
 if (-not (Test-Path -LiteralPath $manifestPath)) { throw 'Файл манифеста резервной копии не найден.' }
-$manifest = @(Get-Content -LiteralPath $manifestPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop)
-foreach ($entry in $manifest) {
-    if (-not (Test-Path -LiteralPath $entry.File)) { throw ('Файл резервной копии отсутствует: ' + $entry.File) }
-    & reg.exe import $entry.File | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw ('Не удалось восстановить раздел реестра: ' + $entry.Path) }
-}
-foreach ($entry in $manifest) {
-    $providerPath = 'Registry::HKEY_LOCAL_MACHINE\' + $entry.Path
-    if (-not (Test-Path -LiteralPath $providerPath)) { throw ('Windows не подтвердила восстановление: ' + $entry.Path) }
+$manifest = Get-Content -LiteralPath $manifestPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+if ($null -ne $manifest) {
+    foreach ($entry in $manifest) {
+        if (-not (Test-Path -LiteralPath $entry.File)) { throw ('Файл резервной копии отсутствует: ' + $entry.File) }
+        & reg.exe import $entry.File | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw ('Не удалось восстановить раздел реестра: ' + $entry.Path) }
+    }
+    foreach ($entry in $manifest) {
+        $providerPath = 'Registry::HKEY_LOCAL_MACHINE\' + $entry.Path
+        if (-not (Test-Path -LiteralPath $providerPath)) { throw ('Windows не подтвердила восстановление: ' + $entry.Path) }
+    }
 }
 Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
 ";
