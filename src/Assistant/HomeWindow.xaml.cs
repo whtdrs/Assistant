@@ -213,8 +213,7 @@ public partial class HomeWindow : Window
                 SettingsStatusText.Text = "Аватарка обновлена.";
             });
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
-                                           NotSupportedException or System.Windows.Media.Imaging.BitmapDecoderException)
+        catch
         {
             SettingsStatusText.Text = "Не удалось открыть это изображение. Выберите другой PNG или JPEG файл.";
         }
@@ -239,10 +238,8 @@ public partial class HomeWindow : Window
             return;
 
         _profileOperationInProgress = true;
-        var originalContent = button.Content;
         button.IsEnabled = false;
-        button.Content = busyText;
-        SettingsStatusText.Text = string.Empty;
+        SettingsStatusText.Text = busyText;
 
         try
         {
@@ -270,7 +267,6 @@ public partial class HomeWindow : Window
             if (IsVisible)
             {
                 button.IsEnabled = true;
-                button.Content = originalContent;
             }
         }
     }
