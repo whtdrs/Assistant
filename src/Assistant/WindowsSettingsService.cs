@@ -2178,6 +2178,25 @@ $display = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07
             $"powercfg.exe /setdcvalueindex SCHEME_CURRENT {displayGroup} {displaySetting} {displayDc}; if ($LASTEXITCODE -ne 0) {{ throw 'Не удалось изменить таймер дисплея для батареи.' }}; " +
             "powercfg.exe /setactive SCHEME_CURRENT; if ($LASTEXITCODE -ne 0) { throw 'Не удалось активировать схему электропитания.' }");
     }
+    public Task InstallLocalGroupPolicyEditorAsync() => RunElevatedPowerShellAsync(@"
+$gpedit = Join-Path $env:SystemRoot 'System32\gpedit.msc'
+if (Test-Path -LiteralPath $gpedit -ErrorAction Stop) { return }
+$packageRoot = Join-Path $env:SystemRoot 'servicing\Packages'
+$extensions = @(Get-ChildItem -LiteralPath $packageRoot -Filter 'Microsoft-Windows-GroupPolicy-ClientExtensions-Package~3*.mum' -File -ErrorAction Stop)
+$tools = @(Get-ChildItem -LiteralPath $packageRoot -Filter 'Microsoft-Windows-GroupPolicy-ClientTools-Package~3*.mum' -File -ErrorAction Stop)
+$packages = @($extensions + $tools)
+if ($packages.Count -eq 0) { throw 'В локальном хранилище Windows не найдены пакеты редактора групповой политики.' }
+$restartRequired = $false
+foreach ($item in $packages) {
+    & dism.exe /Online /Add-Package ('/PackagePath:' + $item.FullName) /NoRestart
+    $code = $LASTEXITCODE
+    if ($code -eq 3010) { $restartRequired = $true }
+    elseif ($code -ne 0) { throw ('DISM не смог установить пакет ' + $item.Name + '. Код: ' + $code) }
+}
+if (-not (Test-Path -LiteralPath $gpedit -ErrorAction Stop) -and -not $restartRequired) { throw 'DISM завершился, но gpedit.msc не появился.' }
+if ($restartRequired) { exit 3010 }
+");
+
     public Task InstallDirectPlayAsync() => RunElevatedPowerShellAsync(@"
 $result = Enable-WindowsOptionalFeature -Online -FeatureName DirectPlay -All -NoRestart -ErrorAction Stop
 $state = [string](Get-WindowsOptionalFeature -Online -FeatureName DirectPlay -ErrorAction Stop).State
