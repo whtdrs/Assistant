@@ -25,6 +25,7 @@ public partial class WindowsSettingsPanel : UserControl
     };
     private readonly HashSet<string> _removedUwpPackages = new(StringComparer.OrdinalIgnoreCase);
     private string RemovedPackagesFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant", "removed-uwp-packages.txt");
+    private string ShutdownScheduleFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant", "shutdown-schedule.txt");
 
     public WindowsSettingsPanel()
     {
@@ -45,6 +46,7 @@ public partial class WindowsSettingsPanel : UserControl
         Loaded += async (_, _) =>
         {
             LoadRemovedUwpPackages();
+            RestoreShutdownScheduleState();
             await RefreshNewObjectNameTemplateAsync();
             await RefreshSelectionColorAsync();
             await RefreshTaskbarEndTaskAsync();
@@ -1570,6 +1572,8 @@ public partial class WindowsSettingsPanel : UserControl
             _shutdownIsRestart = restart;
             _shutdownDeadline = DateTimeOffset.Now.AddSeconds(totalSeconds);
             ShutdownActionText.Text = restart ? "Запланирована перезагрузка Windows." : "Запланировано выключение Windows.";
+            if (!SaveShutdownScheduleState())
+                WindowsSettingsStatusText.Text = "Windows создала расписание, но Assistant не смог сохранить его для восстановления интерфейса после повторного запуска.";
             StartShutdownCountdown();
             WindowsSettingsStatusText.Text = "Системное расписание создано командой Windows.";
         }
@@ -1585,6 +1589,75 @@ public partial class WindowsSettingsPanel : UserControl
             _shutdownOperationBusy = false;
             CancelShutdownButton.IsEnabled = _shutdownCountdownTimer is not null;
         }
+    }
+
+    private bool SaveShutdownScheduleState()
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(ShutdownScheduleFile)!;
+            Directory.CreateDirectory(directory);
+            File.WriteAllLines(ShutdownScheduleFile, new[]
+            {
+                _shutdownDeadline.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+                _shutdownIsRestart.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            });
+            return true;
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    private void RestoreShutdownScheduleState()
+    {
+        try
+        {
+            if (!File.Exists(ShutdownScheduleFile))
+                return;
+
+            var lines = File.ReadAllLines(ShutdownScheduleFile);
+            if (lines.Length != 2 ||
+                !DateTimeOffset.TryParse(lines[0], System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.RoundtripKind, out var deadline) ||
+                !bool.TryParse(lines[1], out var restart))
+            {
+                ClearShutdownScheduleState();
+                return;
+            }
+
+            if (deadline <= DateTimeOffset.Now)
+            {
+                ClearShutdownScheduleState();
+                ShutdownCountdownText.Text = "Сохранённое расписание уже истекло.";
+                ShutdownActionText.Text = "Windows могла уже выполнить действие или расписание было отменено.";
+                return;
+            }
+
+            _shutdownDeadline = deadline;
+            _shutdownIsRestart = restart;
+            ShutdownActionText.Text = restart ? "Восстановлено расписание перезагрузки Windows." : "Восстановлено расписание выключения Windows.";
+            StartShutdownCountdown();
+            CancelShutdownButton.IsEnabled = true;
+        }
+        catch (IOException)
+        {
+            ShutdownCountdownText.Text = "Не удалось восстановить состояние таймера.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            ShutdownCountdownText.Text = "Нет доступа к сохранённому состоянию таймера.";
+        }
+    }
+
+    private void ClearShutdownScheduleState()
+    {
+        try
+        {
+            if (File.Exists(ShutdownScheduleFile))
+                File.Delete(ShutdownScheduleFile);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     private void StartShutdownCountdown()
@@ -1609,6 +1682,7 @@ public partial class WindowsSettingsPanel : UserControl
             ShutdownCountdownText.Text = "Время выполнения наступило.";
             ShutdownActionText.Text = _shutdownIsRestart ? "Windows начинает перезагрузку." : "Windows начинает выключение.";
             StopShutdownCountdown();
+            ClearShutdownScheduleState();
             return;
         }
 
@@ -1639,6 +1713,7 @@ public partial class WindowsSettingsPanel : UserControl
         {
             await _service.CancelScheduledShutdownAsync();
             StopShutdownCountdown();
+            ClearShutdownScheduleState();
             ShutdownCountdownText.Text = "Расписание отменено.";
             ShutdownActionText.Text = "Windows подтвердила отмену команды.";
             WindowsSettingsStatusText.Text = "Системное расписание выключения/перезагрузки отменено.";
