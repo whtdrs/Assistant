@@ -537,7 +537,7 @@ $explorer -ne 'Off'
     public Task<bool> GetTaskbarEndTaskEnabledAsync()
     {
         using var key = Registry.CurrentUser.OpenSubKey(
-            @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings",
             writable: false);
         var value = key?.GetValue("TaskbarEndTask");
         return Task.FromResult(value is int number && number == 1);
@@ -545,19 +545,10 @@ $explorer -ne 'Off'
 
     public Task SetTaskbarEndTaskEnabledAsync(bool enabled)
     {
-        const string subKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
-        if (enabled)
-        {
-            using var key = Registry.CurrentUser.CreateSubKey(subKeyPath, writable: true)
-                ?? throw new InvalidOperationException("Не удалось открыть настройки панели задач Windows.");
-            key.SetValue("TaskbarEndTask", 1, RegistryValueKind.DWord);
-        }
-        else
-        {
-            using var key = Registry.CurrentUser.OpenSubKey(subKeyPath, writable: true);
-            key?.DeleteValue("TaskbarEndTask", throwOnMissingValue: false);
-        }
-
+        const string subKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings";
+        using var key = Registry.CurrentUser.CreateSubKey(subKeyPath, writable: true)
+            ?? throw new InvalidOperationException("Не удалось открыть настройки панели задач Windows.");
+        key.SetValue("TaskbarEndTask", enabled ? 1 : 0, RegistryValueKind.DWord);
         return Task.CompletedTask;
     }
 
