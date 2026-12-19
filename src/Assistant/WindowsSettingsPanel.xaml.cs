@@ -836,14 +836,18 @@ public partial class WindowsSettingsPanel : UserControl
             ResourceCpuPowerValue.Text = snapshot.CpuPowerWatts is double cpuPower ? $"{cpuPower:0.0} Вт" : "н/д";
 
             ResourceGpuLoadValue.Text = gpu?.LoadPercent is double gpuLoad ? FormatResourcePercent(gpuLoad) : "н/д";
-            ResourceGpuMemoryValue.Text = gpu?.MemoryLoadPercent is double gpuMemory ? FormatResourcePercent(gpuMemory) : "н/д";
+            ResourceGpuMemoryValue.Text = gpu?.MemoryLoadPercent is double gpuMemory
+                ? FormatResourcePercent(gpuMemory)
+                : gpu?.MemoryUsedBytes is double gpuMemoryBytes && gpuMemoryBytes > 0
+                    ? FormatResourceBytes((ulong)gpuMemoryBytes) + " занято"
+                    : "н/д";
             ResourceGpuTemperatureValue.Text = gpu?.TemperatureC is double gpuTemp ? $"{gpuTemp:0} °C" : "н/д";
             ResourceGpuPowerValue.Text = gpu?.PowerWatts is double gpuPower ? $"{gpuPower:0.0} Вт" : "н/д";
             ResourceGpuClockValue.Text = gpu?.ClockMhz is double gpuClock ? FormatResourceClock(gpuClock) : "н/д";
             ResourceGpuEncoderValue.Text = FormatResourcePercent(gpu?.EncoderLoadPercent);
             ResourceGpuSensorStatusText.Text = gpu is null
                 ? "LibreHardwareMonitor не обнаружил доступную видеокарту."
-                : new[] { gpu.LoadPercent, gpu.MemoryLoadPercent, gpu.TemperatureC, gpu.PowerWatts }.All(value => !value.HasValue)
+                : new[] { gpu.LoadPercent, gpu.MemoryLoadPercent, gpu.TemperatureC, gpu.PowerWatts, gpu.MemoryUsedBytes }.All(value => !value.HasValue)
                     ? "Видеокарта обнаружена, но драйвер не предоставляет доступные датчики."
                     : "Показаны только датчики, которые реально предоставляет оборудование.";
 
