@@ -195,7 +195,7 @@ public partial class WindowsSettingsPanel : UserControl
         if (cleared)
         {
             var state = await ReadWindowsUpdateStateAsync();
-            if (state?.TargetReleaseVersion is null)
+            if (state is not null && state.TargetReleaseVersion is null)
                 UpdateVersionStatusText.Text = "Ограничение целевого выпуска снято и проверено.";
             else
                 WindowsSettingsStatusText.Text = "Windows не подтвердила снятие ограничения целевого выпуска.";
