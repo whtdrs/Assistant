@@ -740,8 +740,38 @@
       </StackPanel>
       <StackPanel x:Name="ShutdownPage" Visibility="Collapsed">
        <TextBlock Text="Таймер выключения" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
-       <TextBlock Text="Планирование выключения или перезагрузки компьютера." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,18"/>
-       <TextBlock Text="Таймер будет реализован с отображением оставшегося времени и возможностью отмены." Foreground="#BFB4C9" FontSize="13" TextWrapping="Wrap"/>
+       <TextBlock Text="Запланируйте выключение или перезагрузку средствами Windows. Расписание продолжит действовать после закрытия Assistant." Foreground="#9D91A8" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,18"/>
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17">
+        <StackPanel>
+         <TextBlock Text="НОВОЕ РАСПИСАНИЕ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+         <TextBlock Text="Через какое время выполнить действие?" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,9,0,12"/>
+         <Grid MaxWidth="420" HorizontalAlignment="Left">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="12"/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions>
+          <StackPanel Grid.Column="0">
+           <TextBlock Text="Часы" Foreground="#BFB4C9" FontSize="11" Margin="0,0,0,5"/>
+           <TextBox x:Name="ShutdownHoursInput" Style="{StaticResource ProfileInputStyle}" Text="0" MaxLength="3"/>
+          </StackPanel>
+          <StackPanel Grid.Column="2">
+           <TextBlock Text="Минуты" Foreground="#BFB4C9" FontSize="11" Margin="0,0,0,5"/>
+           <TextBox x:Name="ShutdownMinutesInput" Style="{StaticResource ProfileInputStyle}" Text="30" MaxLength="2"/>
+          </StackPanel>
+         </Grid>
+         <TextBlock Text="Допустимый диапазон: от 1 минуты до 7 дней." Foreground="#74687D" FontSize="11" Margin="0,8,0,12"/>
+         <StackPanel Orientation="Horizontal">
+          <Button Content="Выключить" Style="{StaticResource ProfileActionButtonStyle}" Click="ScheduleShutdown_Click" Margin="0,0,8,0"/>
+          <Button Content="Перезагрузить" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ScheduleRestart_Click"/>
+         </StackPanel>
+        </StackPanel>
+       </Border>
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,12,0,0">
+        <StackPanel>
+         <TextBlock Text="ТЕКУЩЕЕ РАСПИСАНИЕ ASSISTANT" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+         <TextBlock x:Name="ShutdownCountdownText" Text="Таймер не запущен через Assistant." Foreground="#F5EFFA" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,10,0,0"/>
+         <TextBlock x:Name="ShutdownActionText" Text="После запуска здесь появится оставшееся время." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,12"/>
+         <Button x:Name="CancelShutdownButton" Content="Отменить расписание" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" IsEnabled="False" Click="CancelShutdown_Click"/>
+         <TextBlock Text="Отмена через Assistant отменяет системную команду выключения или перезагрузки Windows, запущенную этим таймером. Если расписание создано другим приложением или командой, Assistant не показывает его как своё." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
+        </StackPanel>
+       </Border>
       </StackPanel>
       <StackPanel x:Name="TaskManagerPage" Visibility="Collapsed">
        <TextBlock Text="Диспетчер задач" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
