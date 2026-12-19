@@ -22,7 +22,7 @@ public sealed record ResourceNetworkAdapter(
 
 public sealed record ResourceDiskSnapshot(
     string Id, string DisplayName, double? ActivePercent, double? ReadBytesPerSecond,
-    double? WriteBytesPerSecond);
+    double? WriteBytesPerSecond, double? TemperatureC);
 
 public sealed record ResourceMonitorSnapshot(
     string CpuName, double? CpuLoadPercent, double? CpuClockMhz, double? CpuTemperatureC, double? CpuPowerWatts,
@@ -457,7 +457,8 @@ public sealed class ResourceMonitorService : IDisposable
                     ? "Все физические диски"
                     : entry.Key;
                 result.Add(new ResourceDiskSnapshot(
-                    entry.Key, display, ClampPercent(active), Math.Max(0, read), Math.Max(0, write)));
+                    entry.Key, display, ClampPercent(active), Math.Max(0, read), Math.Max(0, write),
+                    ReadStorageTemperature(entry.Key)));
             }
             catch
             {
@@ -466,6 +467,29 @@ public sealed class ResourceMonitorService : IDisposable
         }
 
         return result.Count > 0 ? result : ReadDisksFromWmi();
+    }
+
+    private double? ReadStorageTemperature(string diskInstance)
+    {
+        if (_computer is null)
+            return null;
+
+        var index = diskInstance.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(index) || index == "_Total")
+            return null;
+
+        foreach (var hardware in _computer.Hardware.Where(item => item.HardwareType == HardwareType.Storage))
+        {
+            var identifier = hardware.Identifier.ToString().TrimEnd('/');
+            if (!identifier.EndsWith("/" + index, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var temperature = ReadSensor(hardware, SensorType.Temperature, "Temperature", "Drive");
+            if (temperature.HasValue)
+                return Positive(temperature);
+        }
+
+        return null;
     }
 
     private static IReadOnlyList<ResourceDiskSnapshot> ReadDisksFromWmi()
@@ -487,7 +511,7 @@ public sealed class ResourceMonitorService : IDisposable
                     double? read = TryReadWmiNumber(item["DiskReadBytesPersec"]);
                     double? write = TryReadWmiNumber(item["DiskWriteBytesPersec"]);
                     result.Add(new ResourceDiskSnapshot(name, name,
-                        ClampPercent(active), read, write));
+                        ClampPercent(active), read, write, null));
                 }
             }
         }
