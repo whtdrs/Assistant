@@ -85,10 +85,11 @@ public partial class HomeWindow : Window
 
     private void SetAvatarImage(BitmapImage? image)
     {
-        SidebarAvatarImage.Source = image;
-        SettingsAvatarImage.Source = image;
-        SidebarAvatarImage.Visibility = image is null ? Visibility.Collapsed : Visibility.Visible;
-        SettingsAvatarImage.Visibility = image is null ? Visibility.Collapsed : Visibility.Visible;
+        var avatarFill = image is null
+            ? new SolidColorBrush(Color.FromRgb(22, 13, 32))
+            : new ImageBrush(image) { Stretch = Stretch.UniformToFill };
+        SidebarAvatarEllipse.Fill = avatarFill;
+        SettingsAvatarEllipse.Fill = avatarFill;
         SidebarAvatarFallbackText.Visibility = image is null ? Visibility.Visible : Visibility.Collapsed;
         SettingsAvatarFallbackText.Visibility = image is null ? Visibility.Visible : Visibility.Collapsed;
     }
