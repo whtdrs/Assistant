@@ -1001,8 +1001,8 @@ if (Test-Path -LiteralPath $tempPath) {
     {
         var outputPath = Path.Combine(Path.GetTempPath(), $"assistant-bcd-{Guid.NewGuid():N}.txt");
         var escapedOutputPath = outputPath.Replace("'", "''");
-        script = "$ErrorActionPreference = 'Stop'; " + script +
-            Environment.NewLine + $"| Out-File -LiteralPath '{escapedOutputPath}' -Encoding Unicode -Force";
+        script = "$ErrorActionPreference = 'Stop'; $captured = & { " + script +
+            " }; $captured | Out-File -LiteralPath '" + escapedOutputPath + "' -Encoding Unicode -Force";
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
         var startInfo = new ProcessStartInfo
         {
