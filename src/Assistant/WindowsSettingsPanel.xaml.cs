@@ -11,7 +11,7 @@ using Assistant.Services;
 
 namespace Assistant;
 
-public sealed record TaskManagerProcessView(int ProcessId, string Name, string CpuText, string MemoryText, long MemoryBytes, bool CanTerminate);
+public sealed record TaskManagerProcessView(int ProcessId, string Name, string CpuText, string MemoryText, long MemoryBytes, bool CanTerminate, bool? IsResponding);
 
 public partial class WindowsSettingsPanel : UserControl
 {
@@ -2749,7 +2749,7 @@ public partial class WindowsSettingsPanel : UserControl
 
                 var memoryText = process.MemoryBytes > 0 ? FormatBytes(process.MemoryBytes) : "н/д";
                 views.Add(new TaskManagerProcessView(
-                    process.ProcessId, process.Name, cpuText, memoryText, process.MemoryBytes, process.CanTerminate));
+                    process.ProcessId, process.Name, cpuText, memoryText, process.MemoryBytes, process.CanTerminate, process.IsResponding));
             }
 
             var activeIds = processes.Select(process => process.ProcessId).ToHashSet();
@@ -2789,6 +2789,7 @@ public partial class WindowsSettingsPanel : UserControl
         var filtered = _taskManagerLastProcesses
             .Where(process => !_taskManagerExcludedNames.Contains(process.Name))
             .Where(process => process.MemoryBytes >= minimumMemory)
+            .Where(process => TaskManagerOnlyNotRespondingCheck.IsChecked != true || process.IsResponding == false)
             .Where(process => string.IsNullOrWhiteSpace(query) ||
                 process.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 process.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture).Contains(query, StringComparison.OrdinalIgnoreCase))
