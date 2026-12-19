@@ -150,6 +150,8 @@ public sealed class ProfileService
         if (contentType is not ("image/png" or "image/jpeg"))
             throw new ProfileServiceException("Поддерживаются только изображения PNG и JPEG.");
 
+        // Every account has one stable Storage object key. x-upsert replaces the existing
+        // object in place, so changing an avatar cannot leave older unused files behind.
         using (var upload = CreateRequest(
             HttpMethod.Put,
             $"/storage/v1/object/avatars/{Uri.EscapeDataString(session.UserId)}/avatar",
