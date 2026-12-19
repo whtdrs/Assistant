@@ -762,8 +762,12 @@ public partial class WindowsSettingsPanel : UserControl
         QuickHideGalleryCheck, QuickHideFrequentCheck, QuickHideRecentCheck, QuickIndexingCheck
     ];
 
-    private async void ApplyPopularSettings_Click(object sender, RoutedEventArgs e) =>
+    private async void ApplyPopularSettings_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var check in PopularQuickChecks.Where(item => item.Visibility == Visibility.Visible))
+            check.IsChecked = true;
         await ApplyQuickSettingsAsync(PopularQuickChecks, isPopular: true);
+    }
 
     private async void ApplyRareSettings_Click(object sender, RoutedEventArgs e) =>
         await ApplyQuickSettingsAsync(RareQuickChecks, isPopular: false);
