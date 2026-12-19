@@ -27,7 +27,7 @@ public partial class WindowsSettingsPanel : UserControl
     {
         ["Explorer"] = null!, ["Update"] = null!, ["System"] = null!, ["Personalization"] = null!,
         ["Uwp"] = null!, ["Quick"] = null!, ["Advanced"] = null!, ["Components"] = null!,
-        ["Performance"] = null!, ["Shutdown"] = null!, ["TaskManager"] = null!, ["WindowsInfo"] = null!
+        ["Performance"] = null!, ["Shutdown"] = null!, ["TaskManager"] = null!, ["WindowsInfo"] = null!, ["Maintenance"] = null!
     };
     private readonly HashSet<string> _removedUwpPackages = new(StringComparer.OrdinalIgnoreCase);
     private string RemovedPackagesFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant", "removed-uwp-packages.txt");
@@ -53,6 +53,7 @@ public partial class WindowsSettingsPanel : UserControl
         _categoryPages["Shutdown"] = ShutdownPage;
         _categoryPages["TaskManager"] = TaskManagerPage;
         _categoryPages["WindowsInfo"] = WindowsInfoPage;
+        _categoryPages["Maintenance"] = MaintenancePage;
         ShowCategory("System");
         Loaded += async (_, _) =>
         {
@@ -325,6 +326,86 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
+
+    private async Task RefreshMaintenanceSizesAsync()
+    {
+        PipCacheSizeText.Text = "Размер кэша: рассчитывается...";
+        ThumbnailCacheSizeText.Text = "Размер кэша: рассчитывается...";
+        try
+        {
+            var pipSize = await _service.GetPipCacheSizeAsync();
+            PipCacheSizeText.Text = "Размер кэша: " + FormatBytes(pipSize);
+        }
+        catch (Exception exception)
+        {
+            PipCacheSizeText.Text = "Размер кэша: недоступен — " + exception.Message;
+        }
+
+        try
+        {
+            var thumbnailSize = await _service.GetThumbnailCacheSizeAsync();
+            ThumbnailCacheSizeText.Text = "Размер кэша: " + FormatBytes(thumbnailSize);
+        }
+        catch (Exception exception)
+        {
+            ThumbnailCacheSizeText.Text = "Размер кэша: недоступен — " + exception.Message;
+        }
+    }
+
+    private async void CleanPipCache_Click(object sender, RoutedEventArgs e)
+    {
+        var completed = await RunOperationAsync("Очищаем кэш pip текущего пользователя...", _service.CleanPipCacheAsync, false);
+        if (completed)
+        {
+            MaintenanceStatusText.Text = "Кэш pip очищен.";
+            await RefreshMaintenanceSizesAsync();
+        }
+    }
+
+    private async void CleanThumbnailCache_Click(object sender, RoutedEventArgs e)
+    {
+        var completed = await RunOperationAsync("Очищаем кэш миниатюр Проводника...", _service.CleanThumbnailCacheAsync, false);
+        if (completed)
+        {
+            MaintenanceStatusText.Text = "Очистка кэша миниатюр завершена. Файлы, занятые Windows, будут перечислены в сообщении операции.";
+            await RefreshMaintenanceSizesAsync();
+        }
+    }
+
+    private void ShowRecycleBinConfirm_Click(object sender, RoutedEventArgs e)
+    {
+        RecycleBinConfirmPanel.Visibility = Visibility.Visible;
+        ShowRecycleBinConfirmButton.IsEnabled = false;
+    }
+
+    private void CancelEmptyRecycleBin_Click(object sender, RoutedEventArgs e)
+    {
+        RecycleBinConfirmPanel.Visibility = Visibility.Collapsed;
+        ShowRecycleBinConfirmButton.IsEnabled = true;
+    }
+
+    private async void ConfirmEmptyRecycleBin_Click(object sender, RoutedEventArgs e)
+    {
+        RecycleBinConfirmPanel.Visibility = Visibility.Collapsed;
+        ShowRecycleBinConfirmButton.IsEnabled = false;
+        var completed = await RunOperationAsync("Очищаем корзину Windows...", _service.EmptyRecycleBinAsync, false);
+        MaintenanceStatusText.Text = completed ? "Корзина Windows очищена." : "Очистка корзины не подтверждена.";
+        ShowRecycleBinConfirmButton.IsEnabled = true;
+    }
+
+    private async void CreateBatteryReport_Click(object sender, RoutedEventArgs e)
+    {
+        BatteryReportStatusText.Text = "Формируем отчёт...";
+        var completed = await RunOperationAsync("Создаём отчёт о батарее через powercfg...", async () =>
+        {
+            var reportPath = await _service.CreateBatteryReportAsync();
+            BatteryReportStatusText.Text = "Отчёт создан: " + reportPath;
+            Process.Start(new ProcessStartInfo(reportPath) { UseShellExecute = true });
+        }, false);
+        if (!completed)
+            BatteryReportStatusText.Text = "Не удалось создать или открыть отчёт. Подробности указаны в статусе операции.";
+    }
+
     private void RefreshWindowsInfo_Click(object sender, RoutedEventArgs e) => RefreshWindowsInfo();
 
     private void RefreshExplorerTweakState()
@@ -437,7 +518,7 @@ public partial class WindowsSettingsPanel : UserControl
         {
             ExplorerCategoryButton, UpdateCategoryButton, SystemCategoryButton, PersonalizationCategoryButton,
             UwpCategoryButton, QuickCategoryButton, AdvancedCategoryButton, ComponentsCategoryButton,
-            PerformanceCategoryButton, ShutdownCategoryButton, TaskManagerCategoryButton, WindowsInfoCategoryButton
+            PerformanceCategoryButton, ShutdownCategoryButton, TaskManagerCategoryButton, WindowsInfoCategoryButton, MaintenanceCategoryButton
         };
         foreach (var button in navigationButtons)
         {
@@ -506,6 +587,9 @@ public partial class WindowsSettingsPanel : UserControl
 
         if (category == "WindowsInfo")
             RefreshWindowsInfo();
+
+        if (category == "Maintenance")
+            _ = RefreshMaintenanceSizesAsync();
 
         if (category == "Uwp")
             _ = RefreshUwpAppsAsync();
