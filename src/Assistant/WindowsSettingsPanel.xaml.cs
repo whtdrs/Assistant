@@ -1179,66 +1179,71 @@ public partial class WindowsSettingsPanel : UserControl
     private async void CheckBootAnimationState_Click(object sender, RoutedEventArgs e) =>
         await RefreshBootAnimationAsync();
 
-    private async void BootLogoToggle_Click(object sender, RoutedEventArgs e)
+    private async void BootLogoToggle_Click(object sender, RoutedEventArgs e) =>
+        await ApplyBootToggleAsync(
+            BootLogoToggle,
+            "Изменяем графику загрузчика...",
+            _service.SetBootLogoDisabledAsync,
+            _service.GetBootLogoDisabledAsync,
+            RefreshBootLogoAsync,
+            "bootuxdisabled",
+            "Графика загрузки отключена в конфигурации. Изменение вступит в силу после перезагрузки.");
+
+    private async void BootAnimationToggle_Click(object sender, RoutedEventArgs e) =>
+        await ApplyBootToggleAsync(
+            BootAnimationToggle,
+            "Изменяем анимацию загрузчика...",
+            _service.SetBootAnimationDisabledAsync,
+            _service.GetBootAnimationDisabledAsync,
+            RefreshBootAnimationAsync,
+            "quietboot",
+            "Анимация загрузки отключена в конфигурации. Изменение вступит в силу после перезагрузки.");
+
+    private async Task ApplyBootToggleAsync(
+        ToggleButton toggle,
+        string progress,
+        Func<bool, Task<bool>> apply,
+        Func<Task<bool>> readState,
+        Func<Task> refresh,
+        string settingName,
+        string successMessage)
     {
-        var enabled = BootLogoToggle.IsChecked == true;
-        BootLogoToggle.IsEnabled = false;
-        WindowsSettingsStatusText.Text = enabled
-            ? "Отключаем графику загрузчика..."
-            : "Восстанавливаем графику загрузчика...";
+        if (_operationInProgress || !toggle.IsEnabled || toggle.IsChecked is not bool requested)
+            return;
+
+        _operationInProgress = true;
+        toggle.IsEnabled = false;
+        WindowsSettingsStatusText.Text = progress;
         try
         {
-            var actual = await _service.SetBootLogoDisabledAsync(enabled);
-            if (actual != enabled)
-                throw new InvalidOperationException("BCD не подтвердил ожидаемое состояние параметра bootuxdisabled.");
+            var applied = await apply(requested);
+            if (applied != requested)
+                throw new InvalidOperationException($"BCD не подтвердил ожидаемое состояние {settingName}.");
 
-            BootLogoToggle.IsChecked = actual;
-            BootLogoStatusText.Text = actual
-                ? "Графика загрузки отключена и проверена. Изменение вступит в силу после перезагрузки."
-                : "Стандартная графика загрузки восстановлена и проверена.";
-            WindowsSettingsStatusText.Text = "Параметр загрузчика применён и проверен.";
+            var actual = await readState();
+            if (actual != requested)
+                throw new InvalidOperationException($"Повторное чтение BCD не подтвердило состояние {settingName}.");
+
+            toggle.IsChecked = actual;
+            WindowsSettingsStatusText.Text = "Параметр загрузчика записан и повторно проверен.";
+        }
+        catch (OperationCanceledException exception)
+        {
+            WindowsSettingsStatusText.Text = "Операция отменена: " + exception.Message;
         }
         catch (Exception exception)
         {
-            BootLogoToggle.IsChecked = !enabled;
-            BootLogoStatusText.Text = "Изменение не выполнено: " + exception.Message;
-            WindowsSettingsStatusText.Text = "Настройка загрузчика не применена.";
+            WindowsSettingsStatusText.Text = "Настройка загрузчика не применена: " + exception.Message;
         }
         finally
         {
-            BootLogoToggle.IsEnabled = true;
+            await refresh();
+            _operationInProgress = false;
+            toggle.IsEnabled = toggle.IsChecked.HasValue;
         }
-    }
 
-    private async void BootAnimationToggle_Click(object sender, RoutedEventArgs e)
-    {
-        var enabled = BootAnimationToggle.IsChecked == true;
-        BootAnimationToggle.IsEnabled = false;
-        WindowsSettingsStatusText.Text = enabled
-            ? "Отключаем анимацию загрузки..."
-            : "Восстанавливаем анимацию загрузки...";
-        try
-        {
-            var actual = await _service.SetBootAnimationDisabledAsync(enabled);
-            if (actual != enabled)
-                throw new InvalidOperationException("BCD не подтвердил ожидаемое состояние параметра quietboot.");
-
-            BootAnimationToggle.IsChecked = actual;
-            BootAnimationStatusText.Text = actual
-                ? "Для загрузки выбрано статичное изображение. Изменение вступит в силу после перезагрузки."
-                : "Стандартная анимация загрузки восстановлена.";
-            WindowsSettingsStatusText.Text = "Параметр загрузчика применён и проверен.";
-        }
-        catch (Exception exception)
-        {
-            BootAnimationToggle.IsChecked = !enabled;
-            BootAnimationStatusText.Text = "Изменение не выполнено: " + exception.Message;
-            WindowsSettingsStatusText.Text = "Настройка загрузчика не применена.";
-        }
-        finally
-        {
-            BootAnimationToggle.IsEnabled = true;
-        }
+        if (toggle.IsChecked == true)
+            WindowsSettingsStatusText.Text = successMessage;
     }
 
     private async void TaskbarEndTaskToggle_Click(object sender, RoutedEventArgs e)
@@ -1260,6 +1265,9 @@ public partial class WindowsSettingsPanel : UserControl
     }
     private async void ApplySelectionColor_Click(object sender, RoutedEventArgs e)
     {
+        if (_operationInProgress)
+            return;
+
         var color = SelectionColorInput.Text.Trim();
         if (!System.Text.RegularExpressions.Regex.IsMatch(color, "^#[0-9A-Fa-f]{6}$"))
         {
@@ -1267,40 +1275,35 @@ public partial class WindowsSettingsPanel : UserControl
             return;
         }
 
-        try
+        var completed = await RunOperationAsync("Применяем цвет выделения...", async () =>
         {
             await _service.SetSelectionColorHexAsync(color);
             var actual = await _service.GetSelectionColorHexAsync();
             if (!string.Equals(actual, color, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Windows вернула другое значение цвета выделения.");
+        }, false);
 
-            await RefreshSelectionColorAsync();
+        await RefreshSelectionColorAsync();
+        if (completed)
             SelectionColorStatusText.Text = "Цвет сохранён и проверен. Некоторые приложения могут потребовать перезапуска.";
-        }
-        catch (Exception exception)
-        {
-            SelectionColorStatusText.Text = "Не удалось применить цвет: " + exception.Message;
-            await RefreshSelectionColorAsync();
-        }
     }
 
     private async void ResetSelectionColor_Click(object sender, RoutedEventArgs e)
     {
-        try
+        if (_operationInProgress)
+            return;
+
+        var completed = await RunOperationAsync("Восстанавливаем стандартный цвет выделения...", async () =>
         {
             await _service.SetSelectionColorHexAsync("#0078D7");
             var actual = await _service.GetSelectionColorHexAsync();
             if (!string.Equals(actual, "#0078D7", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Windows не подтвердила стандартный цвет выделения.");
+        }, false);
 
-            await RefreshSelectionColorAsync();
+        await RefreshSelectionColorAsync();
+        if (completed)
             SelectionColorStatusText.Text = "Установлен стандартный цвет выделения Windows.";
-        }
-        catch (Exception exception)
-        {
-            SelectionColorStatusText.Text = "Не удалось восстановить цвет: " + exception.Message;
-            await RefreshSelectionColorAsync();
-        }
     }
 
     private async Task RefreshNewObjectNameTemplateAsync()
@@ -1321,6 +1324,9 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async void ApplyNewObjectNameTemplate_Click(object sender, RoutedEventArgs e)
     {
+        if (_operationInProgress)
+            return;
+
         var template = NewObjectNameTemplateInput.Text.Trim();
         if (string.IsNullOrWhiteSpace(template))
         {
@@ -1328,39 +1334,35 @@ public partial class WindowsSettingsPanel : UserControl
             return;
         }
 
-        try
+        var completed = await RunOperationAsync("Применяем шаблон именования новых объектов...", async () =>
         {
             await _service.SetNewObjectNameTemplateAsync(template);
             var actual = await _service.GetNewObjectNameTemplateAsync();
             if (!string.Equals(actual, template, StringComparison.Ordinal))
                 throw new InvalidOperationException("Windows вернула другое значение шаблона.");
+        }, false);
 
-            NewObjectNameTemplateStatusText.Text = "Шаблон сохранён и проверен. Новые объекты будут использовать его.";
-        }
-        catch (Exception exception)
-        {
-            NewObjectNameTemplateStatusText.Text = "Не удалось применить шаблон: " + exception.Message;
-            await RefreshNewObjectNameTemplateAsync();
-        }
+        await RefreshNewObjectNameTemplateAsync();
+        if (completed)
+            NewObjectNameTemplateStatusText.Text = "Шаблон сохранён и проверен.";
     }
 
     private async void ResetNewObjectNameTemplate_Click(object sender, RoutedEventArgs e)
     {
-        try
+        if (_operationInProgress)
+            return;
+
+        var completed = await RunOperationAsync("Восстанавливаем стандартное именование Windows...", async () =>
         {
             await _service.SetNewObjectNameTemplateAsync(null);
             var actual = await _service.GetNewObjectNameTemplateAsync();
             if (actual is not null)
                 throw new InvalidOperationException("Windows не подтвердила сброс шаблона.");
+        }, false);
 
-            NewObjectNameTemplateInput.Text = string.Empty;
+        await RefreshNewObjectNameTemplateAsync();
+        if (completed)
             NewObjectNameTemplateStatusText.Text = "Восстановлено стандартное именование Windows.";
-        }
-        catch (Exception exception)
-        {
-            NewObjectNameTemplateStatusText.Text = "Не удалось восстановить значение: " + exception.Message;
-            await RefreshNewObjectNameTemplateAsync();
-        }
     }
 
     private async Task RefreshAccessibilityAndPowerStateAsync()
