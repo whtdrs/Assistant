@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using Assistant.Services;
 
 namespace Assistant;
 
@@ -15,6 +16,17 @@ public sealed record TaskManagerProcessView(int ProcessId, string Name, string C
 public partial class WindowsSettingsPanel : UserControl
 {
     private readonly WindowsSettingsService _service = new();
+    private readonly ResourceMonitorService _resourceMonitor = new();
+    private System.Windows.Threading.DispatcherTimer? _resourceMonitorTimer;
+    private bool _resourceMonitorRefreshInProgress;
+    private bool _resourceSelectorsUpdating;
+    private string _resourceMonitorSection = "Cpu";
+    private string _resourceGpuIds = string.Empty;
+    private string _resourceNetworkIds = string.Empty;
+    private string _resourceDiskIds = string.Empty;
+    private readonly Dictionary<string, ResourceGraphState> _resourceGraphs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (long Received, long Sent, DateTimeOffset SampledAt)> _resourceNetworkSamples = new(StringComparer.Ordinal);
+
     private bool _operationInProgress;
     private bool _taskManagerRefreshInProgress;
     private System.Windows.Threading.DispatcherTimer? _taskManagerRefreshTimer;
@@ -40,6 +52,14 @@ public partial class WindowsSettingsPanel : UserControl
     public WindowsSettingsPanel()
     {
         InitializeComponent();
+        InitializeResourceGraphs();
+        SetResourceMonitorSection("Cpu");
+        _resourceMonitorTimer = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(1)
+        };
+        _resourceMonitorTimer.Tick += async (_, _) => await RefreshResourceMonitorAsync();
+        Unloaded += (_, _) => _resourceMonitorTimer?.Stop();
         _taskManagerRefreshTimer = new System.Windows.Threading.DispatcherTimer
         {
             Interval = TimeSpan.FromSeconds(2)
@@ -690,7 +710,15 @@ public partial class WindowsSettingsPanel : UserControl
         }
 
         if (category == "Performance")
+        {
             _ = RefreshPerformanceStateAsync();
+            _resourceMonitorTimer?.Start();
+            _ = RefreshResourceMonitorAsync();
+        }
+        else
+        {
+            _resourceMonitorTimer?.Stop();
+        }
 
         if (category == "TaskManager")
         {
@@ -714,6 +742,319 @@ public partial class WindowsSettingsPanel : UserControl
     }
 
 
+
+    private sealed class ResourceGraphState
+    {
+        public required Canvas Canvas { get; init; }
+        public required Polyline Line { get; init; }
+        public Queue<double> Values { get; } = new();
+        public double FixedMaximum { get; init; }
+    }
+
+    private void InitializeResourceGraphs()
+    {
+        RegisterResourceGraph("cpu-load", ResourceCpuLoadCanvas, ResourceCpuLoadLine, 100);
+        RegisterResourceGraph("cpu-clock", ResourceCpuClockCanvas, ResourceCpuClockLine, 0);
+        RegisterResourceGraph("cpu-temperature", ResourceCpuTemperatureCanvas, ResourceCpuTemperatureLine, 110);
+        RegisterResourceGraph("cpu-power", ResourceCpuPowerCanvas, ResourceCpuPowerLine, 0);
+        RegisterResourceGraph("gpu-load", ResourceGpuLoadCanvas, ResourceGpuLoadLine, 100);
+        RegisterResourceGraph("gpu-memory", ResourceGpuMemoryCanvas, ResourceGpuMemoryLine, 100);
+        RegisterResourceGraph("gpu-temperature", ResourceGpuTemperatureCanvas, ResourceGpuTemperatureLine, 110);
+        RegisterResourceGraph("gpu-power", ResourceGpuPowerCanvas, ResourceGpuPowerLine, 0);
+        RegisterResourceGraph("ram", ResourceRamCanvas, ResourceRamLine, 100);
+        RegisterResourceGraph("network-download", ResourceNetworkDownloadCanvas, ResourceNetworkDownloadLine, 0);
+        RegisterResourceGraph("network-upload", ResourceNetworkUploadCanvas, ResourceNetworkUploadLine, 0);
+        RegisterResourceGraph("disk-active", ResourceDiskActiveCanvas, ResourceDiskActiveLine, 100);
+        RegisterResourceGraph("disk-read", ResourceDiskReadCanvas, ResourceDiskReadLine, 0);
+        RegisterResourceGraph("disk-write", ResourceDiskWriteCanvas, ResourceDiskWriteLine, 0);
+    }
+
+    private void RegisterResourceGraph(string key, Canvas canvas, Polyline line, double fixedMaximum)
+    {
+        var state = new ResourceGraphState { Canvas = canvas, Line = line, FixedMaximum = fixedMaximum };
+        _resourceGraphs[key] = state;
+        canvas.SizeChanged += (_, _) => RenderResourceGraph(state);
+    }
+
+    private void SetResourceMonitorSection(string section)
+    {
+        _resourceMonitorSection = section;
+        ResourceCpuPanel.Visibility = section == "Cpu" ? Visibility.Visible : Visibility.Collapsed;
+        ResourceGpuPanel.Visibility = section == "Gpu" ? Visibility.Visible : Visibility.Collapsed;
+        ResourceRamPanel.Visibility = section == "Ram" ? Visibility.Visible : Visibility.Collapsed;
+        ResourceNetworkPanel.Visibility = section == "Network" ? Visibility.Visible : Visibility.Collapsed;
+        ResourceDiskPanel.Visibility = section == "Disk" ? Visibility.Visible : Visibility.Collapsed;
+
+        foreach (var button in ResourceMonitorSectionButtons.Children.OfType<Button>())
+        {
+            var selected = string.Equals(button.Tag as string, section, StringComparison.Ordinal);
+            button.Background = new System.Windows.Media.SolidColorBrush(
+                (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(selected ? "#352044" : "#171020"));
+            button.Foreground = new System.Windows.Media.SolidColorBrush(
+                (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(selected ? "#E9D5FF" : "#BFB4C9"));
+        }
+
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            foreach (var graph in _resourceGraphs.Values)
+                RenderResourceGraph(graph);
+        }), System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    private void ResourceMonitorSection_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && button.Tag is string section)
+            SetResourceMonitorSection(section);
+    }
+
+    private async Task RefreshResourceMonitorAsync()
+    {
+        if (_resourceMonitorRefreshInProgress || !IsLoaded)
+            return;
+
+        _resourceMonitorRefreshInProgress = true;
+        try
+        {
+            var snapshot = await _resourceMonitor.ReadSnapshotAsync();
+            RefreshResourceSelectors(snapshot);
+
+            var gpuId = ResourceGpuCombo.SelectedValue as string;
+            var gpu = snapshot.Gpus.FirstOrDefault(item => item.Id == gpuId) ?? snapshot.Gpus.FirstOrDefault();
+            var networkId = ResourceNetworkCombo.SelectedValue as string ?? "*";
+            var network = snapshot.NetworkAdapters.FirstOrDefault(item => item.Id == networkId)
+                ?? snapshot.NetworkAdapters.FirstOrDefault();
+            var diskId = ResourceDiskCombo.SelectedValue as string ?? "_Total";
+            var disk = snapshot.Disks.FirstOrDefault(item => item.Id == diskId)
+                ?? snapshot.Disks.FirstOrDefault();
+
+            ResourceCpuNameText.Text = snapshot.CpuName;
+            ResourceCpuLoadValue.Text = FormatResourcePercent(snapshot.CpuLoadPercent);
+            ResourceCpuClockValue.Text = snapshot.CpuClockMhz is double clock ? FormatResourceClock(clock) : "н/д";
+            ResourceCpuTemperatureValue.Text = snapshot.CpuTemperatureC is double cpuTemp ? $"{cpuTemp:0} °C" : "н/д";
+            ResourceCpuPowerValue.Text = snapshot.CpuPowerWatts is double cpuPower ? $"{cpuPower:0.0} Вт" : "н/д";
+
+            ResourceGpuLoadValue.Text = gpu?.LoadPercent is double gpuLoad ? FormatResourcePercent(gpuLoad) : "н/д";
+            ResourceGpuMemoryValue.Text = gpu?.MemoryLoadPercent is double gpuMemory ? FormatResourcePercent(gpuMemory) : "н/д";
+            ResourceGpuTemperatureValue.Text = gpu?.TemperatureC is double gpuTemp ? $"{gpuTemp:0} °C" : "н/д";
+            ResourceGpuPowerValue.Text = gpu?.PowerWatts is double gpuPower ? $"{gpuPower:0.0} Вт" : "н/д";
+            ResourceGpuSensorStatusText.Text = gpu is null
+                ? "LibreHardwareMonitor не обнаружил доступную видеокарту."
+                : new[] { gpu.LoadPercent, gpu.MemoryLoadPercent, gpu.TemperatureC, gpu.PowerWatts }.All(value => !value.HasValue)
+                    ? "Видеокарта обнаружена, но драйвер не предоставляет доступные датчики."
+                    : "Показаны только датчики, которые реально предоставляет оборудование.";
+
+            var ramPercent = snapshot.RamTotalBytes > 0
+                ? snapshot.RamUsedBytes * 100d / snapshot.RamTotalBytes
+                : (double?)null;
+            ResourceRamUsageValue.Text = FormatResourcePercent(ramPercent);
+            ResourceRamDetailsText.Text = $"Использовано: {FormatResourceBytes(snapshot.RamUsedBytes)} / {FormatResourceBytes(snapshot.RamTotalBytes)}";
+            ResourcePageFileText.Text = $"Файл подкачки: {FormatResourceBytes(snapshot.PageFileUsedBytes)} / {FormatResourceBytes(snapshot.PageFileTotalBytes)}";
+
+            var (downloadMbps, uploadMbps) = ReadResourceNetworkRates(network);
+            ResourceNetworkDownloadValue.Text = FormatResourceNetworkRate(downloadMbps);
+            ResourceNetworkUploadValue.Text = FormatResourceNetworkRate(uploadMbps);
+            ResourceNetworkDetailsText.Text = network is null
+                ? "Сетевые адаптеры не обнаружены."
+                : $"IPv4: {network.Ipv4Address} · MAC: {network.MacAddress}";
+
+            ResourceDiskActiveValue.Text = disk?.ActivePercent is double active ? FormatResourcePercent(active) : "н/д";
+            ResourceDiskReadValue.Text = disk?.ReadBytesPerSecond is double read ? FormatResourceSpeed(read) : "н/д";
+            ResourceDiskWriteValue.Text = disk?.WriteBytesPerSecond is double write ? FormatResourceSpeed(write) : "н/д";
+
+            AddResourceGraphSample("cpu-load", snapshot.CpuLoadPercent);
+            AddResourceGraphSample("cpu-clock", snapshot.CpuClockMhz);
+            AddResourceGraphSample("cpu-temperature", snapshot.CpuTemperatureC);
+            AddResourceGraphSample("cpu-power", snapshot.CpuPowerWatts);
+            AddResourceGraphSample("gpu-load", gpu?.LoadPercent);
+            AddResourceGraphSample("gpu-memory", gpu?.MemoryLoadPercent);
+            AddResourceGraphSample("gpu-temperature", gpu?.TemperatureC);
+            AddResourceGraphSample("gpu-power", gpu?.PowerWatts);
+            AddResourceGraphSample("ram", ramPercent);
+            AddResourceGraphSample("network-download", downloadMbps);
+            AddResourceGraphSample("network-upload", uploadMbps);
+            AddResourceGraphSample("disk-active", disk?.ActivePercent);
+            AddResourceGraphSample("disk-read", disk?.ReadBytesPerSecond);
+            AddResourceGraphSample("disk-write", disk?.WriteBytesPerSecond);
+
+            ResourceMonitorStatusText.Text = $"Обновлено: {DateTime.Now:HH:mm:ss} · история: 60 измерений · интервал: 1 сек.";
+        }
+        catch (Exception exception)
+        {
+            ResourceMonitorStatusText.Text = "Не удалось обновить показатели: " + exception.Message;
+        }
+        finally
+        {
+            _resourceMonitorRefreshInProgress = false;
+        }
+    }
+
+    private void RefreshResourceSelectors(ResourceMonitorSnapshot snapshot)
+    {
+        _resourceSelectorsUpdating = true;
+        try
+        {
+            var gpuIds = string.Join("|", snapshot.Gpus.Select(item => item.Id));
+            if (!string.Equals(gpuIds, _resourceGpuIds, StringComparison.Ordinal))
+            {
+                var selected = ResourceGpuCombo.SelectedValue as string;
+                _resourceGpuIds = gpuIds;
+                ResourceGpuCombo.ItemsSource = snapshot.Gpus;
+                ResourceGpuCombo.SelectedValue = snapshot.Gpus.Any(item => item.Id == selected)
+                    ? selected
+                    : snapshot.Gpus.FirstOrDefault()?.Id;
+            }
+
+            var networkIds = string.Join("|", snapshot.NetworkAdapters.Select(item => item.Id));
+            if (!string.Equals(networkIds, _resourceNetworkIds, StringComparison.Ordinal))
+            {
+                var selected = ResourceNetworkCombo.SelectedValue as string;
+                _resourceNetworkIds = networkIds;
+                ResourceNetworkCombo.ItemsSource = snapshot.NetworkAdapters;
+                ResourceNetworkCombo.SelectedValue = snapshot.NetworkAdapters.Any(item => item.Id == selected)
+                    ? selected
+                    : snapshot.NetworkAdapters.FirstOrDefault()?.Id;
+            }
+
+            var diskIds = string.Join("|", snapshot.Disks.Select(item => item.Id));
+            if (!string.Equals(diskIds, _resourceDiskIds, StringComparison.Ordinal))
+            {
+                var selected = ResourceDiskCombo.SelectedValue as string;
+                _resourceDiskIds = diskIds;
+                ResourceDiskCombo.ItemsSource = snapshot.Disks;
+                ResourceDiskCombo.SelectedValue = snapshot.Disks.Any(item => item.Id == selected)
+                    ? selected
+                    : snapshot.Disks.FirstOrDefault(item => item.Id == "_Total")?.Id
+                        ?? snapshot.Disks.FirstOrDefault()?.Id;
+            }
+        }
+        finally
+        {
+            _resourceSelectorsUpdating = false;
+        }
+    }
+
+    private (double DownloadMbps, double UploadMbps) ReadResourceNetworkRates(ResourceNetworkAdapter? adapter)
+    {
+        if (adapter is null)
+            return (0, 0);
+
+        var now = DateTimeOffset.UtcNow;
+        if (!_resourceNetworkSamples.TryGetValue(adapter.Id, out var previous))
+        {
+            _resourceNetworkSamples[adapter.Id] = (adapter.BytesReceived, adapter.BytesSent, now);
+            return (0, 0);
+        }
+
+        var seconds = (now - previous.SampledAt).TotalSeconds;
+        var receivedDelta = Math.Max(0, adapter.BytesReceived - previous.Received);
+        var sentDelta = Math.Max(0, adapter.BytesSent - previous.Sent);
+        _resourceNetworkSamples[adapter.Id] = (adapter.BytesReceived, adapter.BytesSent, now);
+        return seconds <= 0
+            ? (0, 0)
+            : (receivedDelta * 8d / seconds / 1_000_000d, sentDelta * 8d / seconds / 1_000_000d);
+    }
+
+    private void ResourceGpuCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_resourceSelectorsUpdating) return;
+        ClearResourceGraphs("gpu-load", "gpu-memory", "gpu-temperature", "gpu-power");
+        _ = RefreshResourceMonitorAsync();
+    }
+
+    private void ResourceNetworkCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_resourceSelectorsUpdating) return;
+        if (ResourceNetworkCombo.SelectedValue is string id)
+            _resourceNetworkSamples.Remove(id);
+        ClearResourceGraphs("network-download", "network-upload");
+        _ = RefreshResourceMonitorAsync();
+    }
+
+    private void ResourceDiskCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_resourceSelectorsUpdating) return;
+        ClearResourceGraphs("disk-active", "disk-read", "disk-write");
+        _ = RefreshResourceMonitorAsync();
+    }
+
+    private void AddResourceGraphSample(string key, double? value)
+    {
+        if (!_resourceGraphs.TryGetValue(key, out var graph) ||
+            !value.HasValue || !double.IsFinite(value.Value))
+            return;
+
+        graph.Values.Enqueue(Math.Max(0, value.Value));
+        while (graph.Values.Count > 60)
+            graph.Values.Dequeue();
+        RenderResourceGraph(graph);
+    }
+
+    private void ClearResourceGraphs(params string[] keys)
+    {
+        foreach (var key in keys)
+        {
+            if (!_resourceGraphs.TryGetValue(key, out var graph))
+                continue;
+            graph.Values.Clear();
+            graph.Line.Points = new System.Windows.Media.PointCollection();
+        }
+    }
+
+    private static void RenderResourceGraph(ResourceGraphState graph)
+    {
+        var width = graph.Canvas.ActualWidth;
+        var height = graph.Canvas.ActualHeight;
+        if (width <= 1 || height <= 1 || graph.Values.Count == 0)
+        {
+            graph.Line.Points = new System.Windows.Media.PointCollection();
+            return;
+        }
+
+        var values = graph.Values.ToArray();
+        var maximum = graph.FixedMaximum > 0
+            ? graph.FixedMaximum
+            : Math.Max(1, values.Max() * 1.15);
+        var points = new System.Windows.Media.PointCollection(values.Length);
+        for (var index = 0; index < values.Length; index++)
+        {
+            var x = values.Length == 1 ? width : index * width / (values.Length - 1);
+            var y = height - Math.Clamp(values[index] / maximum, 0, 1) * (height - 4) - 2;
+            points.Add(new System.Windows.Point(x, y));
+        }
+        graph.Line.Points = points;
+    }
+
+    private static string FormatResourcePercent(double? value) =>
+        value.HasValue && double.IsFinite(value.Value)
+            ? $"{Math.Clamp(value.Value, 0, 100):0.0}%"
+            : "н/д";
+
+    private static string FormatResourceClock(double value) =>
+        value >= 1000 ? $"{value / 1000d:0.00} ГГц" : $"{value:0} МГц";
+
+    private static string FormatResourceBytes(ulong bytes)
+    {
+        string[] units = ["Б", "КБ", "МБ", "ГБ", "ТБ"];
+        double value = bytes;
+        var index = 0;
+        while (value >= 1024 && index < units.Length - 1)
+        {
+            value /= 1024;
+            index++;
+        }
+        return $"{value:0.##} {units[index]}";
+    }
+
+    private static string FormatResourceNetworkRate(double megabitsPerSecond) =>
+        megabitsPerSecond >= 1000
+            ? $"{megabitsPerSecond / 1000d:0.00} Гбит/с"
+            : $"{megabitsPerSecond:0.0} Мбит/с";
+
+    private static string FormatResourceSpeed(double bytesPerSecond)
+    {
+        var megabytes = bytesPerSecond / 1024d / 1024d;
+        return megabytes >= 1 ? $"{megabytes:0.0} МБ/с" : $"{bytesPerSecond / 1024d:0.0} КБ/с";
+    }
 
     private async Task RefreshPerformanceStateAsync()
     {
