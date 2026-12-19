@@ -78,12 +78,29 @@ public partial class WindowsSettingsPanel : UserControl
             DisableWindowsUpdateToggle.IsChecked = state.UpdateDisabled;
             DisableDriverUpdatesToggle.IsChecked = state.DriverUpdatesDisabled;
             DisableReservedStorageToggle.IsChecked = state.ReservedStorageDisabled;
-            DisableWindowsUpdateToggle.IsEnabled = !_operationInProgress;
+            DisableWindowsUpdateToggle.IsEnabled = !_operationInProgress && !state.UpdateServicePending;
             DisableDriverUpdatesToggle.IsEnabled = !_operationInProgress;
             DisableReservedStorageToggle.IsEnabled = !_operationInProgress;
-            var serviceStatus = state.UpdateServiceRunning
-                ? "Служба Windows Update запущена."
-                : "Служба Windows Update остановлена.";
+            var serviceStatus = state.UpdateServicePending
+                ? state.UpdateServiceState switch
+                {
+                    "Start Pending" => "Служба Windows Update запускается; дождитесь завершения перехода.",
+                    "Stop Pending" => "Служба Windows Update останавливается; дождитесь завершения перехода.",
+                    "Continue Pending" => "Служба Windows Update возобновляет работу.",
+                    "Pause Pending" => "Служба Windows Update приостанавливается.",
+                    _ => "Служба Windows Update выполняет переход состояния."
+                }
+                : state.UpdateServiceState switch
+                {
+                    "Running" => state.UpdateDisabled
+                        ? "Служба запущена, но её автоматический запуск отключён."
+                        : "Служба Windows Update запущена.",
+                    "Stopped" => state.UpdateDisabled
+                        ? "Служба Windows Update остановлена и отключена."
+                        : "Служба Windows Update остановлена.",
+                    "Paused" => "Служба Windows Update приостановлена.",
+                    _ => "Состояние службы Windows Update: " + state.UpdateServiceState
+                };
             var targetStatus = string.IsNullOrWhiteSpace(state.TargetReleaseVersion)
                 ? "Целевой выпуск не задан."
                 : "Ограничение включено: Windows " + state.TargetReleaseVersion;
@@ -182,6 +199,8 @@ public partial class WindowsSettingsPanel : UserControl
                     "ReservedStorageDisabled" => updated.ReservedStorageDisabled,
                     _ => throw new ArgumentOutOfRangeException(nameof(setting))
                 };
+                if (setting == "UpdateDisabled" && updated.UpdateServicePending)
+                    throw new InvalidOperationException("Служба Windows Update ещё меняет состояние. Дождитесь завершения перехода и повторите проверку.");
                 if (actual != expected)
                     throw new InvalidOperationException("Windows не подтвердила ожидаемое состояние параметра Windows Update.");
             },
@@ -208,9 +227,11 @@ public partial class WindowsSettingsPanel : UserControl
         if (paused)
         {
             var state = await ReadWindowsUpdateStateAsync();
-            WindowsSettingsStatusText.Text = state is not null && !state.UpdateServiceRunning
+            WindowsSettingsStatusText.Text = state is not null && state.UpdateServiceState == "Stopped"
                 ? "Служба Windows Update остановлена и проверена."
-                : "Windows не подтвердила остановку службы Windows Update.";
+                : state is not null && state.UpdateServicePending
+                    ? "Служба Windows Update ещё выполняет переход состояния."
+                    : "Windows не подтвердила остановку службы Windows Update.";
         }
         await RefreshWindowsUpdateStateAsync();
     }
