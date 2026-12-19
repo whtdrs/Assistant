@@ -173,7 +173,7 @@
                             ClipToBounds="True" VerticalAlignment="Center">
                         <Grid>
                             <Ellipse Fill="#160D20"/>
-                            <Image x:Name="SidebarAvatarImage" Stretch="UniformToFill" Visibility="Collapsed"/>
+                            <Ellipse x:Name="SidebarAvatarEllipse" Fill="#160D20"/>
                             <TextBlock x:Name="SidebarAvatarFallbackText" Text="?"
                                        Foreground="#D8B4FE" FontSize="15" FontWeight="SemiBold"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -361,7 +361,7 @@
                                     VerticalAlignment="Center">
                                 <Grid>
                                     <Ellipse Fill="#160D20"/>
-                                    <Image x:Name="SettingsAvatarImage" Stretch="UniformToFill" Visibility="Collapsed"/>
+                                    <Ellipse x:Name="SettingsAvatarEllipse" Fill="#160D20"/>
                                     <TextBlock x:Name="SettingsAvatarFallbackText" Text="?"
                                                Foreground="#D8B4FE" FontSize="23" FontWeight="SemiBold"
                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
