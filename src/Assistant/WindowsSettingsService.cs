@@ -603,7 +603,7 @@ if (Test-Path -LiteralPath $tempPath) {
             var cleanError = error;
             var clixmlError = Regex.Match(
                 cleanError,
-                @"<S S=""""Error"""">(?<message>.*?)</S>",
+                @"<S S=""Error"">(?<message>.*?)</S>",
                 RegexOptions.IgnoreCase | RegexOptions.Singleline);
 
             if (clixmlError.Success)
@@ -619,7 +619,7 @@ if (Test-Path -LiteralPath $tempPath) {
                 cleanError = cleanError.Trim();
             }
 
-            var firstLine = cleanError.Split(new[] { "\\r", "\\n" }, StringSplitOptions.RemoveEmptyEntries)
+            var firstLine = cleanError.Split(new[] { "\r", "\n" }, StringSplitOptions.RemoveEmptyEntries)
                 .FirstOrDefault(line => !string.IsNullOrWhiteSpace(line));
             throw new InvalidOperationException(string.IsNullOrWhiteSpace(firstLine)
                 ? "Команда PowerShell не выполнена. Проверьте права администратора и доступность компонента Windows."
