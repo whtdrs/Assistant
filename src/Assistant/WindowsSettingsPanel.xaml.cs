@@ -1411,6 +1411,8 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async Task RefreshUwpAppsAsync()
     {
+        UwpAppsList.ItemsSource = null;
+        RemoveSelectedUwpAppButton.IsEnabled = false;
         UwpStatusText.Text = "Получаем список пакетов...";
         try
         {
