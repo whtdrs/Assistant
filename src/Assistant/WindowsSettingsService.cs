@@ -3606,7 +3606,20 @@ if ($remaining.Count -gt 0) {{
         return RunElevatedPowerShellAsync(script);
     }
 
-    public Task UninstallOneDriveAsync() => RunElevatedPowerShellAsync(@"
+    public Task<bool> IsOneDriveClientInstalledAsync()
+    {
+        var paths = new[]
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "OneDrive", "OneDrive.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft OneDrive", "OneDrive.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft OneDrive", "OneDrive.exe")
+        };
+        return Task.FromResult(paths.Any(File.Exists));
+    }
+
+    public async Task UninstallOneDriveAsync()
+    {
+        await RunElevatedPowerShellAsync(@"
 $setupCandidates = @(
     (Join-Path $env:SystemRoot 'SysWOW64\OneDriveSetup.exe'),
     (Join-Path $env:SystemRoot 'System32\OneDriveSetup.exe'),
@@ -3626,6 +3639,9 @@ if (Get-Process -Name OneDrive -ErrorAction SilentlyContinue) {
     throw 'Процесс OneDrive всё ещё работает после удаления.'
 }
 ");
+        if (await IsOneDriveClientInstalledAsync())
+            throw new InvalidOperationException("OneDriveSetup завершился, но исполняемый файл OneDrive.exe остался. Папка синхронизации не удалялась.");
+    }
 
 
     public Task ScheduleShutdownAsync(int seconds, bool restart)
