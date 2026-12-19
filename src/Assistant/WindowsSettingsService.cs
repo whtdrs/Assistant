@@ -787,7 +787,7 @@ else { throw ('Windows вернула неизвестное состояние 
         const string valueName = "DisableAcrylicBackgroundOnLogon";
         var script = disabled
             ? $"New-Item -Path '{keyPath}' -Force | Out-Null; New-ItemProperty -Path '{keyPath}' -Name '{valueName}' -PropertyType DWord -Value 1 -Force | Out-Null"
-            : $"if (Test-Path -LiteralPath '{keyPath}' -ErrorAction Stop) {{ $key = Get-Item -LiteralPath '{keyPath}' -ErrorAction Stop; if ($key.GetValueNames() -contains '{valueName}') {{ Remove-ItemProperty -LiteralPath '{keyPath}' -Name '{valueName}' -ErrorAction Stop }} }}";
+            : $"if (Test-Path '{keyPath}') {{ Remove-ItemProperty -Path '{keyPath}' -Name '{valueName}' -ErrorAction SilentlyContinue }}";
         return RunElevatedPowerShellAsync(script);
     }
 
@@ -952,15 +952,8 @@ if ($match) { 'True' } else { 'False' }
     public async Task<bool> GetVerboseStatusEnabledAsync()
     {
         const string script = @"
-$path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
-$value = $null
-if (Test-Path -LiteralPath $path -ErrorAction Stop) {
-    $key = Get-Item -LiteralPath $path -ErrorAction Stop
-    if ($key.GetValueNames() -contains 'VerboseStatus') { $value = $key.GetValue('VerboseStatus') }
-}
-if ($null -eq $value) { 'False' }
-elseif ($value -is [int] -and $value -in @(0, 1)) { $value -eq 1 }
-else { throw 'Windows вернула некорректное значение VerboseStatus.' }
+$value = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name VerboseStatus -ErrorAction SilentlyContinue).VerboseStatus
+$value -eq 1
 ";
         return ParseBooleanOutput(await RunPowerShellAsync(script), "подробные системные сообщения");
     }
@@ -970,7 +963,7 @@ else { throw 'Windows вернула некорректное значение V
         const string path = @"HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System";
         var script = enabled
             ? $"New-Item -Path '{path}' -Force | Out-Null; New-ItemProperty -Path '{path}' -Name VerboseStatus -PropertyType DWord -Value 1 -Force | Out-Null"
-            : $"if (Test-Path -LiteralPath '{path}' -ErrorAction Stop) {{ $key = Get-Item -LiteralPath '{path}' -ErrorAction Stop; if ($key.GetValueNames() -contains 'VerboseStatus') {{ Remove-ItemProperty -LiteralPath '{path}' -Name VerboseStatus -ErrorAction Stop }} }}";
+            : $"if (Test-Path '{path}') {{ Remove-ItemProperty -Path '{path}' -Name VerboseStatus -ErrorAction SilentlyContinue }}";
         return RunElevatedPowerShellAsync(script);
     }
 
@@ -1005,15 +998,8 @@ else { throw 'Windows вернула некорректное значение V
     public async Task<bool> GetChkdskTimeoutIs60Async()
     {
         const string script = @"
-$path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager'
-$value = $null
-if (Test-Path -LiteralPath $path -ErrorAction Stop) {
-    $key = Get-Item -LiteralPath $path -ErrorAction Stop
-    if ($key.GetValueNames() -contains 'AutoChkTimeOut') { $value = $key.GetValue('AutoChkTimeOut') }
-}
-if ($null -eq $value) { 'False' }
-elseif ($value -is [int] -and $value -ge 0 -and $value -le 600) { $value -eq 60 }
-else { throw 'Windows вернула некорректное значение AutoChkTimeOut.' }
+$value = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name AutoChkTimeOut -ErrorAction SilentlyContinue).AutoChkTimeOut
+$value -eq 60
 ";
         return ParseBooleanOutput(await RunPowerShellAsync(script), "таймаут CHKDSK");
     }
@@ -1023,22 +1009,15 @@ else { throw 'Windows вернула некорректное значение A
         const string path = "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager";
         var script = enabled
             ? $"New-Item -Path '{path}' -Force | Out-Null; New-ItemProperty -Path '{path}' -Name AutoChkTimeOut -PropertyType DWord -Value 60 -Force | Out-Null"
-            : $"if (Test-Path -LiteralPath '{path}' -ErrorAction Stop) {{ $key = Get-Item -LiteralPath '{path}' -ErrorAction Stop; if ($key.GetValueNames() -contains 'AutoChkTimeOut') {{ Remove-ItemProperty -LiteralPath '{path}' -Name AutoChkTimeOut -ErrorAction Stop }} }}";
+            : $"if (Test-Path '{path}') {{ Remove-ItemProperty -Path '{path}' -Name AutoChkTimeOut -ErrorAction SilentlyContinue }}";
         return RunElevatedPowerShellAsync(script);
     }
 
     public async Task<bool> GetStickyKeysEnabledAsync()
     {
         const string script = @"
-$path = 'HKCU:\Control Panel\Accessibility\StickyKeys'
-$flags = $null
-if (Test-Path -LiteralPath $path -ErrorAction Stop) {
-    $key = Get-Item -LiteralPath $path -ErrorAction Stop
-    if ($key.GetValueNames() -contains 'Flags') { $flags = $key.GetValue('Flags') }
-}
-if ($null -eq $flags) { 'False' }
-elseif ($flags -is [string] -and $flags -match '^\d{1,5}$') { ([int]$flags -band 1) -eq 1 }
-else { throw 'Windows вернула некорректное значение Flags для залипания клавиш.' }
+$flags = (Get-ItemProperty -Path 'HKCU:\Control Panel\Accessibility\StickyKeys' -Name Flags -ErrorAction SilentlyContinue).Flags
+if ($null -eq $flags) { 'False' } else { ([int]$flags -band 1) -eq 1 }
 ";
         return ParseBooleanOutput(await RunPowerShellAsync(script), "залипание клавиш");
     }
