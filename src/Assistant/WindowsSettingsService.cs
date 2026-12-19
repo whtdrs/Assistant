@@ -409,8 +409,20 @@ if ($service.State -ne 'Running' -or $service.StartMode -ne 'Manual') {
     {
         var downloadPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),
             "SoftwareDistribution", "Download");
-        if (!Directory.Exists(downloadPath))
+        try
+        {
+            var attributes = File.GetAttributes(downloadPath);
+            if ((attributes & FileAttributes.Directory) == 0)
+                throw new IOException("Путь к кэшу Windows Update существует, но не является каталогом.");
+        }
+        catch (DirectoryNotFoundException)
+        {
             return 0L;
+        }
+        catch (FileNotFoundException)
+        {
+            return 0L;
+        }
 
         long totalBytes = 0;
         var pending = new Stack<string>();
