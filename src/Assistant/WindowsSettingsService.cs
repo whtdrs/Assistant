@@ -1565,9 +1565,22 @@ if ($failures.Count -gt 0) {
     private static string ThumbnailCacheDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "Windows", "Explorer");
 
+    private static bool DirectoryExistsStrict(string directory)
+    {
+        try
+        {
+            var attributes = File.GetAttributes(directory);
+            if ((attributes & FileAttributes.Directory) == 0)
+                throw new IOException("Ожидался каталог: " + directory);
+            return true;
+        }
+        catch (FileNotFoundException) { return false; }
+        catch (DirectoryNotFoundException) { return false; }
+    }
+
     private static Task<long> GetDirectorySizeAsync(string directory, string searchPattern = "*") => Task.Run(() =>
     {
-        if (!Directory.Exists(directory))
+        if (!DirectoryExistsStrict(directory))
             return 0L;
 
         long total = 0;
@@ -1582,7 +1595,7 @@ if ($failures.Count -gt 0) {
 
     private static Task CleanDirectoryContentsAsync(string directory, string searchPattern = "*") => Task.Run(() =>
     {
-        if (!Directory.Exists(directory))
+        if (!DirectoryExistsStrict(directory))
             return;
 
         var failures = new List<string>();
@@ -1634,8 +1647,8 @@ if ($failures.Count -gt 0) {
     public async Task<string> CreateBatteryReportAsync()
     {
         var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        if (string.IsNullOrWhiteSpace(documents) || !Directory.Exists(documents))
-            throw new DirectoryNotFoundException("Папка «Документы» недоступна.");
+        if (string.IsNullOrWhiteSpace(documents))
+            throw new DirectoryNotFoundException("Не удалось определить папку «Документы».");
 
         var reportDirectory = Path.Combine(documents, "Assistant Reports");
         Directory.CreateDirectory(reportDirectory);
