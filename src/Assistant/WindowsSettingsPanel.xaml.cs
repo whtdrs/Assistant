@@ -275,6 +275,9 @@ public partial class WindowsSettingsPanel : UserControl
         if (category == "Update")
             _ = RefreshWindowsUpdateStateAsync();
 
+        if (category == "System")
+            _ = RefreshTempOccupiedSizeAsync();
+
         if (category == "Uwp" && UwpAppsList.ItemsSource is null)
             _ = RefreshUwpAppsAsync();
     }
@@ -377,8 +380,25 @@ public partial class WindowsSettingsPanel : UserControl
     private async void RunDism_Click(object sender, RoutedEventArgs e) =>
         await RunOperationAsync("Запускается восстановление образа Windows через DISM. Операция может занять продолжительное время...", _service.RunDismRestoreHealthAsync, false);
 
-    private async void CleanupTemp_Click(object sender, RoutedEventArgs e) =>
+    private async void CleanupTemp_Click(object sender, RoutedEventArgs e)
+    {
         await RunOperationAsync("Очищаем временные файлы пользователя...", _service.CleanupUserTempAsync, false);
+        await RefreshTempOccupiedSizeAsync();
+    }
+
+    private async Task RefreshTempOccupiedSizeAsync()
+    {
+        TempOccupiedSizeText.Text = "Занятое место: рассчитывается...";
+        try
+        {
+            var bytes = await _service.GetUserTempSizeAsync();
+            TempOccupiedSizeText.Text = "Занятое место: " + FormatBytes(bytes);
+        }
+        catch (Exception)
+        {
+            TempOccupiedSizeText.Text = "Занятое место: недоступно";
+        }
+    }
 
     private async void ApplyTtl_Click(object sender, RoutedEventArgs e)
     {
