@@ -1330,9 +1330,9 @@ else { throw 'Некорректное значение VerboseStatus.' }
     {
         const string path = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
         using var key = Registry.CurrentUser.OpenSubKey(path, writable: false);
-        var taskView = key?.GetValue("ShowTaskViewButton", 1);
-        var widgets = key?.GetValue("TaskbarDa", 1);
-        var chat = key?.GetValue("TaskbarMn", 1);
+        var taskView = key?.GetValue("ShowTaskViewButton", 1) ?? 1;
+        var widgets = key?.GetValue("TaskbarDa", 1) ?? 1;
+        var chat = key?.GetValue("TaskbarMn", 1) ?? 1;
 
         if (taskView is not int taskViewValue || taskViewValue is not (0 or 1) ||
             widgets is not int widgetsValue || widgetsValue is not (0 or 1) ||
@@ -1358,7 +1358,7 @@ else { throw 'Некорректное значение VerboseStatus.' }
     {
         const string path = @"Software\Microsoft\Windows\CurrentVersion\SearchSettings";
         using var key = Registry.CurrentUser.OpenSubKey(path, writable: false);
-        var value = key?.GetValue("IsDynamicSearchBoxEnabled", 1);
+        var value = key?.GetValue("IsDynamicSearchBoxEnabled", 1) ?? 1;
         if (value is not int number || number is not (0 or 1))
             throw new InvalidOperationException("Windows вернула некорректное состояние рекламы в поиске.");
         return Task.FromResult(number == 0);
@@ -1377,7 +1377,7 @@ else { throw 'Некорректное значение VerboseStatus.' }
     {
         const string path = @"Software\Microsoft\Clipboard";
         using var key = Registry.CurrentUser.OpenSubKey(path, writable: false);
-        var value = key?.GetValue("EnableClipboardHistory", 0);
+        var value = key?.GetValue("EnableClipboardHistory", 0) ?? 0;
         if (value is not int number || number is not (0 or 1))
             throw new InvalidOperationException("Windows вернула некорректное состояние истории буфера обмена.");
         return Task.FromResult(number == 1);
