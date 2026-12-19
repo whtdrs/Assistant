@@ -2465,7 +2465,7 @@ public partial class WindowsSettingsPanel : UserControl
             if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
                 throw new InvalidOperationException("Путь к исполняемому файлу недоступен для этого процесса.");
 
-            var startInfo = new ProcessStartInfo("explorer.exe") { UseShellExecute = true };
+            var startInfo = new ProcessStartInfo("explorer.exe") { UseShellExecute = false, CreateNoWindow = true };
             startInfo.ArgumentList.Add("/select," + filePath);
             Process.Start(startInfo);
         }
