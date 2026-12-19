@@ -1466,11 +1466,42 @@ $display = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07
         if (backup is not { Length: 4 } || backup.Any(value => value < 0))
             throw new InvalidOperationException("Файл сохранённых таймеров повреждён. Исходные значения не применены.");
 
-        await SetPowerTimersAsync(backup[0], backup[1], backup[2], backup[3]);
-        var actual = await ReadPerformanceSnapshotAsync();
-        if (actual.SleepAcSeconds != backup[0] || actual.SleepDcSeconds != backup[1] ||
-            actual.DisplayAcSeconds != backup[2] || actual.DisplayDcSeconds != backup[3])
-            throw new InvalidOperationException("Windows не подтвердила восстановление всех сохранённых таймеров.");
+        var before = await ReadPerformanceSnapshotAsync();
+        try
+        {
+            await SetPowerTimersAsync(backup[0], backup[1], backup[2], backup[3]);
+            var actual = await ReadPerformanceSnapshotAsync();
+            if (actual.SleepAcSeconds != backup[0] || actual.SleepDcSeconds != backup[1] ||
+                actual.DisplayAcSeconds != backup[2] || actual.DisplayDcSeconds != backup[3])
+                throw new InvalidOperationException("Windows не подтвердила восстановление всех сохранённых таймеров.");
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception applyException)
+        {
+            try
+            {
+                await SetPowerTimersAsync(
+                    before.SleepAcSeconds, before.SleepDcSeconds,
+                    before.DisplayAcSeconds, before.DisplayDcSeconds);
+                var restored = await ReadPerformanceSnapshotAsync();
+                if (restored.SleepAcSeconds != before.SleepAcSeconds ||
+                    restored.SleepDcSeconds != before.SleepDcSeconds ||
+                    restored.DisplayAcSeconds != before.DisplayAcSeconds ||
+                    restored.DisplayDcSeconds != before.DisplayDcSeconds)
+                    throw new InvalidOperationException("Windows не подтвердила возврат параметров, существовавших до восстановления.");
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException(
+                    "Не удалось восстановить сохранённые таймеры, а возврат предыдущего состояния также не подтверждён. Резервная копия сохранена: " +
+                    PowerTimerBackupPath, applyException, rollbackException);
+            }
+
+            throw;
+        }
 
         File.Delete(PowerTimerBackupPath);
     }
