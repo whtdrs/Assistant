@@ -837,11 +837,11 @@
       </StackPanel>
       <StackPanel x:Name="UwpPage" Visibility="Collapsed">
        <TextBlock Text="Удаление UWP-приложений" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
-       <TextBlock Text="Установленные пакеты приложений Windows." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,18"/>
+       <TextBlock Text="Список пакетов текущей учётной записи. Удаление подтверждается отдельно и применяется ко всем пользователям Windows." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,18"/>
        <TextBlock Text="Удаление может затронуть встроенные приложения Windows." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12"/>
        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
         <Button Content="Обновить список" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="RefreshUwpApps_Click" Margin="0,0,8,0"/>
-        <Button x:Name="RemoveSelectedUwpAppButton" Content="Удалить выбранное" Style="{StaticResource ProfileActionButtonStyle}" IsEnabled="False" Click="RemoveSelectedUwpApp_Click"/>
+        <Button x:Name="RemoveSelectedUwpAppButton" Content="Удалить для всех пользователей" Style="{StaticResource ProfileActionButtonStyle}" IsEnabled="False" Click="RemoveSelectedUwpApp_Click"/>
        <Border x:Name="UwpRemovalConfirmPanel" Visibility="Collapsed" Background="#171020" BorderBrush="#8B5CF6" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,10">
         <StackPanel>
          <TextBlock Text="Пакет будет удалён для всех пользователей Windows, а не только для текущей учётной записи. Некоторые встроенные приложения могут зависеть от системных компонентов. Продолжить?" Foreground="#E9D5FF" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
