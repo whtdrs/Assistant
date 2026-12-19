@@ -1185,14 +1185,35 @@
       </StackPanel>
       <StackPanel x:Name="TaskManagerPage" Visibility="Collapsed">
        <TextBlock Text="Диспетчер задач" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
-       <TextBlock Text="Список запущенных процессов, загрузка процессора и потребление оперативной памяти." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,16"/>
+       <TextBlock Text="Поиск, фильтрация и управление запущенными процессами. Критические процессы и сам Assistant защищены." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,16"/>
        <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="14">
         <StackPanel>
          <Grid Margin="0,0,0,12">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="10"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <TextBlock x:Name="TaskManagerStatusText" Text="Загрузка списка процессов..." Foreground="#A99EAF" FontSize="11" VerticalAlignment="Center"/>
-          <Button Grid.Column="1" Content="Обновить" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="RefreshTaskManager_Click"/>
-          <Button x:Name="TaskManagerEndProcessButton" Grid.Column="3" Content="Завершить процесс" Style="{StaticResource ProfileActionButtonStyle}" Click="EndTaskManagerProcess_Click" IsEnabled="False"/>
+          <Button Grid.Column="2" Content="Обновить" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="RefreshTaskManager_Click"/>
+          <Button x:Name="TaskManagerPauseButton" Grid.Column="4" Content="Пауза" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerPause_Click"/>
+          <Button x:Name="TaskManagerEndProcessButton" Grid.Column="6" Content="Завершить" Style="{StaticResource ProfileActionButtonStyle}" Click="EndTaskManagerProcess_Click" IsEnabled="False"/>
+         </Grid>
+         <Grid Margin="0,0,0,10">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBox x:Name="TaskManagerSearchBox" Grid.Column="0" Height="34" VerticalContentAlignment="Center" Style="{StaticResource ProfileInputStyle}" Foreground="#F5EFFA" Background="#050407" BorderBrush="#352044" ToolTip="Поиск по имени процесса или PID" TextChanged="TaskManagerSearch_TextChanged"/>
+          <ComboBox x:Name="TaskManagerMemoryFilterCombo" Grid.Column="2" Height="34" VerticalContentAlignment="Center" SelectedIndex="0" SelectionChanged="TaskManagerFilters_Changed">
+           <ComboBoxItem Content="Любой объём памяти" Tag="0"/>
+           <ComboBoxItem Content="От 50 МБ" Tag="52428800"/>
+           <ComboBoxItem Content="От 100 МБ" Tag="104857600"/>
+           <ComboBoxItem Content="От 250 МБ" Tag="262144000"/>
+           <ComboBoxItem Content="От 500 МБ" Tag="524288000"/>
+           <ComboBoxItem Content="От 1 ГБ" Tag="1073741824"/>
+          </ComboBox>
+          <CheckBox x:Name="TaskManagerGroupProcessesCheck" Grid.Column="4" Content="Группировать" Foreground="#BFB4C9" VerticalAlignment="Center" Checked="TaskManagerFilters_Changed" Unchecked="TaskManagerFilters_Changed"/>
+         </Grid>
+         <Grid Margin="0,0,0,9">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <CheckBox x:Name="TaskManagerCompactViewCheck" Content="Компактный список" Foreground="#BFB4C9" VerticalAlignment="Center"/>
+          <Button Grid.Column="1" x:Name="TaskManagerOpenLocationButton" Content="Расположение файла" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerOpenLocation_Click" IsEnabled="False"/>
+          <Button Grid.Column="3" x:Name="TaskManagerExcludeButton" Content="В исключения" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerExcludeSelected_Click" IsEnabled="False"/>
+          <Button Grid.Column="5" x:Name="TaskManagerClearExclusionsButton" Content="Сбросить исключения" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerClearExclusions_Click" IsEnabled="False"/>
          </Grid>
          <Grid Margin="6,0,6,7">
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="78"/><ColumnDefinition Width="78"/><ColumnDefinition Width="100"/></Grid.ColumnDefinitions>
@@ -1201,7 +1222,14 @@
           <TextBlock Grid.Column="2" Text="CPU" Foreground="#74687D" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Right"/>
           <TextBlock Grid.Column="3" Text="ПАМЯТЬ" Foreground="#74687D" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Right"/>
          </Grid>
-         <ListBox x:Name="TaskManagerProcessesList" MinHeight="280" MaxHeight="560" Background="#050407" Foreground="#F5EFFA" BorderThickness="0" ScrollViewer.VerticalScrollBarVisibility="Auto" SelectionChanged="TaskManagerProcessesList_SelectionChanged">
+         <ListBox x:Name="TaskManagerProcessesList" MinHeight="280" MaxHeight="560" Background="#050407" Foreground="#F5EFFA" BorderThickness="0" ScrollViewer.VerticalScrollBarVisibility="Auto" SelectionChanged="TaskManagerProcessesList_SelectionChanged" Tag="{Binding IsChecked, ElementName=TaskManagerCompactViewCheck}">
+          <ListBox.GroupStyle>
+           <GroupStyle>
+            <GroupStyle.HeaderTemplate>
+             <DataTemplate><TextBlock Text="{Binding Name}" Foreground="#C4A5E8" FontSize="11" FontWeight="SemiBold" Margin="8,9,0,4"/></DataTemplate>
+            </GroupStyle.HeaderTemplate>
+           </GroupStyle>
+          </ListBox.GroupStyle>
           <ListBox.ItemContainerStyle>
            <Style TargetType="ListBoxItem">
             <Setter Property="Padding" Value="8,7"/>
@@ -1219,6 +1247,7 @@
                 <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ProcessRow" Property="Background" Value="#171020"/></Trigger>
                 <Trigger Property="IsSelected" Value="True"><Setter TargetName="ProcessRow" Property="Background" Value="#241632"/></Trigger>
                 <Trigger Property="IsEnabled" Value="False"><Setter TargetName="ProcessRow" Property="Opacity" Value="0.5"/></Trigger>
+                <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=ListBox}, Path=Tag}" Value="True"><Setter Property="Padding" Value="5,3"/></DataTrigger>
                </ControlTemplate.Triggers>
               </ControlTemplate>
              </Setter.Value>
@@ -1237,7 +1266,7 @@
            </DataTemplate>
           </ListBox.ItemTemplate>
          </ListBox>
-         <TextBlock Text="Системные процессы защищены от завершения. CPU рассчитывается по интервалу между обновлениями; для новых процессов значение появится после следующего замера." Foreground="#74687D" FontSize="10" TextWrapping="Wrap" Margin="0,10,0,0"/>
+         <TextBlock Text="Фильтр по памяти не завершает процессы. Исключения скрывают выбранные имена из списка и сохраняются локально. Завершение процесса затрагивает только выбранный PID, без массового завершения одноимённых процессов." Foreground="#74687D" FontSize="10" TextWrapping="Wrap" Margin="0,10,0,0"/>
         </StackPanel>
        </Border>
       </StackPanel>
