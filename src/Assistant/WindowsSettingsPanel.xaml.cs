@@ -42,6 +42,7 @@ public partial class WindowsSettingsPanel : UserControl
         {
             LoadRemovedUwpPackages();
             await RefreshNewObjectNameTemplateAsync();
+            await RefreshSelectionColorAsync();
             RefreshExplorerTweakState();
             RefreshWindowsInfo();
             await RefreshSnapshotAsync();
@@ -436,6 +437,67 @@ public partial class WindowsSettingsPanel : UserControl
         {
             await refreshState();
             toggle.IsEnabled = !_operationInProgress;
+        }
+    }
+
+    private async Task RefreshSelectionColorAsync()
+    {
+        try
+        {
+            var color = await _service.GetSelectionColorHexAsync();
+            SelectionColorInput.Text = color;
+            SelectionColorPreview.Background = new System.Windows.Media.SolidColorBrush(
+                (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(color));
+            SelectionColorStatusText.Text = "Текущий цвет выделения загружен.";
+        }
+        catch (Exception exception)
+        {
+            SelectionColorStatusText.Text = "Не удалось прочитать цвет: " + exception.Message;
+        }
+    }
+
+    private async void ApplySelectionColor_Click(object sender, RoutedEventArgs e)
+    {
+        var color = SelectionColorInput.Text.Trim();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(color, "^#[0-9A-Fa-f]{6}$"))
+        {
+            SelectionColorStatusText.Text = "Укажи цвет в формате #RRGGBB, например #0078D7.";
+            return;
+        }
+
+        try
+        {
+            await _service.SetSelectionColorHexAsync(color);
+            var actual = await _service.GetSelectionColorHexAsync();
+            if (!string.Equals(actual, color, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Windows вернула другое значение цвета выделения.");
+
+            await RefreshSelectionColorAsync();
+            SelectionColorStatusText.Text = "Цвет сохранён и проверен. Некоторые приложения могут потребовать перезапуска.";
+        }
+        catch (Exception exception)
+        {
+            SelectionColorStatusText.Text = "Не удалось применить цвет: " + exception.Message;
+            await RefreshSelectionColorAsync();
+        }
+    }
+
+    private async void ResetSelectionColor_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await _service.SetSelectionColorHexAsync("#0078D7");
+            var actual = await _service.GetSelectionColorHexAsync();
+            if (!string.Equals(actual, "#0078D7", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Windows не подтвердила стандартный цвет выделения.");
+
+            await RefreshSelectionColorAsync();
+            SelectionColorStatusText.Text = "Установлен стандартный цвет выделения Windows.";
+        }
+        catch (Exception exception)
+        {
+            SelectionColorStatusText.Text = "Не удалось восстановить цвет: " + exception.Message;
+            await RefreshSelectionColorAsync();
         }
     }
 
