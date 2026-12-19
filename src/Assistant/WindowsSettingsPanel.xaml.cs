@@ -517,6 +517,7 @@ public partial class WindowsSettingsPanel : UserControl
         UacToggle.IsEnabled = false;
         SmartScreenToggle.IsEnabled = false;
         MemoryIntegrityToggle.IsEnabled = false;
+        BitLockerAutoToggle.IsEnabled = false;
         try
         {
             var uacEnabled = await _service.GetUacEnabledAsync();
@@ -533,12 +534,20 @@ public partial class WindowsSettingsPanel : UserControl
             MemoryIntegrityToggle.IsChecked = !memoryIntegrity.Configured;
             MemoryIntegrityStatusText.Text = $"Настроено: {(memoryIntegrity.Configured ? "включено" : "отключено")} · Активно сейчас: {(memoryIntegrity.Running ? "да" : "нет")}";
             MemoryIntegrityToggle.IsEnabled = !_operationInProgress;
+
+            var autoEncryptionPrevented = await _service.GetAutomaticDeviceEncryptionPreventedAsync();
+            BitLockerAutoToggle.IsChecked = autoEncryptionPrevented;
+            BitLockerAutoStatusText.Text = autoEncryptionPrevented
+                ? "Автоматическое шифрование запрещено политикой"
+                : "Автоматическое шифрование не запрещено";
+            BitLockerAutoToggle.IsEnabled = !_operationInProgress;
         }
         catch
         {
             UacStatusText.Text = "Не удалось прочитать состояние";
             SmartScreenStatusText.Text = "Не удалось прочитать состояние";
             MemoryIntegrityStatusText.Text = "Не удалось прочитать состояние";
+            BitLockerAutoStatusText.Text = "Не удалось прочитать состояние";
         }
     }
 
@@ -600,6 +609,26 @@ public partial class WindowsSettingsPanel : UserControl
             MemoryIntegrityStatusText.Text = disable
                 ? "Настройка отключена; перезагрузите Windows для применения"
                 : "Настройка включена; перезагрузите Windows для применения";
+        }
+        catch (Exception exception)
+        {
+            WindowsSettingsStatusText.Text = exception.Message;
+            await RefreshSecuritySwitchesAsync();
+        }
+        finally { toggle.IsEnabled = !_operationInProgress; }
+    }
+
+    private async void BitLockerAutoToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool prevent)
+            return;
+        toggle.IsEnabled = false;
+        try
+        {
+            await _service.SetAutomaticDeviceEncryptionPreventedAsync(prevent);
+            BitLockerAutoStatusText.Text = prevent
+                ? "Автоматическое шифрование будет предотвращено"
+                : "Запрет автоматического шифрования снят";
         }
         catch (Exception exception)
         {
