@@ -534,6 +534,33 @@ $explorer -ne 'Off'
         return Task.CompletedTask;
     }
 
+    public Task<bool> GetTaskbarEndTaskEnabledAsync()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(
+            @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+            writable: false);
+        var value = key?.GetValue("TaskbarEndTask");
+        return Task.FromResult(value is int number && number == 1);
+    }
+
+    public Task SetTaskbarEndTaskEnabledAsync(bool enabled)
+    {
+        const string subKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
+        if (enabled)
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(subKeyPath, writable: true)
+                ?? throw new InvalidOperationException("Не удалось открыть настройки панели задач Windows.");
+            key.SetValue("TaskbarEndTask", 1, RegistryValueKind.DWord);
+        }
+        else
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(subKeyPath, writable: true);
+            key?.DeleteValue("TaskbarEndTask", throwOnMissingValue: false);
+        }
+
+        return Task.CompletedTask;
+    }
+
     public Task<bool> GetBingSearchDisabledAsync()
     {
         using var key = Registry.CurrentUser.OpenSubKey(
