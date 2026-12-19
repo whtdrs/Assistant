@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.IO;
+using System.Diagnostics;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows;
@@ -482,7 +483,11 @@ public partial class WindowsSettingsPanel : UserControl
         }
 
         if (category == "Quick" || category == "Advanced")
+        {
             _ = RefreshSnapshotAsync();
+            if (category == "Advanced")
+                _ = RefreshPagingFileStateAsync();
+        }
 
         if (category == "Performance")
             _ = RefreshPerformanceStateAsync();
@@ -1850,6 +1855,136 @@ public partial class WindowsSettingsPanel : UserControl
             _taskManagerCpuSamples.Remove(selected.ProcessId);
 
         await RefreshTaskManagerProcessesAsync();
+    }
+
+    private async Task RefreshPagingFileStateAsync()
+    {
+        PagingFileStatusText.Text = "Читаем конфигурацию файла подкачки...";
+        try
+        {
+            var state = await _service.ReadPagingFileStateAsync();
+            PagingFileStatusText.Text = state switch
+            {
+                "AUTOMATIC" => "Файл подкачки управляется Windows автоматически.",
+                "DISABLED" => "Автоматическое управление выключено, настроенные файлы подкачки отсутствуют.",
+                "CUSTOM" => "Используется пользовательская конфигурация файла подкачки.",
+                _ => "Неизвестное состояние файла подкачки: " + state
+            };
+        }
+        catch (Exception exception)
+        {
+            PagingFileStatusText.Text = "Не удалось прочитать состояние файла подкачки: " + exception.Message;
+        }
+    }
+
+    private async void DisablePagingFile_Click(object sender, RoutedEventArgs e)
+    {
+        var confirmation = MessageBox.Show(
+            "Отключение файла подкачки может привести к нехватке виртуальной памяти, аварийному завершению приложений и невозможности создать полный дамп сбоя Windows. Продолжить? Assistant сохранит текущую конфигурацию для восстановления.",
+            "Assistant — отключение файла подкачки",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (confirmation != MessageBoxResult.Yes)
+            return;
+
+        var changed = await RunOperationAsync(
+            "Сохраняем конфигурацию и отключаем файл подкачки...",
+            _service.DisablePagingFileAsync,
+            false);
+        await RefreshPagingFileStateAsync();
+        if (changed)
+            PagingFileStatusText.Text += " Изменение сохранено; для применения требуется перезагрузка.";
+    }
+
+    private async void RestorePagingFile_Click(object sender, RoutedEventArgs e)
+    {
+        var changed = await RunOperationAsync(
+            "Восстанавливаем сохранённую конфигурацию файла подкачки...",
+            _service.RestorePagingFileAsync,
+            false);
+        await RefreshPagingFileStateAsync();
+        if (changed)
+            PagingFileStatusText.Text += " Исходная конфигурация восстановлена; для применения требуется перезагрузка.";
+    }
+
+    private async void CheckBootLog_Click(object sender, RoutedEventArgs e)
+    {
+        BootLogStatusText.Text = "Запрашиваем права для проверки BCD...";
+        try
+        {
+            var enabled = await _service.ReadBootLogEnabledAsync();
+            BootLogStatusText.Text = enabled
+                ? "Журнал загрузки включён в BCD."
+                : "Журнал загрузки отключён в BCD.";
+        }
+        catch (Exception exception)
+        {
+            BootLogStatusText.Text = "Не удалось проверить BCD: " + exception.Message;
+        }
+    }
+
+    private async Task SetBootLogAsync(bool enabled)
+    {
+        var changed = await RunOperationAsync(
+            enabled ? "Включаем журнал загрузки Windows..." : "Отключаем журнал загрузки Windows...",
+            () => _service.SetBootLogEnabledAsync(enabled),
+            false);
+        if (changed)
+        {
+            try
+            {
+                var actual = await _service.ReadBootLogEnabledAsync();
+                BootLogStatusText.Text = actual == enabled
+                    ? (enabled ? "Журнал загрузки включён и проверен в BCD." : "Журнал загрузки отключён и проверен в BCD.")
+                    : "Windows не подтвердила ожидаемое состояние журнала загрузки.";
+            }
+            catch (Exception exception)
+            {
+                BootLogStatusText.Text = "Изменение выполнено, но повторная проверка BCD не удалась: " + exception.Message;
+            }
+        }
+        else
+        {
+            BootLogStatusText.Text = "Состояние не изменено или не подтверждено. Проверьте сообщение операции.";
+        }
+    }
+
+    private async void EnableBootLog_Click(object sender, RoutedEventArgs e) => await SetBootLogAsync(true);
+    private async void DisableBootLog_Click(object sender, RoutedEventArgs e) => await SetBootLogAsync(false);
+
+    private async void UninstallEdge_Click(object sender, RoutedEventArgs e)
+    {
+        var confirmation = MessageBox.Show(
+            "Будет запущен штатный деинсталлятор Microsoft Edge. Windows может запретить удаление браузера в зависимости от версии и политики системы. WebView2 Runtime не удаляется. Продолжить?",
+            "Assistant — удаление Microsoft Edge",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (confirmation != MessageBoxResult.Yes)
+            return;
+
+        var removed = await RunOperationAsync(
+            "Запускаем штатное удаление Microsoft Edge...",
+            _service.UninstallMicrosoftEdgeAsync,
+            false);
+        EdgeStatusText.Text = removed
+            ? "Деинсталлятор завершился, отсутствие браузера проверено."
+            : "Удаление не подтверждено. Проверьте сообщение операции и ограничения Windows.";
+    }
+
+    private void ReinstallEdge_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("https://www.microsoft.com/edge/download")
+            {
+                UseShellExecute = true
+            });
+            EdgeStatusText.Text = "Открыта официальная страница загрузки Microsoft Edge.";
+        }
+        catch (Exception exception)
+        {
+            EdgeStatusText.Text = "Не удалось открыть страницу загрузки: " + exception.Message;
+        }
     }
 
     private async void EnableLegacyBootMenu_Click(object sender, RoutedEventArgs e)
