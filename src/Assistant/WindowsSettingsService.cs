@@ -377,6 +377,8 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
             }
             catch (Exception ex) { entries.Add(new PcInfoEntry(title, "Недоступно: " + ex.Message)); }
         }
+        Query("Модель компьютера", "SELECT Manufacturer, Model FROM Win32_ComputerSystem",
+            item => string.Join(" · ", new[] { V(item, "Manufacturer"), V(item, "Model") }.Where(value => !string.IsNullOrWhiteSpace(value))));
         Query("Процессор", "SELECT Name FROM Win32_Processor", item => V(item, "Name"));
         Query("Ядра и потоки", "SELECT NumberOfCores, NumberOfLogicalProcessors FROM Win32_Processor",
             item => $"{V(item, "NumberOfCores")} ядер / {V(item, "NumberOfLogicalProcessors")} логических потоков");
@@ -396,11 +398,13 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
             var speed = V(item, "Speed");
             return string.Join(" · ", new[] { V(item, "Manufacturer").Trim(), V(item, "PartNumber").Trim(), size, speed.Length > 0 ? speed + " МГц" : null, type }.Where(z => !string.IsNullOrWhiteSpace(z)));
         });
-        Query("Видеокарты", "SELECT Name, DriverVersion, AdapterRAM FROM Win32_VideoController", item =>
+        Query("Видеокарты", "SELECT Name, DriverVersion, DriverDate, AdapterRAM FROM Win32_VideoController", item =>
         {
             var ram = ulong.TryParse(V(item, "AdapterRAM"), out var value) && value > 0 ? "WMI VRAM: " + Bytes(value) : "VRAM не предоставлена WMI";
             var driver = V(item, "DriverVersion");
-            return string.Join(" · ", new[] { V(item, "Name"), driver.Length > 0 ? "драйвер " + driver : null, ram }.Where(z => !string.IsNullOrWhiteSpace(z)));
+            var driverDate = V(item, "DriverDate");
+            if (driverDate.Length >= 8) { try { driverDate = ManagementDateTimeConverter.ToDateTime(driverDate).ToString("dd.MM.yyyy"); } catch { } }
+            return string.Join(" · ", new[] { V(item, "Name"), driver.Length > 0 ? "драйвер " + driver : null, driverDate.Length > 0 ? "дата " + driverDate : null, ram }.Where(z => !string.IsNullOrWhiteSpace(z)));
         });
         Query("Материнская плата", "SELECT Manufacturer, Product FROM Win32_BaseBoard",
             item => string.Join(" · ", new[] { V(item, "Manufacturer"), V(item, "Product") }.Where(z => !string.IsNullOrWhiteSpace(z))));
@@ -414,6 +418,15 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         {
             var size = ulong.TryParse(V(item, "Size"), out var value) ? Bytes(value) : "объём н/д";
             return string.Join(" · ", new[] { V(item, "Model"), size, V(item, "MediaType") }.Where(z => !string.IsNullOrWhiteSpace(z)));
+        });
+        Query("Разрешение и частота", "SELECT CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate FROM Win32_VideoController", item =>
+        {
+            var width = V(item, "CurrentHorizontalResolution");
+            var height = V(item, "CurrentVerticalResolution");
+            var refresh = V(item, "CurrentRefreshRate");
+            return width.Length > 0 && height.Length > 0
+                ? $"{width} × {height}" + (refresh.Length > 0 ? $" · {refresh} Гц" : string.Empty)
+                : "Разрешение не предоставлено WMI";
         });
         Query("TPM", "SELECT IsEnabled_InitialValue, IsActivated_InitialValue, SpecVersion FROM Win32_Tpm",
             item => $"Версия {V(item, "SpecVersion")} · включён: {V(item, "IsEnabled_InitialValue")} · активирован: {V(item, "IsActivated_InitialValue")}",
