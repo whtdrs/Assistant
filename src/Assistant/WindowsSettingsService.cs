@@ -2687,11 +2687,10 @@ else { throw 'Windows вернула некорректное значение H
         {
             try
             {
-                if (!process.HasExited && process.SessionId == currentSession)
-                {
-                    process.Kill();
-                    await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(8));
-                }
+                if (process.HasExited || process.SessionId != currentSession)
+                    continue;
+                process.Kill();
+                await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(8));
             }
             catch (Exception exception)
             {
@@ -2703,7 +2702,7 @@ else { throw 'Windows вернула некорректное значение H
             }
         }
 
-        await Task.Delay(800);
+        await Task.Delay(1500);
         if (!HasExplorerInSession(currentSession))
         {
             var explorerPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
@@ -2712,9 +2711,13 @@ else { throw 'Windows вернула некорректное значение H
             Process.Start(new ProcessStartInfo(explorerPath) { UseShellExecute = true });
         }
 
-        await Task.Delay(500);
-        if (!HasExplorerInSession(currentSession))
-            throw new InvalidOperationException("Проводник не запустился после перезапуска. Запустите explorer.exe вручную.");
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            if (HasExplorerInSession(currentSession))
+                return;
+            await Task.Delay(500);
+        }
+        throw new InvalidOperationException("Проводник не запустился после перезапуска. Запустите explorer.exe вручную.");
     }
 
     public Task RunSfcAsync() => RunElevatedPowerShellAsync("sfc.exe /scannow");
