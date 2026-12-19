@@ -749,6 +749,174 @@ public partial class WindowsSettingsPanel : UserControl
             "VBS");
     }
 
+    private CheckBox[] PopularQuickChecks =>
+    [
+        QuickShowHiddenCheck, QuickShowExtensionsCheck, QuickThisPcCheck,
+        QuickShortcutSuffixCheck, QuickItemChecksCheck, QuickDeleteConfirmCheck
+    ];
+
+    private CheckBox[] RareQuickChecks =>
+    [
+        QuickHideGalleryCheck, QuickHideFrequentCheck, QuickHideRecentCheck, QuickIndexingCheck
+    ];
+
+    private async void ApplyPopularSettings_Click(object sender, RoutedEventArgs e) =>
+        await ApplyQuickSettingsAsync(PopularQuickChecks, isPopular: true);
+
+    private async void ApplyRareSettings_Click(object sender, RoutedEventArgs e) =>
+        await ApplyQuickSettingsAsync(RareQuickChecks, isPopular: false);
+
+    private void ClearPopularSettings_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var check in PopularQuickChecks)
+            check.IsChecked = false;
+        PopularSettingsStatusText.Text = "Выбор очищен. Состояние Windows не изменялось.";
+    }
+
+    private void ClearRareSettings_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var check in RareQuickChecks)
+            check.IsChecked = false;
+        RareSettingsStatusText.Text = "Выбор очищен. Состояние Windows не изменялось.";
+    }
+
+    private async Task RefreshQuickSettingsAsync()
+    {
+        try
+        {
+            var state = _service.ReadExplorerTweakState();
+            SetQuickVisibility(QuickShowHiddenCheck, state.ShowHiddenFiles);
+            SetQuickVisibility(QuickShowExtensionsCheck, state.ShowFileExtensions);
+            SetQuickVisibility(QuickThisPcCheck, state.OpenThisPc);
+            SetQuickVisibility(QuickShortcutSuffixCheck, state.RemoveShortcutSuffix);
+            SetQuickVisibility(QuickItemChecksCheck, state.UseItemCheckBoxes);
+            SetQuickVisibility(QuickDeleteConfirmCheck, state.ConfirmFileDelete);
+            SetQuickVisibility(QuickHideGalleryCheck, state.HideGallery);
+            SetQuickVisibility(QuickHideFrequentCheck, state.HideFrequentFolders);
+            SetQuickVisibility(QuickHideRecentCheck, state.HideRecentFiles);
+
+            var snapshot = await _service.ReadSnapshotAsync();
+            SetQuickVisibility(QuickIndexingCheck, !snapshot.IndexingEnabled);
+
+            PopularSettingsStatusText.Text = PopularQuickChecks.Count(item => item.Visibility == Visibility.Visible) == 0
+                ? "Все популярные настройки уже активированы."
+                : "Отмечайте только те настройки, которые хотите включить. Уже активированные параметры скрыты.";
+            RareSettingsStatusText.Text = RareQuickChecks.Count(item => item.Visibility == Visibility.Visible) == 0
+                ? "Все редко используемые функции уже применены."
+                : "Этот раздел применяется отдельно и не входит в массовую активацию популярных настроек.";
+        }
+        catch (Exception exception)
+        {
+            foreach (var check in PopularQuickChecks.Concat(RareQuickChecks))
+            {
+                check.IsChecked = false;
+                check.IsEnabled = false;
+            }
+            PopularSettingsStatusText.Text = "Не удалось синхронизировать состояние Windows: " + exception.Message;
+            RareSettingsStatusText.Text = "Состояние функций неизвестно. Применение заблокировано.";
+        }
+    }
+
+    private static void SetQuickVisibility(CheckBox check, bool isAlreadyApplied)
+    {
+        check.IsChecked = false;
+        check.IsEnabled = true;
+        check.Visibility = isAlreadyApplied ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async Task ApplyQuickSettingsAsync(CheckBox[] checks, bool isPopular)
+    {
+        if (_operationInProgress)
+            return;
+
+        var selected = checks.Where(item => item.IsChecked == true && item.Visibility == Visibility.Visible).ToArray();
+        var status = isPopular ? PopularSettingsStatusText : RareSettingsStatusText;
+        if (selected.Length == 0)
+        {
+            status.Text = "Сначала отметьте хотя бы одну настройку.";
+            return;
+        }
+
+        _operationInProgress = true;
+        foreach (var check in checks)
+            check.IsEnabled = false;
+
+        var applied = new List<string>();
+        var failed = new List<string>();
+        status.Text = "Применение настроек и проверка фактического состояния Windows...";
+        try
+        {
+            foreach (var check in selected)
+            {
+                var setting = check.Tag?.ToString();
+                try
+                {
+                    if (setting == "Indexing")
+                    {
+                        var before = await _service.ReadSnapshotAsync();
+                        if (before.IndexingEnabled)
+                        {
+                            await _service.SetIndexingAsync(false);
+                            var after = await _service.ReadSnapshotAsync();
+                            if (after.IndexingEnabled)
+                                throw new InvalidOperationException("Windows не подтвердила отключение индексирования.");
+                        }
+                    }
+                    else
+                    {
+                        var before = _service.ReadExplorerTweakState();
+                        if (!GetQuickExplorerValue(before, setting))
+                        {
+                            _service.SetExplorerTweak(setting!, true);
+                            var after = _service.ReadExplorerTweakState();
+                            if (!GetQuickExplorerValue(after, setting))
+                                throw new InvalidOperationException("Windows не подтвердила изменение параметра.");
+                        }
+                    }
+
+                    check.Visibility = Visibility.Collapsed;
+                    check.IsChecked = false;
+                    applied.Add(check.Content?.ToString() ?? setting ?? "Настройка");
+                }
+                catch (Exception exception)
+                {
+                    check.IsChecked = false;
+                    failed.Add((check.Content?.ToString() ?? setting ?? "Настройка") + ": " + exception.Message);
+                }
+            }
+
+            status.Text = (applied.Count > 0
+                ? "Подтверждённо применено: " + string.Join(", ", applied) + ". "
+                : "Ни одна настройка не была подтверждена. ") +
+                (failed.Count > 0 ? "Ошибки: " + string.Join(" | ", failed) : "Все выбранные настройки проверены.");
+            WindowsSettingsStatusText.Text = failed.Count == 0
+                ? "Быстрые настройки применены и проверены."
+                : "Часть быстрых настроек не применена. Подробности указаны в соответствующем разделе.";
+        }
+        finally
+        {
+            _operationInProgress = false;
+            foreach (var check in checks)
+                check.IsEnabled = check.Visibility == Visibility.Visible;
+            await RefreshQuickSettingsAsync();
+        }
+    }
+
+    private static bool GetQuickExplorerValue(ExplorerTweakState state, string? setting) =>
+        setting switch
+        {
+            "Hidden" => state.ShowHiddenFiles,
+            "HideFileExt" => state.ShowFileExtensions,
+            "LaunchTo" => state.OpenThisPc,
+            "RemoveShortcutSuffix" => state.RemoveShortcutSuffix,
+            "AutoCheckSelect" => state.UseItemCheckBoxes,
+            "ConfirmFileDelete" => state.ConfirmFileDelete,
+            "HideGallery" => state.HideGallery,
+            "ShowFrequent" => state.HideFrequentFolders,
+            "ShowRecent" => state.HideRecentFiles,
+            _ => throw new ArgumentOutOfRangeException(nameof(setting), "Неизвестная быстрая настройка.")
+        };
+
     private async void ToggleIndexing_Click(object sender, RoutedEventArgs e) =>
         await RunVerifiedSnapshotToggleAsync(
             "Изменяем службу индексирования...",
