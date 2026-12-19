@@ -143,42 +143,53 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async void WindowsUpdateToggle_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not ToggleButton toggle || toggle.Tag is not string setting)
+        if (sender is not ToggleButton toggle || !toggle.IsEnabled ||
+            toggle.Tag is not string setting || _operationInProgress)
             return;
 
-        var state = await ReadWindowsUpdateStateAsync();
-        if (state is null) return;
-        var current = setting switch
-        {
-            "UpdateDisabled" => state.UpdateDisabled,
-            "DriverUpdatesDisabled" => state.DriverUpdatesDisabled,
-            "ReservedStorageDisabled" => state.ReservedStorageDisabled,
-            _ => throw new ArgumentOutOfRangeException(nameof(setting))
-        };
-        var enabled = !current;
-        toggle.IsEnabled = false;
-        var operation = setting switch
-        {
-            "UpdateDisabled" => _service.SetWindowsUpdateDisabledAsync(enabled),
-            "DriverUpdatesDisabled" => _service.SetDriverUpdatesDisabledAsync(enabled),
-            "ReservedStorageDisabled" => _service.SetReservedStorageDisabledAsync(enabled),
-            _ => Task.CompletedTask
-        };
-        var operationSucceeded = await RunOperationAsync("Применяем настройку Windows Update...", async () => await operation, false);
-        if (operationSucceeded)
-        {
-            var updated = await ReadWindowsUpdateStateAsync();
-            var actual = updated is null ? (bool?)null : setting switch
+        var operationSucceeded = await RunOperationAsync(
+            "Применяем настройку Windows Update...",
+            async () =>
             {
-                "UpdateDisabled" => updated.UpdateDisabled,
-                "DriverUpdatesDisabled" => updated.DriverUpdatesDisabled,
-                "ReservedStorageDisabled" => updated.ReservedStorageDisabled,
-                _ => null
-            };
-            if (actual is null || actual.Value != enabled)
-                WindowsSettingsStatusText.Text = "Команда завершилась, но Windows не подтвердила ожидаемое состояние. Переключатель показывает фактически прочитанное значение.";
-        }
+                var state = await _service.ReadWindowsUpdateSnapshotAsync();
+                var current = setting switch
+                {
+                    "UpdateDisabled" => state.UpdateDisabled,
+                    "DriverUpdatesDisabled" => state.DriverUpdatesDisabled,
+                    "ReservedStorageDisabled" => state.ReservedStorageDisabled,
+                    _ => throw new ArgumentOutOfRangeException(nameof(setting))
+                };
+                var expected = !current;
+
+                switch (setting)
+                {
+                    case "UpdateDisabled":
+                        await _service.SetWindowsUpdateDisabledAsync(expected);
+                        break;
+                    case "DriverUpdatesDisabled":
+                        await _service.SetDriverUpdatesDisabledAsync(expected);
+                        break;
+                    case "ReservedStorageDisabled":
+                        await _service.SetReservedStorageDisabledAsync(expected);
+                        break;
+                }
+
+                var updated = await _service.ReadWindowsUpdateSnapshotAsync();
+                var actual = setting switch
+                {
+                    "UpdateDisabled" => updated.UpdateDisabled,
+                    "DriverUpdatesDisabled" => updated.DriverUpdatesDisabled,
+                    "ReservedStorageDisabled" => updated.ReservedStorageDisabled,
+                    _ => throw new ArgumentOutOfRangeException(nameof(setting))
+                };
+                if (actual != expected)
+                    throw new InvalidOperationException("Windows не подтвердила ожидаемое состояние параметра Windows Update.");
+            },
+            false);
+
         await RefreshWindowsUpdateStateAsync();
+        if (!operationSucceeded)
+            WindowsSettingsStatusText.Text = "Настройка Windows Update не подтверждена. Интерфейс обновлён по фактическому состоянию.";
     }
 
     private async Task<WindowsUpdateSnapshot?> ReadWindowsUpdateStateAsync()
