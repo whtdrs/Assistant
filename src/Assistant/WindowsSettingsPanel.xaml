@@ -765,11 +765,17 @@
        <Expander Header="Редко используемые функции" Style="{StaticResource QuickSectionExpanderStyle}" IsExpanded="False">
         <StackPanel>
          <TextBlock Text="Дополнительные параметры Windows. Они не затрагиваются массовой активацией популярных настроек." Foreground="#9D91A8" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
-         <UniformGrid Columns="2" Rows="2" Margin="0,0,0,12">
+         <UniformGrid Columns="2" Rows="5" Margin="0,0,0,12">
           <CheckBox x:Name="QuickHideGalleryCheck" Content="Скрыть раздел «Галерея»" Tag="HideGallery" Foreground="#E9D5FF" Margin="0,7,10,7"/>
           <CheckBox x:Name="QuickHideFrequentCheck" Content="Скрыть часто используемые папки" Tag="ShowFrequent" Foreground="#E9D5FF" Margin="0,7,10,7"/>
           <CheckBox x:Name="QuickHideRecentCheck" Content="Скрыть недавние файлы" Tag="ShowRecent" Foreground="#E9D5FF" Margin="0,7,10,7"/>
           <CheckBox x:Name="QuickIndexingCheck" Content="Отключить индексирование Windows" Tag="Indexing" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickDarkThemeCheck" Content="Включить тёмную тему" Tag="DarkTheme" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickTransparencyCheck" Content="Отключить прозрачность" Tag="Transparency" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickClassicMenuCheck" Content="Включить классическое меню" Tag="ClassicContextMenu" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickBingSearchCheck" Content="Отключить онлайн-поиск Bing" Tag="BingSearch" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickStickyKeysCheck" Content="Отключить залипание клавиш" Tag="StickyKeys" Foreground="#E9D5FF" Margin="0,7,10,7"/>
+          <CheckBox x:Name="QuickHibernationCheck" Content="Отключить гибернацию" Tag="Hibernation" Foreground="#E9D5FF" Margin="0,7,10,7"/>
          </UniformGrid>
          <StackPanel Orientation="Horizontal">
           <Button Content="Применить выбранное" Style="{StaticResource ProfileActionButtonStyle}" Click="ApplyRareSettings_Click" Margin="0,0,8,0"/>
