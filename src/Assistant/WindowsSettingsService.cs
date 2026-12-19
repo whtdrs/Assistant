@@ -92,6 +92,15 @@ public sealed record WindowsInfoSnapshot(
 
 public sealed class WindowsSettingsService
 {
+    private static readonly HashSet<string> TaskManagerProtectedProcessNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "System", "Idle", "Registry", "smss", "csrss", "wininit", "services",
+        "lsass", "winlogon", "svchost", "Secure System", "Memory Compression",
+        "dwm", "rundll32", "dllhost", "sihost", "smartscreen", "fontdrvhost",
+        "shellhost", "useroobebroker", "shellexperiencehost", "runtimebroker",
+        "StartMenuExperienceHost", "SearchHost", "ApplicationFrameHost",
+        "TextInputHost", "explorer"
+    };
     private static readonly string PowerTimerBackupPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Assistant", "power-timer-backup.json");
@@ -2443,11 +2452,6 @@ if ($verify -contains '" + begin + @"' -or $verify -contains '" + end + @"') {
     {
         return Task.Run<IReadOnlyList<TaskManagerProcessSnapshot>>(() =>
         {
-            var protectedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            {
-                "System", "Idle", "Registry", "smss", "csrss", "wininit", "services",
-                "lsass", "winlogon", "svchost", "Secure System", "Memory Compression"
-            };
             var result = new List<TaskManagerProcessSnapshot>();
 
             foreach (var process in Process.GetProcesses())
@@ -2469,7 +2473,7 @@ if ($verify -contains '" + begin + @"' -or $verify -contains '" + end + @"') {
 
                     var canTerminate = processId > 4 &&
                         processId != Environment.ProcessId &&
-                        !protectedNames.Contains(name);
+                        !TaskManagerProtectedProcessNames.Contains(name);
 
                     result.Add(new TaskManagerProcessSnapshot(
                         processId, name, memoryBytes, cpuTime, canTerminate));
@@ -2495,23 +2499,23 @@ if ($verify -contains '" + begin + @"' -or $verify -contains '" + end + @"') {
         });
     }
 
-    public async Task TerminateTaskManagerProcessAsync(int processId)
+    public async Task TerminateTaskManagerProcessAsync(int processId, string expectedProcessName)
     {
         if (processId <= 4 || processId == Environment.ProcessId)
             throw new InvalidOperationException("Завершение системного процесса или самого Assistant запрещено.");
+        if (string.IsNullOrWhiteSpace(expectedProcessName))
+            throw new ArgumentException("Не задано ожидаемое имя процесса.", nameof(expectedProcessName));
 
         using var process = Process.GetProcessById(processId);
-        var protectedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "System", "Idle", "Registry", "smss", "csrss", "wininit", "services",
-            "lsass", "winlogon", "svchost", "Secure System", "Memory Compression"
-        };
-
-        if (protectedNames.Contains(process.ProcessName))
-            throw new InvalidOperationException("Этот системный процесс защищён от завершения.");
-
         if (process.HasExited)
             return;
+
+        var currentProcessName = process.ProcessName;
+        if (!string.Equals(currentProcessName, expectedProcessName, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Процесс с выбранным PID уже изменился. Обновите список и повторите действие.");
+
+        if (TaskManagerProtectedProcessNames.Contains(currentProcessName))
+            throw new InvalidOperationException("Этот системный или оболочечный процесс защищён от завершения.");
 
         process.Kill(entireProcessTree: false);
         await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(8));
