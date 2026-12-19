@@ -485,6 +485,8 @@ public partial class WindowsSettingsPanel : UserControl
         if (category == "Quick" || category == "Advanced")
         {
             _ = RefreshSnapshotAsync();
+            if (category == "Quick")
+                _ = RefreshQuickSettingsAsync();
             if (category == "Advanced")
                 _ = RefreshPagingFileStateAsync();
         }
