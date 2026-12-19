@@ -10,7 +10,7 @@ using System.Windows.Controls.Primitives;
 
 namespace Assistant;
 
-public sealed record TaskManagerProcessView(int ProcessId, string Name, string CpuText, string MemoryText, bool CanTerminate);
+public sealed record TaskManagerProcessView(int ProcessId, string Name, string CpuText, string MemoryText, long MemoryBytes, bool CanTerminate);
 
 public partial class WindowsSettingsPanel : UserControl
 {
@@ -19,6 +19,10 @@ public partial class WindowsSettingsPanel : UserControl
     private bool _taskManagerRefreshInProgress;
     private System.Windows.Threading.DispatcherTimer? _taskManagerRefreshTimer;
     private readonly Dictionary<int, (TimeSpan CpuTime, DateTimeOffset SampledAt)> _taskManagerCpuSamples = new();
+    private List<TaskManagerProcessView> _taskManagerLastProcesses = new();
+    private readonly HashSet<string> _taskManagerExcludedNames = new(StringComparer.OrdinalIgnoreCase);
+    private bool _taskManagerPaused;
+    private string TaskManagerExclusionsFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant", "task-manager-exclusions.txt");
     private System.Windows.Threading.DispatcherTimer? _shutdownCountdownTimer;
     private DateTimeOffset _shutdownDeadline;
     private bool _shutdownIsRestart;
@@ -58,6 +62,7 @@ public partial class WindowsSettingsPanel : UserControl
         Loaded += async (_, _) =>
         {
             LoadRemovedUwpPackages();
+            LoadTaskManagerProcessExclusions();
             RestoreShutdownScheduleState();
             await RefreshNewObjectNameTemplateAsync();
             await RefreshSelectionColorAsync();
@@ -689,7 +694,8 @@ public partial class WindowsSettingsPanel : UserControl
 
         if (category == "TaskManager")
         {
-            _taskManagerRefreshTimer?.Start();
+            if (!_taskManagerPaused)
+                _taskManagerRefreshTimer?.Start();
             _ = RefreshTaskManagerProcessesAsync();
         }
         else
@@ -2324,26 +2330,22 @@ public partial class WindowsSettingsPanel : UserControl
 
                 var memoryText = process.MemoryBytes > 0 ? FormatBytes(process.MemoryBytes) : "н/д";
                 views.Add(new TaskManagerProcessView(
-                    process.ProcessId, process.Name, cpuText, memoryText, process.CanTerminate));
+                    process.ProcessId, process.Name, cpuText, memoryText, process.MemoryBytes, process.CanTerminate));
             }
 
             var activeIds = processes.Select(process => process.ProcessId).ToHashSet();
             foreach (var staleId in _taskManagerCpuSamples.Keys.Where(id => !activeIds.Contains(id)).ToArray())
                 _taskManagerCpuSamples.Remove(staleId);
 
-            var selectedPid = (TaskManagerProcessesList.SelectedItem as TaskManagerProcessView)?.ProcessId;
-            TaskManagerProcessesList.ItemsSource = views;
-            if (selectedPid is int pid)
-                TaskManagerProcessesList.SelectedItem = views.FirstOrDefault(view => view.ProcessId == pid);
-
-            TaskManagerStatusText.Text = $"Процессов: {views.Count}. Обновлено: {DateTime.Now:HH:mm:ss}.";
-            TaskManagerEndProcessButton.IsEnabled =
-                TaskManagerProcessesList.SelectedItem is TaskManagerProcessView selected && selected.CanTerminate;
+            _taskManagerLastProcesses = views;
+            ApplyTaskManagerFilters();
         }
         catch (Exception exception)
         {
             TaskManagerProcessesList.ItemsSource = null;
             TaskManagerEndProcessButton.IsEnabled = false;
+            TaskManagerOpenLocationButton.IsEnabled = false;
+            TaskManagerExcludeButton.IsEnabled = false;
             TaskManagerStatusText.Text = "Не удалось получить список процессов: " + exception.Message;
         }
         finally
@@ -2352,11 +2354,71 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
+    private void ApplyTaskManagerFilters()
+    {
+        var query = TaskManagerSearchBox.Text.Trim();
+        var minimumMemory = 0L;
+        if (TaskManagerMemoryFilterCombo.SelectedItem is ComboBoxItem filterItem &&
+            long.TryParse(filterItem.Tag?.ToString(), System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture, out var parsedMinimum))
+            minimumMemory = parsedMinimum;
+
+        var filtered = _taskManagerLastProcesses
+            .Where(process => !_taskManagerExcludedNames.Contains(process.Name))
+            .Where(process => process.MemoryBytes >= minimumMemory)
+            .Where(process => string.IsNullOrWhiteSpace(query) ||
+                process.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                process.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture).Contains(query, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        var selectedPid = (TaskManagerProcessesList.SelectedItem as TaskManagerProcessView)?.ProcessId;
+        var collectionView = System.Windows.Data.CollectionViewSource.GetDefaultView(filtered);
+        collectionView.GroupDescriptions.Clear();
+        if (TaskManagerGroupProcessesCheck.IsChecked == true)
+            collectionView.GroupDescriptions.Add(new System.ComponentModel.PropertyGroupDescription(nameof(TaskManagerProcessView.Name)));
+
+        TaskManagerProcessesList.ItemsSource = collectionView;
+        if (selectedPid is int pid)
+            TaskManagerProcessesList.SelectedItem = filtered.FirstOrDefault(view => view.ProcessId == pid);
+
+        TaskManagerStatusText.Text = $"Показано: {filtered.Count} из {_taskManagerLastProcesses.Count}. Исключений: {_taskManagerExcludedNames.Count}. Обновлено: {DateTime.Now:HH:mm:ss}.";
+        TaskManagerEndProcessButton.IsEnabled =
+            TaskManagerProcessesList.SelectedItem is TaskManagerProcessView selected && selected.CanTerminate;
+        TaskManagerOpenLocationButton.IsEnabled = TaskManagerProcessesList.SelectedItem is TaskManagerProcessView;
+        TaskManagerExcludeButton.IsEnabled = TaskManagerProcessesList.SelectedItem is TaskManagerProcessView;
+        TaskManagerClearExclusionsButton.IsEnabled = _taskManagerExcludedNames.Count > 0;
+    }
+
+    private void TaskManagerSearch_TextChanged(object sender, TextChangedEventArgs e) =>
+        ApplyTaskManagerFilters();
+
+    private void TaskManagerFilters_Changed(object sender, RoutedEventArgs e) =>
+        ApplyTaskManagerFilters();
+
+    private void TaskManagerPause_Click(object sender, RoutedEventArgs e)
+    {
+        _taskManagerPaused = !_taskManagerPaused;
+        if (_taskManagerPaused)
+        {
+            _taskManagerRefreshTimer?.Stop();
+            TaskManagerPauseButton.Content = "Продолжить";
+            TaskManagerStatusText.Text = "Автообновление приостановлено. Ручное обновление доступно.";
+        }
+        else
+        {
+            TaskManagerPauseButton.Content = "Пауза";
+            if (TaskManagerPage.Visibility == Visibility.Visible)
+                _taskManagerRefreshTimer?.Start();
+            _ = RefreshTaskManagerProcessesAsync();
+        }
+    }
+
     private void TaskManagerProcessesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        TaskManagerEndProcessButton.IsEnabled =
-            TaskManagerProcessesList.SelectedItem is TaskManagerProcessView selected &&
-            selected.CanTerminate && !_operationInProgress;
+        var selected = TaskManagerProcessesList.SelectedItem as TaskManagerProcessView;
+        TaskManagerEndProcessButton.IsEnabled = selected is not null && selected.CanTerminate && !_operationInProgress;
+        TaskManagerOpenLocationButton.IsEnabled = selected is not null;
+        TaskManagerExcludeButton.IsEnabled = selected is not null;
     }
 
     private async void EndTaskManagerProcess_Click(object sender, RoutedEventArgs e)
@@ -2385,6 +2447,84 @@ public partial class WindowsSettingsPanel : UserControl
             _taskManagerCpuSamples.Remove(selected.ProcessId);
 
         await RefreshTaskManagerProcessesAsync();
+    }
+
+    private void TaskManagerOpenLocation_Click(object sender, RoutedEventArgs e)
+    {
+        if (TaskManagerProcessesList.SelectedItem is not TaskManagerProcessView selected)
+            return;
+
+        try
+        {
+            using var process = Process.GetProcessById(selected.ProcessId);
+            var filePath = process.MainModule?.FileName;
+            if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+                throw new InvalidOperationException("Путь к исполняемому файлу недоступен для этого процесса.");
+
+            var startInfo = new ProcessStartInfo("explorer.exe") { UseShellExecute = true };
+            startInfo.ArgumentList.Add("/select,");
+            startInfo.ArgumentList.Add(filePath);
+            Process.Start(startInfo);
+        }
+        catch (Exception exception)
+        {
+            TaskManagerStatusText.Text = "Не удалось открыть расположение файла: " + exception.Message;
+        }
+    }
+
+    private void TaskManagerExcludeSelected_Click(object sender, RoutedEventArgs e)
+    {
+        if (TaskManagerProcessesList.SelectedItem is not TaskManagerProcessView selected)
+            return;
+
+        _taskManagerExcludedNames.Add(selected.Name);
+        SaveTaskManagerProcessExclusions();
+        ApplyTaskManagerFilters();
+    }
+
+    private void TaskManagerClearExclusions_Click(object sender, RoutedEventArgs e)
+    {
+        _taskManagerExcludedNames.Clear();
+        SaveTaskManagerProcessExclusions();
+        ApplyTaskManagerFilters();
+    }
+
+    private void LoadTaskManagerProcessExclusions()
+    {
+        _taskManagerExcludedNames.Clear();
+        try
+        {
+            if (!File.Exists(TaskManagerExclusionsFile))
+                return;
+
+            foreach (var line in File.ReadAllLines(TaskManagerExclusionsFile))
+            {
+                var name = line.Trim();
+                if (name.Length is > 0 and <= 128 &&
+                    !name.Contains(Path.DirectorySeparatorChar) &&
+                    !name.Contains(Path.AltDirectorySeparatorChar))
+                    _taskManagerExcludedNames.Add(name);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _taskManagerExcludedNames.Clear();
+        }
+    }
+
+    private void SaveTaskManagerProcessExclusions()
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(TaskManagerExclusionsFile)
+                ?? throw new InvalidOperationException("Не удалось определить каталог настроек Assistant.");
+            Directory.CreateDirectory(directory);
+            File.WriteAllLines(TaskManagerExclusionsFile, _taskManagerExcludedNames.OrderBy(name => name, StringComparer.OrdinalIgnoreCase));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            TaskManagerStatusText.Text = "Не удалось сохранить исключения: " + exception.Message;
+        }
     }
 
     private async Task RefreshPagingFileStateAsync()
