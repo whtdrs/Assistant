@@ -778,31 +778,21 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }    private async void ClassicContextMenuToggle_Click(object sender, RoutedEventArgs e)
     {
-        var requestedState = ClassicContextMenuToggle.IsChecked == true;
-        ClassicContextMenuToggle.IsEnabled = false;
-        try
-        {
-            await _service.SetClassicContextMenuEnabledAsync(requestedState);
-            var actualState = await _service.GetClassicContextMenuEnabledAsync();
-            if (actualState != requestedState)
-                throw new InvalidOperationException("Windows не подтвердила изменение классического контекстного меню.");
+        if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress)
+            return;
 
-            ClassicContextMenuToggle.IsChecked = actualState;
-            ClassicContextMenuStatusText.Text = actualState
+        var requestedState = toggle.IsChecked == true;
+        await ApplyAndVerifyToggleAsync(
+            toggle,
+            "Изменяем классическое контекстное меню...",
+            () => _service.SetClassicContextMenuEnabledAsync(requestedState),
+            () => _service.GetClassicContextMenuEnabledAsync(),
+            requestedState,
+            () => ClassicContextMenuStatusText.Text = requestedState
                 ? "Параметр сохранён и проверен. Перезапусти Проводник для применения."
-                : "Классическое меню отключено и проверено. Перезапусти Проводник для применения.";
-        }
-        catch (Exception exception)
-        {
-            await RefreshClassicContextMenuAsync();
-            ClassicContextMenuStatusText.Text = "Не удалось изменить настройку: " + exception.Message;
-        }
-        finally
-        {
-            ClassicContextMenuToggle.IsEnabled = true;
-        }
+                : "Классическое меню отключено и проверено. Перезапусти Проводник для применения.",
+            RefreshClassicContextMenuAsync);
     }
-
     private async Task RefreshContextMenuDelayAsync()
     {
         ContextMenuDelayToggle.IsEnabled = false;
@@ -823,32 +813,21 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }    private async void ContextMenuDelayToggle_Click(object sender, RoutedEventArgs e)
     {
+        if (!ContextMenuDelayToggle.IsEnabled || _operationInProgress)
+            return;
+
         var requestedState = ContextMenuDelayToggle.IsChecked == true;
-        ContextMenuDelayToggle.IsEnabled = false;
-        try
-        {
-            await _service.SetContextMenuDelayAsync(requestedState);
-            var actualDelay = await _service.GetContextMenuDelayAsync();
-            var actualState = actualDelay == 0;
-            if (actualState != requestedState)
-                throw new InvalidOperationException("Windows не подтвердила значение MenuShowDelay.");
-
-            ContextMenuDelayToggle.IsChecked = actualState;
-            ContextMenuDelayStatusText.Text = actualState
+        await ApplyAndVerifyToggleAsync(
+            ContextMenuDelayToggle,
+            "Изменяем задержку контекстного меню...",
+            () => _service.SetContextMenuDelayAsync(requestedState),
+            async () => await _service.GetContextMenuDelayAsync() == 0,
+            requestedState,
+            () => ContextMenuDelayStatusText.Text = requestedState
                 ? "Задержка установлена в 0 мс и проверена."
-                : "Стандартная задержка Windows (400 мс) восстановлена и проверена.";
-        }
-        catch (Exception exception)
-        {
-            await RefreshContextMenuDelayAsync();
-            ContextMenuDelayStatusText.Text = "Не удалось изменить задержку: " + exception.Message;
-        }
-        finally
-        {
-            ContextMenuDelayToggle.IsEnabled = true;
-        }
+                : "Стандартная задержка Windows (400 мс) восстановлена и проверена.",
+            RefreshContextMenuDelayAsync);
     }
-
     private async void LockScreenBlurToggle_Click(object sender, RoutedEventArgs e)
     {
         var enabled = LockScreenBlurToggle.IsChecked == true;
@@ -994,42 +973,21 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async void TaskbarEndTaskToggle_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not ToggleButton toggle)
+        if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress)
             return;
 
         var requestedState = toggle.IsChecked == true;
-        toggle.IsEnabled = false;
-        try
-        {
-            await _service.SetTaskbarEndTaskEnabledAsync(requestedState);
-            var actualState = await _service.GetTaskbarEndTaskEnabledAsync();
-            if (actualState != requestedState)
-                throw new InvalidOperationException("Windows не подтвердила изменение параметра TaskbarEndTask.");
-
-            toggle.IsChecked = actualState;
-            TaskbarEndTaskStatusText.Text = actualState
+        await ApplyAndVerifyToggleAsync(
+            toggle,
+            "Изменяем команду «Завершить задачу» на панели задач...",
+            () => _service.SetTaskbarEndTaskEnabledAsync(requestedState),
+            () => _service.GetTaskbarEndTaskEnabledAsync(),
+            requestedState,
+            () => TaskbarEndTaskStatusText.Text = requestedState
                 ? "Параметр сохранён и проверен. Перезапусти Проводник или выйди и войди в систему, чтобы обновить меню панели задач."
-                : "Параметр отключён и проверен. При необходимости перезапусти Проводник.";
-        }
-        catch (Exception exception)
-        {
-            try
-            {
-                toggle.IsChecked = await _service.GetTaskbarEndTaskEnabledAsync();
-            }
-            catch
-            {
-                toggle.IsChecked = false;
-            }
-
-            TaskbarEndTaskStatusText.Text = "Не удалось изменить настройку: " + exception.Message;
-        }
-        finally
-        {
-            toggle.IsEnabled = true;
-        }
+                : "Параметр отключён и проверен. При необходимости перезапусти Проводник.",
+            RefreshTaskbarEndTaskAsync);
     }
-
     private async void ApplySelectionColor_Click(object sender, RoutedEventArgs e)
     {
         var color = SelectionColorInput.Text.Trim();
