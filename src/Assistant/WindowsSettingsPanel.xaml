@@ -1073,10 +1073,16 @@
          </UniformGrid>
 
          <StackPanel x:Name="ResourceCpuPanel">
-          <TextBlock x:Name="ResourceCpuNameText" Text="Процессор" Foreground="#C4B5FD" FontSize="12" Margin="0,0,0,8"/>
+          <Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock x:Name="ResourceCpuNameText" Text="Процессор" Foreground="#C4B5FD" FontSize="12" VerticalAlignment="Center"/><ComboBox x:Name="ResourceCpuViewCombo" Grid.Column="1" MinWidth="190" Height="30" SelectedIndex="0" SelectionChanged="ResourceCpuViewCombo_SelectionChanged"><ComboBoxItem Content="Общая загрузка" Tag="Total"/><ComboBoxItem Content="Логические потоки" Tag="Threads"/></ComboBox></Grid>
           <UniformGrid Columns="2">
            <Border Background="#100B16" BorderBrush="#352044" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,8,8">
-            <StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Загрузка процессора" Foreground="#A99EAF" FontSize="11"/><TextBlock x:Name="ResourceCpuLoadValue" Grid.Column="1" Text="н/д" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"/></Grid><Canvas x:Name="ResourceCpuLoadCanvas" Height="88" Background="#050407" ClipToBounds="True"><Polyline x:Name="ResourceCpuLoadLine" Stroke="#A78BFA" StrokeThickness="2"/></Canvas></StackPanel>
+            <StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Загрузка процессора" Foreground="#A99EAF" FontSize="11"/><TextBlock x:Name="ResourceCpuLoadValue" Grid.Column="1" Text="н/д" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"/></Grid><Canvas x:Name="ResourceCpuLoadCanvas" Height="88" Background="#050407" ClipToBounds="True"><Polyline x:Name="ResourceCpuLoadLine" Stroke="#A78BFA" StrokeThickness="2"/></Canvas>
+             <ItemsControl x:Name="ResourceCpuThreadsList" Visibility="Collapsed" Margin="0,8,0,0">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+               <DataTemplate><Border Background="#171020" BorderBrush="#352044" BorderThickness="1" CornerRadius="6" Padding="7" Margin="3"><StackPanel><TextBlock Text="{Binding Name}" Foreground="#BFB4C9" FontSize="10"/><ProgressBar Value="{Binding LoadPercent}" Maximum="100" Height="5" Margin="0,5,0,3" Foreground="#A78BFA"/><TextBlock Text="{Binding LoadPercent, StringFormat={}{0:0.0}%}" Foreground="#F5EFFA" FontSize="11"/></StackPanel></Border></DataTemplate>
+              </ItemsControl.ItemTemplate>
+             </ItemsControl></StackPanel>
            </Border>
            <Border Background="#100B16" BorderBrush="#352044" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,8">
             <StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Частота" Foreground="#A99EAF" FontSize="11"/><TextBlock x:Name="ResourceCpuClockValue" Grid.Column="1" Text="н/д" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"/></Grid><Canvas x:Name="ResourceCpuClockCanvas" Height="88" Background="#050407" ClipToBounds="True"><Polyline x:Name="ResourceCpuClockLine" Stroke="#A78BFA" StrokeThickness="2"/></Canvas></StackPanel>
