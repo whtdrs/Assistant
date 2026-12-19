@@ -661,12 +661,25 @@ public partial class WindowsSettingsPanel : UserControl
             enabled => _service.SetHyperVAsync(enabled),
             "Hyper-V");
 
-    private async void ToggleVbs_Click(object sender, RoutedEventArgs e) =>
+    private async void ToggleVbs_Click(object sender, RoutedEventArgs e)
+    {
+        if (_operationInProgress)
+            return;
+
+        if (VbsToggleButton.Content?.ToString() == "Выключить" &&
+            MessageBox.Show(
+                "Отключение VBS ослабит защиту Windows. Изменение конфигурации не отключает уже работающую VBS до перезагрузки. Продолжить?",
+                "Безопасность Windows",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
         await RunVerifiedSnapshotToggleAsync(
             "Изменяем состояние VBS...",
             snapshot => snapshot.VbsEnabled,
             enabled => _service.SetVbsAsync(enabled),
             "VBS");
+    }
 
     private async void ToggleIndexing_Click(object sender, RoutedEventArgs e) =>
         await RunVerifiedSnapshotToggleAsync(
