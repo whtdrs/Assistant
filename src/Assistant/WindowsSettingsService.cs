@@ -362,6 +362,42 @@ Remove-ItemProperty -Path $path -Name TargetReleaseVersionInfo -ErrorAction Sile
         @"Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' -Name DefaultTTL -ErrorAction SilentlyContinue; " +
         @"Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DefaultHopLimit -ErrorAction SilentlyContinue");
 
+    public async Task<bool> GetBingSearchDisabledAsync()
+    {
+        const string script = @"
+$value = (Get-ItemProperty -Path 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' -Name DisableSearchBoxSuggestions -ErrorAction SilentlyContinue).DisableSearchBoxSuggestions
+$value -eq 1
+";
+        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var disabled) && disabled;
+    }
+
+    public Task SetBingSearchDisabledAsync(bool disabled)
+    {
+        const string path = "HKCU:\\Software\\Policies\\Microsoft\\Windows\\Explorer";
+        var script = disabled
+            ? $"New-Item -Path '{path}' -Force | Out-Null; Set-ItemProperty -Path '{path}' -Name DisableSearchBoxSuggestions -Type DWord -Value 1"
+            : $"if (Test-Path '{path}') {{ Remove-ItemProperty -Path '{path}' -Name DisableSearchBoxSuggestions -ErrorAction SilentlyContinue }}";
+        return RunPowerShellAsync(script);
+    }
+
+    public async Task<bool> GetChkdskTimeoutIs60Async()
+    {
+        const string script = @"
+$value = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name AutoChkTimeOut -ErrorAction SilentlyContinue).AutoChkTimeOut
+$value -eq 60
+";
+        return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var is60) && is60;
+    }
+
+    public Task SetChkdskTimeoutIs60Async(bool enabled)
+    {
+        const string path = "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager";
+        var script = enabled
+            ? $"New-Item -Path '{path}' -Force | Out-Null; Set-ItemProperty -Path '{path}' -Name AutoChkTimeOut -Type DWord -Value 60"
+            : $"if (Test-Path '{path}') {{ Remove-ItemProperty -Path '{path}' -Name AutoChkTimeOut -ErrorAction SilentlyContinue }}";
+        return RunElevatedPowerShellAsync(script);
+    }
+
     public async Task<bool> GetStickyKeysEnabledAsync()
     {
         const string script = @"
