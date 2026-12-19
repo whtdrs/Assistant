@@ -60,6 +60,67 @@
             <Setter Property="FontFamily" Value="Segoe UI Semibold"/>
             <Setter Property="FontSize" Value="16"/>
         </Style>
+
+        <Style x:Key="ProfileInputStyle" TargetType="TextBox">
+            <Setter Property="Height" Value="42"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Background" Value="#08060B"/>
+            <Setter Property="Foreground" Value="#F5EFFA"/>
+            <Setter Property="CaretBrush" Value="#B56CFF"/>
+            <Setter Property="BorderBrush" Value="#38234C"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+
+        <Style x:Key="ProfilePasswordStyle" TargetType="PasswordBox">
+            <Setter Property="Height" Value="42"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Background" Value="#08060B"/>
+            <Setter Property="Foreground" Value="#F5EFFA"/>
+            <Setter Property="CaretBrush" Value="#B56CFF"/>
+            <Setter Property="BorderBrush" Value="#38234C"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+
+        <Style x:Key="ProfileActionButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Padding" Value="16,0"/>
+            <Setter Property="Background" Value="#7C3AED"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ActionBorder" Background="{TemplateBinding Background}" CornerRadius="9">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Margin="{TemplateBinding Padding}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ActionBorder" Property="Background" Value="#8B5CF6"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ActionBorder" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ProfileSecondaryButtonStyle" TargetType="Button"
+               BasedOn="{StaticResource ProfileActionButtonStyle}">
+            <Setter Property="Background" Value="#100B18"/>
+            <Setter Property="Foreground" Value="#D8B4FE"/>
+            <Setter Property="BorderBrush" Value="#38234C"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
     </Window.Resources>
 
     <Grid Background="#000000">
@@ -102,14 +163,49 @@
 
                 <Grid Grid.Row="4" Margin="0,12,0,0">
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="36"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="30"/>
+                        <ColumnDefinition Width="30"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="SidebarUsernameText" Grid.Column="0"
+                    <Border Grid.Column="0" Width="34" Height="34" CornerRadius="17"
+                            Background="#100B18" BorderBrush="#38234C" BorderThickness="1"
+                            ClipToBounds="True" VerticalAlignment="Center">
+                        <Grid>
+                            <Ellipse Fill="#160D20"/>
+                            <Image x:Name="SidebarAvatarImage" Stretch="UniformToFill" Visibility="Collapsed"/>
+                            <TextBlock x:Name="SidebarAvatarFallbackText" Text="?"
+                                       Foreground="#D8B4FE" FontSize="15" FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+                    <TextBlock x:Name="SidebarUsernameText" Grid.Column="1"
                                Foreground="#F5EFFA" FontSize="13" FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                               Margin="2,0,8,0"/>
-                    <Button x:Name="SignOutButton" Grid.Column="1" Width="30" Height="30"
+                               Margin="9,0,5,0"/>
+                    <Button x:Name="SettingsButton" Grid.Column="2" Width="30" Height="30"
+                            Background="Transparent" BorderThickness="0"
+                            Foreground="#B56CFF" Cursor="Hand" ToolTip="Настройки аккаунта"
+                            Click="Settings_Click">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="SettingsSurface" Background="Transparent" CornerRadius="7">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="SettingsSurface" Property="Background" Value="#1B1028"/>
+                                    </Trigger>
+                                    <Trigger Property="IsPressed" Value="True">
+                                        <Setter TargetName="SettingsSurface" Property="Opacity" Value="0.7"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <TextBlock Text="⚙" FontFamily="Segoe UI Symbol" FontSize="18" Foreground="#B56CFF"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Button>
+                    <Button x:Name="SignOutButton" Grid.Column="3" Width="30" Height="30"
                             Background="Transparent" BorderThickness="0"
                             Foreground="#B56CFF" Cursor="Hand" ToolTip="Выйти из аккаунта"
                             Click="SignOut_Click">
@@ -120,7 +216,7 @@
                                 </Border>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="SignOutSurface" Property="Background" Value="#241016"/>
+                                        <Setter TargetName="SignOutSurface" Property="Background" Value="#1B1028"/>
                                     </Trigger>
                                     <Trigger Property="IsPressed" Value="True">
                                         <Setter TargetName="SignOutSurface" Property="Opacity" Value="0.7"/>
@@ -133,7 +229,7 @@
                         </Button.Template>
                         <Grid Width="16" Height="16">
                             <Path Data="M10,2.5 H4.5 V13.5 H10"
-                                  Stroke="#FF5278" StrokeThickness="1.45"
+                                  Stroke="#B56CFF" StrokeThickness="1.45"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                   StrokeLineJoin="Round" Fill="Transparent"/>
                             <Path Data="M8,8 H15 M12.2,5.2 L15,8 L12.2,10.8"
@@ -147,7 +243,7 @@
         </Border>
 
         <!-- Main content -->
-        <Grid Grid.Column="1" Margin="34,28,34,28">
+        <Grid x:Name="DashboardPanel" Grid.Column="1" Margin="34,28,34,28">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="22"/>
@@ -239,6 +335,92 @@
                 </StackPanel>
             </ScrollViewer>
         </Grid>
+        <Grid x:Name="SettingsPanel" Grid.Column="1" Margin="34,28,34,28" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="22"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <StackPanel Grid.Row="0">
+                <TextBlock Text="Настройки аккаунта" Foreground="#F8F4FA"
+                           FontFamily="Segoe UI Semibold" FontSize="27"/>
+                <TextBlock Text="Управление ником, паролем и фотографией профиля"
+                           Foreground="{StaticResource DashboardMuted}" FontSize="13" Margin="0,6,0,0"/>
+            </StackPanel>
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Width="760" HorizontalAlignment="Left">
+                    <Border Style="{StaticResource MetricCardStyle}" Margin="0,0,0,14">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="82"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Width="66" Height="66" CornerRadius="33" Background="#100B18"
+                                    BorderBrush="#38234C" BorderThickness="1" ClipToBounds="True"
+                                    VerticalAlignment="Center">
+                                <Grid>
+                                    <Ellipse Fill="#160D20"/>
+                                    <Image x:Name="SettingsAvatarImage" Stretch="UniformToFill" Visibility="Collapsed"/>
+                                    <TextBlock x:Name="SettingsAvatarFallbackText" Text="?"
+                                               Foreground="#D8B4FE" FontSize="23" FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Аватарка" Style="{StaticResource SectionTitleStyle}"/>
+                                <TextBlock Text="PNG или JPEG, не более 5 МБ"
+                                           Foreground="{StaticResource DashboardMuted}" FontSize="12"
+                                           Margin="0,5,0,12"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Выбрать изображение" Style="{StaticResource ProfileActionButtonStyle}"
+                                            Click="ChooseAvatar_Click" Margin="0,0,10,0"/>
+                                    <Button Content="Убрать аватарку" Style="{StaticResource ProfileSecondaryButtonStyle}"
+                                            Click="RemoveAvatar_Click"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Border Style="{StaticResource MetricCardStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="Ник" Style="{StaticResource SectionTitleStyle}"/>
+                            <TextBlock Text="Ник отображается в боковой панели и привязан к аккаунту."
+                                       Foreground="{StaticResource DashboardMuted}" FontSize="12"
+                                       Margin="0,5,0,12"/>
+                            <TextBox x:Name="UsernameInput" Style="{StaticResource ProfileInputStyle}"
+                                     MaxLength="24"/>
+                            <Button x:Name="SaveUsernameButton" Content="Сохранить ник"
+                                    Style="{StaticResource ProfileActionButtonStyle}"
+                                    HorizontalAlignment="Left" Margin="0,12,0,0"
+                                    Click="SaveUsername_Click"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource MetricCardStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="Пароль" Style="{StaticResource SectionTitleStyle}"/>
+                            <TextBlock Text="Используйте пароль длиной от 10 до 128 символов."
+                                       Foreground="{StaticResource DashboardMuted}" FontSize="12"
+                                       Margin="0,5,0,12"/>
+                            <TextBlock Text="НОВЫЙ ПАРОЛЬ" Foreground="#A99EAF" FontSize="10"
+                                       FontWeight="SemiBold" Margin="0,0,0,6"/>
+                            <PasswordBox x:Name="NewPasswordInput" Style="{StaticResource ProfilePasswordStyle}"/>
+                            <TextBlock Text="ПОВТОРИТЕ ПАРОЛЬ" Foreground="#A99EAF" FontSize="10"
+                                       FontWeight="SemiBold" Margin="0,13,0,6"/>
+                            <PasswordBox x:Name="ConfirmNewPasswordInput" Style="{StaticResource ProfilePasswordStyle}"/>
+                            <Button x:Name="SavePasswordButton" Content="Изменить пароль"
+                                    Style="{StaticResource ProfileActionButtonStyle}"
+                                    HorizontalAlignment="Left" Margin="0,12,0,0"
+                                    Click="SavePassword_Click"/>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="SettingsStatusText" Foreground="#D8B4FE"
+                               FontSize="12" TextWrapping="Wrap" Margin="2,2,2,20"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
         <Grid x:Name="WelcomeOverlay" Grid.ColumnSpan="2" Background="#000000" Panel.ZIndex="100" Opacity="1">
             <Grid ClipToBounds="True">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
