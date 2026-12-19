@@ -43,7 +43,6 @@ public sealed record WindowsPerformanceSnapshot(
 
 public sealed record WindowsSettingsSnapshot(
     bool HyperVEnabled,
-    bool HyperVRestartPending,
     bool VbsEnabled,
     bool VbsRunning,
     bool IndexingEnabled,
@@ -217,24 +216,6 @@ public sealed class WindowsSettingsService
         const string script = @"
 $hyperVFeature = Get-CimInstance -ClassName Win32_OptionalFeature -Filter ""Name='Microsoft-Hyper-V-All'"" -ErrorAction Stop
 $hyperV = ($null -ne $hyperVFeature -and $hyperVFeature.InstallState -eq 1)
-$hyperVRestartPending = $false
-if ($null -ne $hyperVFeature) {
-    $optionalFeature = Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -ErrorAction Stop
-    $hyperVState = [string]$optionalFeature.State
-    if ($hyperVState -eq 'EnablePending') {
-        $hyperV = $true
-        $hyperVRestartPending = $true
-    } elseif ($hyperVState -eq 'DisablePending') {
-        $hyperV = $false
-        $hyperVRestartPending = $true
-    } elseif ($hyperVState -eq 'Enabled') {
-        $hyperV = $true
-    } elseif ($hyperVState -in @('Disabled', 'DisabledWithPayloadRemoved')) {
-        $hyperV = $false
-    } else {
-        throw ('Windows вернула неизвестное состояние компонента Hyper-V: ' + $hyperVState)
-    }
-}
 $deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
 if ($null -eq $deviceGuard) { throw 'Windows не вернула состояние Device Guard / VBS.' }
 $vbsStatus = [int]$deviceGuard.VirtualizationBasedSecurityStatus
@@ -269,24 +250,23 @@ $ttl = Get-OptionalRegistryDword 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\
 $hop = Get-OptionalRegistryDword 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' 'DefaultHopLimit' 128 0 255
 $ttlText = [string]$ttl
 $hopText = [string]$hop
-'{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}' -f $hyperV,$hyperVRestartPending,$vbs,$vbsRunning,$indexing,$indexingRunning,$ttlText,$hopText
+'{0}|{1}|{2}|{3}|{4}|{5}|{6}' -f $hyperV,$vbs,$vbsRunning,$indexing,$indexingRunning,$ttlText,$hopText
 ";
         var output = await RunPowerShellAsync(script);
         var values = output.Trim().Split('|');
-        if (values.Length != 8)
+        if (values.Length != 7)
             throw new InvalidOperationException("Не удалось прочитать состояние компонентов Windows.");
 
         var hyperV = ParseBooleanOutput(values[0], "Hyper-V");
-        var hyperVRestartPending = ParseBooleanOutput(values[1], "ожидание перезагрузки Hyper-V");
-        var vbs = ParseBooleanOutput(values[2], "конфигурация VBS");
-        var vbsRunning = ParseBooleanOutput(values[3], "активность VBS");
-        var indexing = ParseBooleanOutput(values[4], "служба индексирования");
-        var indexingRunning = ParseBooleanOutput(values[5], "работа службы индексирования");
-        if (!int.TryParse(values[6], out var ttl) || ttl is < 1 or > 255 ||
-            !int.TryParse(values[7], out var hop) || hop is < 0 or > 255)
+        var vbs = ParseBooleanOutput(values[1], "конфигурация VBS");
+        var vbsRunning = ParseBooleanOutput(values[2], "активность VBS");
+        var indexing = ParseBooleanOutput(values[3], "служба индексирования");
+        var indexingRunning = ParseBooleanOutput(values[4], "работа службы индексирования");
+        if (!int.TryParse(values[5], out var ttl) || ttl is < 1 or > 255 ||
+            !int.TryParse(values[6], out var hop) || hop is < 0 or > 255)
             throw new InvalidOperationException("Windows вернула некорректные значения IPv4 TTL или IPv6 Hop Limit.");
 
-        return new WindowsSettingsSnapshot(hyperV, hyperVRestartPending, vbs, vbsRunning, indexing, indexingRunning, ttl, hop);
+        return new WindowsSettingsSnapshot(hyperV, vbs, vbsRunning, indexing, indexingRunning, ttl, hop);
     }
 
     public async Task<WindowsUpdateSnapshot> ReadWindowsUpdateSnapshotAsync()
