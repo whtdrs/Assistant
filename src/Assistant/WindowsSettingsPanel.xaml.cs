@@ -597,6 +597,9 @@ public partial class WindowsSettingsPanel : UserControl
     private async void ForceDisableHyperV_Click(object sender, RoutedEventArgs e) =>
         await RunComponentActionAsync("Принудительно отключаем Hyper-V и запуск гипервизора...", _service.ForceDisableHyperVAsync, ForceHyperVStatusText, "Компонент Hyper-V отключён, BCD установлен в hypervisorlaunchtype Off. Требуется перезагрузка.");
 
+    private async void RestoreHyperV_Click(object sender, RoutedEventArgs e) =>
+        await RunComponentActionAsync("Восстанавливаем стандартный запуск гипервизора...", _service.RestoreHyperVStartupAsync, ForceHyperVStatusText, "Параметр запуска гипервизора удалён из BCD. Если Hyper-V был отключён, включите его в разделе «Система и восстановление». Перезагрузка может потребоваться.");
+
     private async Task RunComponentActionAsync(string progress, Func<Task> action, TextBlock status, string success)
     {
         status.Text = "Выполняется...";
