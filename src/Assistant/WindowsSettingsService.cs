@@ -934,13 +934,13 @@ if (Test-Path -LiteralPath $tempPath) {
         if (seconds < 60 || seconds > 7 * 24 * 60 * 60)
             throw new ArgumentOutOfRangeException(nameof(seconds), "Таймер должен быть в диапазоне от 1 минуты до 7 дней.");
 
-        return RunShutdownCommandAsync(restart ? "/r" : "/s", "/t", seconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        return RunShutdownCommandAsync(false, restart ? "/r" : "/s", "/t", seconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
             "/c", "Запланированное действие Assistant");
     }
 
-    public Task CancelScheduledShutdownAsync() => RunShutdownCommandAsync("/a");
+    public Task CancelScheduledShutdownAsync() => RunShutdownCommandAsync(true, "/a");
 
-    private static async Task RunShutdownCommandAsync(params string[] arguments)
+    private static async Task RunShutdownCommandAsync(bool ignoreNoPendingShutdown, params string[] arguments)
     {
         var startInfo = new ProcessStartInfo
         {
@@ -962,6 +962,9 @@ if (Test-Path -LiteralPath $tempPath) {
         await process.WaitForExitAsync();
         var output = await outputTask;
         var error = await errorTask;
+
+        if (process.ExitCode == 1116 && ignoreNoPendingShutdown)
+            return;
 
         if (process.ExitCode != 0)
         {
