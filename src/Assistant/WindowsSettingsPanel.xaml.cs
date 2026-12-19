@@ -648,6 +648,9 @@ public partial class WindowsSettingsPanel : UserControl
         }
         catch (Exception exception)
         {
+            HyperVToggleButton.Content = "Недоступно";
+            VbsToggleButton.Content = "Недоступно";
+            IndexingToggleButton.Content = "Недоступно";
             HyperVStatusText.Text = "Не удалось определить состояние";
             VbsStatusText.Text = "Не удалось определить состояние";
             IndexingStatusText.Text = "Не удалось определить состояние";
@@ -973,6 +976,7 @@ public partial class WindowsSettingsPanel : UserControl
     }    private async Task RefreshBootLogoAsync()
     {
         BootLogoToggle.IsEnabled = false;
+        BootLogoToggle.IsChecked = null;
         try
         {
             var enabled = await _service.GetBootLogoDisabledAsync();
@@ -993,6 +997,7 @@ public partial class WindowsSettingsPanel : UserControl
     private async Task RefreshBootAnimationAsync()
     {
         BootAnimationToggle.IsEnabled = false;
+        BootAnimationToggle.IsChecked = null;
         try
         {
             var enabled = await _service.GetBootAnimationDisabledAsync();
