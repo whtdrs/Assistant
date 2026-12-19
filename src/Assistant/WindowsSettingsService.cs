@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 
 namespace Assistant;
 
-public sealed record MemoryIntegrityState(bool Configured, bool Running);
+public sealed record MemoryIntegrityState(bool Configured, bool? Running);
 
 public sealed record WindowsSettingsSnapshot(
     bool HyperVEnabled,
@@ -372,25 +372,27 @@ Remove-ItemProperty -Path $path -Name TargetReleaseVersionInfo -ErrorAction Sile
     public async Task<MemoryIntegrityState> GetMemoryIntegrityStateAsync()
     {
         const string script = @"
-$configured = $false
-$running = $false
-try {
-  $deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
-  $configured = @($deviceGuard.SecurityServicesConfigured) -contains 2
-  $running = @($deviceGuard.SecurityServicesRunning) -contains 2
-} catch {
-  $path = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
-  $value = (Get-ItemProperty -Path $path -Name Enabled -ErrorAction SilentlyContinue).Enabled
-  $configured = ($value -eq 1)
+$path = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
+$registryValue = (Get-ItemProperty -Path $path -Name Enabled -ErrorAction SilentlyContinue).Enabled
+$deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction SilentlyContinue
+if ($null -ne $registryValue) {
+  $configured = ($registryValue -eq 1)
+} else {
+  $configured = ($null -ne $deviceGuard -and @($deviceGuard.SecurityServicesConfigured) -contains 2)
 }
+$running = if ($null -eq $deviceGuard) { $null } else { @($deviceGuard.SecurityServicesRunning) -contains 2 }
 [pscustomobject]@{ Configured = $configured; Running = $running } | ConvertTo-Json -Compress
 ";
         var json = (await RunPowerShellAsync(script)).Trim();
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
+        var runningState = root.TryGetProperty("Running", out var running)
+            && running.ValueKind is JsonValueKind.True or JsonValueKind.False
+                ? running.GetBoolean()
+                : (bool?)null;
         return new MemoryIntegrityState(
             root.TryGetProperty("Configured", out var configured) && configured.GetBoolean(),
-            root.TryGetProperty("Running", out var running) && running.GetBoolean());
+            runningState);
     }
 
     public Task SetMemoryIntegrityEnabledAsync(bool enabled)
