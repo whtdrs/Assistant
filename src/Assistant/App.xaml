@@ -335,6 +335,11 @@
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="ThumbSurface" Property="Opacity" Value="0.22"/>
                             </Trigger>
+                            <DataTrigger Binding="{Binding Orientation, RelativeSource={RelativeSource AncestorType={x:Type ScrollBar}}}"
+                                         Value="Horizontal">
+                                <Setter Property="MinHeight" Value="0"/>
+                                <Setter Property="MinWidth" Value="42"/>
+                            </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
