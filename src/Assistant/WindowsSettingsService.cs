@@ -700,10 +700,10 @@ $explorer -ne 'Off'
     public async Task<bool> GetBootLogoDisabledAsync()
     {
         const string script = """
-$output = & bcdedit.exe /enum {globalsettings} 2>&1
-if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
-$match = $output | Where-Object { $_ -match '^\s*bootuxdisabled\s+(Yes|On)\s*$' }
-if ($match) { 'True' } else { 'False' }
+        $output = & bcdedit.exe /enum {globalsettings} 2>&1
+        if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
+        $match = $output | Where-Object { $_ -match '^\s*bootuxdisabled\s+(Yes|On)\s*$' }
+        if ($match) { 'True' } else { 'False' }
 """;
         return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var disabled) && disabled;
     }
@@ -712,12 +712,12 @@ if ($match) { 'True' } else { 'False' }
     {
         const string setScript = "& bcdedit.exe /set {globalsettings} bootuxdisabled on; if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить bootuxdisabled.' }";
         const string restoreScript = """
-$output = & bcdedit.exe /enum {globalsettings} 2>&1
-if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
-if ($output | Where-Object { $_ -match '^\s*bootuxdisabled\s+' }) {
-    & bcdedit.exe /deletevalue {globalsettings} bootuxdisabled
-    if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить параметр bootuxdisabled.' }
-}
+        $output = & bcdedit.exe /enum {globalsettings} 2>&1
+        if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
+        if ($output | Where-Object { $_ -match '^\s*bootuxdisabled\s+' }) {
+            & bcdedit.exe /deletevalue {globalsettings} bootuxdisabled
+            if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить параметр bootuxdisabled.' }
+        }
 """;
         return RunElevatedPowerShellAsync(disabled ? setScript : restoreScript);
     }
@@ -725,10 +725,10 @@ if ($output | Where-Object { $_ -match '^\s*bootuxdisabled\s+' }) {
     public async Task<bool> GetBootAnimationDisabledAsync()
     {
         const string script = """
-$output = & bcdedit.exe /enum {current} 2>&1
-if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
-$match = $output | Where-Object { $_ -match '^\s*quietboot\s+(Yes|On)\s*$' }
-if ($match) { 'True' } else { 'False' }
+        $output = & bcdedit.exe /enum {current} 2>&1
+        if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
+        $match = $output | Where-Object { $_ -match '^\s*quietboot\s+(Yes|On)\s*$' }
+        if ($match) { 'True' } else { 'False' }
 """;
         return bool.TryParse((await RunPowerShellAsync(script)).Trim(), out var disabled) && disabled;
     }
@@ -737,12 +737,12 @@ if ($match) { 'True' } else { 'False' }
     {
         const string setScript = "& bcdedit.exe /set {current} quietboot on; if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить quietboot.' }";
         const string restoreScript = """
-$output = & bcdedit.exe /enum {current} 2>&1
-if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
-if ($output | Where-Object { $_ -match '^\s*quietboot\s+' }) {
-    & bcdedit.exe /deletevalue {current} quietboot
-    if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить параметр quietboot.' }
-}
+        $output = & bcdedit.exe /enum {current} 2>&1
+        if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
+        if ($output | Where-Object { $_ -match '^\s*quietboot\s+' }) {
+            & bcdedit.exe /deletevalue {current} quietboot
+            if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить параметр quietboot.' }
+        }
 """;
         return RunElevatedPowerShellAsync(disabled ? setScript : restoreScript);
     }
