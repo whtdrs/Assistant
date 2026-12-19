@@ -49,6 +49,7 @@ public partial class WindowsSettingsPanel : UserControl
             await RefreshLockScreenBlurAsync();
             await RefreshTransparencyAsync();
             await RefreshDarkThemeAsync();
+            await RefreshVerboseStatusAsync();
             RefreshExplorerTweakState();
             RefreshWindowsInfo();
             await RefreshSnapshotAsync();
@@ -510,6 +511,22 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
+    private async Task RefreshVerboseStatusAsync()
+    {
+        try
+        {
+            var enabled = await _service.GetVerboseStatusEnabledAsync();
+            VerboseStatusToggle.IsChecked = enabled;
+            VerboseStatusText.Text = enabled
+                ? "Подробные системные сообщения включены."
+                : "Подробные системные сообщения отключены.";
+        }
+        catch (Exception exception)
+        {
+            VerboseStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+        }
+    }
+
     private async Task RefreshTaskbarEndTaskAsync()
     {
         try
@@ -656,6 +673,21 @@ public partial class WindowsSettingsPanel : UserControl
                 ? "Тёмная тема включена."
                 : "Светлая тема включена.",
             RefreshDarkThemeAsync);
+    }
+
+    private async void VerboseStatusToggle_Click(object sender, RoutedEventArgs e)
+    {
+        var enabled = VerboseStatusToggle.IsChecked == true;
+        await ApplyAndVerifyToggleAsync(
+            VerboseStatusToggle,
+            enabled ? "Включаем подробные системные сообщения..." : "Отключаем подробные системные сообщения...",
+            () => _service.SetVerboseStatusEnabledAsync(enabled),
+            _service.GetVerboseStatusEnabledAsync,
+            enabled,
+            () => VerboseStatusText.Text = enabled
+                ? "Подробные системные сообщения включены."
+                : "Подробные системные сообщения отключены.",
+            RefreshVerboseStatusAsync);
     }
 
     private async void TaskbarEndTaskToggle_Click(object sender, RoutedEventArgs e)
