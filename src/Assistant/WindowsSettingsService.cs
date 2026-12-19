@@ -609,6 +609,62 @@ $explorer -ne 'Off'
         return Task.CompletedTask;
     }
 
+    public Task<bool> GetLockScreenBlurDisabledAsync()
+    {
+        using var key = Registry.LocalMachine.OpenSubKey(
+            @"SOFTWARE\\Policies\\Microsoft\\Windows\\System", writable: false);
+        var value = key?.GetValue("DisableAcrylicBackgroundOnLogon");
+        return Task.FromResult(value is int number && number == 1);
+    }
+
+    public Task SetLockScreenBlurDisabledAsync(bool disabled)
+    {
+        const string keyPath = @"HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System";
+        const string valueName = "DisableAcrylicBackgroundOnLogon";
+        var script = disabled
+            ? $"New-Item -Path '{keyPath}' -Force | Out-Null; New-ItemProperty -Path '{keyPath}' -Name '{valueName}' -PropertyType DWord -Value 1 -Force | Out-Null"
+            : $"if (Test-Path '{keyPath}') {{ Remove-ItemProperty -Path '{keyPath}' -Name '{valueName}' -ErrorAction SilentlyContinue }}";
+        return RunElevatedPowerShellAsync(script);
+    }
+
+    public Task<bool> GetTransparencyEnabledAsync()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(
+            @"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", writable: false);
+        var value = key?.GetValue("EnableTransparency", 1);
+        return Task.FromResult(value is int number && number != 0);
+    }
+
+    public Task SetTransparencyEnabledAsync(bool enabled)
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(
+            @"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", writable: true)
+            ?? throw new InvalidOperationException("Не удалось открыть параметры визуальных эффектов Windows.");
+        key.SetValue("EnableTransparency", enabled ? 1 : 0, RegistryValueKind.DWord);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> GetDarkThemeEnabledAsync()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(
+            @"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", writable: false);
+        var apps = key?.GetValue("AppsUseLightTheme", 1);
+        var system = key?.GetValue("SystemUsesLightTheme", 1);
+        return Task.FromResult(apps is int appValue && appValue == 0 &&
+                               system is int systemValue && systemValue == 0);
+    }
+
+    public Task SetDarkThemeEnabledAsync(bool enabled)
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(
+            @"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", writable: true)
+            ?? throw new InvalidOperationException("Не удалось открыть параметры темы Windows.");
+        var value = enabled ? 0 : 1;
+        key.SetValue("AppsUseLightTheme", value, RegistryValueKind.DWord);
+        key.SetValue("SystemUsesLightTheme", value, RegistryValueKind.DWord);
+        return Task.CompletedTask;
+    }
+
     public Task<bool> GetBingSearchDisabledAsync()
     {
         using var key = Registry.CurrentUser.OpenSubKey(
