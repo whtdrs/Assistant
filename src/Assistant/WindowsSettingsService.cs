@@ -27,9 +27,10 @@ public sealed class WindowsSettingsService
     public async Task<WindowsSettingsSnapshot> ReadSnapshotAsync()
     {
         const string script = @"
-$hyperV = ((Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -ErrorAction SilentlyContinue).State -eq 'Enabled')
-$vbsValue = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard' -Name EnableVirtualizationBasedSecurity -ErrorAction SilentlyContinue).EnableVirtualizationBasedSecurity
-$vbs = ($vbsValue -eq 1)
+$hyperVFeature = Get-CimInstance -ClassName Win32_OptionalFeature -Filter "Name='Microsoft-Hyper-V-All'" -ErrorAction SilentlyContinue
+$hyperV = ($null -ne $hyperVFeature -and $hyperVFeature.InstallState -eq 1)
+$deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction SilentlyContinue
+$vbs = ($null -ne $deviceGuard -and $deviceGuard.VirtualizationBasedSecurityStatus -gt 0)
 $indexing = ((Get-Service -Name WSearch -ErrorAction SilentlyContinue).Status -eq 'Running')
 $ttl = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' -Name DefaultTTL -ErrorAction SilentlyContinue).DefaultTTL
 $hop = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name DefaultHopLimit -ErrorAction SilentlyContinue).DefaultHopLimit
@@ -58,6 +59,9 @@ $hopText = if ($null -eq $hop) { '128' } else { [string]$hop }
             return Array.Empty<UwpAppEntry>();
 
         using var document = JsonDocument.Parse(output);
+        if (document.RootElement.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+            return Array.Empty<UwpAppEntry>();
+
         var entries = new List<UwpAppEntry>();
         var elements = document.RootElement.ValueKind == JsonValueKind.Array
             ? document.RootElement.EnumerateArray().ToArray()
