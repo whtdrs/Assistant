@@ -17,7 +17,10 @@ public sealed record WindowsSettingsSnapshot(
     int? Ipv4Ttl,
     int? Ipv6HopLimit);
 
-public sealed record UwpAppEntry(string Name, string PackageFullName);
+public sealed record UwpAppEntry(string Name, string PackageFullName, bool IsInstalled = true)
+{
+    public string DisplayName => IsInstalled ? Name : Name + " — уже удалено";
+}
 
 public sealed class WindowsSettingsService
 {
