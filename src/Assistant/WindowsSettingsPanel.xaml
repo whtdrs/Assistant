@@ -448,6 +448,18 @@
         </Border>
        </Grid>
        <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,14,0,0">
+        <Grid>
+         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+         <StackPanel>
+          <TextBlock Text="ДИАГНОСТИЧЕСКИЕ ДАННЫЕ WINDOWS" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+          <TextBlock Text="Ограничить сбор обязательными данными" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
+          <TextBlock Text="Устанавливает уровень Required: отключает необязательные диагностические данные Windows. Обязательные данные для безопасности и обновлений сохраняются. Не управляет сбором данных сторонними приложениями." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
+          <TextBlock x:Name="DiagnosticDataStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" Margin="0,9,0,0"/>
+         </StackPanel>
+         <ToggleButton x:Name="DiagnosticDataToggle" Grid.Column="1" Style="{StaticResource ExplorerSwitchStyle}" VerticalAlignment="Center" IsEnabled="False" Checked="DiagnosticDataToggle_Changed" Unchecked="DiagnosticDataToggle_Changed"/>
+        </Grid>
+       </Border>
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,14,0,0">
         <StackPanel>
          <TextBlock Text="WINSXS" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
          <TextBlock Text="Очистка хранилища компонентов" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6"/>
