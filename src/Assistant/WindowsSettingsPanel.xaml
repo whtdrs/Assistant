@@ -70,10 +70,7 @@
                             <TextBlock Text="HYPER-V" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
                             <TextBlock Text="Виртуализация Windows" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold" Margin="0,12,0,6"/>
                             <TextBlock x:Name="HyperVStatusText" Text="Проверка состояния..." Foreground="#BFB4C9" FontSize="12" Margin="0,0,0,14"/>
-                            <StackPanel Orientation="Horizontal">
-                                <Button Content="Отключить" Style="{StaticResource ProfileActionButtonStyle}" Click="DisableHyperV_Click" Margin="0,0,8,0"/>
-                                <Button Content="Включить" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="EnableHyperV_Click"/>
-                            </StackPanel>
+                            <Button x:Name="HyperVToggleButton" Content="Проверка..." Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="ToggleHyperV_Click"/>
                             <TextBlock Text="После изменения потребуется перезагрузка Windows." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
                         </StackPanel>
                     </Border>
@@ -82,10 +79,7 @@
                             <TextBlock Text="VBS" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
                             <TextBlock Text="Безопасность на основе виртуализации" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold" Margin="0,12,0,6" TextWrapping="Wrap"/>
                             <TextBlock x:Name="VbsStatusText" Text="Проверка состояния..." Foreground="#BFB4C9" FontSize="12" Margin="0,0,0,14"/>
-                            <StackPanel Orientation="Horizontal">
-                                <Button Content="Отключить VBS" Style="{StaticResource ProfileActionButtonStyle}" Click="DisableVbs_Click" Margin="0,0,8,0"/>
-                                <Button Content="Включить VBS" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="EnableVbs_Click"/>
-                            </StackPanel>
+                            <Button x:Name="VbsToggleButton" Content="Проверка..." Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="ToggleVbs_Click"/>
                             <TextBlock Text="Отключение снижает защиту Windows. Может потребоваться перезагрузка." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
                         </StackPanel>
                     </Border>
@@ -106,10 +100,7 @@
                             <TextBlock Text="ИНДЕКСИРОВАНИЕ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
                             <TextBlock Text="Служба Windows Search" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold" Margin="0,12,0,6"/>
                             <TextBlock x:Name="IndexingStatusText" Text="Проверка состояния..." Foreground="#BFB4C9" FontSize="12" Margin="0,0,0,14"/>
-                            <StackPanel Orientation="Horizontal">
-                                <Button Content="Отключить" Style="{StaticResource ProfileActionButtonStyle}" Click="DisableIndexing_Click" Margin="0,0,8,0"/>
-                                <Button Content="Включить" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="EnableIndexing_Click"/>
-                            </StackPanel>
+                            <Button x:Name="IndexingToggleButton" Content="Проверка..." Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="ToggleIndexing_Click"/>
                         </StackPanel>
                     </Border>
                 </Grid>
