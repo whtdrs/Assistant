@@ -118,10 +118,25 @@ public partial class HomeWindow : Window
         AuthSessionStore.Save(_session);
     }
 
+    private void Dashboard_Click(object sender, RoutedEventArgs e)
+    {
+        DashboardPanel.Visibility = Visibility.Visible;
+        SettingsPanel.Visibility = Visibility.Collapsed;
+        WindowsSettingsPanelView.Visibility = Visibility.Collapsed;
+    }
+
+    private void WindowsSettings_Click(object sender, RoutedEventArgs e)
+    {
+        DashboardPanel.Visibility = Visibility.Collapsed;
+        SettingsPanel.Visibility = Visibility.Collapsed;
+        WindowsSettingsPanelView.Visibility = Visibility.Visible;
+    }
+
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
         var openingSettings = SettingsPanel.Visibility != Visibility.Visible;
-        DashboardPanel.Visibility = openingSettings ? Visibility.Collapsed : Visibility.Visible;
+        DashboardPanel.Visibility = Visibility.Collapsed;
+        WindowsSettingsPanelView.Visibility = Visibility.Collapsed;
         SettingsPanel.Visibility = openingSettings ? Visibility.Visible : Visibility.Collapsed;
 
         if (openingSettings)
@@ -130,6 +145,10 @@ public partial class HomeWindow : Window
             SettingsStatusText.Text = _avatarLoadError ?? string.Empty;
             NewPasswordInput.Clear();
             ConfirmNewPasswordInput.Clear();
+        }
+        else
+        {
+            DashboardPanel.Visibility = Visibility.Visible;
         }
     }
 
