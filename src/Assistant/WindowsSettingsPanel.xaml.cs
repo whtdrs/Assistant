@@ -470,9 +470,13 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
-    private static string FormatPowerTimeout(int minutes) =>
-        minutes == 0 ? "никогда" : minutes < 60 ? $"{minutes} мин." :
-        minutes % 60 == 0 ? $"{minutes / 60} ч." : $"{minutes / 60} ч. {minutes % 60} мин.";
+    private static string FormatPowerTimeout(int seconds)
+    {
+        if (seconds == 0) return "никогда";
+        if (seconds % 3600 == 0) return $"{seconds / 3600} ч.";
+        if (seconds % 60 == 0) return $"{seconds / 60} мин.";
+        return $"{seconds} сек.";
+    }
 
     private async void ApplyProcessorLimit_Click(object sender, RoutedEventArgs e) =>
         await ApplyProcessorLimitAsync((int)Math.Round(ProcessorLimitSlider.Value));
