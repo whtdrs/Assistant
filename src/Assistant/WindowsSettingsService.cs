@@ -277,8 +277,8 @@ $target = if ($null -ne $policy -and $policy.TargetReleaseVersion -eq 1 -and -no
         "Stop-Service -Name wuauserv -Force -ErrorAction Stop");
 
     public Task SetWindowsUpdateDisabledAsync(bool disabled) => RunElevatedPowerShellAsync(disabled
-        ? "Stop-Service -Name wuauserv -Force -ErrorAction SilentlyContinue; Set-Service -Name wuauserv -StartupType Disabled"
-        : "Set-Service -Name wuauserv -StartupType Manual; Start-Service -Name wuauserv");
+        ? "Stop-Service -Name wuauserv -Force -ErrorAction Stop; Set-Service -Name wuauserv -StartupType Disabled -ErrorAction Stop"
+        : "Set-Service -Name wuauserv -StartupType Manual -ErrorAction Stop; Start-Service -Name wuauserv -ErrorAction Stop");
 
     public Task<long> GetWindowsUpdateCacheSizeAsync() => GetWindowsUpdateCacheSizeCoreAsync();
 
