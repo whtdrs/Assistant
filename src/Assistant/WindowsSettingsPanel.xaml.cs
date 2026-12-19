@@ -1433,7 +1433,9 @@ public partial class WindowsSettingsPanel : UserControl
         {
             var uacEnabled = await _service.GetUacEnabledAsync();
             UacToggle.IsChecked = !uacEnabled;
-            UacStatusText.Text = uacEnabled ? "UAC включён" : "UAC отключён";
+            UacStatusText.Text = uacEnabled
+                ? "UAC включён в конфигурации."
+                : "UAC отключён в конфигурации; для применения перезагрузите Windows.";
             UacToggle.IsEnabled = !_operationInProgress;
 
             var smartScreenEnabled = await _service.GetSmartScreenEnabledAsync();
@@ -1449,7 +1451,9 @@ public partial class WindowsSettingsPanel : UserControl
                 false => "нет",
                 null => "н/д"
             };
-            MemoryIntegrityStatusText.Text = $"Настроено: {(memoryIntegrity.Configured ? "включено" : "отключено")} · Активно сейчас: {runningText}";
+            MemoryIntegrityStatusText.Text = memoryIntegrity.Running.HasValue && memoryIntegrity.Configured != memoryIntegrity.Running.Value
+                ? $"Настроено: {(memoryIntegrity.Configured ? "включено" : "отключено")} · Активно сейчас: {runningText}. Состояния различаются; проверьте необходимость перезагрузки."
+                : $"Настроено: {(memoryIntegrity.Configured ? "включено" : "отключено")} · Активно сейчас: {runningText}";
             MemoryIntegrityToggle.IsEnabled = !_operationInProgress;
 
             var autoEncryptionPrevented = await _service.GetAutomaticDeviceEncryptionPreventedAsync();
