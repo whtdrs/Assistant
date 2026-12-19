@@ -288,6 +288,7 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async Task ApplyWindowsUpdateToggleAsync(string setting, bool desired)
     {
+        var hadDisableBackup = setting == "UpdateDisabled" && _service.HasWindowsUpdateDisableBackup();
         var restoredOriginalRestrictions = false;
         var operationSucceeded = await RunOperationAsync(
             "Применяем настройку Windows Update...",
@@ -336,7 +337,9 @@ public partial class WindowsSettingsPanel : UserControl
 
         await RefreshWindowsUpdateStateAsync();
         if (restoredOriginalRestrictions)
-            WindowsSettingsStatusText.Text = "Исходные параметры Windows Update восстановлены. Ограничения, которые существовали до изменения Assistant, сохранены.";
+            WindowsSettingsStatusText.Text = hadDisableBackup
+                ? "Исходные параметры Windows Update восстановлены. Ограничения, которые существовали до изменения Assistant, сохранены."
+                : "Служба wuauserv запущена, но внешние политики Windows Update продолжают ограничивать обновления. Assistant не удалял их без резервной копии.";
         else if (!operationSucceeded)
             WindowsSettingsStatusText.Text = "Настройка Windows Update не подтверждена. Интерфейс обновлён по фактическому состоянию.";
     }
