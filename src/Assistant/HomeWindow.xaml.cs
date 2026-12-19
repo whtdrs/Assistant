@@ -128,6 +128,8 @@ public partial class HomeWindow : Window
             _session = _session with { Username = updatedUsername };
             AuthSessionStore.Save(_session);
             SidebarUsernameText.Text = updatedUsername;
+            SidebarAvatarFallbackText.Text = GetAvatarInitials(updatedUsername);
+            SettingsAvatarFallbackText.Text = GetAvatarInitials(updatedUsername);
             WelcomeUsernameText.Text = updatedUsername;
             UsernameInput.Text = updatedUsername;
             SettingsStatusText.Text = "Ник успешно изменён.";
