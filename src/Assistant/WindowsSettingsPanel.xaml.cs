@@ -390,7 +390,9 @@ public partial class WindowsSettingsPanel : UserControl
                 AddExtension = true,
                 DefaultExt = ".txt"
             };
-            if (dialog.ShowDialog(Window.GetWindow(this)) != true)
+            var owner = Window.GetWindow(this);
+            var accepted = owner is null ? dialog.ShowDialog() : dialog.ShowDialog(owner);
+            if (accepted != true)
                 return;
             File.WriteAllText(dialog.FileName, BuildPcInformationReport(), new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
             PcHardwareInfoStatusText.Text = "Отчёт сохранён: " + dialog.FileName;
