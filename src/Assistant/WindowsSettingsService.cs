@@ -10,6 +10,7 @@ using System.Text.RegularExpressions;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using System.Threading.Tasks;
+using System.Management;
 
 namespace Assistant;
 
@@ -80,6 +81,8 @@ public sealed record ExplorerTweakState(
     bool UseItemCheckBoxes,
     bool ConfirmFileDelete);
 
+
+public sealed record PcInfoEntry(string Title, string Value);
 
 public sealed record WindowsInfoSnapshot(
     string ProductName,
@@ -284,6 +287,88 @@ foreach ($entry in $state) {
 Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
 ");
     }
+
+
+    public Task<IReadOnlyList<PcInfoEntry>> ReadPcHardwareInfoAsync() => Task.Run<IReadOnlyList<PcInfoEntry>>(() =>
+    {
+        var entries = new List<PcInfoEntry>();
+        static string Bytes(ulong value)
+        {
+            string[] units = ["Б", "КБ", "МБ", "ГБ", "ТБ"];
+            double amount = value; var index = 0;
+            while (amount >= 1024 && index < units.Length - 1) { amount /= 1024; index++; }
+            return amount.ToString("0.##") + " " + units[index];
+        }
+        static string V(ManagementBaseObject item, string name) =>
+            Convert.ToString(item[name], System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+        void Query(string title, string query, Func<ManagementBaseObject, string> format, string? scope = null)
+        {
+            try
+            {
+                var values = new List<string>();
+                using var searcher = scope is null ? new ManagementObjectSearcher(query) : new ManagementObjectSearcher(scope, query);
+                using var results = searcher.Get();
+                foreach (ManagementObject item in results)
+                {
+                    using (item)
+                    {
+                        var value = format(item);
+                        if (!string.IsNullOrWhiteSpace(value)) values.Add(value);
+                    }
+                }
+                entries.Add(new PcInfoEntry(title, values.Count == 0 ? "Не обнаружено" : string.Join(Environment.NewLine, values)));
+            }
+            catch (Exception ex) { entries.Add(new PcInfoEntry(title, "Недоступно: " + ex.Message)); }
+        }
+        Query("Процессор", "SELECT Name FROM Win32_Processor", item => V(item, "Name"));
+        Query("Ядра и потоки", "SELECT NumberOfCores, NumberOfLogicalProcessors FROM Win32_Processor",
+            item => $"{V(item, "NumberOfCores")} ядер / {V(item, "NumberOfLogicalProcessors")} логических потоков");
+        Query("Частота и кэш CPU", "SELECT MaxClockSpeed, L3CacheSize FROM Win32_Processor", item =>
+        {
+            var mhz = ulong.TryParse(V(item, "MaxClockSpeed"), out var speed) ? speed : 0;
+            var kb = ulong.TryParse(V(item, "L3CacheSize"), out var cache) ? cache : 0;
+            return (mhz > 0 ? (mhz / 1000d).ToString("0.##") + " ГГц" : "частота н/д") + " · " +
+                   (kb > 0 ? (kb / 1024d).ToString("0.##") + " МБ L3" : "кэш L3 н/д");
+        });
+        Query("Объём ОЗУ", "SELECT TotalPhysicalMemory FROM Win32_ComputerSystem",
+            item => ulong.TryParse(V(item, "TotalPhysicalMemory"), out var value) ? Bytes(value) : "Недоступно");
+        Query("Модули ОЗУ", "SELECT Manufacturer, PartNumber, Capacity, Speed, SMBIOSMemoryType FROM Win32_PhysicalMemory", item =>
+        {
+            var type = V(item, "SMBIOSMemoryType") switch { "20" => "DDR", "21" => "DDR2", "24" => "DDR3", "26" => "DDR4", "34" => "DDR5", _ => "тип н/д" };
+            var size = ulong.TryParse(V(item, "Capacity"), out var value) ? Bytes(value) : "объём н/д";
+            var speed = V(item, "Speed");
+            return string.Join(" · ", new[] { V(item, "Manufacturer").Trim(), V(item, "PartNumber").Trim(), size, speed.Length > 0 ? speed + " МГц" : null, type }.Where(z => !string.IsNullOrWhiteSpace(z)));
+        });
+        Query("Видеокарты", "SELECT Name, DriverVersion, AdapterRAM FROM Win32_VideoController", item =>
+        {
+            var ram = ulong.TryParse(V(item, "AdapterRAM"), out var value) && value > 0 ? "WMI VRAM: " + Bytes(value) : "VRAM не предоставлена WMI";
+            var driver = V(item, "DriverVersion");
+            return string.Join(" · ", new[] { V(item, "Name"), driver.Length > 0 ? "драйвер " + driver : null, ram }.Where(z => !string.IsNullOrWhiteSpace(z)));
+        });
+        Query("Материнская плата", "SELECT Manufacturer, Product FROM Win32_BaseBoard",
+            item => string.Join(" · ", new[] { V(item, "Manufacturer"), V(item, "Product") }.Where(z => !string.IsNullOrWhiteSpace(z))));
+        Query("BIOS", "SELECT SMBIOSBIOSVersion, ReleaseDate FROM Win32_BIOS", item =>
+        {
+            var date = V(item, "ReleaseDate");
+            if (date.Length >= 8) { try { date = ManagementDateTimeConverter.ToDateTime(date).ToString("dd.MM.yyyy"); } catch { } }
+            return string.Join(" · ", new[] { V(item, "SMBIOSBIOSVersion"), date }.Where(z => !string.IsNullOrWhiteSpace(z)));
+        });
+        Query("Накопители", "SELECT Model, Size, MediaType FROM Win32_DiskDrive", item =>
+        {
+            var size = ulong.TryParse(V(item, "Size"), out var value) ? Bytes(value) : "объём н/д";
+            return string.Join(" · ", new[] { V(item, "Model"), size, V(item, "MediaType") }.Where(z => !string.IsNullOrWhiteSpace(z)));
+        });
+        Query("TPM", "SELECT IsEnabled_InitialValue, IsActivated_InitialValue, SpecVersion FROM Win32_Tpm",
+            item => $"Версия {V(item, "SpecVersion")} · включён: {V(item, "IsEnabled_InitialValue")} · активирован: {V(item, "IsActivated_InitialValue")}",
+            @"root\CIMV2\Security\MicrosoftTpm");
+        Query("Мониторы", "SELECT UserFriendlyName, InstanceName FROM WmiMonitorID", item =>
+        {
+            var chars = item["UserFriendlyName"] as ushort[];
+            var name = chars is null ? string.Empty : new string(chars.Where(ch => ch != 0).Select(ch => (char)ch).ToArray()).Trim();
+            return string.IsNullOrWhiteSpace(name) ? V(item, "InstanceName") : name;
+        }, @"root\wmi");
+        return entries;
+    });
 
     public ExplorerTweakState ReadExplorerTweakState()
     {
