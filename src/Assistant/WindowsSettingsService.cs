@@ -929,6 +929,49 @@ if (Test-Path -LiteralPath $tempPath) {
         return RunElevatedPowerShellAsync(script);
     }
 
+    public Task ScheduleShutdownAsync(int seconds, bool restart)
+    {
+        if (seconds < 60 || seconds > 7 * 24 * 60 * 60)
+            throw new ArgumentOutOfRangeException(nameof(seconds), "Таймер должен быть в диапазоне от 1 минуты до 7 дней.");
+
+        return RunShutdownCommandAsync(restart ? "/r" : "/s", "/t", seconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "/c", "Запланированное действие Assistant");
+    }
+
+    public Task CancelScheduledShutdownAsync() => RunShutdownCommandAsync("/a");
+
+    private static async Task RunShutdownCommandAsync(params string[] arguments)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "shutdown.exe",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+
+        foreach (var argument in arguments)
+            startInfo.ArgumentList.Add(argument);
+
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("Не удалось запустить системную команду shutdown.exe.");
+
+        var outputTask = process.StandardOutput.ReadToEndAsync();
+        var errorTask = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        var output = await outputTask;
+        var error = await errorTask;
+
+        if (process.ExitCode != 0)
+        {
+            var details = string.Join(" ", new[] { error, output }.Where(value => !string.IsNullOrWhiteSpace(value))).Trim();
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(details)
+                ? $"Команда Windows завершилась с кодом {process.ExitCode}."
+                : details);
+        }
+    }
+
     private static async Task<string> RunPowerShellAsync(string script)
     {
         script = "$ErrorActionPreference = 'Stop'; " + script;
