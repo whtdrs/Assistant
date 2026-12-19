@@ -1837,20 +1837,14 @@ $settings = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop
 $backup = [pscustomobject]@{
     AutomaticManagedPagefile = [bool]$computer.AutomaticManagedPagefile
     Settings = @($settings | ForEach-Object {
-        [pscustomobject]@{
-            Name = [string]$_.Name
-            InitialSize = [uint32]$_.InitialSize
-            MaximumSize = [uint32]$_.MaximumSize
-        }
+        [pscustomobject]@{ Name = [string]$_.Name; InitialSize = [uint32]$_.InitialSize; MaximumSize = [uint32]$_.MaximumSize }
     })
 }
 $backup | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $backupPath -Encoding UTF8 -ErrorAction Stop
 try {
     Set-CimInstance -InputObject $computer -Property @{ AutomaticManagedPagefile = $false } -ErrorAction Stop | Out-Null
     $currentSettings = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop)
-    foreach ($setting in $currentSettings) {
-        Remove-CimInstance -InputObject $setting -ErrorAction Stop
-    }
+    foreach ($setting in $currentSettings) { Remove-CimInstance -InputObject $setting -ErrorAction Stop }
     $verifyComputer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
     $verifySettings = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop)
     if ($verifyComputer.AutomaticManagedPagefile -or $verifySettings.Count -ne 0) {
@@ -1861,20 +1855,23 @@ catch {
     $applyError = $_.Exception.Message
     try {
         $restoreComputer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+        $existing = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop)
+        foreach ($item in $existing) { Remove-CimInstance -InputObject $item -ErrorAction Stop }
         if ([bool]$backup.AutomaticManagedPagefile) {
-            $existing = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop)
-            foreach ($item in $existing) { Remove-CimInstance -InputObject $item -ErrorAction Stop }
             Set-CimInstance -InputObject $restoreComputer -Property @{ AutomaticManagedPagefile = $true } -ErrorAction Stop | Out-Null
         }
         else {
             Set-CimInstance -InputObject $restoreComputer -Property @{ AutomaticManagedPagefile = $false } -ErrorAction Stop | Out-Null
             foreach ($item in @($backup.Settings)) {
                 New-CimInstance -ClassName Win32_PageFileSetting -Namespace root/cimv2 -Property @{
-                    Name = [string]$item.Name
-                    InitialSize = [uint32]$item.InitialSize
-                    MaximumSize = [uint32]$item.MaximumSize
+                    Name = [string]$item.Name; InitialSize = [uint32]$item.InitialSize; MaximumSize = [uint32]$item.MaximumSize
                 } -ErrorAction Stop | Out-Null
             }
+        }
+        $restoredComputer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+        $restoredSettings = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop)
+        if ([bool]$restoredComputer.AutomaticManagedPagefile -ne [bool]$backup.AutomaticManagedPagefile -or $restoredSettings.Count -ne @($backup.Settings).Count) {
+            throw 'Проверка отката не совпала с резервной копией.'
         }
         Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
     }
@@ -1899,37 +1896,69 @@ if (-not (Test-Path -LiteralPath $backupPath -ErrorAction Stop)) {
 $backup = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
 $computer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
 $currentSettings = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop)
-foreach ($item in $currentSettings) {
-    Remove-CimInstance -InputObject $item -ErrorAction Stop
+$currentSnapshot = [pscustomobject]@{
+    AutomaticManagedPagefile = [bool]$computer.AutomaticManagedPagefile
+    Settings = @($currentSettings | ForEach-Object {
+        [pscustomobject]@{ Name = [string]$_.Name; InitialSize = [uint32]$_.InitialSize; MaximumSize = [uint32]$_.MaximumSize }
+    })
 }
-if ([bool]$backup.AutomaticManagedPagefile) {
-    Set-CimInstance -InputObject $computer -Property @{ AutomaticManagedPagefile = $true } -ErrorAction Stop | Out-Null
-}
-else {
-    Set-CimInstance -InputObject $computer -Property @{ AutomaticManagedPagefile = $false } -ErrorAction Stop | Out-Null
-    foreach ($item in @($backup.Settings)) {
-        New-CimInstance -ClassName Win32_PageFileSetting -Namespace root/cimv2 -Property @{
-            Name = [string]$item.Name
-            InitialSize = [uint32]$item.InitialSize
-            MaximumSize = [uint32]$item.MaximumSize
-        } -ErrorAction Stop | Out-Null
+try {
+    foreach ($item in $currentSettings) { Remove-CimInstance -InputObject $item -ErrorAction Stop }
+    if ([bool]$backup.AutomaticManagedPagefile) {
+        Set-CimInstance -InputObject $computer -Property @{ AutomaticManagedPagefile = $true } -ErrorAction Stop | Out-Null
     }
-}
-$verifyComputer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
-$verifySettings = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop)
-if ([bool]$verifyComputer.AutomaticManagedPagefile -ne [bool]$backup.AutomaticManagedPagefile) {
-    throw 'Windows не подтвердила исходный режим управления файлом подкачки.'
-}
-if ($verifySettings.Count -ne @($backup.Settings).Count) {
-    throw 'Количество восстановленных файлов подкачки не совпадает с резервной копией.'
-}
-foreach ($expected in @($backup.Settings)) {
-    $actual = @($verifySettings | Where-Object { $_.Name -eq $expected.Name })
-    if ($actual.Count -ne 1 -or $actual[0].InitialSize -ne $expected.InitialSize -or $actual[0].MaximumSize -ne $expected.MaximumSize) {
-        throw ('Не удалось подтвердить восстановление файла подкачки: ' + $expected.Name)
+    else {
+        Set-CimInstance -InputObject $computer -Property @{ AutomaticManagedPagefile = $false } -ErrorAction Stop | Out-Null
+        foreach ($item in @($backup.Settings)) {
+            New-CimInstance -ClassName Win32_PageFileSetting -Namespace root/cimv2 -Property @{
+                Name = [string]$item.Name; InitialSize = [uint32]$item.InitialSize; MaximumSize = [uint32]$item.MaximumSize
+            } -ErrorAction Stop | Out-Null
+        }
     }
+    $verifyComputer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+    $verifySettings = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop)
+    if ([bool]$verifyComputer.AutomaticManagedPagefile -ne [bool]$backup.AutomaticManagedPagefile) {
+        throw 'Windows не подтвердила исходный режим управления файлом подкачки.'
+    }
+    if ($verifySettings.Count -ne @($backup.Settings).Count) {
+        throw 'Количество восстановленных файлов подкачки не совпадает с резервной копией.'
+    }
+    foreach ($expected in @($backup.Settings)) {
+        $actual = @($verifySettings | Where-Object { $_.Name -eq $expected.Name })
+        if ($actual.Count -ne 1 -or $actual[0].InitialSize -ne $expected.InitialSize -or $actual[0].MaximumSize -ne $expected.MaximumSize) {
+            throw ('Не удалось подтвердить восстановление файла подкачки: ' + $expected.Name)
+        }
+    }
+    Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
 }
-Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
+catch {
+    $restoreError = $_.Exception.Message
+    try {
+        $rollbackComputer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+        $rollbackSettings = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop)
+        foreach ($item in $rollbackSettings) { Remove-CimInstance -InputObject $item -ErrorAction Stop }
+        if ([bool]$currentSnapshot.AutomaticManagedPagefile) {
+            Set-CimInstance -InputObject $rollbackComputer -Property @{ AutomaticManagedPagefile = $true } -ErrorAction Stop | Out-Null
+        }
+        else {
+            Set-CimInstance -InputObject $rollbackComputer -Property @{ AutomaticManagedPagefile = $false } -ErrorAction Stop | Out-Null
+            foreach ($item in @($currentSnapshot.Settings)) {
+                New-CimInstance -ClassName Win32_PageFileSetting -Namespace root/cimv2 -Property @{
+                    Name = [string]$item.Name; InitialSize = [uint32]$item.InitialSize; MaximumSize = [uint32]$item.MaximumSize
+                } -ErrorAction Stop | Out-Null
+            }
+        }
+        $rollbackVerify = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+        $rollbackVerifySettings = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop)
+        if ([bool]$rollbackVerify.AutomaticManagedPagefile -ne [bool]$currentSnapshot.AutomaticManagedPagefile -or $rollbackVerifySettings.Count -ne @($currentSnapshot.Settings).Count) {
+            throw 'Проверка отката не совпала с исходным состоянием.'
+        }
+    }
+    catch {
+        throw ($restoreError + ' Откат не завершился: ' + $_.Exception.Message + '. Резервная копия сохранена: ' + $backupPath)
+    }
+    throw ('Восстановление отменено; предыдущее состояние сохранено. Причина: ' + $restoreError)
+}
 exit 3010
 ";
         return RunElevatedPowerShellAsync(script);
@@ -2373,7 +2402,6 @@ foreach ($root in $roots) {
             $installations += [pscustomobject]@{
                 Root = $root
                 Setup = $setup
-                Browser = (Join-Path $version.FullName 'msedge.exe')
                 SystemLevel = ($root -like (Join-Path $env:ProgramFiles '*') -or ($programFilesX86 -and $root -like (Join-Path $programFilesX86 '*')))
             }
             break
@@ -2389,8 +2417,12 @@ foreach ($install in $installations) {
 }
 Start-Sleep -Seconds 2
 $remaining = @()
-foreach ($install in $installations) {
-    if (Test-Path -LiteralPath $install.Browser -ErrorAction Stop) { $remaining += $install.Browser }
+foreach ($root in $roots) {
+    $versionDirectories = @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction Stop)
+    foreach ($versionDirectory in $versionDirectories) {
+        $browser = Join-Path $versionDirectory.FullName 'msedge.exe'
+        if (Test-Path -LiteralPath $browser -ErrorAction Stop) { $remaining += $browser }
+    }
 }
 if ($remaining.Count -gt 0) { throw ('Браузер Edge всё ещё присутствует: ' + ($remaining -join '; ') + '. Возможно, удаление запрещено версией Windows или политикой организации.') }
 ";
