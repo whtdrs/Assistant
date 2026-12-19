@@ -1381,7 +1381,7 @@ public partial class WindowsSettingsPanel : UserControl
 
     private CheckBox[] RareQuickChecks =>
     [
-        QuickHideGalleryCheck, QuickHideFrequentCheck, QuickHideRecentCheck, QuickIndexingCheck,
+        QuickHideGalleryCheck, QuickHideFrequentCheck, QuickHideRecentCheck, QuickDuplicateDriveCheck, QuickIndexingCheck,
         QuickDarkThemeCheck, QuickTransparencyCheck, QuickClassicMenuCheck,
         QuickBingSearchCheck, QuickStickyKeysCheck, QuickHibernationCheck,
         QuickSmartScreenCheck, QuickMemoryIntegrityCheck,
@@ -1439,6 +1439,8 @@ public partial class WindowsSettingsPanel : UserControl
             SetQuickVisibility(QuickHideGalleryCheck, state.HideGallery);
             SetQuickVisibility(QuickHideFrequentCheck, state.HideFrequentFolders);
             SetQuickVisibility(QuickHideRecentCheck, state.HideRecentFiles);
+            SetQuickVisibility(QuickDuplicateDriveCheck, await _service.GetDuplicateDriveFixNeededAsync());
+            RestoreDuplicateDriveFixButton.IsEnabled = await _service.HasDuplicateDriveFixBackupAsync();
 
             var snapshot = await _service.ReadSnapshotAsync();
             SetQuickVisibility(QuickIndexingCheck, !snapshot.IndexingEnabled);
@@ -1679,6 +1681,9 @@ public partial class WindowsSettingsPanel : UserControl
                 if (!await _service.GetTaskbarEndTaskEnabledAsync())
                     await _service.SetTaskbarEndTaskEnabledAsync(true);
                 return await _service.GetTaskbarEndTaskEnabledAsync();
+            case "FixDuplicateDrives":
+                await _service.ApplyDuplicateDriveFixAsync();
+                return !await _service.GetDuplicateDriveFixNeededAsync();
             default:
             {
                 var before = _service.ReadExplorerTweakState();
@@ -1687,6 +1692,20 @@ public partial class WindowsSettingsPanel : UserControl
                 return GetQuickExplorerValue(_service.ReadExplorerTweakState(), setting);
             }
         }
+    }
+
+    private async void RestoreDuplicateDriveFix_Click(object sender, RoutedEventArgs e)
+    {
+        if (_operationInProgress || !await _service.HasDuplicateDriveFixBackupAsync())
+            return;
+
+        var succeeded = await RunOperationAsync(
+            "Восстанавливаем исходные записи Проводника...",
+            () => _service.RestoreDuplicateDriveFixAsync(),
+            refreshState: false);
+        await RefreshQuickSettingsAsync();
+        if (succeeded)
+            RareSettingsStatusText.Text = "Исходные записи реестра восстановлены и проверены.";
     }
 
     private static bool GetQuickExplorerValue(ExplorerTweakState state, string? setting) =>
