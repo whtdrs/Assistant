@@ -1051,9 +1051,15 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void AddResourceGraphSample(string key, double? value)
     {
-        if (!_resourceGraphs.TryGetValue(key, out var graph) ||
-            !value.HasValue || !double.IsFinite(value.Value))
+        if (!_resourceGraphs.TryGetValue(key, out var graph))
             return;
+
+        if (!value.HasValue || !double.IsFinite(value.Value))
+        {
+            graph.Values.Clear();
+            graph.Line.Points = new System.Windows.Media.PointCollection();
+            return;
+        }
 
         graph.Values.Enqueue(Math.Max(0, value.Value));
         while (graph.Values.Count > 60)
