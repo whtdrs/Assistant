@@ -872,6 +872,7 @@ public partial class WindowsSettingsPanel : UserControl
         var applied = new List<string>();
         var failed = new List<string>();
         var skipped = new List<string>();
+        var restartPending = new List<string>();
         status.Text = "Применение настроек и проверка фактического состояния Windows...";
         try
         {
@@ -890,7 +891,10 @@ public partial class WindowsSettingsPanel : UserControl
 
                     check.Visibility = Visibility.Collapsed;
                     check.IsChecked = false;
-                    applied.Add(check.Content?.ToString() ?? setting ?? "Настройка");
+                    var displayName = check.Content?.ToString() ?? setting ?? "Настройка";
+                    applied.Add(displayName);
+                    if (setting is "DisableUac" or "DisableMemoryIntegrity" or "DisableVbs" or "DisableHyperV")
+                        restartPending.Add(displayName);
                 }
                 catch (Exception exception)
                 {
@@ -905,7 +909,8 @@ public partial class WindowsSettingsPanel : UserControl
                     ? "Изменения не выполнялись: подтверждение отклонено. "
                     : "Ни одна настройка не была подтверждена. ") +
                 (failed.Count > 0 ? "Ошибки: " + string.Join(" | ", failed) : "Все выбранные настройки проверены.") +
-                (skipped.Count > 0 ? " Пропущено по отказу от подтверждения: " + string.Join(", ", skipped) + "." : string.Empty);
+                (skipped.Count > 0 ? " Пропущено по отказу от подтверждения: " + string.Join(", ", skipped) + "." : string.Empty) +
+                (restartPending.Count > 0 ? " Для завершения изменений перезагрузите Windows: " + string.Join(", ", restartPending) + "." : string.Empty);
             WindowsSettingsStatusText.Text = failed.Count > 0
                 ? "Часть быстрых настроек не применена. Подробности указаны в соответствующем разделе."
                 : skipped.Count > 0
