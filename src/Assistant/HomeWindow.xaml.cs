@@ -22,6 +22,7 @@ public partial class HomeWindow : Window
     private readonly AuthService _authService = new();
     private readonly ProfileService _profileService = new();
     private bool _profileOperationInProgress;
+    private string? _avatarLoadError;
     private bool _logoGlitchPlayed;
     private HardwareMonitorService? _hardwareMonitor;
     private readonly DispatcherTimer _sensorTimer = new() { Interval = TimeSpan.FromSeconds(2) };
@@ -62,25 +63,31 @@ public partial class HomeWindow : Window
         try
         {
             await EnsureFreshSessionAsync();
-            var avatarPath = await _profileService.GetAvatarPathAsync(_session);
-            if (string.IsNullOrWhiteSpace(avatarPath))
+
+            // The object key is deterministic, so loading does not depend on a profile-row lookup.
+            // Fetch it with the current access token to satisfy the bucket's owner-only read policy.
+            var imageBytes = await _profileService.DownloadAvatarAsync(_session);
+            if (imageBytes is null || imageBytes.Length == 0)
             {
+                _avatarLoadError = null;
                 SetAvatarImage(null);
                 return;
             }
 
-            var url = ProfileService.GetAvatarUrl(_session.UserId, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString());
+            using var stream = new MemoryStream(imageBytes);
             var image = new BitmapImage();
             image.BeginInit();
             image.CacheOption = BitmapCacheOption.OnLoad;
-            image.UriSource = new Uri(url, UriKind.Absolute);
+            image.StreamSource = stream;
             image.EndInit();
             image.Freeze();
+
+            _avatarLoadError = null;
             SetAvatarImage(image);
         }
-        catch
+        catch (Exception exception)
         {
-            // Profile imagery is optional; the account remains usable if Storage is unavailable.
+            _avatarLoadError = "Не удалось загрузить аватарку: " + exception.Message;
             SetAvatarImage(null);
         }
     }
@@ -120,7 +127,7 @@ public partial class HomeWindow : Window
         if (openingSettings)
         {
             UsernameInput.Text = _session.Username;
-            SettingsStatusText.Text = string.Empty;
+            SettingsStatusText.Text = _avatarLoadError ?? string.Empty;
             NewPasswordInput.Clear();
             ConfirmNewPasswordInput.Clear();
         }
@@ -229,6 +236,7 @@ public partial class HomeWindow : Window
             await RunProfileOperationAsync(SettingsButton, "Загружаем аватарку...", async () =>
             {
                 await _profileService.UploadAvatarAsync(_session, bytes, contentType);
+                _avatarLoadError = null;
                 SetAvatarImage(preview);
                 SettingsStatusText.Text = "Аватарка обновлена.";
             });
@@ -247,6 +255,7 @@ public partial class HomeWindow : Window
         await RunProfileOperationAsync(SettingsButton, "Удаляем аватарку...", async () =>
         {
             await _profileService.RemoveAvatarAsync(_session);
+            _avatarLoadError = null;
             SetAvatarImage(null);
             SettingsStatusText.Text = "Аватарка удалена.";
         });
