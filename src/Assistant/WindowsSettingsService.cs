@@ -462,20 +462,11 @@ $explorer -ne 'Off'
 
     public Task SetBingSearchDisabledAsync(bool disabled)
     {
-        const string subKeyPath = @"Software\Policies\Microsoft\Windows\Explorer";
-        if (disabled)
-        {
-            using var key = Registry.CurrentUser.CreateSubKey(subKeyPath, writable: true)
-                ?? throw new InvalidOperationException("Не удалось открыть раздел реестра настроек Проводника.");
-            key.SetValue("DisableSearchBoxSuggestions", 1, RegistryValueKind.DWord);
-        }
-        else
-        {
-            using var key = Registry.CurrentUser.OpenSubKey(subKeyPath, writable: true);
-            key?.DeleteValue("DisableSearchBoxSuggestions", throwOnMissingValue: false);
-        }
-
-        return Task.CompletedTask;
+        const string keyPath = @"HKCU\Software\Policies\Microsoft\Windows\Explorer";
+        var script = disabled
+            ? $"& reg.exe add '{keyPath}' /v DisableSearchBoxSuggestions /t REG_DWORD /d 1 /f; if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }}"
+            : $"& reg.exe query '{keyPath}' /v DisableSearchBoxSuggestions *> $null; if ($LASTEXITCODE -eq 0) {{ & reg.exe delete '{keyPath}' /v DisableSearchBoxSuggestions /f; if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }} }}";
+        return RunElevatedPowerShellAsync(script);
     }
 
     public async Task<bool> GetChkdskTimeoutIs60Async()
