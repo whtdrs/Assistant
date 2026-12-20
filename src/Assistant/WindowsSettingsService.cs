@@ -2866,15 +2866,30 @@ foreach ($root in $paths) {
     $pending.Push($root)
     while ($pending.Count -gt 0) {
         $directory = $pending.Pop()
-        foreach ($file in [System.IO.Directory]::EnumerateFiles($directory)) {
-            $total = [long]($total + ([System.IO.FileInfo]::new($file)).Length)
-        }
-        foreach ($child in [System.IO.Directory]::EnumerateDirectories($directory)) {
-            $attributes = [System.IO.File]::GetAttributes($child)
-            if (($attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) {
-                $pending.Push($child)
+        try {
+            foreach ($file in [System.IO.Directory]::EnumerateFiles($directory)) {
+                try {
+                    $length = ([System.IO.FileInfo]::new($file)).Length
+                    $total = [long]($total + $length)
+                }
+                catch [System.IO.FileNotFoundException] { }
+                catch [System.IO.DirectoryNotFoundException] { }
             }
         }
+        catch [System.IO.DirectoryNotFoundException] { }
+        try {
+            foreach ($child in [System.IO.Directory]::EnumerateDirectories($directory)) {
+                try {
+                    $attributes = [System.IO.File]::GetAttributes($child)
+                    if (($attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) {
+                        $pending.Push($child)
+                    }
+                }
+                catch [System.IO.FileNotFoundException] { }
+                catch [System.IO.DirectoryNotFoundException] { }
+            }
+        }
+        catch [System.IO.DirectoryNotFoundException] { }
     }
 }
 Write-Output $total
