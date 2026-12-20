@@ -3107,6 +3107,12 @@ public partial class WindowsSettingsPanel : UserControl
         TaskbarEndTaskToggle.IsChecked = null;
         try
         {
+            if (!await _service.IsWindows11OrLaterAsync())
+            {
+                TaskbarEndTaskStatusText.Text = "Эта настройка доступна только в Windows 11 (сборка 22000 или новее).";
+                return;
+            }
+
             var enabled = await _service.GetTaskbarEndTaskEnabledAsync();
             TaskbarEndTaskToggle.IsChecked = enabled;
             TaskbarEndTaskToggle.IsEnabled = !_operationInProgress;
@@ -3125,6 +3131,12 @@ public partial class WindowsSettingsPanel : UserControl
         ClassicContextMenuToggle.IsChecked = null;
         try
         {
+            if (!await _service.IsWindows11OrLaterAsync())
+            {
+                ClassicContextMenuStatusText.Text = "Эта настройка относится к классическому меню Windows 11 и недоступна в Windows 10.";
+                return;
+            }
+
             var enabled = await _service.GetClassicContextMenuEnabledAsync();
             ClassicContextMenuToggle.IsChecked = enabled;
             ClassicContextMenuToggle.IsEnabled = !_operationInProgress;
