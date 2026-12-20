@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Shapes;
+using Polyline = System.Windows.Shapes.Polyline;
 using Assistant.Services;
 
 namespace Assistant;
@@ -3777,7 +3777,7 @@ public partial class WindowsSettingsPanel : UserControl
         var collectionView = System.Windows.Data.CollectionViewSource.GetDefaultView(filtered);
         collectionView.GroupDescriptions.Clear();
         if (TaskManagerGroupProcessesCheck.IsChecked == true)
-            collectionView.GroupDescriptions.Add(new System.ComponentModel.PropertyGroupDescription(nameof(TaskManagerProcessView.Name)));
+            collectionView.GroupDescriptions.Add(new System.Windows.Data.PropertyGroupDescription(nameof(TaskManagerProcessView.Name)));
 
         TaskManagerProcessesList.ItemsSource = collectionView;
         if (selectedPid is int pid)
