@@ -7642,8 +7642,11 @@ foreach ($domain in $domains) {
                     catch (Win32Exception) { }
                     catch (InvalidOperationException) { }
 
+                    // Session 0 hosts Windows services. Keep those processes protected even
+                    // when their executable name is not in the explicit critical-process list.
                     var canTerminate = processId > 4 &&
                         processId != Environment.ProcessId &&
+                        sessionId != 0 &&
                         !TaskManagerProtectedProcessNames.Contains(name);
 
                     result.Add(new TaskManagerProcessSnapshot(
