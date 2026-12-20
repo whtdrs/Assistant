@@ -2323,7 +2323,7 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
                 'RequirePlatformSecurityFeatures' { @(0, 1, 3) }
                 'RequireMicrosoftSignedBootChain' { @(0, 1) }
                 'LsaCfgFlags' { @(0, 1, 2) }
-                'Enabled' { @(0, 1, 2) }
+                'Enabled' { @(0, 1) }
                 default { @() }
             }
             if ($rawValue -notin $validValues) {
