@@ -2338,6 +2338,16 @@ public partial class WindowsSettingsPanel : UserControl
             SetQuickVisibility(QuickDarkThemeCheck, await _service.GetDarkThemeEnabledAsync());
             SetQuickVisibility(QuickTransparencyCheck, !await _service.GetTransparencyEnabledAsync());
             SetQuickVisibility(QuickClassicMenuCheck, await _service.GetClassicContextMenuEnabledAsync());
+            var windows11OrLater = await _service.IsWindows11OrLaterAsync();
+            if (!windows11OrLater)
+            {
+                QuickClassicMenuCheck.Visibility = Visibility.Collapsed;
+                QuickEndTaskCheck.Visibility = Visibility.Collapsed;
+                QuickClassicMenuCheck.IsChecked = false;
+                QuickEndTaskCheck.IsChecked = false;
+                QuickClassicMenuCheck.IsEnabled = false;
+                QuickEndTaskCheck.IsEnabled = false;
+            }
             SetQuickVisibility(QuickBingSearchCheck, await _service.GetBingSearchDisabledAsync());
             SetQuickVisibility(QuickDirectPlayCheck, !await _service.GetDirectPlayEnabledAsync());
             SetQuickVisibility(QuickStickyKeysCheck, !await _service.GetStickyKeysEnabledAsync());
@@ -2527,6 +2537,8 @@ public partial class WindowsSettingsPanel : UserControl
                     await _service.SetTransparencyEnabledAsync(false);
                 return !await _service.GetTransparencyEnabledAsync();
             case "ClassicContextMenu":
+                if (!await _service.IsWindows11OrLaterAsync())
+                    return false;
                 if (!await _service.GetClassicContextMenuEnabledAsync())
                     await _service.SetClassicContextMenuEnabledAsync(true);
                 return await _service.GetClassicContextMenuEnabledAsync();
@@ -2595,6 +2607,8 @@ public partial class WindowsSettingsPanel : UserControl
                     await _service.SetVerboseStatusEnabledAsync(true);
                 return await _service.GetVerboseStatusEnabledAsync();
             case "TaskbarEndTask":
+                if (!await _service.IsWindows11OrLaterAsync())
+                    return false;
                 if (!await _service.GetTaskbarEndTaskEnabledAsync())
                     await _service.SetTaskbarEndTaskEnabledAsync(true);
                 return await _service.GetTaskbarEndTaskEnabledAsync();
