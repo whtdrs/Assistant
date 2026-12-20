@@ -2573,8 +2573,28 @@ public partial class WindowsSettingsPanel : UserControl
     private async void InstallNetFx3_Click(object sender, RoutedEventArgs e) =>
         await RunComponentActionAsync("Устанавливаем .NET Framework 3.5...", _service.InstallNetFx3Async, NetFx3StatusText, ".NET Framework 3.5 включён. Windows подтвердила состояние компонента.");
 
-    private async void CleanupComponents_Click(object sender, RoutedEventArgs e) =>
-        await RunComponentActionAsync("Очищаем хранилище компонентов через DISM...", _service.CleanupWinSxsAsync, ComponentCleanupStatusText, "Команда DISM завершилась успешно.");
+    private void CleanupComponents_Click(object sender, RoutedEventArgs e)
+    {
+        ComponentCleanupConfirmPanel.Visibility = Visibility.Visible;
+        CleanupComponentsButton.IsEnabled = false;
+    }
+
+    private void CancelCleanupComponents_Click(object sender, RoutedEventArgs e)
+    {
+        ComponentCleanupConfirmPanel.Visibility = Visibility.Collapsed;
+        CleanupComponentsButton.IsEnabled = !_operationInProgress;
+    }
+
+    private async void ConfirmCleanupComponents_Click(object sender, RoutedEventArgs e)
+    {
+        ComponentCleanupConfirmPanel.Visibility = Visibility.Collapsed;
+        await RunComponentActionAsync(
+            "Выполняем необратимую очистку WinSxS через DISM /ResetBase...",
+            _service.CleanupWinSxsAsync,
+            ComponentCleanupStatusText,
+            "Хранилище компонентов очищено. Удаление уже установленных обновлений через откат больше недоступно.");
+        CleanupComponentsButton.IsEnabled = !_operationInProgress;
+    }
 
     private async void EnablePhotoViewer_Click(object sender, RoutedEventArgs e) =>
         await RunComponentActionAsync("Регистрируем классический просмотрщик фотографий...", _service.EnablePhotoViewerAsync, PhotoViewerStatusText, "Windows Photo Viewer зарегистрирован. Назначение приложением по умолчанию выполняется в параметрах Windows.");
