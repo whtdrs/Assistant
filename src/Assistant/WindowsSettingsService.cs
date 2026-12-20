@@ -2294,6 +2294,8 @@ else { throw ('Windows вернула неизвестное состояние 
         using var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Colors", writable: false);
         var raw = key?.GetValue("Hilight") as string;
         if (string.IsNullOrWhiteSpace(raw))
+            raw = key?.GetValue("HightLight") as string;
+        if (string.IsNullOrWhiteSpace(raw))
             return Task.FromResult("#3399FF");
 
         var parts = raw.Split(' ', StringSplitOptions.RemoveEmptyEntries);
