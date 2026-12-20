@@ -608,6 +608,28 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
             dmaProtection = "Не удалось прочитать Win32_DeviceGuard";
         }
         entries.Add(new PcInfoEntry("Kernel DMA Protection", dmaProtection));
+        var smartAppControlState = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\CI\Policy", "VerifiedAndReputablePolicyState", "0");
+        entries.Add(new PcInfoEntry("Smart App Control", smartAppControlState switch
+        {
+            "1" => "Включён — принудительное применение",
+            "2" => "Режим аудита",
+            "0" => "Отключён",
+            _ => "Неизвестное состояние (значение: " + smartAppControlState + ")"
+        }));
+
+        try
+        {
+            using var hypervisorSearcher = new ManagementObjectSearcher("SELECT HypervisorPresent FROM Win32_ComputerSystem");
+            using var hypervisorResults = hypervisorSearcher.Get();
+            var hypervisor = hypervisorResults.Cast<ManagementObject>().FirstOrDefault();
+            entries.Add(new PcInfoEntry("Гипервизор", hypervisor is null
+                ? "Windows не вернула состояние"
+                : Convert.ToBoolean(hypervisor["HypervisorPresent"] ?? false) ? "Обнаружен" : "Не обнаружен"));
+        }
+        catch (Exception exception)
+        {
+            entries.Add(new PcInfoEntry("Гипервизор", "Недоступно: " + exception.Message));
+        }
         var signedBoot = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\DeviceGuard", "RequireMicrosoftSignedBootChain", "Не задано");
         entries.Add(new PcInfoEntry("Microsoft signed boot chain", signedBoot == "1" ? "Требуется" : signedBoot == "0" ? "Не требуется" : "Состояние не определено"));
         var platformFeatures = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\DeviceGuard", "RequirePlatformSecurityFeatures", "Не задано");
@@ -617,7 +639,7 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         {
             using var searcher = new ManagementObjectSearcher(
                 @"root\Microsoft\Windows\DeviceGuard",
-                "SELECT CodeIntegrityPolicyEnforcementStatus, UsermodeCodeIntegrityPolicyEnforcementStatus FROM Win32_DeviceGuard");
+                "SELECT CodeIntegrityPolicyEnforcementStatus, UsermodeCodeIntegrityPolicyEnforcementStatus, VirtualizationBasedSecurityStatus FROM Win32_DeviceGuard");
             using var results = searcher.Get();
             var found = false;
             foreach (ManagementObject item in results)
@@ -625,19 +647,31 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
                 using (item)
                 {
                     found = true;
-                    static string EnforcementState(object? raw) => Convert.ToInt32(raw ?? 0) switch
-                    {
-                        0 => "Отключено",
-                        1 => "Режим аудита",
-                        2 => "Принудительное применение",
-                        _ => "Неизвестное состояние"
-                    };
+                    static string EnforcementState(object? raw) => raw is null
+                        ? "Не удалось определить"
+                        : Convert.ToInt32(raw) switch
+                        {
+                            0 => "Отключено",
+                            1 => "Режим аудита",
+                            2 => "Принудительное применение",
+                            _ => "Неизвестное состояние"
+                        };
                     entries.Add(new PcInfoEntry("WDAC — политики режима ядра", EnforcementState(item["CodeIntegrityPolicyEnforcementStatus"])));
                     entries.Add(new PcInfoEntry("WDAC — политики пользовательского режима", EnforcementState(item["UsermodeCodeIntegrityPolicyEnforcementStatus"])));
+                    var vbsRuntime = item["VirtualizationBasedSecurityStatus"] is null
+                        ? "Не удалось определить"
+                        : Convert.ToInt32(item["VirtualizationBasedSecurityStatus"]) switch
+                        {
+                            0 => "Не работает",
+                            1 => "Настроена, но не запущена",
+                            2 => "Работает",
+                            _ => "Неизвестное состояние"
+                        };
+                    entries.Add(new PcInfoEntry("VBS — фактическое состояние", vbsRuntime));
                 }
             }
             if (!found)
-                entries.Add(new PcInfoEntry("WDAC", "Windows не предоставила сведения через Win32_DeviceGuard."));
+                entries.Add(new PcInfoEntry("WDAC / VBS", "Windows не предоставила сведения через Win32_DeviceGuard."));
         }
         catch (Exception exception)
         {
