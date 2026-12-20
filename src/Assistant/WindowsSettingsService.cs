@@ -2878,7 +2878,7 @@ foreach ($path in $paths) {
 }
 [Console]::WriteLine($total)
 ";
-        var output = (await RunElevatedPowerShellAsync(script)).Trim();
+        var output = (await RunElevatedPowerShellWithOutputAsync(script)).Trim();
         if (!long.TryParse(output, System.Globalization.NumberStyles.None,
             System.Globalization.CultureInfo.InvariantCulture, out var bytes) || bytes < 0)
             throw new InvalidOperationException("Windows вернула некорректный размер кэша обновлений.");
