@@ -2995,7 +2995,7 @@ public partial class WindowsSettingsPanel : UserControl
             ContextMenuDelayToggle,
             "Изменяем задержку контекстного меню...",
             () => _service.SetContextMenuDelayAsync(requestedState),
-            async () => await _service.GetContextMenuDelayAsync() == 50,
+            async () => await _service.GetContextMenuDelayAsync() == (requestedState ? 50 : 400),
             requestedState,
             () => ContextMenuDelayStatusText.Text = requestedState
                 ? "Задержка установлена в 50 мс и проверена."
