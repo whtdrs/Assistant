@@ -980,6 +980,9 @@
        <StackPanel Margin="0,0,0,10">
         <WrapPanel Margin="0,0,0,10">
          <Button Content="Обновить список" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="RefreshUwpApps_Click" Margin="0,0,8,8"/>
+         <Button Content="Выбрать Bloatware" Tag="Bloatware" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="SelectUwpGroup_Click" Margin="0,0,8,8"/>
+         <Button Content="Выбрать популярные" Tag="Popular" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="SelectUwpGroup_Click" Margin="0,0,8,8"/>
+         <Button Content="Снять выделение" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ClearUwpSelection_Click" Margin="0,0,8,8"/>
          <Button x:Name="RemoveSelectedUwpAppButton" Content="Удалить выбранные" Style="{StaticResource ProfileActionButtonStyle}" IsEnabled="False" Click="RemoveSelectedUwpApp_Click" Margin="0,0,0,8"/>
         </WrapPanel>
        <Border x:Name="UwpRemovalConfirmPanel" Visibility="Collapsed" Background="#171020" BorderBrush="#8B5CF6" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,10">
