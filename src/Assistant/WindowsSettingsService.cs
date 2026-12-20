@@ -2678,13 +2678,38 @@ if ($null -ne $document.Tasks) {
 }
 $hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
 if (Test-Path -LiteralPath $hostsPath) {
-    $hostsText = [IO.File]::ReadAllText($hostsPath)
-    $pattern = '(?ms)^# BEGIN ASSISTANT WINDOWS UPDATE BLOCK\r?\n.*?^# END ASSISTANT WINDOWS UPDATE BLOCK\r?\n?'
-    $cleanHosts = [regex]::Replace($hostsText, $pattern, '')
-    if ($cleanHosts -ne $hostsText) {
-        [IO.File]::WriteAllText($hostsPath, $cleanHosts, [Text.Encoding]::UTF8)
+    $hostsBytes = [IO.File]::ReadAllBytes($hostsPath)
+    $startMarker = [Text.Encoding]::ASCII.GetBytes('# BEGIN ASSISTANT WINDOWS UPDATE BLOCK')
+    $endMarker = [Text.Encoding]::ASCII.GetBytes('# END ASSISTANT WINDOWS UPDATE BLOCK')
+    function Find-BytePattern {
+        param([byte[]]$Bytes, [byte[]]$Pattern, [int]$Offset)
+        for ($i = $Offset; $i -le $Bytes.Length - $Pattern.Length; $i++) {
+            $matches = $true
+            for ($j = 0; $j -lt $Pattern.Length; $j++) {
+                if ($Bytes[$i + $j] -ne $Pattern[$j]) { $matches = $false; break }
+            }
+            if ($matches) { return $i }
+        }
+        return -1
     }
-    if ([IO.File]::ReadAllText($hostsPath).Contains('# BEGIN ASSISTANT WINDOWS UPDATE BLOCK')) {
+    $startIndex = Find-BytePattern -Bytes $hostsBytes -Pattern $startMarker -Offset 0
+    if ($startIndex -ge 0) {
+        $endIndex = Find-BytePattern -Bytes $hostsBytes -Pattern $endMarker -Offset ($startIndex + $startMarker.Length)
+        if ($endIndex -lt 0) { throw 'Блок Assistant в hosts повреждён: отсутствует завершающий маркер.' }
+        $removeEnd = $endIndex + $endMarker.Length
+        if ($removeEnd + 1 -lt $hostsBytes.Length -and $hostsBytes[$removeEnd] -eq 13 -and $hostsBytes[$removeEnd + 1] -eq 10) {
+            $removeEnd += 2
+        } elseif ($removeEnd -lt $hostsBytes.Length -and $hostsBytes[$removeEnd] -eq 10) {
+            $removeEnd++
+        }
+        $suffixLength = $hostsBytes.Length - $removeEnd
+        $cleanBytes = New-Object byte[] ($hostsBytes.Length - ($removeEnd - $startIndex))
+        [Array]::Copy($hostsBytes, 0, $cleanBytes, 0, $startIndex)
+        [Array]::Copy($hostsBytes, $removeEnd, $cleanBytes, $startIndex, $suffixLength)
+        [IO.File]::WriteAllBytes($hostsPath, $cleanBytes)
+    }
+    $verifyBytes = [IO.File]::ReadAllBytes($hostsPath)
+    if ((Find-BytePattern -Bytes $verifyBytes -Pattern $startMarker -Offset 0) -ge 0) {
         throw 'Не удалось удалить собственный блок Assistant из hosts.'
     }
 }
