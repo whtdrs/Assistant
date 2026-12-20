@@ -1304,7 +1304,7 @@ return entries;
                 "Тип носителя: " + media,
                 "Шина: " + Convert.ToString(item["BusType"] ?? "Не определена")
             });
-        }, @"root\\Microsoft\\Windows\\Storage", separateItems: true);
+        }, @"root\Microsoft\Windows\Storage", separateItems: true);
         Query("Разделы и свободное место", "SELECT DeviceID, VolumeName, FileSystem, Size, FreeSpace FROM Win32_LogicalDisk WHERE DriveType = 3", item =>
         {
             var size = ulong.TryParse(V(item, "Size"), out var total) ? Bytes(total) : "общий объём н/д";
