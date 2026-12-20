@@ -5046,6 +5046,15 @@ if ($verify | Where-Object { $_ -match '^\s*hypervisorlaunchtype\s+' }) {
         var backupPath = HyperVForceDisableBackupPath.Replace("'", "''");
         var script = "$backupPath = '" + backupPath + @"'
 $document = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+if ($document.BcdHadExplicitValue -isnot [bool]) {
+    throw 'Резервная копия Hyper-V/BCD имеет неверную структуру. Она сохранена без изменений.'
+}
+if ($document.BcdHadExplicitValue -and [string]$document.BcdPreviousValue -notin @('Auto', 'Off')) {
+    throw 'Резервная копия Hyper-V/BCD содержит неизвестное значение hypervisorlaunchtype. Она сохранена без изменений.'
+}
+if ($document.PSObject.Properties.Name -contains 'FeatureState' -and [string]$document.FeatureState -notin @('Enabled', 'Disabled', 'DisabledWithPayloadRemoved')) {
+    throw 'Резервная копия Hyper-V содержит неизвестное состояние компонента. Она сохранена без изменений.'
+}
 
 # Backward compatibility: older Assistant versions also changed the optional feature.
 if ($document.PSObject.Properties.Name -contains 'FeatureState') {
