@@ -666,26 +666,64 @@ public sealed class ResourceMonitorService : IDisposable
             .Where(a => a.NetworkInterfaceType is not NetworkInterfaceType.Loopback and not NetworkInterfaceType.Tunnel)
             .Where(a => a.OperationalStatus == OperationalStatus.Up))
         {
+            long received = 0;
+            long sent = 0;
+            var hasStatistics = false;
+
+            // IPv4 and IPv6 counters are separate. Include both so IPv6-only traffic
+            // is not silently omitted from the adapter and aggregate totals.
             try
             {
-                var statistics = adapter.GetIPv4Statistics();
-                var ipv4 = adapter.GetIPProperties().UnicastAddresses
-                    .FirstOrDefault(address => address.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
-                    ?.Address.ToString() ?? "н/д";
-                var mac = adapter.GetPhysicalAddress().ToString();
-                if (mac.Length == 12)
-                    mac = string.Join("-", Enumerable.Range(0, 6).Select(i => mac.Substring(i * 2, 2)));
-
-                adapters.Add(new ResourceNetworkAdapter(
-                    adapter.Id, adapter.Name, statistics.BytesReceived, statistics.BytesSent, ipv4,
-                    string.IsNullOrEmpty(mac) ? "н/д" : mac));
-                totalReceived += statistics.BytesReceived;
-                totalSent += statistics.BytesSent;
+                var ipv4 = adapter.GetIPv4Statistics();
+                received = AddNonNegativeCounters(received, ipv4.BytesReceived);
+                sent = AddNonNegativeCounters(sent, ipv4.BytesSent);
+                hasStatistics = true;
             }
             catch
             {
-                // Ignore adapters that cannot expose statistics.
+                // Some virtual or restricted adapters expose only one IP stack.
             }
+
+            try
+            {
+                var ipv6 = adapter.GetIPv6Statistics();
+                received = AddNonNegativeCounters(received, ipv6.BytesReceived);
+                sent = AddNonNegativeCounters(sent, ipv6.BytesSent);
+                hasStatistics = true;
+            }
+            catch
+            {
+                // IPv6 may be disabled or unavailable for this adapter.
+            }
+
+            if (!hasStatistics)
+                continue;
+
+            string ipv4Address = "н/д";
+            string mac = "н/д";
+            try
+            {
+                ipv4Address = adapter.GetIPProperties().UnicastAddresses
+                    .FirstOrDefault(address => address.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+                    ?.Address.ToString() ?? "н/д";
+            }
+            catch { }
+
+            try
+            {
+                var physicalAddress = adapter.GetPhysicalAddress().ToString();
+                if (physicalAddress.Length == 12)
+                    physicalAddress = string.Join("-", Enumerable.Range(0, 6)
+                        .Select(i => physicalAddress.Substring(i * 2, 2)));
+                if (!string.IsNullOrEmpty(physicalAddress))
+                    mac = physicalAddress;
+            }
+            catch { }
+
+            adapters.Add(new ResourceNetworkAdapter(
+                adapter.Id, adapter.Name, received, sent, ipv4Address, mac));
+            totalReceived = AddNonNegativeCounters(totalReceived, received);
+            totalSent = AddNonNegativeCounters(totalSent, sent);
         }
 
         if (adapters.Count == 0)
@@ -694,6 +732,13 @@ public sealed class ResourceMonitorService : IDisposable
         adapters.Insert(0, new ResourceNetworkAdapter(
             "*", "Все активные адаптеры", totalReceived, totalSent, "—", "—"));
         return adapters;
+    }
+
+    private static long AddNonNegativeCounters(long current, long increment)
+    {
+        if (increment <= 0)
+            return current;
+        return current > long.MaxValue - increment ? long.MaxValue : current + increment;
     }
 
     private static string ReadCpuName()
