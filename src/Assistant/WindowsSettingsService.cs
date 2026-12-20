@@ -3573,8 +3573,9 @@ if ($null -eq $key -or $key.GetValueNames() -notcontains 'EnableLUA') {
         var userAssociationsPath = "Registry::HKEY_USERS\\" + userSid + @"\Software\Microsoft\Windows\CurrentVersion\Policies\Associations";
         var script = "$enabled = " + (enabled ? "$true" : "$false") +
             "\n$userAttachmentsPath = '" + userAttachmentsPath + "'; $userAssociationsPath = '" + userAssociationsPath + "';\n" + @"
+$uacValue = if ($enabled) { 1 } else { 0 }
 $items = @(
-    @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'; Name = 'EnableLUA'; Kind = 'DWord'; Value = $(if ($enabled) { 1 } else { 0 }) }
+    @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'; Name = 'EnableLUA'; Kind = 'DWord'; Value = $uacValue }
 )
 if (-not $enabled) {
     $items += @(
