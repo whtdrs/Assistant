@@ -1062,13 +1062,11 @@
         <StackPanel>
          <TextBlock Text="Блокировка сайтов и доменов" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold"/>
          <TextBlock Text="Добавляет домен в системный hosts-файл с отдельными маркерами Assistant. Удаление снимает только созданную Assistant запись и не затрагивает остальные строки файла." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,10"/>
-         <Grid MaxWidth="520" HorizontalAlignment="Left">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <TextBox x:Name="BlockedDomainInput" Grid.Column="0" Style="{StaticResource ProfileInputStyle}" ToolTip="example.com"/>
-          <Button Grid.Column="2" Content="Заблокировать" Style="{StaticResource ProfileActionButtonStyle}" Click="BlockDomain_Click"/>
-         </Grid>
+         <TextBox x:Name="BlockedDomainInput" Style="{StaticResource ProfileInputStyle}" Height="118" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" Padding="10" ToolTip="example.com&#10;example.org&#10;https://subdomain.example.net/path"/>
          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-          <Button Content="Снять блокировку домена" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="UnblockDomain_Click" Margin="0,0,10,0"/>
+          <Button Content="Заблокировать список" Style="{StaticResource ProfileActionButtonStyle}" Click="BlockDomain_Click" Margin="0,0,8,0"/>
+          <Button Content="Снять блокировки" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="UnblockDomain_Click" Margin="0,0,8,0"/>
+          <Button Content="Список Яндекса" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="LoadYandexDomains_Click" Margin="0,0,10,0"/>
           <TextBlock x:Name="DomainBlockStatusText" Text="Изменения не выполнялись." Foreground="#A99EAF" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap"/>
          </StackPanel>
         </StackPanel>
