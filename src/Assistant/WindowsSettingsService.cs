@@ -3702,18 +3702,30 @@ $states = @($legacyState, $explorerState, $shellState) | Where-Object { $null -n
 if (@($states).Count -gt 1) {
     throw 'Политика SmartScreen, ShellSmartScreenLevel и состояние Explorer противоречат друг другу.'
 }
-if ($null -ne $shellState) { $shellState }
+$resolvedState = if ($null -ne $shellState) { $shellState }
 elseif ($null -ne $legacyState) { $legacyState }
 elseif ($null -ne $explorerState) { $explorerState }
-else { 'True' }
+else { $true }
+$attachmentPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Attachments'
+$attachmentKey = if (Test-Path -LiteralPath $attachmentPath -ErrorAction Stop) {
+    Get-Item -LiteralPath $attachmentPath -ErrorAction Stop
+} else { $null }
+if ($null -ne $attachmentKey -and $attachmentKey.GetValueNames() -contains 'SaveZoneInformation') {
+    $attachmentValue = $attachmentKey.GetValue('SaveZoneInformation')
+    if ($attachmentKey.GetValueKind('SaveZoneInformation') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+        $attachmentValue -isnot [int] -or $attachmentValue -notin @(0, 1)) {
+        throw 'Windows вернула некорректное значение SaveZoneInformation.'
+    }
+    $expectedAttachmentValue = if ($resolvedState) { 0 } else { 1 }
+    if ($attachmentValue -ne $expectedAttachmentValue) {
+        throw 'Состояние SaveZoneInformation не соответствует настройке SmartScreen.'
+    }
+}
+$resolvedState
 ";
         return ParseBooleanOutput(await RunPowerShellAsync(script), "параметр Windows");
     }
 
-    // SmartScreen is configured through the system policy and Explorer values below.
-    // MakuTweaker additionally sets HKCU SaveZoneInformation=1 when disabling SmartScreen;
-    // that disables Mark-of-the-Web for downloaded attachments, so this unrelated security
-    // downgrade is intentionally not coupled to the SmartScreen toggle.
     public Task SetSmartScreenEnabledAsync(bool enabled)
     {
         var script = "$enabled = " + (enabled ? "$true" : "$false") + @"
