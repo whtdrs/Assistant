@@ -1449,15 +1449,23 @@ return entries;
                         var idParts = deviceId.Split(new[] { '\\', '#' }, StringSplitOptions.RemoveEmptyEntries);
                         if (idParts.Length >= 3)
                         {
-                            foreach (var pair in monitorNames)
-                            {
-                                if (pair.Key.Contains(idParts[1], StringComparison.OrdinalIgnoreCase) &&
-                                    pair.Key.Contains(idParts[2], StringComparison.OrdinalIgnoreCase))
+                            // Match complete PnP instance segments. Substring matching can
+                            // associate a monitor with another device that has a shared prefix.
+                            var matchingNames = monitorNames
+                                .Where(pair =>
                                 {
-                                    monitorName = pair.Value;
-                                    break;
-                                }
-                            }
+                                    var instanceParts = pair.Key.Split(new[] { '\\\\', '#' }, StringSplitOptions.RemoveEmptyEntries);
+                                    return instanceParts.Any(part => string.Equals(part, idParts[1], StringComparison.OrdinalIgnoreCase)) &&
+                                        instanceParts.Any(part => string.Equals(part, idParts[2], StringComparison.OrdinalIgnoreCase));
+                                })
+                                .Select(pair => pair.Value)
+                                .Distinct(StringComparer.OrdinalIgnoreCase)
+                                .ToArray();
+
+                            // If EDID data is ambiguous, keep the native display name instead
+                            // of displaying a potentially incorrect monitor model.
+                            if (matchingNames.Length == 1)
+                                monitorName = matchingNames[0];
                         }
 
                         if (string.IsNullOrWhiteSpace(monitorName))
