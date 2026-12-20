@@ -8194,15 +8194,33 @@ foreach ($entry in $document.Services) {
     $startExists = if ($null -ne $entry.PSObject.Properties['StartExists']) { [bool]$entry.StartExists } else { $null -ne $entry.StartValue }
     $delayedExists = if ($null -ne $entry.PSObject.Properties['DelayedAutoStartExists']) { [bool]$entry.DelayedAutoStartExists } else { $null -ne $entry.DelayedAutoStart }
     if ($startExists) {
-        if (-not ($serviceValueNames -contains 'Start') -or [int]$currentRegistry.GetValue('Start', -1) -ne [int]$entry.StartValue) {
+        if (-not ($serviceValueNames -contains 'Start') -or
+            $currentRegistry.GetValueKind('Start') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+            $currentRegistry.GetValue('Start') -isnot [int] -or
+            $currentRegistry.GetValue('Start') -ne [int]$entry.StartValue) {
             New-ItemProperty -LiteralPath $serviceKey -Name Start -PropertyType DWord -Value ([int]$entry.StartValue) -Force -ErrorAction Stop | Out-Null
+            $currentRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
+            if ($currentRegistry.GetValueKind('Start') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+                $currentRegistry.GetValue('Start') -isnot [int] -or
+                $currentRegistry.GetValue('Start') -ne [int]$entry.StartValue) {
+                throw ('Не удалось восстановить тип и значение Start службы Edge ' + $entry.Name + '.')
+            }
         }
     } elseif ($serviceValueNames -contains 'Start') {
         Remove-ItemProperty -LiteralPath $serviceKey -Name Start -ErrorAction Stop
     }
     if ($delayedExists) {
-        if (-not ($serviceValueNames -contains 'DelayedAutoStart') -or [int]$currentRegistry.GetValue('DelayedAutoStart', -1) -ne [int]$entry.DelayedAutoStart) {
+        if (-not ($serviceValueNames -contains 'DelayedAutoStart') -or
+            $currentRegistry.GetValueKind('DelayedAutoStart') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+            $currentRegistry.GetValue('DelayedAutoStart') -isnot [int] -or
+            $currentRegistry.GetValue('DelayedAutoStart') -ne [int]$entry.DelayedAutoStart) {
             New-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -PropertyType DWord -Value ([int]$entry.DelayedAutoStart) -Force -ErrorAction Stop | Out-Null
+            $currentRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
+            if ($currentRegistry.GetValueKind('DelayedAutoStart') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+                $currentRegistry.GetValue('DelayedAutoStart') -isnot [int] -or
+                $currentRegistry.GetValue('DelayedAutoStart') -ne [int]$entry.DelayedAutoStart) {
+                throw ('Не удалось восстановить тип и значение DelayedAutoStart службы Edge ' + $entry.Name + '.')
+            }
         }
     } elseif ($serviceValueNames -contains 'DelayedAutoStart') {
         Remove-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -ErrorAction Stop
@@ -8242,15 +8260,21 @@ if (-not $allServicesRestored) { throw 'Windows не подтвердила во
 foreach ($entry in $document.Services) {
     $serviceKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\' + $entry.Name
     $serviceRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
-    $actualStart = if ($serviceRegistry.GetValueNames() -contains 'Start') { [int]$serviceRegistry.GetValue('Start') } else { $null }
-    $actualDelayed = if ($serviceRegistry.GetValueNames() -contains 'DelayedAutoStart') { [int]$serviceRegistry.GetValue('DelayedAutoStart') } else { $null }
+    $startPresent = $serviceRegistry.GetValueNames() -contains 'Start'
+    $delayedPresent = $serviceRegistry.GetValueNames() -contains 'DelayedAutoStart'
+    $actualStart = if ($startPresent) { $serviceRegistry.GetValue('Start') } else { $null }
+    $actualDelayed = if ($delayedPresent) { $serviceRegistry.GetValue('DelayedAutoStart') } else { $null }
     $startExists = if ($null -ne $entry.PSObject.Properties['StartExists']) { [bool]$entry.StartExists } else { $null -ne $entry.StartValue }
     $delayedExists = if ($null -ne $entry.PSObject.Properties['DelayedAutoStartExists']) { [bool]$entry.DelayedAutoStartExists } else { $null -ne $entry.DelayedAutoStart }
-    if ($startExists -ne ($null -ne $actualStart) -or ($startExists -and $actualStart -ne [int]$entry.StartValue)) {
-        throw ('Не восстановлен параметр Start службы Edge ' + $entry.Name + '.')
+    if ($startExists -ne $startPresent -or ($startExists -and (
+        $serviceRegistry.GetValueKind('Start') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+        $actualStart -isnot [int] -or $actualStart -ne [int]$entry.StartValue))) {
+        throw ('Не восстановлены тип, наличие или значение Start службы Edge ' + $entry.Name + '.')
     }
-    if ($delayedExists -ne ($null -ne $actualDelayed) -or ($delayedExists -and $actualDelayed -ne [int]$entry.DelayedAutoStart)) {
-        throw ('Не восстановлен параметр DelayedAutoStart службы Edge ' + $entry.Name + '.')
+    if ($delayedExists -ne $delayedPresent -or ($delayedExists -and (
+        $serviceRegistry.GetValueKind('DelayedAutoStart') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+        $actualDelayed -isnot [int] -or $actualDelayed -ne [int]$entry.DelayedAutoStart))) {
+        throw ('Не восстановлены тип, наличие или значение DelayedAutoStart службы Edge ' + $entry.Name + '.')
     }
 }
 foreach ($entry in $document.Tasks) {
@@ -8260,12 +8284,38 @@ foreach ($entry in $document.Tasks) {
     }
 }
 foreach ($entry in $document.Registry) {
-    $key = Get-Item -LiteralPath $entry.Path -ErrorAction SilentlyContinue
-    $property = if ($null -eq $key) { $null } else { $key.PSObject.Properties[$entry.Name] }
-    if ($entry.Exists -and ($null -eq $property -or [int]$property.Value -ne [int]$entry.Value)) {
-        throw ('Не восстановлена политика обновлений Edge ' + $entry.Name + '.')
+    $key = if (Test-Path -LiteralPath $entry.Path -ErrorAction Stop) {
+        Get-Item -LiteralPath $entry.Path -ErrorAction Stop
+    } else {
+        $null
     }
-    if (-not $entry.Exists -and $null -ne $property) { throw ('Политика Edge должна отсутствовать после восстановления: ' + $entry.Name) }
+    $property = if ($null -eq $key) { $null } else { $key.PSObject.Properties[$entry.Name] }
+    if ($entry.Exists) {
+        if ($null -eq $property -or
+            $key.GetValueKind($entry.Name).ToString() -ne [string]$entry.Kind -or
+            $key.GetValue($entry.Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -ne $entry.Value) {
+            throw ('Не восстановлены тип или значение политики обновлений Edge ' + $entry.Name + '.')
+        }
+    }
+    if (-not $entry.Exists -and $null -ne $property) {
+        throw ('Политика Edge должна отсутствовать после восстановления: ' + $entry.Name)
+    }
+}
+if ($null -ne $document.RegistryKeys) {
+    foreach ($entry in @($document.RegistryKeys | Where-Object { -not $_.Exists } | Sort-Object { $_.Path.Length } -Descending)) {
+        if (Test-Path -LiteralPath $entry.Path -ErrorAction Stop) {
+            $key = Get-Item -LiteralPath $entry.Path -ErrorAction Stop
+            if ($key.ValueCount -eq 0 -and $key.SubKeyCount -eq 0) {
+                Remove-Item -LiteralPath $entry.Path -Force -ErrorAction Stop
+            }
+        }
+    }
+    foreach ($entry in @($document.RegistryKeys)) {
+        $existsNow = Test-Path -LiteralPath $entry.Path -ErrorAction Stop
+        if ([bool]$entry.Exists -ne $existsNow) {
+            throw ('Не восстановлено исходное наличие раздела реестра Edge ' + $entry.Path)
+        }
+    }
 }
 Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
 ";
