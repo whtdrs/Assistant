@@ -2664,7 +2664,7 @@ public partial class WindowsSettingsPanel : UserControl
             "Принудительно отключаем Hyper-V и запуск гипервизора...",
             _service.ForceDisableHyperVAsync,
             ForceHyperVStatusText,
-            "Компонент Hyper-V отключён, BCD установлен в hypervisorlaunchtype Off. Требуется перезагрузка.");
+            "Запуск гипервизора отключён через BCD. Компонент Hyper-V не удалялся. Требуется перезагрузка.");
         RefreshHyperVForceState();
     }
 
@@ -2678,7 +2678,7 @@ public partial class WindowsSettingsPanel : UserControl
             _service.RestoreHyperVStartupAsync,
             ForceHyperVStatusText,
             hasBackup
-                ? "Исходное состояние компонента Hyper-V и значение BCD восстановлены."
+                ? "Исходное значение hypervisorlaunchtype восстановлено."
                 : "Явный параметр hypervisorlaunchtype удалён из BCD.");
         RefreshHyperVForceState();
     }
