@@ -62,6 +62,7 @@ public sealed class ResourceMonitorService : IDisposable
     private bool _diskCountersInitialized;
     private bool _cpuThreadCountersInitialized;
     private readonly Dictionary<string, PerformanceCounter> _cpuThreadCounters = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _hardwareUpdateFailures = new(StringComparer.OrdinalIgnoreCase);
     private string? _cpuName;
     private DateTimeOffset _nextHardwareInitializationAttempt;
 
@@ -155,6 +156,7 @@ public sealed class ResourceMonitorService : IDisposable
 
     private void UpdateHardware()
     {
+        _hardwareUpdateFailures.Clear();
         if (_computer is null)
             return;
 
@@ -166,7 +168,15 @@ public sealed class ResourceMonitorService : IDisposable
             }
             catch
             {
-                // Isolate a failing device so its driver cannot block updates from other hardware.
+                try
+                {
+                    _hardwareUpdateFailures.Add(hardware.Identifier.ToString());
+                }
+                catch
+                {
+                    // If the identifier itself is unavailable, the next snapshot still isolates other devices.
+                }
+                // Do not expose sensor values left over from a previous successful update.
             }
         }
     }
@@ -277,10 +287,20 @@ public sealed class ResourceMonitorService : IDisposable
         return (hasCore ? core : null, hasEncoder ? encoder : null, memoryUsed);
     }
 
-    private static double? ReadSensor(IHardware? hardware, SensorType sensorType, params string[] preferredNames)
+    private double? ReadSensor(IHardware? hardware, SensorType sensorType, params string[] preferredNames)
     {
         if (hardware is null)
             return null;
+
+        try
+        {
+            if (_hardwareUpdateFailures.Contains(hardware.Identifier.ToString()))
+                return null;
+        }
+        catch
+        {
+            return null;
+        }
 
         try
         {
