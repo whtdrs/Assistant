@@ -220,6 +220,9 @@ public sealed class WindowsSettingsService
     private static readonly string WindowsUpdateDisableBackupPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Assistant", "WindowsSettings", "windows-update-disable-backup.json");
+    private static readonly string EdgeUpdateDisableBackupPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Assistant", "WindowsSettings", "edge-update-disable-backup.json");
     private static readonly string HideNonRemovableFoldersBackupDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Assistant", "WindowsSettings", "non-removable-folders-backup");
@@ -7088,6 +7091,202 @@ if (Get-Process -Name OneDrive -ErrorAction SilentlyContinue) {
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
+    }
+
+    public bool HasEdgeUpdateDisableBackup() => File.Exists(EdgeUpdateDisableBackupPath);
+
+    public async Task DisableEdgeUpdatesAsync()
+    {
+        if (File.Exists(EdgeUpdateDisableBackupPath))
+            throw new InvalidOperationException("Исходные параметры обновлений Edge уже сохранены. Сначала восстановите их.");
+
+        var backupPath = EdgeUpdateDisableBackupPath.Replace("'", "''");
+        var script = "$backupPath = '" + backupPath + @"'
+if (Test-Path -LiteralPath $backupPath) { throw 'Резервная копия обновлений Edge уже существует.' }
+$serviceNames = @('edgeupdate', 'edgeupdatem')
+$services = @()
+foreach ($name in $serviceNames) {
+    $service = Get-CimInstance Win32_Service -Filter (""Name='"" + $name + ""'"") -ErrorAction Stop
+    if ($null -eq $service) { continue }
+    $serviceKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\' + $name
+    $registry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
+    $startValue = if ($registry.GetValueNames() -contains 'Start') { [int]$registry.GetValue('Start') } else { $null }
+    $delayed = if ($registry.GetValueNames() -contains 'DelayedAutoStart') { [int]$registry.GetValue('DelayedAutoStart') } else { $null }
+    $services += [pscustomobject]@{
+        Name = $name
+        StartMode = [string]$service.StartMode
+        State = [string]$service.State
+        StartValue = $startValue
+        DelayedAutoStart = $delayed
+    }
+}
+$tasks = @()
+foreach ($name in @('MicrosoftEdgeUpdateTaskMachineCore', 'MicrosoftEdgeUpdateTaskMachineUA')) {
+    $task = Get-ScheduledTask -TaskPath '\' -TaskName $name -ErrorAction SilentlyContinue
+    if ($null -ne $task) {
+        $tasks += [pscustomobject]@{
+            TaskPath = [string]$task.TaskPath
+            TaskName = [string]$task.TaskName
+            Enabled = ([string]$task.State -ne 'Disabled')
+        }
+    }
+}
+$targets = @(
+    @{ Path = 'HKLM:\SOFTWARE\Microsoft\EdgeUpdate'; Name = 'DoNotUpdateToEdgeWithChromium' },
+    @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate'; Name = 'InstallDefault' },
+    @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate'; Name = 'UpdateDefault' }
+)
+$registry = @()
+foreach ($target in $targets) {
+    $key = Get-Item -LiteralPath $target.Path -ErrorAction SilentlyContinue
+    $exists = $null -ne $key -and $key.GetValueNames() -contains $target.Name
+    $value = if ($exists) { $key.GetValue($target.Name) } else { 0 }
+    $kind = if ($exists) { [string]$key.GetValueKind($target.Name) } else { 'DWord' }
+    $registry += [pscustomobject]@{
+        Path = $target.Path
+        Name = $target.Name
+        Exists = $exists
+        Value = $value
+        Kind = $kind
+    }
+}
+$document = [pscustomobject]@{ Services = @($services); Tasks = @($tasks); Registry = @($registry) }
+New-Item -ItemType Directory -Path (Split-Path -Parent $backupPath) -Force -ErrorAction Stop | Out-Null
+ConvertTo-Json -InputObject $document -Depth 6 | Set-Content -LiteralPath $backupPath -Encoding UTF8 -ErrorAction Stop
+foreach ($target in $targets) {
+    New-Item -Path $target.Path -Force -ErrorAction Stop | Out-Null
+}
+New-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\EdgeUpdate' -Name 'DoNotUpdateToEdgeWithChromium' -PropertyType DWord -Value 1 -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate' -Name 'InstallDefault' -PropertyType DWord -Value 0 -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate' -Name 'UpdateDefault' -PropertyType DWord -Value 0 -Force -ErrorAction Stop | Out-Null
+foreach ($entry in $document.Services) {
+    $service = Get-CimInstance Win32_Service -Filter (""Name='"" + $entry.Name + ""'"") -ErrorAction Stop
+    if ($service.State -ne 'Stopped') { Stop-Service -Name $entry.Name -ErrorAction Stop }
+    Set-Service -Name $entry.Name -StartupType Disabled -ErrorAction Stop
+}
+foreach ($entry in $document.Tasks) {
+    if ($entry.Enabled) {
+        Disable-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop | Out-Null
+    }
+}
+foreach ($entry in $document.Services) {
+    $service = Get-CimInstance Win32_Service -Filter (""Name='"" + $entry.Name + ""'"") -ErrorAction Stop
+    if ($service.State -ne 'Stopped' -or $service.StartMode -ne 'Disabled') {
+        throw ('Windows не подтвердила отключение службы ' + $entry.Name + '.')
+    }
+}
+foreach ($entry in $document.Tasks) {
+    $task = Get-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop
+    if ([string]$task.State -ne 'Disabled') { throw ('Windows не подтвердила отключение задачи ' + $entry.TaskName + '.') }
+}
+$edge = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\EdgeUpdate' -ErrorAction Stop
+$policy = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate' -ErrorAction Stop
+if ([int]$edge.DoNotUpdateToEdgeWithChromium -ne 1 -or [int]$policy.InstallDefault -ne 0 -or [int]$policy.UpdateDefault -ne 0) {
+    throw 'Windows не подтвердила политики отключения обновлений Edge.'
+}
+";
+        try
+        {
+            await RunElevatedPowerShellAsync(script);
+            if (!File.Exists(EdgeUpdateDisableBackupPath))
+                throw new InvalidOperationException("Резервная копия обновлений Edge не найдена после применения.");
+        }
+        catch (Exception applyException)
+        {
+            try
+            {
+                if (File.Exists(EdgeUpdateDisableBackupPath))
+                    await RestoreEdgeUpdatesAsync();
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException("Не удалось отключить обновления Edge и подтвердить восстановление исходных параметров. Резервная копия сохранена.", applyException, rollbackException);
+            }
+            throw;
+        }
+    }
+
+    public async Task RestoreEdgeUpdatesAsync()
+    {
+        if (!File.Exists(EdgeUpdateDisableBackupPath))
+            throw new InvalidOperationException("Резервная копия обновлений Edge не найдена.");
+        var backupPath = EdgeUpdateDisableBackupPath.Replace("'", "''");
+        var script = "$backupPath = '" + backupPath + @"'
+$document = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+foreach ($entry in $document.Registry) {
+    if ($entry.Exists) {
+        New-Item -Path $entry.Path -Force -ErrorAction Stop | Out-Null
+        New-ItemProperty -Path $entry.Path -Name $entry.Name -PropertyType $entry.Kind -Value $entry.Value -Force -ErrorAction Stop | Out-Null
+    } elseif (Test-Path -LiteralPath $entry.Path -ErrorAction Stop) {
+        Remove-ItemProperty -LiteralPath $entry.Path -Name $entry.Name -ErrorAction SilentlyContinue
+    }
+}
+foreach ($entry in $document.Services) {
+    $service = Get-CimInstance Win32_Service -Filter (""Name='"" + $entry.Name + ""'"") -ErrorAction Stop
+    if ($null -eq $service) { throw ('Служба Edge ' + $entry.Name + ' не найдена при восстановлении.') }
+    if ([string]$service.StartMode -ne [string]$entry.StartMode) {
+        $startupType = switch ([string]$entry.StartMode) {
+            'Auto' { 'Automatic' }
+            'Manual' { 'Manual' }
+            'Disabled' { 'Disabled' }
+            default { throw ('Неизвестный режим запуска службы Edge ' + $entry.Name) }
+        }
+        Set-Service -Name $entry.Name -StartupType $startupType -ErrorAction Stop
+    }
+    $serviceKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\' + $entry.Name
+    if ($null -ne $entry.StartValue) {
+        $currentRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
+        if ([int]$currentRegistry.GetValue('Start', -1) -ne [int]$entry.StartValue) {
+            New-ItemProperty -LiteralPath $serviceKey -Name Start -PropertyType DWord -Value ([int]$entry.StartValue) -Force -ErrorAction Stop | Out-Null
+        }
+    }
+    if ($null -ne $entry.DelayedAutoStart) {
+        New-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -PropertyType DWord -Value ([int]$entry.DelayedAutoStart) -Force -ErrorAction Stop | Out-Null
+    } else {
+        Remove-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -ErrorAction SilentlyContinue
+    }
+}
+foreach ($entry in $document.Services) {
+    $service = Get-CimInstance Win32_Service -Filter (""Name='"" + $entry.Name + ""'"") -ErrorAction Stop
+    if ($entry.State -eq 'Running' -and $service.State -ne 'Running') {
+        Start-Service -Name $entry.Name -ErrorAction Stop
+    } elseif ($entry.State -eq 'Stopped' -and $service.State -ne 'Stopped') {
+        Stop-Service -Name $entry.Name -ErrorAction Stop
+    }
+}
+foreach ($entry in $document.Tasks) {
+    $task = Get-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop
+    if ($entry.Enabled -and [string]$task.State -eq 'Disabled') {
+        Enable-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop | Out-Null
+    } elseif (-not $entry.Enabled -and [string]$task.State -ne 'Disabled') {
+        Disable-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop | Out-Null
+    }
+}
+foreach ($entry in $document.Services) {
+    $service = Get-CimInstance Win32_Service -Filter (""Name='"" + $entry.Name + ""'"") -ErrorAction Stop
+    if ([string]$service.State -ne [string]$entry.State -or [string]$service.StartMode -ne [string]$entry.StartMode) {
+        throw ('Windows не подтвердила восстановление службы Edge ' + $entry.Name + '.')
+    }
+}
+foreach ($entry in $document.Tasks) {
+    $task = Get-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop
+    if (([string]$task.State -ne 'Disabled') -ne [bool]$entry.Enabled) {
+        throw ('Windows не подтвердила восстановление задачи Edge ' + $entry.TaskName + '.')
+    }
+}
+foreach ($entry in $document.Registry) {
+    $key = Get-Item -LiteralPath $entry.Path -ErrorAction SilentlyContinue
+    $property = if ($null -eq $key) { $null } else { $key.PSObject.Properties[$entry.Name] }
+    if ($entry.Exists -and ($null -eq $property -or [int]$property.Value -ne [int]$entry.Value)) {
+        throw ('Не восстановлена политика обновлений Edge ' + $entry.Name + '.')
+    }
+    if (-not $entry.Exists -and $null -ne $property) { throw ('Политика Edge должна отсутствовать после восстановления: ' + $entry.Name) }
+}
+Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
+";
+        await RunElevatedPowerShellAsync(script);
+        if (File.Exists(EdgeUpdateDisableBackupPath))
+            throw new InvalidOperationException("Резервная копия обновлений Edge не удалена после восстановления.");
     }
 
     public Task UninstallMicrosoftEdgeAsync()
