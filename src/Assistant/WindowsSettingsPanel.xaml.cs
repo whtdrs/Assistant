@@ -4016,9 +4016,11 @@ public partial class WindowsSettingsPanel : UserControl
         foreach (var processId in terminatedIds)
             _taskManagerCpuSamples.Remove(processId);
 
-        if (completed)
-            TaskManagerStatusText.Text = $"Завершено процессов: {terminatedIds.Count}.";
+        var resultMessage = completed
+            ? $"Завершено процессов: {terminatedIds.Count}."
+            : $"Завершено {terminatedIds.Count} из {selected.Count} процессов. Подробности ошибок указаны выше.";
         await RefreshTaskManagerProcessesAsync();
+        TaskManagerStatusText.Text = resultMessage;
     }
 
     private void CancelEndTaskManagerProcess_Click(object sender, RoutedEventArgs e)
