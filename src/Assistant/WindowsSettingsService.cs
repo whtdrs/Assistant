@@ -2351,7 +2351,39 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
     New-Item -ItemType Directory -Path (Split-Path -Parent $backupPath) -Force -ErrorAction Stop | Out-Null
     ConvertTo-Json -InputObject $document -Depth 6 | Set-Content -LiteralPath $backupPath -Encoding UTF8 -ErrorAction Stop
 } else {
-    $null = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+    $document = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+    $expectedRegistry = @(
+        'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard|EnableVirtualizationBasedSecurity',
+        'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard|RequirePlatformSecurityFeatures',
+        'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard|RequireMicrosoftSignedBootChain',
+        'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa|LsaCfgFlags',
+        'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity|Enabled'
+    )
+    if ($null -eq $document.Registry -or @($document.Registry).Count -ne $expectedRegistry.Count -or $document.BcdExists -isnot [bool]) {
+        throw 'Существующая резервная копия VBS повреждена или несовместима. Изменение не выполнено.'
+    }
+    $seenRegistry = @()
+    foreach ($item in $document.Registry) {
+        $identity = [string]$item.Path + '|' + [string]$item.Name
+        if ($identity -notin $expectedRegistry -or $identity -in $seenRegistry -or $item.Exists -isnot [bool]) {
+            throw 'Существующая резервная копия VBS содержит неизвестные или повторяющиеся параметры. Изменение не выполнено.'
+        }
+        $seenRegistry += $identity
+        if ($item.Exists) {
+            if ($item.Value -isnot [int] -and $item.Value -isnot [long]) { throw ('Некорректное значение в резервной копии VBS: ' + $item.Name) }
+            $allowed = switch ($item.Name) {
+                'EnableVirtualizationBasedSecurity' { @(0, 1) }
+                'RequirePlatformSecurityFeatures' { @(0, 1, 3) }
+                'RequireMicrosoftSignedBootChain' { @(0, 1) }
+                'LsaCfgFlags' { @(0, 1, 2) }
+                'Enabled' { @(0, 1) }
+            }
+            if ($item.Value -notin $allowed) { throw ('Недопустимое сохранённое значение VBS: ' + $item.Name) }
+        }
+    }
+    if ($document.BcdExists -and [string]$document.BcdValue -notin @('Auto', 'Off')) {
+        throw 'Существующая резервная копия VBS содержит неизвестное значение BCD. Изменение не выполнено.'
+    }
 }
 ";
         var enableValue = enabled ? 1 : 0;
