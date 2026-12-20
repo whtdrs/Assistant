@@ -3030,38 +3030,67 @@ else { throw 'Некорректное значение VerboseStatus.' }
 
     public Task<bool> GetTelemetryRestrictedAsync()
     {
-        const string nativePath = @"SOFTWARE\Policies\Microsoft\Windows\DataCollection";
-        const string wowPath = @"SOFTWARE\WOW6432Node\Policies\Microsoft\Windows\DataCollection";
-        using var native = Registry.LocalMachine.OpenSubKey(nativePath, writable: false);
-        using var wow = Registry.LocalMachine.OpenSubKey(wowPath, writable: false);
-        var nativeValue = native?.GetValue("AllowTelemetry");
-        var wowValue = wow?.GetValue("AllowTelemetry");
-        var nativeRestricted = nativeValue is int nativeNumber && nativeNumber == 0;
-        var wowRestricted = wowValue is int wowNumber && wowNumber == 0;
-        if ((nativeValue is not null && nativeValue is not int) || (wowValue is not null && wowValue is not int))
-            throw new InvalidOperationException("Windows вернула некорректное значение политики телеметрии.");
-        return Task.FromResult(nativeRestricted && wowRestricted);
+        var requirements = new (string Path, string Name, int Value)[]
+        {
+            (@"SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection", "AllowTelemetry", 0),
+            (@"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection", "AllowTelemetry", 0),
+            (@"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection", "MaxTelemetryAllowed", 0),
+            (@"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection", "DoNotShowFeedbackNotifications", 1),
+            (@"SOFTWARE\\Policies\\Microsoft\\Windows NT\\CurrentVersion\\Software Protection Platform", "NoGenTicket", 1),
+            (@"SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat", "AITEnable", 0),
+            (@"SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat", "AllowTelemetry", 0),
+            (@"SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat", "DisableEngine", 1),
+            (@"SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat", "DisableInventory", 1),
+            (@"SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat", "DisablePCA", 1),
+            (@"SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat", "DisableUAR", 1)
+        };
+
+        foreach (var requirement in requirements)
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(requirement.Path, writable: false);
+            var raw = key?.GetValue(requirement.Name);
+            if (raw is null)
+                return Task.FromResult(false);
+            if (raw is not int value)
+                throw new InvalidOperationException("Windows вернула некорректное значение политики " + requirement.Name + ".");
+            if (value != requirement.Value)
+                return Task.FromResult(false);
+        }
+
+        return Task.FromResult(true);
     }
 
     public async Task SetTelemetryRestrictedAsync(bool restricted)
     {
         var script = "$restricted = " + (restricted ? "$true" : "$false") + @"
-$paths = @(
-    'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection',
-    'HKLM:\SOFTWARE\WOW6432Node\Policies\Microsoft\Windows\DataCollection'
+$items = @(
+    @{ Path = 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection'; Name = 'AllowTelemetry'; Value = 0 },
+    @{ Path = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection'; Name = 'AllowTelemetry'; Value = 0 },
+    @{ Path = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection'; Name = 'MaxTelemetryAllowed'; Value = 0 },
+    @{ Path = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection'; Name = 'DoNotShowFeedbackNotifications'; Value = 1 },
+    @{ Path = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\CurrentVersion\\Software Protection Platform'; Name = 'NoGenTicket'; Value = 1 },
+    @{ Path = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat'; Name = 'AITEnable'; Value = 0 },
+    @{ Path = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat'; Name = 'AllowTelemetry'; Value = 0 },
+    @{ Path = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat'; Name = 'DisableEngine'; Value = 1 },
+    @{ Path = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat'; Name = 'DisableInventory'; Value = 1 },
+    @{ Path = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat'; Name = 'DisablePCA'; Value = 1 },
+    @{ Path = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat'; Name = 'DisableUAR'; Value = 1 }
 )
-foreach ($path in $paths) {
+foreach ($item in $items) {
     if ($restricted) {
-        New-Item -Path $path -Force -ErrorAction Stop | Out-Null
-        New-ItemProperty -Path $path -Name 'AllowTelemetry' -PropertyType DWord -Value 0 -Force -ErrorAction Stop | Out-Null
-    } elseif (Test-Path -LiteralPath $path -ErrorAction Stop) {
-        Remove-ItemProperty -LiteralPath $path -Name 'AllowTelemetry' -ErrorAction Stop
+        New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null
+        New-ItemProperty -Path $item.Path -Name $item.Name -PropertyType DWord -Value $item.Value -Force -ErrorAction Stop | Out-Null
+    } elseif (Test-Path -LiteralPath $item.Path -ErrorAction Stop) {
+        $key = Get-Item -LiteralPath $item.Path -ErrorAction Stop
+        if ($key.GetValueNames() -contains $item.Name) {
+            Remove-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop
+        }
     }
 }
 ";
         await RunElevatedPowerShellAsync(script);
         if (await GetTelemetryRestrictedAsync() != restricted)
-            throw new InvalidOperationException("Windows не подтвердила изменение политики телеметрии.");
+            throw new InvalidOperationException("Windows не подтвердила изменение полного набора политик телеметрии.");
     }
 
     public Task<bool> GetBingSearchDisabledAsync()
