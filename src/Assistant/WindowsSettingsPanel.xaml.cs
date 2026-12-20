@@ -4290,13 +4290,21 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
+    private UwpAppEntry[] GetSelectedInstalledUwpApps() =>
+        UwpAppsList.SelectedItems.Cast<UwpAppEntry>().Where(item => item.IsInstalled).ToArray();
+
     private void RemoveSelectedUwpApp_Click(object sender, RoutedEventArgs e)
     {
-        if (UwpAppsList.SelectedItem is not UwpAppEntry selected || !selected.IsInstalled)
+        var selected = GetSelectedInstalledUwpApps();
+        if (selected.Length == 0)
         {
-            UwpStatusText.Text = "Выберите установленное приложение. Уже удалённые элементы недоступны для повторного удаления.";
+            UwpStatusText.Text = "Выберите хотя бы одно установленное приложение. Уже удалённые элементы недоступны для повторного удаления.";
             return;
         }
+
+        UwpRemovalConfirmText.Text =
+            $"Будет удалено приложений: {selected.Length}. Удаление затронет только текущую учётную запись Windows. " +
+            "Некоторые встроенные приложения могут зависеть от системных компонентов. Продолжить?";
         UwpRemovalConfirmPanel.Visibility = Visibility.Visible;
     }
 
@@ -4306,16 +4314,18 @@ public partial class WindowsSettingsPanel : UserControl
     private async void ConfirmRemoveSelectedUwpApp_Click(object sender, RoutedEventArgs e)
     {
         UwpRemovalConfirmPanel.Visibility = Visibility.Collapsed;
-        if (UwpAppsList.SelectedItem is not UwpAppEntry selected || !selected.IsInstalled)
+        var selected = GetSelectedInstalledUwpApps();
+        if (selected.Length == 0)
             return;
 
+        var packageNames = selected.Select(item => item.Name).ToArray();
         var removed = await RunOperationAsync(
-            $"Удаляем пакет {selected.Name} для текущего пользователя...",
-            () => _service.RemoveUwpAppAsync(selected.Name),
+            $"Удаляем {packageNames.Length} пакет(ов) для текущего пользователя...",
+            () => _service.RemoveUwpAppsAsync(packageNames),
             false);
 
         if (removed)
-            _removedUwpPackages.Add(selected.Name);
+            _removedUwpPackages.UnionWith(packageNames);
 
         await RefreshUwpAppsAsync();
     }
@@ -4359,7 +4369,7 @@ public partial class WindowsSettingsPanel : UserControl
     private void UwpAppsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         UwpRemovalConfirmPanel.Visibility = Visibility.Collapsed;
-        RemoveSelectedUwpAppButton.IsEnabled = UwpAppsList.SelectedItem is UwpAppEntry selected && selected.IsInstalled && !_operationInProgress;
+        RemoveSelectedUwpAppButton.IsEnabled = GetSelectedInstalledUwpApps().Length > 0 && !_operationInProgress;
     }
 
     private void LoadRemovedUwpPackages()
