@@ -6322,20 +6322,32 @@ foreach ($domain in $domains) {
         }
 
         var script = "$names = " + ToPowerShellStringArray(names) + Environment.NewLine + @"
+$removed = [System.Collections.Generic.List[string]]::new()
+$failures = [System.Collections.Generic.List[string]]::new()
 foreach ($name in $names) {
-    $packages = @(Get-AppxPackage -Name $name -ErrorAction Stop |
-        Where-Object { $_.Name -eq $name })
-    if ($packages.Count -eq 0) {
-        throw ('Установленный пакет не найден для текущего пользователя: ' + $name)
+    try {
+        $packages = @(Get-AppxPackage -Name $name -ErrorAction Stop |
+            Where-Object { $_.Name -eq $name })
+        if ($packages.Count -eq 0) {
+            throw 'Пакет не найден для текущего пользователя.'
+        }
+        foreach ($package in $packages) {
+            Remove-AppxPackage -Package $package.PackageFullName -ErrorAction Stop
+        }
+        $remaining = @(Get-AppxPackage -Name $name -ErrorAction Stop |
+            Where-Object { $_.Name -eq $name })
+        if ($remaining.Count -gt 0) {
+            throw ('После удаления осталось экземпляров: ' + $remaining.Count)
+        }
+        $removed.Add($name)
     }
-    foreach ($package in $packages) {
-        Remove-AppxPackage -Package $package.PackageFullName -ErrorAction Stop
+    catch {
+        $failures.Add($name + ': ' + $_.Exception.Message)
     }
-    $remaining = @(Get-AppxPackage -Name $name -ErrorAction Stop |
-        Where-Object { $_.Name -eq $name })
-    if ($remaining.Count -gt 0) {
-        throw ('Пакет не удалён для текущего пользователя: ' + $name + '. Осталось экземпляров: ' + $remaining.Count)
-    }
+}
+if ($failures.Count -gt 0) {
+    $details = ($failures | Select-Object -First 8) -join '; '
+    throw ('Удалено ' + $removed.Count + ' из ' + $names.Count + ' пакетов. Ошибки: ' + $details)
 }";
         // Run in the interactive user's context. Do not elevate: an elevated prompt can switch
         // HKCU and AppX registration to another administrator account.
