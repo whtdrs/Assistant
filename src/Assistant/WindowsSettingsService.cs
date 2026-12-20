@@ -536,8 +536,9 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
                 if (benchmarkException is null)
                     throw new IOException("Тест завершился, но временный файл не удалось удалить: " + path, cleanupException);
 
-                benchmarkException.Data["TemporaryFileCleanupError"] =
-                    "Не удалось удалить временный файл теста: " + path + ". " + cleanupException.Message;
+                throw new IOException(
+                    "Тест завершился с ошибкой, и не удалось удалить временный файл: " + path + ". " + cleanupException.Message,
+                    new AggregateException(benchmarkException, cleanupException));
             }
         }
 
