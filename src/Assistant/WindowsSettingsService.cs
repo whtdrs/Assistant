@@ -1689,10 +1689,17 @@ foreach ($entry in $values.GetEnumerator()) {
                     throw new InvalidOperationException("Windows не подтвердила параметр " + name + ".");
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException cancellationException)
         {
-            if (File.Exists(WindowsUpdatePauseBackupPath))
-                File.Delete(WindowsUpdatePauseBackupPath);
+            try
+            {
+                if (File.Exists(WindowsUpdatePauseBackupPath))
+                    await RestoreWindowsUpdatePauseAsync();
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException("Операция приостановки Windows Update была отменена, но автоматический откат не завершился. Резервная копия сохранена.", cancellationException, rollbackException);
+            }
             throw;
         }
         catch (Exception applyException)
@@ -1844,8 +1851,17 @@ foreach ($item in $items) {
             if (!snapshot.UpdateDisabled || snapshot.UpdateServiceRunning || snapshot.UpdateServiceStartMode != "Disabled")
                 throw new InvalidOperationException("Windows не подтвердила отключение службы Windows Update.");
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException cancellationException)
         {
+            try
+            {
+                if (File.Exists(WindowsUpdateDisableBackupPath))
+                    await RestoreWindowsUpdateDisabledAsync();
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException("Операция отключения Windows Update была отменена, но автоматический откат не завершился. Резервная копия сохранена.", cancellationException, rollbackException);
+            }
             throw;
         }
         catch (Exception applyException)
