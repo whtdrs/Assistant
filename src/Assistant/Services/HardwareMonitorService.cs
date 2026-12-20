@@ -294,8 +294,7 @@ public sealed class HardwareMonitorService
                 "SELECT SMBIOSMemoryType, MemoryType, ConfiguredClockSpeed, Speed FROM Win32_PhysicalMemory");
             var smbiosTypes = new HashSet<ushort>();
             var legacyTypes = new HashSet<ushort>();
-            var configuredSpeeds = new List<uint>();
-            var ratedSpeeds = new List<uint>();
+            var effectiveSpeeds = new List<uint>();
 
             foreach (ManagementObject item in searcher.Get())
             {
@@ -309,13 +308,13 @@ public sealed class HardwareMonitorService
                         NumberStyles.Integer, CultureInfo.InvariantCulture, out var legacyType) && legacyType > 0)
                         legacyTypes.Add(legacyType);
 
-                    if (uint.TryParse(Convert.ToString(item["ConfiguredClockSpeed"], CultureInfo.InvariantCulture),
-                        NumberStyles.Integer, CultureInfo.InvariantCulture, out var configuredSpeed) && configuredSpeed > 0)
-                        configuredSpeeds.Add(configuredSpeed);
-
-                    if (uint.TryParse(Convert.ToString(item["Speed"], CultureInfo.InvariantCulture),
-                        NumberStyles.Integer, CultureInfo.InvariantCulture, out var ratedSpeed) && ratedSpeed > 0)
-                        ratedSpeeds.Add(ratedSpeed);
+                    var configuredSpeed = uint.TryParse(Convert.ToString(item["ConfiguredClockSpeed"], CultureInfo.InvariantCulture),
+                        NumberStyles.Integer, CultureInfo.InvariantCulture, out var configured) ? configured : 0;
+                    var ratedSpeed = uint.TryParse(Convert.ToString(item["Speed"], CultureInfo.InvariantCulture),
+                        NumberStyles.Integer, CultureInfo.InvariantCulture, out var rated) ? rated : 0;
+                    var effectiveSpeed = configuredSpeed > 0 ? configuredSpeed : ratedSpeed;
+                    if (effectiveSpeed > 0)
+                        effectiveSpeeds.Add(effectiveSpeed);
                 }
             }
 
@@ -331,6 +330,7 @@ public sealed class HardwareMonitorService
                 28 => "LPDDR2",
                 29 => "LPDDR3",
                 30 => "LPDDR4",
+                31 => "NVDIMM-N",
                 32 => "HBM",
                 33 => "HBM2",
                 34 => "DDR5",
@@ -366,10 +366,9 @@ public sealed class HardwareMonitorService
             if (detectedLegacy.Length > 0)
                 return string.Join(" / ", detectedLegacy!);
 
-            var fallbackSpeeds = configuredSpeeds.Count > 0 ? configuredSpeeds : ratedSpeeds;
-            if (fallbackSpeeds.Count > 0)
+            if (effectiveSpeeds.Count > 0)
             {
-                var averageSpeed = fallbackSpeeds.Average(speed => (double)speed);
+                var averageSpeed = effectiveSpeeds.Average(speed => (double)speed);
                 if (averageSpeed >= 4800) return "DDR5 (по частоте)";
                 if (averageSpeed >= 2133) return "DDR4 (по частоте)";
                 if (averageSpeed >= 800) return "DDR3 (по частоте)";
