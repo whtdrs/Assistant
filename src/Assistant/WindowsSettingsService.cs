@@ -2361,7 +2361,7 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
         var signedBootValue = enabled ? 1 : 0;
         var lsaOperation = enabled
             ? string.Empty
-            : "    @{ Path = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Lsa'; Name = 'LsaCfgFlags'; Value = 0 },\\n";
+            : "    @{ Path = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Lsa'; Name = 'LsaCfgFlags'; Value = 0 },\n";
         var hvciValue = enabled ? 1 : 0;
         var hypervisor = enabled ? "auto" : "off";
         var applyScript = platformScript + "$values = @(\n" +
