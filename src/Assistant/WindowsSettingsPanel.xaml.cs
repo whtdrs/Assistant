@@ -2356,15 +2356,23 @@ public partial class WindowsSettingsPanel : UserControl
             SetQuickVisibility(QuickContextDelayCheck, await _service.GetContextMenuDelayAsync() == 0);
             SetQuickVisibility(QuickChkdskCheck, await _service.GetChkdskTimeoutIs60Async());
             SetQuickVisibility(QuickVerboseCheck, await _service.GetVerboseStatusEnabledAsync());
-            SetQuickVisibility(QuickEndTaskCheck, await _service.GetTaskbarEndTaskEnabledAsync());
             var windows11OrLater = await _service.IsWindows11OrLaterAsync();
             if (!windows11OrLater)
             {
                 QuickClassicMenuCheck.Visibility = Visibility.Collapsed;
-                QuickEndTaskCheck.Visibility = Visibility.Collapsed;
                 QuickClassicMenuCheck.IsChecked = false;
-                QuickEndTaskCheck.IsChecked = false;
                 QuickClassicMenuCheck.IsEnabled = false;
+            }
+
+            var taskbarEndTaskSupported = await _service.IsTaskbarEndTaskSupportedAsync();
+            if (taskbarEndTaskSupported)
+            {
+                SetQuickVisibility(QuickEndTaskCheck, await _service.GetTaskbarEndTaskEnabledAsync());
+            }
+            else
+            {
+                QuickEndTaskCheck.Visibility = Visibility.Collapsed;
+                QuickEndTaskCheck.IsChecked = false;
                 QuickEndTaskCheck.IsEnabled = false;
             }
             SetQuickVisibility(QuickTelemetryCheck, await _service.GetTelemetryRestrictedAsync());
@@ -2607,7 +2615,7 @@ public partial class WindowsSettingsPanel : UserControl
                     await _service.SetVerboseStatusEnabledAsync(true);
                 return await _service.GetVerboseStatusEnabledAsync();
             case "TaskbarEndTask":
-                if (!await _service.IsWindows11OrLaterAsync())
+                if (!await _service.IsTaskbarEndTaskSupportedAsync())
                     return false;
                 if (!await _service.GetTaskbarEndTaskEnabledAsync())
                     await _service.SetTaskbarEndTaskEnabledAsync(true);
@@ -3123,9 +3131,9 @@ public partial class WindowsSettingsPanel : UserControl
         TaskbarEndTaskToggle.IsChecked = null;
         try
         {
-            if (!await _service.IsWindows11OrLaterAsync())
+            if (!await _service.IsTaskbarEndTaskSupportedAsync())
             {
-                TaskbarEndTaskStatusText.Text = "Эта настройка доступна только в Windows 11 (сборка 22000 или новее).";
+                TaskbarEndTaskStatusText.Text = "Эта настройка доступна в Windows 11 23H2 (сборка 22631.2715 или новее).";
                 return;
             }
 
