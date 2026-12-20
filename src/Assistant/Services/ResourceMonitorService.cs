@@ -251,14 +251,18 @@ public sealed class ResourceMonitorService : IDisposable
                         NumberStyles.Any, CultureInfo.InvariantCulture, out var value))
                         continue;
 
+                    // GPU engine counters are emitted per process/engine instance. Summing them
+                    // double-counts concurrent work and can report >100% on a single adapter.
+                    // Use the busiest engine as the aggregate fallback, matching Task Manager's
+                    // engine-based utilization view more closely.
                     if (name.Contains("engtype_3D", StringComparison.OrdinalIgnoreCase))
                     {
-                        core += value;
+                        core = Math.Max(core, value);
                         hasCore = true;
                     }
                     else if (name.Contains("engtype_Video", StringComparison.OrdinalIgnoreCase))
                     {
-                        encoder += value;
+                        encoder = Math.Max(encoder, value);
                         hasEncoder = true;
                     }
                 }
