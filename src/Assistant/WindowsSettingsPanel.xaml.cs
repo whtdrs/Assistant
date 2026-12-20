@@ -2014,7 +2014,7 @@ public partial class WindowsSettingsPanel : UserControl
                     : "Конфигурация отключена, VBS не работает.";
             var hasVbsBackup = _service.HasVbsConfigurationBackup();
             VbsToggleButton.Content = hasVbsBackup
-                ? "Сначала восстановите исходную конфигурацию"
+                ? "Недоступно"
                 : state.VbsEnabled ? "Выключить" : "Включить";
             RestoreVbsConfigurationButton.IsEnabled = !_operationInProgress && hasVbsBackup;
             if (hasVbsBackup)
