@@ -27,6 +27,7 @@ public sealed record ResourceDiskSnapshot(
 public sealed record ResourceMonitorSnapshot(
     string CpuName, double? CpuLoadPercent, double? CpuClockMhz, double? CpuTemperatureC, double? CpuPowerWatts,
     IReadOnlyList<ResourceCpuThreadSnapshot> CpuThreads,
+    IReadOnlyList<ResourceCpuThreadSnapshot> CpuPhysicalCores,
     ulong? RamTotalBytes, ulong? RamUsedBytes, ulong? PageFileTotalBytes, ulong? PageFileUsedBytes,
     IReadOnlyList<ResourceGpuSnapshot> Gpus,
     IReadOnlyList<ResourceNetworkAdapter> NetworkAdapters,
@@ -88,6 +89,7 @@ public sealed class ResourceMonitorService : IDisposable
             var cpuTemperature = ReadSensor(cpu, SensorType.Temperature, "CPU Package", "CPU Die", "Core Average", "Core");
             var cpuPower = ReadSensor(cpu, SensorType.Power, "CPU Package", "Package", "CPU");
             var cpuThreads = ReadCpuThreadLoads();
+            var cpuPhysicalCores = ReadCpuPhysicalCoreLoads(cpu);
 
             var memory = new MemoryStatus { Length = MemoryStatusLength };
             var memoryRead = GlobalMemoryStatusEx(ref memory);
@@ -104,7 +106,7 @@ public sealed class ResourceMonitorService : IDisposable
             _cpuName ??= ReadCpuName();
             return new ResourceMonitorSnapshot(
                 _cpuName, ClampPercent(cpuLoad), Positive(cpuClock), Positive(cpuTemperature), Positive(cpuPower),
-                cpuThreads, ramTotal, ramUsed, pageTotal, pageUsed, gpus, networks, disks, processCount, systemUptime);
+                cpuThreads, cpuPhysicalCores, ramTotal, ramUsed, pageTotal, pageUsed, gpus, networks, disks, processCount, systemUptime);
         }
     }
 
@@ -480,6 +482,43 @@ public sealed class ResourceMonitorService : IDisposable
             }
         }
         return result;
+    }
+
+    private static IReadOnlyList<ResourceCpuThreadSnapshot> ReadCpuPhysicalCoreLoads(IHardware? cpu)
+    {
+        if (cpu is null)
+            return Array.Empty<ResourceCpuThreadSnapshot>();
+
+        try
+        {
+            var sensors = GetSensorsRecursive(cpu)
+                .Where(sensor => sensor.SensorType == SensorType.Load && sensor.Value.HasValue &&
+                    sensor.Name.Contains("Core", StringComparison.OrdinalIgnoreCase) &&
+                    !sensor.Name.Contains("Average", StringComparison.OrdinalIgnoreCase) &&
+                    !sensor.Name.Contains("Total", StringComparison.OrdinalIgnoreCase) &&
+                    !sensor.Name.Contains("Package", StringComparison.OrdinalIgnoreCase))
+                .Select(sensor =>
+                {
+                    var digits = new string(sensor.Name.Where(char.IsDigit).ToArray());
+                    return int.TryParse(digits, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index)
+                        ? (Index: (int?)index, Sensor: sensor)
+                        : (Index: (int?)null, Sensor: sensor);
+                })
+                .Where(item => item.Index.HasValue)
+                .GroupBy(item => item.Index!.Value)
+                .OrderBy(group => group.Key)
+                .Select(group => new ResourceCpuThreadSnapshot(
+                    "Ядро " + (group.Key + 1).ToString(CultureInfo.InvariantCulture),
+                    ClampPercent(group.First().Sensor.Value)))
+                .ToArray();
+
+            return sensors;
+        }
+        catch
+        {
+            // Physical-core load sensors are optional; never infer core topology from logical CPU indexes.
+            return Array.Empty<ResourceCpuThreadSnapshot>();
+        }
     }
 
     private void InitializeDiskCounters()
