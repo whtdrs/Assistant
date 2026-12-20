@@ -3777,6 +3777,14 @@ catch {
         return Task.CompletedTask;
     }
 
+    public Task<bool> IsWindows11OrLaterAsync()
+    {
+        using var key = Registry.LocalMachine.OpenSubKey(
+            @"SOFTWARE\Microsoft\Windows NT\CurrentVersion", writable: false);
+        var buildText = key?.GetValue("CurrentBuildNumber")?.ToString();
+        return Task.FromResult(int.TryParse(buildText, out var build) && build >= 22000);
+    }
+
     public Task<bool> GetTaskbarEndTaskEnabledAsync()
     {
         using var key = Registry.CurrentUser.OpenSubKey(
