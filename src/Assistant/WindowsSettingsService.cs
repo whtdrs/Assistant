@@ -8012,15 +8012,21 @@ if (Get-Process -Name OneDrive -ErrorAction SilentlyContinue) {
     }
     private static async Task<string> RunElevatedPowerShellWithOutputAsync(string script)
     {
-        var outputPath = Path.Combine(Path.GetTempPath(), $"assistant-bcd-{Guid.NewGuid():N}.txt");
+        var outputPath = Path.Combine(Path.GetTempPath(), $"assistant-elevated-{Guid.NewGuid():N}.txt");
+        var errorPath = Path.Combine(Path.GetTempPath(), $"assistant-elevated-{Guid.NewGuid():N}.err");
         var escapedOutputPath = outputPath.Replace("'", "''");
-        script = "$ErrorActionPreference = 'Stop'; $captured = & { " + script +
-            " }; $captured | Out-File -LiteralPath '" + escapedOutputPath + "' -Encoding Unicode -Force";
+        var escapedErrorPath = errorPath.Replace("'", "''");
+        script = "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; " +
+            "try { $captured = & { " + script + " }; " +
+            "$captured | Out-File -LiteralPath '" + escapedOutputPath + "' -Encoding Unicode -Force; " +
+            "exit 0 } catch { " +
+            "$_.Exception.Message | Out-File -LiteralPath '" + escapedErrorPath + "' -Encoding Unicode -Force; " +
+            "exit 1 }";
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
         var startInfo = new ProcessStartInfo
         {
             FileName = "powershell.exe",
-            Arguments = $"-NoProfile -ExecutionPolicy Bypass -EncodedCommand {encoded}",
+            Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}",
             UseShellExecute = true,
             Verb = "runas",
             WindowStyle = ProcessWindowStyle.Hidden
@@ -8032,10 +8038,17 @@ if (Get-Process -Name OneDrive -ErrorAction SilentlyContinue) {
                 ?? throw new InvalidOperationException("Не удалось запустить процесс с правами администратора.");
             await process.WaitForExitAsync();
             if (process.ExitCode != 0)
-                throw new InvalidOperationException($"Операция завершилась с кодом {process.ExitCode}.");
-            if (!File.Exists(outputPath))
-                throw new InvalidOperationException("Не удалось получить подтверждение от BCDEdit.");
+            {
+                var details = File.Exists(errorPath)
+                    ? (await File.ReadAllTextAsync(errorPath, Encoding.Unicode)).Trim()
+                    : string.Empty;
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(details)
+                    ? $"Повышенная команда PowerShell завершилась с кодом {process.ExitCode}."
+                    : details);
+            }
 
+            if (!File.Exists(outputPath))
+                throw new InvalidOperationException("Повышенная команда не вернула результат.");
             return await File.ReadAllTextAsync(outputPath, Encoding.Unicode);
         }
         catch (Win32Exception exception) when (exception.NativeErrorCode == 1223)
@@ -8044,13 +8057,12 @@ if (Get-Process -Name OneDrive -ErrorAction SilentlyContinue) {
         }
         finally
         {
-            try
+            foreach (var path in new[] { outputPath, errorPath })
             {
-                if (File.Exists(outputPath))
-                    File.Delete(outputPath);
+                try { if (File.Exists(path)) File.Delete(path); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
             }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
         }
     }
 
