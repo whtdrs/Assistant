@@ -2741,7 +2741,7 @@ catch {
         $restore = Get-Item -LiteralPath $path -ErrorAction Stop
         foreach ($item in $saved) {
             if ($item.Exists) {
-                $kind = [Microsoft.Win32.RegistryValueKind]::$($item.Kind)
+                $kind = [Enum]::Parse([Microsoft.Win32.RegistryValueKind], [string]$item.Kind)
                 $restore.SetValue($item.Name, $item.Value, $kind)
             } elseif ($restore.GetValueNames() -contains $item.Name) {
                 $restore.DeleteValue($item.Name, $false)
