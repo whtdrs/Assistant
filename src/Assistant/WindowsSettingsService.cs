@@ -8458,8 +8458,9 @@ if ($remaining.Count -gt 0) { throw ('Браузер Edge всё ещё прис
     public async Task<string> ReadLegacyBootMenuStateAsync()
     {
         const string script = @"
-$current = & bcdedit.exe /enum '{current}' 2>&1
-if ($LASTEXITCODE -ne 0) { throw ('Не удалось прочитать BCD: ' + ($current -join ' ')) }
+$current = & bcdedit.exe /enum '{current}' 2>$null
+$bcdExitCode = $LASTEXITCODE
+if ($bcdExitCode -ne 0) { throw ('BCDEdit не смог прочитать запись загрузчика. Код завершения: ' + $bcdExitCode) }
 $text = $current -join [Environment]::NewLine
 $match = [regex]::Match($text, '(?im)^\s*bootmenupolicy\s+(\S+)\s*$')
 if (-not $match.Success) { 'NotSet' } else { $match.Groups[1].Value }
