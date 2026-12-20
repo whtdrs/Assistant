@@ -427,6 +427,7 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         var alignedBuffer = new IntPtr((rawAddress + BenchmarkBufferAlignment - 1) & ~(long)(BenchmarkBufferAlignment - 1));
         double writeSpeed;
         double readSpeed;
+        Exception? benchmarkException = null;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -485,9 +486,16 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         }
         catch (Win32Exception exception) when (exception.NativeErrorCode is 1 or 50 or 87)
         {
-            throw new NotSupportedException(
+            var unsupported = new NotSupportedException(
                 "Этот накопитель или файловая система не поддерживает выравнивание прямого ввода-вывода. Тест остановлен, чтобы не показывать скорость чтения из кэша Windows.",
                 exception);
+            benchmarkException = unsupported;
+            throw unsupported;
+        }
+        catch (Exception exception)
+        {
+            benchmarkException = exception;
+            throw;
         }
         finally
         {
@@ -497,9 +505,13 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
                 if (File.Exists(path))
                     File.Delete(path);
             }
-            catch (Exception exception)
+            catch (Exception cleanupException)
             {
-                throw new IOException("Тест завершился, но временный файл не удалось удалить: " + path, exception);
+                if (benchmarkException is null)
+                    throw new IOException("Тест завершился, но временный файл не удалось удалить: " + path, cleanupException);
+
+                benchmarkException.Data["TemporaryFileCleanupError"] =
+                    "Не удалось удалить временный файл теста: " + path + ". " + cleanupException.Message;
             }
         }
 
