@@ -147,18 +147,30 @@ public sealed class HardwareMonitorService
         try
         {
             using var searcher = new ManagementObjectSearcher(
-                "SELECT Name, AdapterRAM FROM Win32_VideoController WHERE Name IS NOT NULL");
+                "SELECT Name, AdapterRAM, PNPDeviceID FROM Win32_VideoController WHERE Name IS NOT NULL");
             var adapters = new List<(string Name, ulong? MemoryBytes)>();
+            var seenDeviceIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenFallbackNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (ManagementObject item in searcher.Get())
             {
                 using (item)
                 {
                     var name = Convert.ToString(item["Name"], CultureInfo.InvariantCulture)?.Trim();
-                    if (string.IsNullOrWhiteSpace(name) ||
-                        adapters.Any(adapter => string.Equals(adapter.Name, name, StringComparison.OrdinalIgnoreCase)))
+                    if (string.IsNullOrWhiteSpace(name))
                         continue;
 
-                    ulong? memoryBytes = ReadRegistryVideoMemory(name);
+                    var pnpDeviceId = Convert.ToString(item["PNPDeviceID"], CultureInfo.InvariantCulture)?.Trim() ?? string.Empty;
+                    if (pnpDeviceId.Length > 0)
+                    {
+                        if (!seenDeviceIds.Add(pnpDeviceId))
+                            continue;
+                    }
+                    else if (!seenFallbackNames.Add(name))
+                    {
+                        continue;
+                    }
+
+                    ulong? memoryBytes = ReadRegistryVideoMemory(name, pnpDeviceId);
                     if (!memoryBytes.HasValue && item["AdapterRAM"] != null &&
                         ulong.TryParse(Convert.ToString(item["AdapterRAM"], CultureInfo.InvariantCulture),
                             NumberStyles.Any, CultureInfo.InvariantCulture, out var adapterRam) &&
@@ -184,45 +196,65 @@ public sealed class HardwareMonitorService
         }
     }
 
-    // WMI AdapterRAM is 32-bit; prefer the driver's 64-bit registry value for GPUs above 4 GB.
-    private static ulong? ReadRegistryVideoMemory(string adapterName)
+    // WMI AdapterRAM is 32-bit; prefer a uniquely matched driver's 64-bit value.
+    private static ulong? ReadRegistryVideoMemory(string adapterName, string pnpDeviceId)
     {
         try
         {
-            using var videoRoot = Registry.LocalMachine.OpenSubKey(
-                @"SYSTEM\CurrentControlSet\Control\Video");
-            if (videoRoot is null) return null;
+            const string adaptersPath = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+            using var adapters = Registry.LocalMachine.OpenSubKey(adaptersPath, writable: false);
+            if (adapters is null)
+                return null;
 
-            foreach (var adapterKeyName in videoRoot.GetSubKeyNames())
+            var deviceIdMatches = new List<ulong>();
+            var descriptionMatches = new List<ulong>();
+            foreach (var subKeyName in adapters.GetSubKeyNames())
             {
-                using var adapterKey = videoRoot.OpenSubKey(adapterKeyName);
-                if (adapterKey is null) continue;
+                if (subKeyName.Length != 4 || !subKeyName.All(char.IsAsciiHexDigit))
+                    continue;
 
-                foreach (var instanceName in adapterKey.GetSubKeyNames())
+                using var adapter = adapters.OpenSubKey(subKeyName, writable: false);
+                if (adapter is null)
+                    continue;
+
+                var raw = adapter.GetValue("HardwareInformation.qwMemorySize");
+                var bytes = raw switch
                 {
-                    using var instance = adapterKey.OpenSubKey(instanceName);
-                    if (instance is null) continue;
+                    ulong unsignedValue => unsignedValue,
+                    long signedValue when signedValue > 0 => (ulong)signedValue,
+                    int dwordValue when dwordValue > 0 => (ulong)dwordValue,
+                    byte[] binaryValue when binaryValue.Length >= sizeof(ulong) => BitConverter.ToUInt64(binaryValue, 0),
+                    string text when ulong.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedValue) => parsedValue,
+                    _ => 0UL
+                };
+                if (bytes == 0)
+                    continue;
 
-                    var registryName = Convert.ToString(
-                        instance.GetValue("HardwareInformation.AdapterString"), CultureInfo.InvariantCulture);
-                    if (string.IsNullOrWhiteSpace(registryName) ||
-                        (!adapterName.Contains(registryName, StringComparison.OrdinalIgnoreCase) &&
-                         !registryName.Contains(adapterName, StringComparison.OrdinalIgnoreCase)))
-                        continue;
-
-                    var raw = instance.GetValue("HardwareInformation.qwMemorySize");
-                    if (raw is ulong qword && qword > 0) return qword;
-                    if (raw is long signed && signed > 0) return (ulong)signed;
-                    if (raw is int dword && dword > 0) return (ulong)dword;
-                    if (raw is byte[] bytes && bytes.Length >= 8)
-                    {
-                        var parsed = BitConverter.ToUInt64(bytes, 0);
-                        if (parsed > 0) return parsed;
-                    }
+                var matchingDeviceId = Convert.ToString(adapter.GetValue("MatchingDeviceId"), CultureInfo.InvariantCulture) ?? string.Empty;
+                if (!string.IsNullOrWhiteSpace(pnpDeviceId) &&
+                    !string.IsNullOrWhiteSpace(matchingDeviceId) &&
+                    pnpDeviceId.StartsWith(matchingDeviceId, StringComparison.OrdinalIgnoreCase))
+                {
+                    deviceIdMatches.Add(bytes);
+                    continue;
                 }
+
+                var description = Convert.ToString(adapter.GetValue("DriverDesc"), CultureInfo.InvariantCulture) ?? string.Empty;
+                if (!string.IsNullOrWhiteSpace(adapterName) &&
+                    string.Equals(description, adapterName, StringComparison.OrdinalIgnoreCase))
+                    descriptionMatches.Add(bytes);
             }
+
+            if (deviceIdMatches.Count == 1)
+                return deviceIdMatches[0];
+            if (deviceIdMatches.Count > 1)
+                return null;
+            return descriptionMatches.Count == 1 ? descriptionMatches[0] : null;
         }
-        catch { }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            // Registry access is optional; the WMI value remains available as a fallback.
+        }
 
         return null;
     }
