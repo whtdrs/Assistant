@@ -2288,7 +2288,7 @@ if ($lsaValue -eq 1 -or ($credentialGuardRunning -and ($lsaValue -isnot [int] -o
 ";
         var backupScript = "$backupPath = '" + backupPath + @"'
 $managedPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard'
-$managedNames = @('EnableVirtualizationBasedSecurity', 'RequirePlatformSecurityFeatures', 'RequireMicrosoftSignedBootChain', 'LsaCfgFlags', 'HypervisorEnforcedCodeIntegrity', 'HVCIMATRequired')
+$managedNames = @('EnableVirtualizationBasedSecurity', 'RequirePlatformSecurityFeatures', 'RequireMicrosoftSignedBootChain', 'LsaCfgFlags', 'HypervisorEnforcedCodeIntegrity', 'HVCIMATRequired', 'ConfigureSystemGuardLaunch', 'ConfigureKernelShadowStacks')
 if (Test-Path -LiteralPath $managedPath -ErrorAction Stop) {
     $managedKey = Get-Item -LiteralPath $managedPath -ErrorAction Stop
     $managedSettings = @($managedNames | Where-Object { $managedKey.GetValueNames() -contains $_ })
@@ -4968,7 +4968,11 @@ $lsaPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa'
 $lsaKey = if (Test-Path -LiteralPath $lsaPath -ErrorAction Stop) { Get-Item -LiteralPath $lsaPath -ErrorAction Stop } else { $null }
 $lsaValue = if ($null -ne $lsaKey -and $lsaKey.GetValueNames() -contains 'LsaCfgFlags') { $lsaKey.GetValue('LsaCfgFlags') } else { 0 }
 $credentialGuardConfigured = $lsaValue -in @(1, 2) -or ($null -ne $policyGuard -and $policyGuard.GetValueNames() -contains 'LsaCfgFlags' -and $policyGuard.GetValue('LsaCfgFlags') -in @(1, 2))
-if ($vbsConfigured -or [int]$deviceGuard.VirtualizationBasedSecurityStatus -gt 0 -or $credentialGuardConfigured) {
+$hvciPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
+$hvciKey = if (Test-Path -LiteralPath $hvciPath -ErrorAction Stop) { Get-Item -LiteralPath $hvciPath -ErrorAction Stop } else { $null }
+$hvciConfigured = $null -ne $hvciKey -and $hvciKey.GetValueNames() -contains 'Enabled' -and $hvciKey.GetValue('Enabled') -in @(1, 2)
+$hvciPolicyConfigured = $null -ne $policyGuard -and $policyGuard.GetValueNames() -contains 'HypervisorEnforcedCodeIntegrity' -and $policyGuard.GetValue('HypervisorEnforcedCodeIntegrity') -in @(1, 2)
+if ($vbsConfigured -or $hvciConfigured -or $hvciPolicyConfigured -or [int]$deviceGuard.VirtualizationBasedSecurityStatus -gt 0 -or $credentialGuardConfigured) {
     throw 'Нельзя принудительно отключить запуск гипервизора, пока VBS или Credential Guard настроены/активны. Сначала используйте штатное управление VBS и восстановите его резервную копию.'
 }
 $bcdBeforeOutput = & bcdedit.exe /enum '{current}' 2>&1
