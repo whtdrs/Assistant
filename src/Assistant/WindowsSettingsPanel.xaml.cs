@@ -2,6 +2,8 @@ using System;
 using System.Linq;
 using System.IO;
 using System.Diagnostics;
+using System.Net;
+using System.Net.Http;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows;
@@ -43,6 +45,10 @@ public partial class WindowsSettingsPanel : UserControl
     private bool _resourceSelectorsUpdating;
     private bool _resourceNetworkDetailsVisible;
     private ResourceNetworkAdapter? _lastResourceNetworkAdapter;
+    private string _resourceExternalIp = string.Empty;
+    private string? _resourceExternalIpError;
+    private bool _resourceExternalIpRequestInProgress;
+    private static readonly HttpClient ExternalIpHttpClient = new() { Timeout = TimeSpan.FromSeconds(3) };
     private string _resourceMonitorSection = "Cpu";
     private string _resourceGpuIds = string.Empty;
     private string _resourceNetworkIds = string.Empty;
@@ -1327,28 +1333,107 @@ public partial class WindowsSettingsPanel : UserControl
     private void UpdateResourceNetworkDetails()
     {
         ResourceNetworkPrivacyButton.Content = _resourceNetworkDetailsVisible ? "Скрыть" : "Показать";
-        ResourceNetworkDetailsText.Text = !_resourceNetworkDetailsVisible
-            ? "Сведения адаптера скрыты."
-            : _lastResourceNetworkAdapter is null
-                ? "Сетевые адаптеры не обнаружены."
-                : $"IPv4: {_lastResourceNetworkAdapter.Ipv4Address} · MAC: {_lastResourceNetworkAdapter.MacAddress}";
         var adapter = _lastResourceNetworkAdapter;
-        var canCopy = _resourceNetworkDetailsVisible && adapter is not null;
-        CopyResourceNetworkIpv4Button.IsEnabled = canCopy &&
+        if (!_resourceNetworkDetailsVisible)
+        {
+            ResourceNetworkDetailsText.Text = "Сведения адаптера скрыты.";
+        }
+        else
+        {
+            var details = new List<string>();
+            if (adapter is not null)
+            {
+                details.Add("IPv4: " + adapter.Ipv4Address);
+                details.Add("MAC: " + adapter.MacAddress);
+            }
+            else
+            {
+                details.Add("Сетевые адаптеры не обнаружены.");
+            }
+
+            var externalIpText = !string.IsNullOrWhiteSpace(_resourceExternalIp)
+                ? _resourceExternalIp
+                : _resourceExternalIpRequestInProgress
+                    ? "получение..."
+                    : _resourceExternalIpError is not null
+                        ? "ошибка получения"
+                        : "не запрашивался";
+            details.Add("Внешний IP: " + externalIpText);
+            if (_resourceExternalIpError is not null && string.IsNullOrWhiteSpace(_resourceExternalIp))
+                details.Add(_resourceExternalIpError);
+            ResourceNetworkDetailsText.Text = string.Join(" · ", details);
+        }
+
+        var canCopyAdapter = _resourceNetworkDetailsVisible && adapter is not null;
+        CopyResourceNetworkIpv4Button.IsEnabled = canCopyAdapter &&
             !string.IsNullOrWhiteSpace(adapter?.Ipv4Address) && adapter!.Ipv4Address != "н/д";
-        CopyResourceNetworkMacButton.IsEnabled = canCopy &&
+        CopyResourceNetworkMacButton.IsEnabled = canCopyAdapter &&
             !string.IsNullOrWhiteSpace(adapter?.MacAddress) && adapter!.MacAddress != "н/д";
+        GetResourceExternalIpButton.IsEnabled = _resourceNetworkDetailsVisible && !_resourceExternalIpRequestInProgress;
+        GetResourceExternalIpButton.Content = _resourceExternalIpRequestInProgress ? "Получаем..." : "Получить внешний IP";
+        CopyResourceNetworkExternalIpButton.IsEnabled = _resourceNetworkDetailsVisible &&
+            IPAddress.TryParse(_resourceExternalIp, out _);
+    }
+
+    private async void GetResourceExternalIp_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_resourceNetworkDetailsVisible || _resourceExternalIpRequestInProgress)
+            return;
+
+        _resourceExternalIpRequestInProgress = true;
+        _resourceExternalIp = string.Empty;
+        _resourceExternalIpError = null;
+        UpdateResourceNetworkDetails();
+
+        var services = new[]
+        {
+            "https://api.ipify.org",
+            "https://icanhazip.com",
+            "https://ifconfig.me/ip"
+        };
+
+        try
+        {
+            foreach (var service in services)
+            {
+                try
+                {
+                    var response = await ExternalIpHttpClient.GetStringAsync(service);
+                    if (IPAddress.TryParse(response.Trim(), out var address))
+                    {
+                        _resourceExternalIp = address.ToString();
+                        _resourceExternalIpError = null;
+                        break;
+                    }
+
+                    _resourceExternalIpError = "Сервис вернул некорректный IP-адрес.";
+                }
+                catch (Exception exception)
+                {
+                    _resourceExternalIpError = exception.Message;
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(_resourceExternalIp) && _resourceExternalIpError is null)
+                _resourceExternalIpError = "Не удалось получить внешний IP-адрес.";
+        }
+        finally
+        {
+            _resourceExternalIpRequestInProgress = false;
+            UpdateResourceNetworkDetails();
+        }
     }
 
     private void CopyResourceNetworkInfo_Click(object sender, RoutedEventArgs e)
     {
-        if (!_resourceNetworkDetailsVisible || _lastResourceNetworkAdapter is null || sender is not Button button)
+        if (!_resourceNetworkDetailsVisible || sender is not Button button)
             return;
 
         var value = button.Tag?.ToString() switch
         {
-            "IPv4" => _lastResourceNetworkAdapter.Ipv4Address,
-            "MAC" => _lastResourceNetworkAdapter.MacAddress,
+            "IPv4" => _lastResourceNetworkAdapter?.Ipv4Address ?? string.Empty,
+            "MAC" => _lastResourceNetworkAdapter?.MacAddress ?? string.Empty,
+            "ExternalIP" => _resourceExternalIp,
             _ => string.Empty
         };
         if (string.IsNullOrWhiteSpace(value) || value is "н/д" or "—")
