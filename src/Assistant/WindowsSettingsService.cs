@@ -2281,6 +2281,7 @@ $lsaPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa'
 $lsaKey = if (Test-Path -LiteralPath $lsaPath -ErrorAction Stop) { Get-Item -LiteralPath $lsaPath -ErrorAction Stop } else { $null }
 $lsaValue = if ($null -ne $lsaKey -and $lsaKey.GetValueNames() -contains 'LsaCfgFlags') { $lsaKey.GetValue('LsaCfgFlags') } else { $null }
 $deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
+if ($null -eq $deviceGuard) { throw 'Не удалось определить состояние Credential Guard через Win32_DeviceGuard. Отключение VBS отменено.' }
 $credentialGuardRunning = @($deviceGuard.SecurityServicesRunning) -contains 1
 if ($lsaValue -eq 1 -or ($credentialGuardRunning -and ($lsaValue -isnot [int] -or $lsaValue -ne 2))) {
     throw 'Credential Guard защищён UEFI Lock либо его режим нельзя безопасно определить. Assistant не будет имитировать отключение: сначала проверьте и снимите UEFI Lock штатным способом Microsoft, затем повторите операцию.'
