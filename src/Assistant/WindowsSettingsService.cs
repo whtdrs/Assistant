@@ -3028,6 +3028,42 @@ else { throw 'Некорректное значение VerboseStatus.' }
         SendMessageTimeout(new IntPtr(0xFFFF), 0x001A, UIntPtr.Zero, "ImmersiveColorSet", 0x0002, 5000, out _);
     }
 
+    public Task<bool> GetTelemetryRestrictedAsync()
+    {
+        const string nativePath = @"SOFTWARE\Policies\Microsoft\Windows\DataCollection";
+        const string wowPath = @"SOFTWARE\WOW6432Node\Policies\Microsoft\Windows\DataCollection";
+        using var native = Registry.LocalMachine.OpenSubKey(nativePath, writable: false);
+        using var wow = Registry.LocalMachine.OpenSubKey(wowPath, writable: false);
+        var nativeValue = native?.GetValue("AllowTelemetry");
+        var wowValue = wow?.GetValue("AllowTelemetry");
+        var nativeRestricted = nativeValue is int nativeNumber && nativeNumber == 0;
+        var wowRestricted = wowValue is int wowNumber && wowNumber == 0;
+        if ((nativeValue is not null && nativeValue is not int) || (wowValue is not null && wowValue is not int))
+            throw new InvalidOperationException("Windows вернула некорректное значение политики телеметрии.");
+        return Task.FromResult(nativeRestricted && wowRestricted);
+    }
+
+    public async Task SetTelemetryRestrictedAsync(bool restricted)
+    {
+        var script = "$restricted = " + (restricted ? "$true" : "$false") + @"
+$paths = @(
+    'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection',
+    'HKLM:\SOFTWARE\WOW6432Node\Policies\Microsoft\Windows\DataCollection'
+)
+foreach ($path in $paths) {
+    if ($restricted) {
+        New-Item -Path $path -Force -ErrorAction Stop | Out-Null
+        New-ItemProperty -Path $path -Name 'AllowTelemetry' -PropertyType DWord -Value 0 -Force -ErrorAction Stop | Out-Null
+    } elseif (Test-Path -LiteralPath $path -ErrorAction Stop) {
+        Remove-ItemProperty -LiteralPath $path -Name 'AllowTelemetry' -ErrorAction Stop
+    }
+}
+";
+        await RunElevatedPowerShellAsync(script);
+        if (await GetTelemetryRestrictedAsync() != restricted)
+            throw new InvalidOperationException("Windows не подтвердила изменение политики телеметрии.");
+    }
+
     public Task<bool> GetBingSearchDisabledAsync()
     {
         using var key = Registry.CurrentUser.OpenSubKey(
