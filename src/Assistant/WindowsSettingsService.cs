@@ -5027,8 +5027,42 @@ else { throw 'Windows вернула некорректное значение H
         return ParseBooleanOutput(await RunPowerShellAsync(script), "гибернация");
     }
 
-    public Task SetHibernationEnabledAsync(bool enabled) =>
-        RunElevatedPowerShellAsync(enabled ? "powercfg.exe /hibernate on" : "powercfg.exe /hibernate off");
+    public async Task SetHibernationEnabledAsync(bool enabled)
+    {
+        var previous = await GetHibernationEnabledAsync();
+        if (previous == enabled)
+            return;
+
+        try
+        {
+            await RunElevatedPowerShellAsync(enabled
+                ? "powercfg.exe /hibernate on"
+                : "powercfg.exe /hibernate off");
+
+            if (await GetHibernationEnabledAsync() != enabled)
+                throw new InvalidOperationException("Windows не подтвердила изменение состояния гибернации.");
+        }
+        catch (Exception applyException)
+        {
+            try
+            {
+                await RunElevatedPowerShellAsync(previous
+                    ? "powercfg.exe /hibernate on"
+                    : "powercfg.exe /hibernate off");
+
+                if (await GetHibernationEnabledAsync() != previous)
+                    throw new InvalidOperationException("Windows не подтвердила восстановление исходного состояния гибернации.");
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException(
+                    "Не удалось изменить состояние гибернации и подтвердить восстановление исходного состояния.",
+                    applyException, rollbackException);
+            }
+
+            throw;
+        }
+    }
 
     public async Task RestartExplorerAsync()
     {
