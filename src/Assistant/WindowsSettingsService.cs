@@ -6222,27 +6222,42 @@ foreach ($domain in $domains) {
             throw new InvalidOperationException("Windows не подтвердила завершение процесса.");
     }
 
-    public Task RemoveUwpAppAsync(string packageName)
-    {
-        if (!Regex.IsMatch(packageName, "^[A-Za-z0-9._-]+$"))
-            throw new ArgumentException("Некорректное имя UWP-пакета.", nameof(packageName));
+    public Task RemoveUwpAppAsync(string packageName) => RemoveUwpAppsAsync(new[] { packageName });
 
-        var script = $@"
-$packages = @(Get-AppxPackage -Name '{packageName}' -ErrorAction Stop |
-    Where-Object {{ $_.Name -eq '{packageName}' }})
-if ($packages.Count -eq 0) {{
-    throw 'Установленный пакет не найден для текущего пользователя.'
-}}
-foreach ($package in $packages) {{
-    Remove-AppxPackage -Package $package.PackageFullName -ErrorAction Stop
-}}
-$remaining = @(Get-AppxPackage -Name '{packageName}' -ErrorAction Stop |
-    Where-Object {{ $_.Name -eq '{packageName}' }})
-if ($remaining.Count -gt 0) {{
-    throw ('Пакет не удалён для текущего пользователя. Осталось экземпляров: ' + $remaining.Count)
-}}";
-        // Run in the interactive user's context: an elevated UAC credential prompt can switch HKCU
-        // and the AppX package registration to a different administrator account.
+    public Task RemoveUwpAppsAsync(IEnumerable<string> packageNames)
+    {
+        ArgumentNullException.ThrowIfNull(packageNames);
+        var names = packageNames
+            .Select(name => name?.Trim() ?? string.Empty)
+            .Where(name => name.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (names.Length == 0)
+            throw new ArgumentException("Выберите хотя бы один установленный UWP-пакет.", nameof(packageNames));
+        foreach (var name in names)
+        {
+            if (!Regex.IsMatch(name, "^[A-Za-z0-9._-]+$"))
+                throw new ArgumentException("Некорректное имя UWP-пакета: " + name, nameof(packageNames));
+        }
+
+        var script = "$names = " + ToPowerShellStringArray(names) + Environment.NewLine + @"
+foreach ($name in $names) {
+    $packages = @(Get-AppxPackage -Name $name -ErrorAction Stop |
+        Where-Object { $_.Name -eq $name })
+    if ($packages.Count -eq 0) {
+        throw ('Установленный пакет не найден для текущего пользователя: ' + $name)
+    }
+    foreach ($package in $packages) {
+        Remove-AppxPackage -Package $package.PackageFullName -ErrorAction Stop
+    }
+    $remaining = @(Get-AppxPackage -Name $name -ErrorAction Stop |
+        Where-Object { $_.Name -eq $name })
+    if ($remaining.Count -gt 0) {
+        throw ('Пакет не удалён для текущего пользователя: ' + $name + '. Осталось экземпляров: ' + $remaining.Count)
+    }
+}";
+        // Run in the interactive user's context. Do not elevate: an elevated prompt can switch
+        // HKCU and AppX registration to another administrator account.
         return RunPowerShellAsync(script);
     }
 
