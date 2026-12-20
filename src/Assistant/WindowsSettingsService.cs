@@ -5860,18 +5860,36 @@ if ($failures.Count -gt 0) {
         while (pending.Count > 0)
         {
             var current = pending.Pop();
-            foreach (var file in Directory.EnumerateFiles(current, searchPattern, SearchOption.TopDirectoryOnly))
+            try
             {
-                if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)
-                    continue;
-                total = checked(total + new FileInfo(file).Length);
+                foreach (var file in Directory.EnumerateFiles(current, searchPattern, SearchOption.TopDirectoryOnly))
+                {
+                    try
+                    {
+                        if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)
+                            continue;
+                        total = checked(total + new FileInfo(file).Length);
+                    }
+                    catch (FileNotFoundException) { }
+                    catch (DirectoryNotFoundException) { }
+                }
             }
+            catch (DirectoryNotFoundException) { }
 
-            foreach (var child in Directory.EnumerateDirectories(current, "*", SearchOption.TopDirectoryOnly))
+            try
             {
-                if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0)
-                    pending.Push(child);
+                foreach (var child in Directory.EnumerateDirectories(current, "*", SearchOption.TopDirectoryOnly))
+                {
+                    try
+                    {
+                        if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0)
+                            pending.Push(child);
+                    }
+                    catch (FileNotFoundException) { }
+                    catch (DirectoryNotFoundException) { }
+                }
             }
+            catch (DirectoryNotFoundException) { }
         }
 
         return total;
