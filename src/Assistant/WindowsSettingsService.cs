@@ -4252,10 +4252,8 @@ catch {
         using var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Colors", writable: false);
         var hilight = key?.GetValue("Hilight") as string;
         var hightLight = key?.GetValue("HightLight") as string;
-        if (!string.IsNullOrWhiteSpace(hilight) && !string.IsNullOrWhiteSpace(hightLight) &&
-            !string.Equals(hilight, hightLight, StringComparison.Ordinal))
-            throw new InvalidOperationException("Параметры Hilight и HightLight содержат разные цвета; состояние выделения неоднозначно.");
-
+        // Windows stores Hilight and HightLight as separate legacy values.
+        // They can legitimately differ; the selection background is Hilight.
         var raw = !string.IsNullOrWhiteSpace(hilight) ? hilight : hightLight;
         if (string.IsNullOrWhiteSpace(raw))
             return Task.FromResult("#3399FF");
