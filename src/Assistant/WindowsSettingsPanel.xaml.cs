@@ -608,32 +608,35 @@ public partial class WindowsSettingsPanel : UserControl
         var thumbnailSizeTask = _service.GetThumbnailCacheSizeAsync();
         var recycleBinSizeTask = _service.GetRecycleBinSizeAsync();
 
-        try
+        async Task UpdateDirectorySizeAsync(Task<DirectorySizeSnapshot> sizeTask, Action<string> update)
         {
-            PipCacheSizeText.Text = "Размер кэша: " + FormatDirectorySize(await pipSizeTask);
-        }
-        catch (Exception exception)
-        {
-            PipCacheSizeText.Text = "Размер кэша: недоступен — " + exception.Message;
-        }
-
-        try
-        {
-            ThumbnailCacheSizeText.Text = "Размер кэша: " + FormatDirectorySize(await thumbnailSizeTask);
-        }
-        catch (Exception exception)
-        {
-            ThumbnailCacheSizeText.Text = "Размер кэша: недоступен — " + exception.Message;
+            try
+            {
+                update("Размер кэша: " + FormatDirectorySize(await sizeTask));
+            }
+            catch (Exception exception)
+            {
+                update("Размер кэша: недоступен — " + exception.Message);
+            }
         }
 
-        try
+        async Task UpdateRecycleBinSizeAsync()
         {
-            RecycleBinSizeText.Text = "Занятое место: " + FormatBytes(await recycleBinSizeTask);
+            try
+            {
+                RecycleBinSizeText.Text = "Занятое место: " + FormatBytes(await recycleBinSizeTask);
+            }
+            catch (Exception exception)
+            {
+                RecycleBinSizeText.Text = "Занятое место: недоступно — " + exception.Message;
+            }
         }
-        catch (Exception exception)
-        {
-            RecycleBinSizeText.Text = "Занятое место: недоступно — " + exception.Message;
-        }
+
+        // Each result is rendered as soon as its own scan completes.
+        await Task.WhenAll(
+            UpdateDirectorySizeAsync(pipSizeTask, value => PipCacheSizeText.Text = value),
+            UpdateDirectorySizeAsync(thumbnailSizeTask, value => ThumbnailCacheSizeText.Text = value),
+            UpdateRecycleBinSizeAsync());
     }
 
     private async void CleanPipCache_Click(object sender, RoutedEventArgs e)
