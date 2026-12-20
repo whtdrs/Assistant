@@ -2613,11 +2613,13 @@ $patterns = @('^\s*bootuxdisabled\s+(\S+)\s*
 if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить bootuxdisabled.' }
 """
             : """
-$output = & bcdedit.exe /enum {globalsettings} 2>&1
-if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
-if ($output | Where-Object { $_ -match '^\s*bootuxdisabled\s+' }) {
-    & bcdedit.exe /deletevalue {globalsettings} bootuxdisabled | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить параметр bootuxdisabled.' }
+foreach ($element in @('bootuxdisabled', 'custom:16000067', 'bootlogo', 'nobootlogo')) {
+    $output = & bcdedit.exe /enum {globalsettings} 2>&1
+    if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
+    if ($output | Where-Object { $_ -match ('^\s*' + [regex]::Escape($element) + '\s+') }) {
+        & bcdedit.exe /deletevalue {globalsettings} $element | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw ('Не удалось удалить параметр загрузки ' + $element + '.') }
+    }
 }
 """;
         const string verify = """
@@ -2649,11 +2651,19 @@ $patterns = @('^\s*custom:16000069\s+(\S+)\s*
 if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить quietboot.' }
 """
             : """
-$output = & bcdedit.exe /enum {current} 2>&1
-if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
-if ($output | Where-Object { $_ -match '^\s*quietboot\s+' }) {
+$currentOutput = & bcdedit.exe /enum {current} 2>&1
+if ($LASTEXITCODE -ne 0) { throw ($currentOutput -join [Environment]::NewLine) }
+if ($currentOutput | Where-Object { $_ -match '^\s*quietboot\s+' }) {
     & bcdedit.exe /deletevalue {current} quietboot | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить параметр quietboot.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось удалить параметр quietboot.' }
+}
+foreach ($element in @('custom:16000069', 'nobootuxprogress')) {
+    $globalOutput = & bcdedit.exe /enum {globalsettings} 2>&1
+    if ($LASTEXITCODE -ne 0) { throw ($globalOutput -join [Environment]::NewLine) }
+    if ($globalOutput | Where-Object { $_ -match ('^\s*' + [regex]::Escape($element) + '\s+') }) {
+        & bcdedit.exe /deletevalue {globalsettings} $element | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw ('Не удалось удалить параметр загрузки ' + $element + '.') }
+    }
 }
 """;
         const string verify = """
