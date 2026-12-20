@@ -3567,14 +3567,19 @@ if ($null -eq $key -or $key.GetValueNames() -notcontains 'EnableLUA') {
 
     public Task SetUacEnabledAsync(bool enabled)
     {
-        var script = "$enabled = " + (enabled ? "$true" : "$false") + @"
+        var userSid = System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value
+            ?? throw new InvalidOperationException("Не удалось определить SID текущего пользователя для параметров UAC.");
+        var userAttachmentsPath = "Registry::HKEY_USERS\\" + userSid + @"\Software\Microsoft\Windows\CurrentVersion\Policies\Attachments";
+        var userAssociationsPath = "Registry::HKEY_USERS\\" + userSid + @"\Software\Microsoft\Windows\CurrentVersion\Policies\Associations";
+        var script = "$enabled = " + (enabled ? "$true" : "$false") +
+            "\n$userAttachmentsPath = '" + userAttachmentsPath + "'; $userAssociationsPath = '" + userAssociationsPath + "';\n" + @"
 $items = @(
     @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'; Name = 'EnableLUA'; Kind = 'DWord'; Value = $(if ($enabled) { 1 } else { 0 }) }
 )
 if (-not $enabled) {
     $items += @(
-        @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Attachments'; Name = 'SaveZoneInformation'; Kind = 'DWord'; Value = 1 },
-        @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Associations'; Name = 'LowRiskFileTypes'; Kind = 'String'; Value = '.exe;.msi;.bat;' }
+        @{ Path = $userAttachmentsPath; Name = 'SaveZoneInformation'; Kind = 'DWord'; Value = 1 },
+        @{ Path = $userAssociationsPath; Name = 'LowRiskFileTypes'; Kind = 'String'; Value = '.exe;.msi;.bat;' }
     )
 }
 $before = @{}
@@ -3754,13 +3759,17 @@ $resolvedState
 
     public Task SetSmartScreenEnabledAsync(bool enabled)
     {
-        var script = "$enabled = " + (enabled ? "$true" : "$false") + @"
+        var userSid = System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value
+            ?? throw new InvalidOperationException("Не удалось определить SID текущего пользователя для параметра SmartScreen.");
+        var userAttachmentsPath = "Registry::HKEY_USERS\\" + userSid + @"\Software\Microsoft\Windows\CurrentVersion\Policies\Attachments";
+        var script = "$enabled = " + (enabled ? "$true" : "$false") +
+            "\n$userAttachmentsPath = '" + userAttachmentsPath + "';\n" + @"
 $items = @(
     @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'; Name = 'EnableSmartScreen'; Kind = 'DWord'; On = 1; Off = 0 },
     @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'; Name = 'ShellSmartScreenLevel'; Kind = 'String'; On = 'Warn'; Off = 'Off' },
     @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'; Name = 'EnableSmartScreen'; Kind = 'DWord'; On = 1; Off = 0 },
     @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer'; Name = 'SmartScreenEnabled'; Kind = 'String'; On = 'Warn'; Off = 'Off' },
-    @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Attachments'; Name = 'SaveZoneInformation'; Kind = 'DWord'; On = 0; Off = 1 }
+    @{ Path = $userAttachmentsPath; Name = 'SaveZoneInformation'; Kind = 'DWord'; On = 0; Off = 1 }
 )
 $before = @{}
 foreach ($item in $items) {
