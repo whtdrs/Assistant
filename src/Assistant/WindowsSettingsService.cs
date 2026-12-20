@@ -5980,19 +5980,22 @@ $packages = @($extensions + $tools)
 if ($packages.Count -eq 0) { throw 'В локальном хранилище Windows не найдены пакеты редактора групповой политики.' }
 
 $before = @(Get-WindowsPackage -Online -ErrorAction Stop | Where-Object {
-    $_.PackageName -like 'Microsoft-Windows-GroupPolicy-ClientExtensions-Package~3*' -or
-    $_.PackageName -like 'Microsoft-Windows-GroupPolicy-ClientTools-Package~3*'
+    ($_.PackageName -like 'Microsoft-Windows-GroupPolicy-ClientExtensions-Package~3*' -or
+     $_.PackageName -like 'Microsoft-Windows-GroupPolicy-ClientTools-Package~3*') -and
+    $_.PackageState -in @('Installed','InstallPending')
 } | Select-Object -ExpandProperty PackageName)
 $restartRequired = $false
 $installedThisRun = @()
 try {
     foreach ($item in $packages) {
+        # DISM can reject an already-installed package as not applicable; do not reinstall it.
+        if ($before -contains $item.BaseName) { continue }
         & dism.exe /Online /Add-Package ('/PackagePath:' + $item.FullName) /NoRestart
         $code = $LASTEXITCODE
         if ($code -eq 0) {
-            $installedThisRun += $item.Name
+            $installedThisRun += $item.BaseName
         } elseif ($code -eq 3010) {
-            $installedThisRun += $item.Name
+            $installedThisRun += $item.BaseName
             $restartRequired = $true
         } else {
             throw ('DISM не смог установить пакет ' + $item.Name + '. Код: ' + $code)
