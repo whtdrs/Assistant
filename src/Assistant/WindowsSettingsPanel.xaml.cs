@@ -122,6 +122,7 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async Task RefreshWindowsUpdateStateAsync()
     {
+        var cacheSizeTask = RefreshWindowsUpdateCacheSizeAsync();
         DisableWindowsUpdateToggle.IsEnabled = false;
         DisableDriverUpdatesToggle.IsEnabled = false;
         DisableReservedStorageToggle.IsEnabled = false;
@@ -204,16 +205,6 @@ public partial class WindowsSettingsPanel : UserControl
                 TargetWindowsVersionCombo.SelectedIndex = 0;
             }
 
-            UpdateCacheSizeText.Text = "Размер кэша: подсчёт...";
-            try
-            {
-                var cacheSize = await _service.GetWindowsUpdateCacheSizeAsync();
-                UpdateCacheSizeText.Text = "Размер кэша: " + FormatBytes(cacheSize);
-            }
-            catch (Exception cacheException)
-            {
-                UpdateCacheSizeText.Text = "Размер кэша недоступен: " + cacheException.Message;
-            }
         }
         catch (Exception exception)
         {
@@ -229,6 +220,22 @@ public partial class WindowsSettingsPanel : UserControl
             TargetWindowsVersionCombo.IsEnabled = false;
             ApplyTargetWindowsVersionButton.IsEnabled = false;
             ClearTargetWindowsVersionButton.IsEnabled = false;
+        }
+
+        await cacheSizeTask;
+    }
+
+    private async Task RefreshWindowsUpdateCacheSizeAsync()
+    {
+        UpdateCacheSizeText.Text = "Размер кэша: подсчёт...";
+        try
+        {
+            var cacheSize = await _service.GetWindowsUpdateCacheSizeAsync();
+            UpdateCacheSizeText.Text = "Размер кэша: " + FormatBytes(cacheSize);
+        }
+        catch (Exception exception)
+        {
+            UpdateCacheSizeText.Text = "Размер кэша недоступен: " + exception.Message;
         }
     }
 
