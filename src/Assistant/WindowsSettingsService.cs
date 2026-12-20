@@ -4075,15 +4075,21 @@ catch {
 
         const string clsidPath = @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}";
         const string inprocPath = clsidPath + @"\InprocServer32";
-        using var existingKey = Registry.CurrentUser.OpenSubKey(inprocPath, writable: false);
-        var keyExisted = existingKey is not null;
-        var hadDefaultValue = existingKey?.GetValueNames().Contains(string.Empty) == true;
-        var previousValue = hadDefaultValue
-            ? existingKey!.GetValue(string.Empty, null, RegistryValueOptions.DoNotExpandEnvironmentNames)
-            : null;
-        var previousKind = hadDefaultValue
-            ? existingKey!.GetValueKind(string.Empty)
-            : RegistryValueKind.String;
+        bool keyExisted;
+        bool hadDefaultValue;
+        object? previousValue;
+        RegistryValueKind previousKind;
+        using (var existingKey = Registry.CurrentUser.OpenSubKey(inprocPath, writable: false))
+        {
+            keyExisted = existingKey is not null;
+            hadDefaultValue = existingKey?.GetValueNames().Contains(string.Empty) == true;
+            previousValue = hadDefaultValue
+                ? existingKey!.GetValue(string.Empty, null, RegistryValueOptions.DoNotExpandEnvironmentNames)
+                : null;
+            previousKind = hadDefaultValue
+                ? existingKey!.GetValueKind(string.Empty)
+                : RegistryValueKind.String;
+        }
 
         try
         {
@@ -4105,17 +4111,17 @@ catch {
 
                 // Remove only the marker and empty keys created for this tweak.
                 // Keep any unrelated values or subkeys under the same CLSID.
+                bool removeInprocKey;
                 using (var key = Registry.CurrentUser.OpenSubKey(inprocPath, writable: false))
-                {
-                    if (key is not null && key.ValueCount == 0 && key.SubKeyCount == 0)
-                        Registry.CurrentUser.DeleteSubKey(inprocPath, throwOnMissingSubKey: false);
-                }
+                    removeInprocKey = key is not null && key.ValueCount == 0 && key.SubKeyCount == 0;
+                if (removeInprocKey)
+                    Registry.CurrentUser.DeleteSubKey(inprocPath, throwOnMissingSubKey: false);
 
+                bool removeClsidKey;
                 using (var parent = Registry.CurrentUser.OpenSubKey(clsidPath, writable: false))
-                {
-                    if (parent is not null && parent.ValueCount == 0 && parent.SubKeyCount == 0)
-                        Registry.CurrentUser.DeleteSubKey(clsidPath, throwOnMissingSubKey: false);
-                }
+                    removeClsidKey = parent is not null && parent.ValueCount == 0 && parent.SubKeyCount == 0;
+                if (removeClsidKey)
+                    Registry.CurrentUser.DeleteSubKey(clsidPath, throwOnMissingSubKey: false);
             }
 
             var actualState = await GetClassicContextMenuEnabledAsync();
@@ -4139,16 +4145,17 @@ catch {
                 }
                 else
                 {
+                    bool removeInprocKey;
                     using (var key = Registry.CurrentUser.OpenSubKey(inprocPath, writable: false))
-                    {
-                        if (key is not null && key.ValueCount == 0 && key.SubKeyCount == 0)
-                            Registry.CurrentUser.DeleteSubKey(inprocPath, throwOnMissingSubKey: false);
-                    }
+                        removeInprocKey = key is not null && key.ValueCount == 0 && key.SubKeyCount == 0;
+                    if (removeInprocKey)
+                        Registry.CurrentUser.DeleteSubKey(inprocPath, throwOnMissingSubKey: false);
+
+                    bool removeClsidKey;
                     using (var parent = Registry.CurrentUser.OpenSubKey(clsidPath, writable: false))
-                    {
-                        if (parent is not null && parent.ValueCount == 0 && parent.SubKeyCount == 0)
-                            Registry.CurrentUser.DeleteSubKey(clsidPath, throwOnMissingSubKey: false);
-                    }
+                        removeClsidKey = parent is not null && parent.ValueCount == 0 && parent.SubKeyCount == 0;
+                    if (removeClsidKey)
+                        Registry.CurrentUser.DeleteSubKey(clsidPath, throwOnMissingSubKey: false);
                 }
 
                 using var restoredKey = Registry.CurrentUser.OpenSubKey(inprocPath, writable: false);
