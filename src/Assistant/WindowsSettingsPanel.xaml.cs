@@ -258,7 +258,7 @@ public partial class WindowsSettingsPanel : UserControl
         try
         {
             var cacheSize = await _service.GetWindowsUpdateCacheSizeAsync();
-            UpdateCacheSizeText.Text = "Размер кэша: " + FormatBytes(cacheSize);
+            UpdateCacheSizeText.Text = "Размер кэша: " + FormatDirectorySize(cacheSize);
         }
         catch (Exception exception)
         {
