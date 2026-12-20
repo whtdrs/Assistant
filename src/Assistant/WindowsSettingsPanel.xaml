@@ -286,7 +286,6 @@
        <Button x:Name="ShutdownCategoryButton" Tag="Shutdown" Content="⏱️   Таймер выключения" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
        <Button x:Name="TaskManagerCategoryButton" Tag="TaskManager" Content="📊   Диспетчер задач" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
        <Button x:Name="WindowsInfoCategoryButton" Tag="WindowsInfo" Content="ⓘ   Информация о Windows" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
-        <Button x:Name="MaintenanceCategoryButton" Tag="Maintenance" Content="🧹   Очистка и обслуживание" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
       </StackPanel>
      </ScrollViewer>
     </DockPanel>
@@ -729,6 +728,60 @@
          <TextBlock Text="Assistant не запускает сторонние активаторы и не изменяет состояние лицензии автоматически." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
         </StackPanel>
        </Expander>
+      </StackPanel>
+      <StackPanel Margin="0,18,0,0">
+       <TextBlock Text="Очистка и обслуживание" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
+       <TextBlock Text="Инструменты обслуживания из MakuTweaker. Перед удалением Assistant показывает размер кэша; системные и пользовательские данные вне указанных каталогов не затрагиваются." Foreground="#9D91A8" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,18"/>
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,10">
+        <StackPanel>
+         <TextBlock Text="КЭШ PIP" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+         <TextBlock Text="Очистить кэш Python pip" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,4"/>
+         <TextBlock Text="Удаляет только содержимое стандартной папки кэша pip текущего пользователя. Установленные Python-пакеты не удаляются." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBlock x:Name="PipCacheSizeText" Text="Размер кэша: рассчитывается..." Foreground="#C4B5FD" FontSize="11" VerticalAlignment="Center"/>
+          <Button Grid.Column="1" Content="Очистить кэш" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="CleanPipCache_Click"/>
+         </Grid>
+        </StackPanel>
+       </Border>
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,10">
+        <StackPanel>
+         <TextBlock Text="КЭШ ЭСКИЗОВ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+         <TextBlock Text="Очистить кэш миниатюр Проводника" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,4"/>
+         <TextBlock Text="Удаляет файлы thumbcache*.db профиля текущего пользователя. Windows создаст миниатюры заново; занятые Проводником файлы могут остаться и будут указаны в результате." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBlock x:Name="ThumbnailCacheSizeText" Text="Размер кэша: рассчитывается..." Foreground="#C4B5FD" FontSize="11" VerticalAlignment="Center"/>
+          <Button Grid.Column="1" Content="Очистить кэш" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="CleanThumbnailCache_Click"/>
+         </Grid>
+        </StackPanel>
+       </Border>
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,10">
+        <StackPanel>
+         <TextBlock Text="КОРЗИНА" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+         <TextBlock Text="Очистить корзину Windows" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,4"/>
+         <TextBlock Text="Удаление из корзины необратимо штатными средствами Windows. Сначала подтвердите действие; очистка выполняется для доступных дисков." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+         <StackPanel Orientation="Horizontal">
+          <Button x:Name="ShowRecycleBinConfirmButton" Content="Очистить корзину" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ShowRecycleBinConfirm_Click"/>
+          <Border x:Name="RecycleBinConfirmPanel" Visibility="Collapsed" Background="#171020" BorderBrush="#6D28D9" BorderThickness="1" CornerRadius="8" Padding="9" Margin="10,0,0,0">
+           <StackPanel Orientation="Horizontal">
+            <TextBlock Text="Удалить содержимое корзины без возможности восстановления?" Foreground="#E9D5FF" FontSize="11" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <Button Content="Подтвердить" Style="{StaticResource ProfileActionButtonStyle}" Click="ConfirmEmptyRecycleBin_Click" Margin="0,0,6,0"/>
+            <Button Content="Отмена" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="CancelEmptyRecycleBin_Click"/>
+           </StackPanel>
+          </Border>
+         </StackPanel>
+        </StackPanel>
+       </Border>
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="16">
+        <StackPanel>
+         <TextBlock Text="ОТЧЁТ О БАТАРЕЕ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+         <TextBlock Text="Сформировать отчёт powercfg" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,4"/>
+         <TextBlock Text="Создаёт HTML-отчёт о батарее в папке Документы\Assistant Reports и открывает его после успешного формирования." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+         <Button Content="Создать отчёт" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" Click="CreateBatteryReport_Click"/>
+         <TextBlock x:Name="BatteryReportStatusText" Text="Отчёт ещё не создавался." Foreground="#A99EAF" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
+        </StackPanel>
+       </Border>
+       <TextBlock x:Name="MaintenanceStatusText" Foreground="#D8B4FE" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
+        
       </StackPanel>
       <StackPanel x:Name="PersonalizationPage" Visibility="Collapsed">
        <TextBlock Text="Персонализация" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
@@ -1441,60 +1494,6 @@
       </StackPanel>
       </Border>
 </StackPanel>
-      <StackPanel x:Name="MaintenancePage" Visibility="Collapsed">
-       <TextBlock Text="Очистка и обслуживание" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
-       <TextBlock Text="Инструменты обслуживания из MakuTweaker. Перед удалением Assistant показывает размер кэша; системные и пользовательские данные вне указанных каталогов не затрагиваются." Foreground="#9D91A8" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,18"/>
-       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,10">
-        <StackPanel>
-         <TextBlock Text="КЭШ PIP" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-         <TextBlock Text="Очистить кэш Python pip" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,4"/>
-         <TextBlock Text="Удаляет только содержимое стандартной папки кэша pip текущего пользователя. Установленные Python-пакеты не удаляются." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
-         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <TextBlock x:Name="PipCacheSizeText" Text="Размер кэша: рассчитывается..." Foreground="#C4B5FD" FontSize="11" VerticalAlignment="Center"/>
-          <Button Grid.Column="1" Content="Очистить кэш" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="CleanPipCache_Click"/>
-         </Grid>
-        </StackPanel>
-       </Border>
-       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,10">
-        <StackPanel>
-         <TextBlock Text="КЭШ ЭСКИЗОВ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-         <TextBlock Text="Очистить кэш миниатюр Проводника" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,4"/>
-         <TextBlock Text="Удаляет файлы thumbcache*.db профиля текущего пользователя. Windows создаст миниатюры заново; занятые Проводником файлы могут остаться и будут указаны в результате." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
-         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <TextBlock x:Name="ThumbnailCacheSizeText" Text="Размер кэша: рассчитывается..." Foreground="#C4B5FD" FontSize="11" VerticalAlignment="Center"/>
-          <Button Grid.Column="1" Content="Очистить кэш" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="CleanThumbnailCache_Click"/>
-         </Grid>
-        </StackPanel>
-       </Border>
-       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,10">
-        <StackPanel>
-         <TextBlock Text="КОРЗИНА" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-         <TextBlock Text="Очистить корзину Windows" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,4"/>
-         <TextBlock Text="Удаление из корзины необратимо штатными средствами Windows. Сначала подтвердите действие; очистка выполняется для доступных дисков." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
-         <StackPanel Orientation="Horizontal">
-          <Button x:Name="ShowRecycleBinConfirmButton" Content="Очистить корзину" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ShowRecycleBinConfirm_Click"/>
-          <Border x:Name="RecycleBinConfirmPanel" Visibility="Collapsed" Background="#171020" BorderBrush="#6D28D9" BorderThickness="1" CornerRadius="8" Padding="9" Margin="10,0,0,0">
-           <StackPanel Orientation="Horizontal">
-            <TextBlock Text="Удалить содержимое корзины без возможности восстановления?" Foreground="#E9D5FF" FontSize="11" VerticalAlignment="Center" Margin="0,0,10,0"/>
-            <Button Content="Подтвердить" Style="{StaticResource ProfileActionButtonStyle}" Click="ConfirmEmptyRecycleBin_Click" Margin="0,0,6,0"/>
-            <Button Content="Отмена" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="CancelEmptyRecycleBin_Click"/>
-           </StackPanel>
-          </Border>
-         </StackPanel>
-        </StackPanel>
-       </Border>
-       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="16">
-        <StackPanel>
-         <TextBlock Text="ОТЧЁТ О БАТАРЕЕ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-         <TextBlock Text="Сформировать отчёт powercfg" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,4"/>
-         <TextBlock Text="Создаёт HTML-отчёт о батарее в папке Документы\Assistant Reports и открывает его после успешного формирования." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
-         <Button Content="Создать отчёт" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" Click="CreateBatteryReport_Click"/>
-         <TextBlock x:Name="BatteryReportStatusText" Text="Отчёт ещё не создавался." Foreground="#A99EAF" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
-        </StackPanel>
-       </Border>
-       <TextBlock x:Name="MaintenanceStatusText" Foreground="#D8B4FE" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
-        
-      </StackPanel>
       <StackPanel x:Name="ShutdownPage" Visibility="Collapsed">
        <TextBlock Text="Таймер выключения" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
        <TextBlock Text="Запланируйте выключение или перезагрузку средствами Windows. Расписание продолжит действовать после закрытия Assistant." Foreground="#9D91A8" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,18"/>
