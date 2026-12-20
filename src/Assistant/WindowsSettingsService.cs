@@ -8148,10 +8148,18 @@ foreach ($entry in $document.Tasks) {
     $task = Get-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop
     if ([string]$task.State -ne 'Disabled') { throw ('Windows не подтвердила отключение задачи ' + $entry.TaskName + '.') }
 }
-$edge = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\EdgeUpdate' -ErrorAction Stop
-$policy = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate' -ErrorAction Stop
-if ([int]$edge.DoNotUpdateToEdgeWithChromium -ne 1 -or [int]$policy.InstallDefault -ne 0 -or [int]$policy.UpdateDefault -ne 0) {
-    throw 'Windows не подтвердила политики отключения обновлений Edge.'
+$edge = Get-Item -LiteralPath 'HKLM:\SOFTWARE\Microsoft\EdgeUpdate' -ErrorAction Stop
+$policy = Get-Item -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate' -ErrorAction Stop
+if ($edge.GetValueKind('DoNotUpdateToEdgeWithChromium') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+    $edge.GetValue('DoNotUpdateToEdgeWithChromium') -isnot [int] -or
+    $edge.GetValue('DoNotUpdateToEdgeWithChromium') -ne 1 -or
+    $policy.GetValueKind('InstallDefault') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+    $policy.GetValue('InstallDefault') -isnot [int] -or
+    $policy.GetValue('InstallDefault') -ne 0 -or
+    $policy.GetValueKind('UpdateDefault') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+    $policy.GetValue('UpdateDefault') -isnot [int] -or
+    $policy.GetValue('UpdateDefault') -ne 0) {
+    throw 'Windows не подтвердила типы и значения политик отключения обновлений Edge.'
 }
 ";
         try
