@@ -240,7 +240,16 @@ public sealed class ResourceMonitorService : IDisposable
             using var adapterSearcher = new ManagementObjectSearcher(
                 "SELECT PNPDeviceID FROM Win32_VideoController");
             using var adapters = adapterSearcher.Get();
-            var adapterCount = adapters.Cast<ManagementObject>().Count();
+            var adapterCount = 0;
+            foreach (ManagementObject adapter in adapters)
+            {
+                using (adapter)
+                {
+                    adapterCount++;
+                    if (adapterCount > 1)
+                        return (null, null, null);
+                }
+            }
             if (adapterCount != 1)
                 return (null, null, null);
         }
