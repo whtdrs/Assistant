@@ -589,7 +589,9 @@ return entries;
                 label = "HDD";
         }
 
-        var bonus = label.Equals("NVMe SSD", StringComparison.OrdinalIgnoreCase) ? 2d :
+        var bonus = busType == 17 ? 2d :
+            mediaType == 4 ? 1d :
+            label.Equals("NVMe SSD", StringComparison.OrdinalIgnoreCase) ? 2d :
             label.Contains("SSD", StringComparison.OrdinalIgnoreCase) ? 1d : 0d;
         return new SystemDiskTypeInfo(bonus, string.IsNullOrWhiteSpace(label) ? "Тип не определён" : label);
     }
