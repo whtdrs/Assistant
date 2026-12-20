@@ -1894,7 +1894,8 @@ if (Test-Path -LiteralPath $policyPath -ErrorAction Stop) {
 }
 if ($null -eq $driver) {
     $driversDisabled = $false
-} elseif ($driver -is [int] -and $driver -in @(0, 1)) {
+} elseif ($policy.GetValueKind('ExcludeWUDriversInQualityUpdate') -eq [Microsoft.Win32.RegistryValueKind]::DWord -and
+    $driver -is [int] -and $driver -in @(0, 1)) {
     $driversDisabled = $driver -eq 1
 } else {
     throw 'Windows вернула некорректное значение политики обновления драйверов.'
@@ -1921,10 +1922,13 @@ if ($null -ne $policy) {
 }
 if (-not $hasTargetFlag -and -not $hasTargetInfo -and -not $hasProductVersion) {
     $target = ''
-} elseif ($targetFlag -is [int] -and $targetFlag -eq 0 -and -not $hasTargetInfo -and -not $hasProductVersion) {
+} elseif ($targetFlag -is [int] -and
+    $policy.GetValueKind('TargetReleaseVersion') -eq [Microsoft.Win32.RegistryValueKind]::DWord -and
+    $targetFlag -eq 0 -and -not $hasTargetInfo -and -not $hasProductVersion) {
     $target = ''
-} elseif ($targetFlag -is [int] -and $targetFlag -eq 1 -and
-    $hasTargetInfo -and $hasProductVersion -and
+} elseif ($targetFlag -is [int] -and
+    $policy.GetValueKind('TargetReleaseVersion') -eq [Microsoft.Win32.RegistryValueKind]::DWord -and
+    $targetFlag -eq 1 -and $hasTargetInfo -and $hasProductVersion -and
     $policy.GetValueKind('TargetReleaseVersionInfo') -eq [Microsoft.Win32.RegistryValueKind]::String -and
     $policy.GetValueKind('ProductVersion') -eq [Microsoft.Win32.RegistryValueKind]::String -and
     $targetInfo -is [string] -and -not [string]::IsNullOrWhiteSpace($targetInfo) -and
