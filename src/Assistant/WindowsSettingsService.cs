@@ -3427,16 +3427,20 @@ $actual = Get-ExecutionPolicy -Scope CurrentUser
 if ($actual -ne 'RemoteSigned') { throw ('ExecutionPolicy не подтверждён. Текущее значение: ' + $actual) }
 ");
 
-    public Task DisableXboxDvrAsync() => RunPowerShellAsync(@"
+    public Task DisableXboxDvrAsync() => RunElevatedPowerShellAsync(@"
 $gameConfig = 'HKCU:\System\GameConfigStore'
 $gameDvr = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\GameDVR'
-New-Item -Path $gameConfig -Force | Out-Null
-New-Item -Path $gameDvr -Force | Out-Null
-New-ItemProperty -Path $gameConfig -Name 'GameDVR_Enabled' -Value 0 -PropertyType DWord -Force | Out-Null
-New-ItemProperty -Path $gameDvr -Name 'AppCaptureEnabled' -Value 0 -PropertyType DWord -Force | Out-Null
-$a = (Get-ItemProperty -Path $gameConfig -Name 'GameDVR_Enabled').GameDVR_Enabled
-$b = (Get-ItemProperty -Path $gameDvr -Name 'AppCaptureEnabled').AppCaptureEnabled
-if ($a -ne 0 -or $b -ne 0) { throw 'Windows не подтвердила отключение Game DVR.' }
+$gameDvrPolicy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR'
+New-Item -Path $gameConfig -Force -ErrorAction Stop | Out-Null
+New-Item -Path $gameDvr -Force -ErrorAction Stop | Out-Null
+New-Item -Path $gameDvrPolicy -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -LiteralPath $gameConfig -Name 'GameDVR_Enabled' -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -LiteralPath $gameDvr -Name 'AppCaptureEnabled' -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -LiteralPath $gameDvrPolicy -Name 'AllowGameDVR' -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
+$a = (Get-ItemProperty -LiteralPath $gameConfig -Name 'GameDVR_Enabled' -ErrorAction Stop).GameDVR_Enabled
+$b = (Get-ItemProperty -LiteralPath $gameDvr -Name 'AppCaptureEnabled' -ErrorAction Stop).AppCaptureEnabled
+$c = (Get-ItemProperty -LiteralPath $gameDvrPolicy -Name 'AllowGameDVR' -ErrorAction Stop).AllowGameDVR
+if ($a -ne 0 -or $b -ne 0 -or $c -ne 0) { throw 'Windows не подтвердила отключение Game DVR на уровне пользователя и системной политики.' }
 ");
 
     private static string HyperVForceDisableBackupPath => Path.Combine(
