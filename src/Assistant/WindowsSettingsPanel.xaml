@@ -1224,7 +1224,7 @@
          </StackPanel>
          <Border x:Name="ForceHyperVConfirmationPanel" Visibility="Collapsed" Background="#171020" BorderBrush="#8B5CF6" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,0">
           <StackPanel>
-           <TextBlock Text="Будет установлен hypervisorlaunchtype Off в BCD. Компонент Hyper-V останется установленным. Это может временно нарушить работу WSL2, виртуальных машин, Windows Sandbox и эмуляторов. Исходное значение BCD будет сохранено. Требуется перезагрузка. Продолжить?" Foreground="#E9D5FF" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+           <TextBlock Text="Будет установлен hypervisorlaunchtype Off в BCD. Компонент Hyper-V останется установленным. Это может временно нарушить работу WSL2, виртуальных машин, Windows Sandbox и эмуляторов. Если VBS или Credential Guard настроены/активны, операция будет заблокирована, чтобы не отключить их защиту. Исходное значение BCD будет сохранено. Требуется перезагрузка. Продолжить?" Foreground="#E9D5FF" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
            <WrapPanel>
             <Button Content="Подтвердить отключение" Style="{StaticResource ProfileActionButtonStyle}" Click="ConfirmForceDisableHyperV_Click" Margin="0,0,8,0"/>
             <Button Content="Отмена" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="CancelForceDisableHyperV_Click"/>
