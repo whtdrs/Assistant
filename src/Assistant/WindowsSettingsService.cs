@@ -3884,6 +3884,15 @@ if (-not (Test-Path -LiteralPath $gpedit -ErrorAction Stop) -and -not $restartRe
 if ($restartRequired) { exit 3010 }
 ");
 
+    public async Task<bool> GetDirectPlayEnabledAsync()
+    {
+        const string script = @"
+$feature = Get-WindowsOptionalFeature -Online -FeatureName DirectPlay -ErrorAction Stop
+if ([string]$feature.State -eq 'Enabled') { 'True' } else { 'False' }
+";
+        return ParseBooleanOutput(await RunElevatedPowerShellAsync(script), "состояние DirectPlay");
+    }
+
     public Task InstallDirectPlayAsync() => RunElevatedPowerShellAsync(@"
 $result = Enable-WindowsOptionalFeature -Online -FeatureName DirectPlay -All -NoRestart -ErrorAction Stop
 $state = [string](Get-WindowsOptionalFeature -Online -FeatureName DirectPlay -ErrorAction Stop).State
