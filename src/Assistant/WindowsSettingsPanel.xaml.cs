@@ -4381,10 +4381,38 @@ public partial class WindowsSettingsPanel : UserControl
             () => _service.RemoveUwpAppsAsync(packageNames),
             false);
 
+        var partiallyRemoved = new List<string>();
         if (removed)
+        {
             _removedUwpPackages.UnionWith(packageNames);
+        }
+        else
+        {
+            try
+            {
+                var installedNames = (await _service.GetUwpAppsAsync())
+                    .Select(item => item.Name)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (var packageName in packageNames)
+                {
+                    if (!installedNames.Contains(packageName))
+                    {
+                        _removedUwpPackages.Add(packageName);
+                        partiallyRemoved.Add(packageName);
+                    }
+                }
+                if (partiallyRemoved.Count > 0)
+                    SaveRemovedUwpPackages();
+            }
+            catch
+            {
+                // Keep the original operation error visible if a follow-up read also fails.
+            }
+        }
 
         await RefreshUwpAppsAsync();
+        if (partiallyRemoved.Count > 0)
+            UwpStatusText.Text = $"Удалено частично: {partiallyRemoved.Count} из {packageNames.Length}. Успешно удалённые пакеты отмечены в истории.";
     }
 
     private async Task RefreshOneDriveStatusAsync()
