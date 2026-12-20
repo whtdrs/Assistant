@@ -995,6 +995,7 @@ public partial class WindowsSettingsPanel : UserControl
             _ = RefreshPagingFileStateAsync();
             _ = RefreshBlockedProcessesAsync();
             _ = RefreshLegacyBootMenuStateAsync();
+            _ = RefreshEdgeUpdateStateAsync();
         }
 
         if (category == "Advanced")
@@ -4377,6 +4378,49 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async void EnableBootLog_Click(object sender, RoutedEventArgs e) => await SetBootLogAsync(true);
     private async void DisableBootLog_Click(object sender, RoutedEventArgs e) => await SetBootLogAsync(false);
+
+    private Task RefreshEdgeUpdateStateAsync()
+    {
+        var hasBackup = _service.HasEdgeUpdateDisableBackup();
+        DisableEdgeUpdatesButton.IsEnabled = !_operationInProgress && !hasBackup;
+        RestoreEdgeUpdatesButton.IsEnabled = !_operationInProgress && hasBackup;
+        EdgeUpdateStatusText.Text = hasBackup
+            ? "Обновления Edge отключены Assistant. Исходные параметры служб, задач и реестра сохранены."
+            : "Assistant не отключала обновления Edge. Внешние изменения этим переключателем не управляются.";
+        return Task.CompletedTask;
+    }
+
+    private async void DisableEdgeUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        var confirmation = MessageBox.Show(
+            "Будут остановлены и отключены службы Edge Update, задачи автоматического обновления и политики автообновления. Браузер, WebView2 и пользовательские данные не удаляются. Исходные параметры сохраняются для восстановления. Продолжить?",
+            "Assistant — отключение обновлений Edge",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (confirmation != MessageBoxResult.Yes)
+            return;
+
+        var changed = await RunOperationAsync(
+            "Отключаем службы и задачи обновления Microsoft Edge...",
+            _service.DisableEdgeUpdatesAsync,
+            false);
+        EdgeUpdateStatusText.Text = changed
+            ? "Службы, задачи и политики обновления Edge отключены; исходные параметры сохранены."
+            : "Отключение обновлений Edge не подтверждено. Проверьте сообщение операции.";
+        await RefreshEdgeUpdateStateAsync();
+    }
+
+    private async void RestoreEdgeUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        var restored = await RunOperationAsync(
+            "Восстанавливаем исходные параметры обновлений Microsoft Edge...",
+            _service.RestoreEdgeUpdatesAsync,
+            false);
+        EdgeUpdateStatusText.Text = restored
+            ? "Исходные режимы служб, состояния задач и политики обновлений Edge восстановлены."
+            : "Восстановление обновлений Edge не подтверждено. Резервная копия сохранена для повторной попытки.";
+        await RefreshEdgeUpdateStateAsync();
+    }
 
     private async void UninstallEdge_Click(object sender, RoutedEventArgs e)
     {
