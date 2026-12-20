@@ -679,11 +679,12 @@ return entries;
         }
         static string V(ManagementBaseObject item, string name) =>
             Convert.ToString(item[name], System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
-        void Query(string title, string query, Func<ManagementBaseObject, string> format, string? scope = null)
+        void Query(string title, string query, Func<ManagementBaseObject, string> format, string? scope = null, bool separateItems = false)
         {
             try
             {
                 var values = new List<string>();
+                var itemNumber = 0;
                 using var searcher = scope is null ? new ManagementObjectSearcher(query) : new ManagementObjectSearcher(scope, query);
                 using var results = searcher.Get();
                 foreach (ManagementObject item in results)
@@ -691,10 +692,18 @@ return entries;
                     using (item)
                     {
                         var value = format(item);
-                        if (!string.IsNullOrWhiteSpace(value)) values.Add(value);
+                        if (string.IsNullOrWhiteSpace(value))
+                            continue;
+
+                        if (separateItems)
+                            entries.Add(new PcInfoEntry(title + " · " + (++itemNumber).ToString(System.Globalization.CultureInfo.InvariantCulture), value));
+                        else
+                            values.Add(value);
                     }
                 }
-                entries.Add(new PcInfoEntry(title, values.Count == 0 ? "Не обнаружено" : string.Join(Environment.NewLine, values)));
+
+                if (!separateItems || itemNumber == 0)
+                    entries.Add(new PcInfoEntry(title, values.Count == 0 ? "Не обнаружено" : string.Join(Environment.NewLine, values)));
             }
             catch (Exception ex) { entries.Add(new PcInfoEntry(title, "Недоступно: " + ex.Message)); }
         }
@@ -741,7 +750,7 @@ return entries;
                 dataWidth.Length > 0 || totalWidth.Length > 0 ? "Ширина данных: " + (dataWidth.Length > 0 ? dataWidth : "н/д") + " / " + (totalWidth.Length > 0 ? totalWidth : "н/д") + " бит" : null,
                 voltage.Length > 0 && voltage != "0" ? "Напряжение: " + (int.TryParse(voltage, out var mv) ? (mv / 1000d).ToString("0.###") + " В" : voltage) : null
             }.Where(z => !string.IsNullOrWhiteSpace(z)));
-        });
+        }, separateItems: true);
         static ulong? ReadDriverReportedVram(string adapterName)
         {
             const string adaptersPath = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
@@ -819,7 +828,7 @@ return entries;
                 string.IsNullOrWhiteSpace(V(item, "CurrentBitsPerPixel")) ? null : "Цветность: " + V(item, "CurrentBitsPerPixel") + " бит",
                 string.IsNullOrWhiteSpace(V(item, "PNPDeviceID")) ? null : "Устройство: " + V(item, "PNPDeviceID")
             }.Where(z => !string.IsNullOrWhiteSpace(z)));
-        });
+        }, separateItems: true);
         Query("Материнская плата", "SELECT Manufacturer, Product, Version, SerialNumber, HostingBoard FROM Win32_BaseBoard",
             item => string.Join(Environment.NewLine, new[]
             {
@@ -858,7 +867,7 @@ return entries;
                 string.IsNullOrWhiteSpace(V(item, "Status")) ? null : "Состояние: " + V(item, "Status"),
                 serial.Length > 0 ? "Серийный номер: " + serial : null
             }.Where(z => !string.IsNullOrWhiteSpace(z)));
-        });
+        }, separateItems: true);
         Query("Разделы и свободное место", "SELECT DeviceID, VolumeName, FileSystem, Size, FreeSpace FROM Win32_LogicalDisk WHERE DriveType = 3", item =>
         {
             var size = ulong.TryParse(V(item, "Size"), out var total) ? Bytes(total) : "общий объём н/д";
@@ -873,7 +882,7 @@ return entries;
                 size,
                 "свободно " + free
             }.Where(value => !string.IsNullOrWhiteSpace(value)));
-        });
+        }, separateItems: true);
         Query("Разрешение и частота", "SELECT CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate FROM Win32_VideoController", item =>
         {
             var width = V(item, "CurrentHorizontalResolution");
@@ -907,7 +916,7 @@ return entries;
                 week.Length > 0 && year.Length > 0 ? "Дата производства: неделя " + week + " / " + year : null,
                 "ID: " + V(item, "InstanceName")
             }.Where(value => !string.IsNullOrWhiteSpace(value)));
-        }, @"root\wmi");
+        }, @"root\wmi", separateItems: true);
         return entries;
     });
 
