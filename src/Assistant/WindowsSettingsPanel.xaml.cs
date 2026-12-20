@@ -4596,6 +4596,18 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
+    private void ShutdownPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button ||
+            !int.TryParse(button.Tag?.ToString(), System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture, out var totalMinutes) ||
+            totalMinutes is not (10 or 30 or 60 or 120 or 240 or 360))
+            return;
+
+        ShutdownHoursInput.Text = (totalMinutes / 60).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        ShutdownMinutesInput.Text = (totalMinutes % 60).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     private async void ScheduleShutdown_Click(object sender, RoutedEventArgs e) =>
         await ScheduleSystemShutdownAsync(restart: false);
 
