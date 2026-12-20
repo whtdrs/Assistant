@@ -2335,8 +2335,24 @@ foreach ($name in $serviceNames) {
         $serviceValueNames = $serviceRegistry.GetValueNames()
         $startExists = $serviceValueNames -contains 'Start'
         $delayedExists = $serviceValueNames -contains 'DelayedAutoStart'
-        if ($startExists) { $startValue = [int]$serviceRegistry.GetValue('Start') }
-        if ($delayedExists) { $delayedValue = [int]$serviceRegistry.GetValue('DelayedAutoStart') }
+        if ($startExists) {
+            if ($serviceRegistry.GetValueKind('Start') -ne [Microsoft.Win32.RegistryValueKind]::DWord) {
+                throw ('Невозможно безопасно сохранить Start службы ' + $name + ': ожидается DWORD.')
+            }
+            $startValue = $serviceRegistry.GetValue('Start')
+            if ($startValue -isnot [int] -or $startValue -notin @(0, 1, 2, 3, 4)) {
+                throw ('Невозможно безопасно сохранить неизвестное значение Start службы ' + $name + '.')
+            }
+        }
+        if ($delayedExists) {
+            if ($serviceRegistry.GetValueKind('DelayedAutoStart') -ne [Microsoft.Win32.RegistryValueKind]::DWord) {
+                throw ('Невозможно безопасно сохранить DelayedAutoStart службы ' + $name + ': ожидается DWORD.')
+            }
+            $delayedValue = $serviceRegistry.GetValue('DelayedAutoStart')
+            if ($delayedValue -isnot [int] -or $delayedValue -notin @(0, 1)) {
+                throw ('Невозможно безопасно сохранить неизвестное значение DelayedAutoStart службы ' + $name + '.')
+            }
+        }
     }
     $services += [pscustomobject]@{
         Name = $name
