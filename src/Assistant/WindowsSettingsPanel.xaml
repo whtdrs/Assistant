@@ -861,6 +861,18 @@
         <Grid>
          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
          <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
+          <TextBlock Text="РАЗМЕР ОКОН" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+          <TextBlock Text="Уменьшить заголовки окон" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6"/>
+          <TextBlock Text="Меняет высоту и ширину заголовков окон через WindowMetrics. При отключении возвращаются стандартные значения MakuTweaker. Windows может применить изменение после выхода из системы." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
+          <TextBlock x:Name="CompactWindowTitleBarsStatusText" Text="Загрузка текущего состояния..." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
+         </StackPanel>
+         <ToggleButton x:Name="CompactWindowTitleBarsToggle" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource ExplorerSwitchStyle}" Click="CompactWindowTitleBarsToggle_Click"/>
+        </Grid>
+       </Border>
+       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,14,0,0">
+        <Grid>
+         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+         <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
           <TextBlock Text="ЗАГРУЗЧИК WINDOWS" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
           <TextBlock Text="Выключить логотип Windows при загрузке" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6"/>
           <TextBlock Text="Отключает графику загрузки, включая логотип, индикатор и сообщения. Изменяет BCD и требует прав администратора. Перед применением рекомендуется приостановить BitLocker и сохранить ключ восстановления." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
