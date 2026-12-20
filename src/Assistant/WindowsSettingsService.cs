@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
+using Microsoft.Win32.SafeHandles;
 using System.Threading.Tasks;
 using System.Management;
 using System.Security.Cryptography;
@@ -103,6 +104,30 @@ public sealed record WindowsInfoSnapshot(
 
 public sealed class WindowsSettingsService
 {
+    private const uint GenericRead = 0x80000000;
+    private const uint GenericWrite = 0x40000000;
+    private const uint CreateNew = 1;
+    private const uint FileFlagNoBuffering = 0x20000000;
+    private const uint FileFlagWriteThrough = 0x80000000;
+    private const uint FileFlagSequentialScan = 0x08000000;
+    private const int BenchmarkBufferAlignment = 65536;
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CreateFileW")]
+    private static extern SafeFileHandle CreateBenchmarkFile(
+        string fileName, uint desiredAccess, uint shareMode, IntPtr securityAttributes,
+        uint creationDisposition, uint flagsAndAttributes, IntPtr templateFile);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool ReadFile(
+        SafeFileHandle file, IntPtr buffer, uint bytesToRead, out uint bytesRead, IntPtr overlapped);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool WriteFile(
+        SafeFileHandle file, IntPtr buffer, uint bytesToWrite, out uint bytesWritten, IntPtr overlapped);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool FlushFileBuffers(SafeFileHandle file);
+
     private const int EnumCurrentDisplaySettings = -1;
     private const uint DisplayDeviceAttachedToDesktop = 0x1;
     private const uint DisplayDevicePrimary = 0x4;
@@ -381,6 +406,7 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
             candidate.IsReady && (candidate.DriveType is DriveType.Fixed or DriveType.Removable) &&
             string.Equals(Path.GetFullPath(candidate.Name), normalizedRoot, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException("Выберите доступный локальный диск или USB-накопитель.");
+
         var root = drive.RootDirectory.FullName;
         var userTemp = Path.GetFullPath(Path.GetTempPath());
         var targetDirectory = string.Equals(Path.GetPathRoot(userTemp), root, StringComparison.OrdinalIgnoreCase)
@@ -391,49 +417,87 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         if (drive.AvailableFreeSpace < requiredBytes * 2)
             throw new InvalidOperationException("На выбранном диске недостаточно свободного места для безопасного теста (требуется не менее 256 МБ).");
 
-        var buffer = new byte[bufferSize];
-        double writeSpeed = 0;
-        double readSpeed = 0;
+        var allocation = Marshal.AllocHGlobal(bufferSize + BenchmarkBufferAlignment);
+        var rawAddress = allocation.ToInt64();
+        var alignedBuffer = new IntPtr((rawAddress + BenchmarkBufferAlignment - 1) & ~(long)(BenchmarkBufferAlignment - 1));
+        double writeSpeed;
+        double readSpeed;
         try
         {
-            var writeTimer = Stopwatch.StartNew();
-            await using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize,
-                FileOptions.Asynchronous | FileOptions.SequentialScan))
+            cancellationToken.ThrowIfCancellationRequested();
+            using (var file = CreateBenchmarkFile(
+                path,
+                GenericRead | GenericWrite,
+                0,
+                IntPtr.Zero,
+                CreateNew,
+                FileFlagNoBuffering | FileFlagWriteThrough | FileFlagSequentialScan,
+                IntPtr.Zero))
             {
+                if (file.IsInvalid)
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), "Не удалось создать файл прямого теста накопителя.");
+
+                var writeTimer = Stopwatch.StartNew();
                 for (var i = 0; i < totalMegabytes; i++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    RandomNumberGenerator.Fill(buffer);
-                    await output.WriteAsync(buffer.AsMemory(), cancellationToken);
+                    var data = new byte[bufferSize];
+                    RandomNumberGenerator.Fill(data);
+                    Marshal.Copy(data, 0, alignedBuffer, bufferSize);
+                    if (!WriteFile(file, alignedBuffer, bufferSize, out var written, IntPtr.Zero))
+                        throw new Win32Exception(Marshal.GetLastWin32Error(), "Ошибка прямой записи при тестировании накопителя.");
+                    if (written != bufferSize)
+                        throw new IOException("Накопитель выполнил неполную запись тестового блока.");
                 }
-                await output.FlushAsync(cancellationToken);
-                output.Flush(flushToDisk: true);
-            }
-            writeTimer.Stop();
-            writeSpeed = totalMegabytes / Math.Max(writeTimer.Elapsed.TotalSeconds, 0.001);
 
-            var readTimer = Stopwatch.StartNew();
-            await using (var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize,
-                FileOptions.Asynchronous | FileOptions.SequentialScan))
-            {
-                while (await input.ReadAsync(buffer.AsMemory(), cancellationToken) > 0)
+                if (!FlushFileBuffers(file))
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), "Не удалось принудительно записать тестовые данные на накопитель.");
+                writeTimer.Stop();
+                writeSpeed = totalMegabytes / Math.Max(writeTimer.Elapsed.TotalSeconds, 0.001);
+
+                var readTimer = Stopwatch.StartNew();
+                long totalRead = 0;
+                while (totalRead < requiredBytes)
+                {
                     cancellationToken.ThrowIfCancellationRequested();
-            }
-            readTimer.Stop();
-            readSpeed = totalMegabytes / Math.Max(readTimer.Elapsed.TotalSeconds, 0.001);
+                    var remaining = (uint)Math.Min(bufferSize, requiredBytes - totalRead);
+                    if (!ReadFile(file, alignedBuffer, remaining, out var read, IntPtr.Zero))
+                        throw new Win32Exception(Marshal.GetLastWin32Error(), "Ошибка прямого чтения при тестировании накопителя.");
+                    if (read == 0)
+                        break;
+                    totalRead += read;
+                    if (read != remaining)
+                        throw new IOException("Накопитель вернул неполный блок при прямом чтении.");
+                }
+                readTimer.Stop();
 
-            return new DiskBenchmarkResult(drive.Name, writeSpeed, readSpeed, requiredBytes);
+                if (totalRead != requiredBytes)
+                    throw new IOException("Накопитель вернул меньше данных, чем было записано в тестовом файле.");
+                readSpeed = totalMegabytes / Math.Max(readTimer.Elapsed.TotalSeconds, 0.001);
+            }
+        }
+        catch (Win32Exception exception) when (exception.NativeErrorCode is 1 or 50 or 87)
+        {
+            throw new NotSupportedException(
+                "Этот накопитель или файловая система не поддерживает выравнивание прямого ввода-вывода. Тест остановлен, чтобы не показывать скорость чтения из кэша Windows.",
+                exception);
         }
         finally
         {
-            try { if (File.Exists(path)) File.Delete(path); }
+            Marshal.FreeHGlobal(allocation);
+            try
+            {
+                if (File.Exists(path))
+                    File.Delete(path);
+            }
             catch (Exception exception)
             {
                 throw new IOException("Тест завершился, но временный файл не удалось удалить: " + path, exception);
             }
         }
-    }
 
+        return new DiskBenchmarkResult(drive.Name, writeSpeed, readSpeed, requiredBytes);
+    }
 
     public Task<IReadOnlyList<PcInfoEntry>> ReadWindowsEnvironmentInfoAsync() => Task.Run<IReadOnlyList<PcInfoEntry>>(() =>
     {
