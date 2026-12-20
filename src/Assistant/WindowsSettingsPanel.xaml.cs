@@ -727,6 +727,12 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
+    private void LoadYandexBlockedProcesses_Click(object sender, RoutedEventArgs e)
+    {
+        BlockedProcessInput.Text = "yandex.exe, browser.exe, yandex_music.exe, YandexWorking.exe, yndxstp.exe";
+        BlockedProcessesStatusText.Text = "Загружен исходный список процессов Яндекса. Нажмите «Применить список» для применения.";
+    }
+
     private async void ApplyBlockedProcesses_Click(object sender, RoutedEventArgs e)
     {
         var input = BlockedProcessInput.Text;
