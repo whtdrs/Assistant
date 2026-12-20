@@ -2687,12 +2687,12 @@ $running = @($deviceGuard.SecurityServicesRunning) -contains 2
         var value = enabled ? 1 : 0;
         var script = $@"
 $managedPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard'
-if (Test-Path -LiteralPath $managedPath -ErrorAction Stop) {
+if (Test-Path -LiteralPath $managedPath -ErrorAction Stop) {{
     $managedKey = Get-Item -LiteralPath $managedPath -ErrorAction Stop
-    if ($managedKey.GetValueNames() -contains 'HypervisorEnforcedCodeIntegrity') {
+    if ($managedKey.GetValueNames() -contains 'HypervisorEnforcedCodeIntegrity') {{
         throw 'Целостность памяти управляется политикой Windows. Измените эту политику средствами Windows; Assistant не будет обходить её.'
-    }
-}
+    }}
+}}
 $path = '{path}'
 $name = 'Enabled'
 $pathExists = Test-Path -LiteralPath $path -ErrorAction Stop
