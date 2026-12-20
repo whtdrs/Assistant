@@ -2154,6 +2154,15 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async Task RefreshQuickSettingsAsync(bool updateStatus = true)
     {
+        // Until Windows confirms a setting's state, keep its option visible but unavailable.
+        // This prevents a failed read from leaving a stale checkbox selectable as if verified.
+        foreach (var check in PopularQuickChecks.Concat(RareQuickChecks))
+        {
+            check.Visibility = Visibility.Visible;
+            check.IsChecked = false;
+            check.IsEnabled = false;
+        }
+
         try
         {
             var state = _service.ReadExplorerTweakState();
@@ -2234,13 +2243,13 @@ public partial class WindowsSettingsPanel : UserControl
         }
         catch (Exception exception)
         {
-            foreach (var check in PopularQuickChecks.Concat(RareQuickChecks))
-            {
-                check.IsChecked = false;
-                check.IsEnabled = false;
-            }
-            PopularSettingsStatusText.Text = "Не удалось синхронизировать состояние Windows: " + exception.Message;
-            RareSettingsStatusText.Text = "Состояние функций неизвестно. Применение заблокировано.";
+            // Successfully read settings keep their verified visibility. Settings not reached
+            // before the failure remain visible, unchecked and disabled from the initialization above.
+            PopularSettingsStatusText.Text =
+                "Не удалось полностью синхронизировать состояние Windows: " + exception.Message +
+                " Непроверенные параметры заблокированы; обновите состояние после устранения причины.";
+            RareSettingsStatusText.Text =
+                "Часть состояний не подтверждена. Непроверенные параметры недоступны для применения.";
         }
     }
 
