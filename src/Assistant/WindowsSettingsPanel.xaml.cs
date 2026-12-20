@@ -18,6 +18,25 @@ public sealed record TaskManagerProcessView(int ProcessId, string Name, string D
 
 public partial class WindowsSettingsPanel : UserControl
 { 
+    private static readonly HashSet<string> UwpBloatwarePackageNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Microsoft.MixedReality.Portal", "Microsoft.MicrosoftSolitaireCollection", "Microsoft.Messaging",
+        "Microsoft.549981C3F5F10", "Microsoft.GetHelp", "Microsoft.WindowsFeedbackHub",
+        "Microsoft.Windows.DevHome", "Microsoft.Microsoft3DViewer", "Microsoft.3DBuilder", "Microsoft.MSPaint",
+        "Microsoft.WindowsMaps", "Microsoft.PowerAutomateDesktop", "Clipchamp.Clipchamp",
+        "Microsoft.WindowsCommunicationsApps", "Microsoft.Office.OneNote", "Microsoft.BingNews",
+        "Microsoft.BingWeather", "Microsoft.MicrosoftStickyNotes", "Microsoft.Getstarted",
+        "Microsoft.WindowsSoundRecorder", "Microsoft.People", "Microsoft.SkypeApp",
+        "Microsoft.WindowsAlarms", "Microsoft.OutlookForWindows", "MSTeams", "Microsoft.Todos",
+        "Microsoft.Copilot", "Microsoft.MicrosoftOfficeHub", "MicrosoftCorporationII.QuickAssist"
+    };
+
+    private static readonly HashSet<string> UwpPopularPackageNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Microsoft.Paint", "Microsoft.YourPhone", "Microsoft.ZuneMusic", "Microsoft.ZuneVideo",
+        "Microsoft.WindowsCamera"
+    };
+
     private static readonly string[] YandexBlockDomains =
     {
         "yandex.com", "passport.yandex.ru", "avatars.yandex.net", "yandex.ru",
@@ -4513,6 +4532,41 @@ public partial class WindowsSettingsPanel : UserControl
     {
         BlockedDomainInput.Text = string.Join(Environment.NewLine, YandexBlockDomains);
         DomainBlockStatusText.Text = $"Загружен список из {YandexBlockDomains.Length} доменов. Нажмите «Заблокировать список» для применения.";
+    }
+
+    private void SelectUwpGroup_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.Tag is not string group)
+            return;
+
+        var packageNames = group switch
+        {
+            "Bloatware" => UwpBloatwarePackageNames,
+            "Popular" => UwpPopularPackageNames,
+            _ => null
+        };
+        if (packageNames is null)
+            return;
+
+        UwpAppsList.SelectedItems.Clear();
+        var matches = UwpAppsList.Items
+            .OfType<UwpAppEntry>()
+            .Where(app => app.IsInstalled && packageNames.Contains(app.Name))
+            .ToArray();
+
+        foreach (var app in matches)
+            UwpAppsList.SelectedItems.Add(app);
+
+        UwpStatusText.Text = matches.Length == 0
+            ? "В текущей учётной записи нет установленных приложений группы «" + group + "»."
+            : "Выбрано приложений группы «" + group + "»: " + matches.Length +
+              ". Пакеты, отсутствующие в системе, пропущены.";
+    }
+
+    private void ClearUwpSelection_Click(object sender, RoutedEventArgs e)
+    {
+        UwpAppsList.SelectedItems.Clear();
+        UwpStatusText.Text = "Выделение приложений снято.";
     }
 
     private async void RefreshUwpApps_Click(object sender, RoutedEventArgs e) =>
