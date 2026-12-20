@@ -594,10 +594,14 @@ public partial class WindowsSettingsPanel : UserControl
     {
         PipCacheSizeText.Text = "Размер кэша: рассчитывается...";
         ThumbnailCacheSizeText.Text = "Размер кэша: рассчитывается...";
+
+        // Start both scans together so one large cache does not delay the other.
+        var pipSizeTask = _service.GetPipCacheSizeAsync();
+        var thumbnailSizeTask = _service.GetThumbnailCacheSizeAsync();
+
         try
         {
-            var pipSize = await _service.GetPipCacheSizeAsync();
-            PipCacheSizeText.Text = "Размер кэша: " + FormatBytes(pipSize);
+            PipCacheSizeText.Text = "Размер кэша: " + FormatBytes(await pipSizeTask);
         }
         catch (Exception exception)
         {
@@ -606,8 +610,7 @@ public partial class WindowsSettingsPanel : UserControl
 
         try
         {
-            var thumbnailSize = await _service.GetThumbnailCacheSizeAsync();
-            ThumbnailCacheSizeText.Text = "Размер кэша: " + FormatBytes(thumbnailSize);
+            ThumbnailCacheSizeText.Text = "Размер кэша: " + FormatBytes(await thumbnailSizeTask);
         }
         catch (Exception exception)
         {
@@ -3785,9 +3788,9 @@ public partial class WindowsSettingsPanel : UserControl
             var bytes = await _service.GetUserTempSizeAsync();
             TempOccupiedSizeText.Text = "Занятое место: " + FormatBytes(bytes);
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            TempOccupiedSizeText.Text = "Занятое место: недоступно";
+            TempOccupiedSizeText.Text = "Занятое место: недоступно — " + exception.Message;
         }
     }
 
