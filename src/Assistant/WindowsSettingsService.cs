@@ -753,6 +753,9 @@ return entries;
         }, separateItems: true);
         static ulong? ReadDriverReportedVram(string adapterName)
         {
+            if (string.IsNullOrWhiteSpace(adapterName))
+                return null;
+
             const string adaptersPath = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
             using var adapters = Registry.LocalMachine.OpenSubKey(adaptersPath, writable: false);
             if (adapters is null)
