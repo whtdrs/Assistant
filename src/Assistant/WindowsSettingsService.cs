@@ -3792,17 +3792,17 @@ catch {
         return Task.FromResult(int.TryParse(buildText, out var build) && build >= 22000);
     }
 
-    public async Task<bool> IsTaskbarEndTaskSupportedAsync()
+    public Task<bool> IsTaskbarEndTaskSupportedAsync()
     {
         using var key = Registry.LocalMachine.OpenSubKey(
             @"SOFTWARE\Microsoft\Windows NT\CurrentVersion", writable: false);
         var buildText = key?.GetValue("CurrentBuildNumber")?.ToString();
         var ubrValue = key?.GetValue("UBR");
-        if (!int.TryParse(buildText, out var build) || ubrValue is not int ubr)
-            return false;
+        var supported = int.TryParse(buildText, out var build) && ubrValue is int ubr &&
+            (build > 22631 || (build == 22631 && ubr >= 2715));
 
         // The taskbar End task option shipped in Windows 11 23H2 cumulative updates.
-        return build > 22631 || (build == 22631 && ubr >= 2715);
+        return Task.FromResult(supported);
     }
 
     public async Task<bool> GetTaskbarEndTaskEnabledAsync()
