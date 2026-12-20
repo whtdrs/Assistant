@@ -769,6 +769,7 @@
          <TextBlock Text="КОРЗИНА" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
          <TextBlock Text="Очистить корзину Windows" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,4"/>
          <TextBlock Text="Удаление из корзины необратимо штатными средствами Windows. Сначала подтвердите действие; очистка выполняется для доступных дисков." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+         <TextBlock x:Name="RecycleBinSizeText" Text="Занятое место: рассчитывается..." Foreground="#C4B5FD" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,10"/>
          <StackPanel Orientation="Horizontal">
           <Button x:Name="ShowRecycleBinConfirmButton" Content="Очистить корзину" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ShowRecycleBinConfirm_Click"/>
           <Border x:Name="RecycleBinConfirmPanel" Visibility="Collapsed" Background="#171020" BorderBrush="#6D28D9" BorderThickness="1" CornerRadius="8" Padding="9" Margin="10,0,0,0">
