@@ -2333,6 +2333,12 @@ $services = @()
 foreach ($name in $serviceNames) {
     $current = Get-CimInstance Win32_Service -Filter (""Name='"" + $name + ""'"") -ErrorAction Stop
     if ($null -eq $current) { continue }
+    if ($current.State -notin @('Running', 'Stopped')) {
+        throw ('Служба ' + $name + ' сейчас меняет состояние: ' + $current.State + '. Операция отменена до внесения изменений.')
+    }
+    if ($current.StartMode -notin @('Auto', 'Manual', 'Disabled')) {
+        throw ('Неподдерживаемый исходный режим запуска службы ' + $name + ': ' + $current.StartMode + '.')
+    }
     $serviceKey = ""HKLM:\SYSTEM\CurrentControlSet\Services\"" + $name
     $startValue = $null
     $delayedValue = $null
