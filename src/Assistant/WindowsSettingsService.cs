@@ -621,10 +621,19 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         {
             using var hypervisorSearcher = new ManagementObjectSearcher("SELECT HypervisorPresent FROM Win32_ComputerSystem");
             using var hypervisorResults = hypervisorSearcher.Get();
-            var hypervisor = hypervisorResults.Cast<ManagementObject>().FirstOrDefault();
-            entries.Add(new PcInfoEntry("Гипервизор", hypervisor is null
-                ? "Windows не вернула состояние"
-                : Convert.ToBoolean(hypervisor["HypervisorPresent"] ?? false) ? "Обнаружен" : "Не обнаружен"));
+            var foundHypervisorState = false;
+            foreach (ManagementObject hypervisor in hypervisorResults)
+            {
+                using (hypervisor)
+                {
+                    foundHypervisorState = true;
+                    entries.Add(new PcInfoEntry("Гипервизор",
+                        Convert.ToBoolean(hypervisor["HypervisorPresent"] ?? false) ? "Обнаружен" : "Не обнаружен"));
+                    break;
+                }
+            }
+            if (!foundHypervisorState)
+                entries.Add(new PcInfoEntry("Гипервизор", "Windows не вернула состояние"));
         }
         catch (Exception exception)
         {
