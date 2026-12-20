@@ -2778,7 +2778,7 @@ foreach ($root in $paths) {
             foreach ($file in [System.IO.Directory]::EnumerateFiles($directory)) {
                 try {
                     $attributes = [System.IO.File]::GetAttributes($file)
-                    if (($attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
+                    if (($attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { $skipped++; continue }
                     $length = ([System.IO.FileInfo]::new($file)).Length
                     $total = [long]($total + $length)
                 }
@@ -2798,6 +2798,8 @@ foreach ($root in $paths) {
                     $attributes = [System.IO.File]::GetAttributes($child)
                     if (($attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) {
                         $pending.Push($child)
+                    } else {
+                        $skipped++
                     }
                 }
                 catch [System.IO.FileNotFoundException] { }
@@ -5835,7 +5837,10 @@ if ($failures.Count -gt 0) {
                     try
                     {
                         if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)
+                        {
+                            skippedEntries++;
                             continue;
+                        }
                         total = checked(total + new FileInfo(file).Length);
                     }
                     catch (FileNotFoundException) { }
@@ -5856,6 +5861,8 @@ if ($failures.Count -gt 0) {
                     {
                         if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0)
                             pending.Push(child);
+                        else
+                            skippedEntries++;
                     }
                     catch (FileNotFoundException) { }
                     catch (DirectoryNotFoundException) { }
