@@ -1282,13 +1282,13 @@ return entries;
         }, separateItems: true);
         Query("Здоровье физических накопителей", "SELECT DeviceId, FriendlyName, HealthStatus, OperationalStatus, MediaType, BusType FROM MSFT_PhysicalDisk", item =>
         {
-            var health = Convert.ToInt32(item["HealthStatus"] ?? 0) switch
+            var health = Convert.ToInt32(item["HealthStatus"] ?? 5) switch
             {
-                0 => "Неизвестно",
-                1 => "Исправен",
-                2 => "Предупреждение",
-                3 => "Неисправен",
-                _ => "Неизвестное состояние"
+                0 => "Исправен",
+                1 => "Предупреждение",
+                2 => "Неисправен",
+                5 => "Неизвестно",
+                _ => "Неизвестное состояние (код " + Convert.ToString(item["HealthStatus"], System.Globalization.CultureInfo.InvariantCulture) + ")"
             };
             var operational = item["OperationalStatus"] as ushort[] ?? Array.Empty<ushort>();
             var operationalText = operational.Length == 0
