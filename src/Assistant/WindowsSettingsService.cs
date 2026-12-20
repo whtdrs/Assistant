@@ -2384,14 +2384,13 @@ $taskPaths = @(
     '\Microsoft\Windows\WaaSMedic\'
 )
 $taskMap = @{}
-foreach ($taskPath in $taskPaths) {
-    foreach ($task in @(Get-ScheduledTask -TaskPath $taskPath -ErrorAction SilentlyContinue)) {
-        $key = [string]$task.TaskPath + [string]$task.TaskName
-        $taskMap[$key] = [pscustomobject]@{
-            TaskPath = [string]$task.TaskPath
-            TaskName = [string]$task.TaskName
-            Enabled = ([string]$task.State -ne 'Disabled')
-        }
+$allScheduledTasks = @(Get-ScheduledTask -ErrorAction Stop)
+foreach ($task in @($allScheduledTasks | Where-Object { $_.TaskPath -in $taskPaths })) {
+    $key = [string]$task.TaskPath + [string]$task.TaskName
+    $taskMap[$key] = [pscustomobject]@{
+        TaskPath = [string]$task.TaskPath
+        TaskName = [string]$task.TaskName
+        Enabled = ([string]$task.State -ne 'Disabled')
     }
 }
 $extraTasks = @(
@@ -2400,7 +2399,9 @@ $extraTasks = @(
     @{ Path = '\Microsoft\Windows\Setup\'; Name = 'UpdateNotificationMgr' }
 )
 foreach ($entry in $extraTasks) {
-    $task = Get-ScheduledTask -TaskPath $entry.Path -TaskName $entry.Name -ErrorAction SilentlyContinue
+    $task = $allScheduledTasks | Where-Object {
+        $_.TaskPath -eq $entry.Path -and $_.TaskName -eq $entry.Name
+    } | Select-Object -First 1
     if ($null -ne $task) {
         $key = [string]$task.TaskPath + [string]$task.TaskName
         $taskMap[$key] = [pscustomobject]@{
@@ -8062,8 +8063,11 @@ foreach ($name in $serviceNames) {
     }
 }
 $tasks = @()
+$allScheduledTasks = @(Get-ScheduledTask -ErrorAction Stop)
 foreach ($name in @('MicrosoftEdgeUpdateTaskMachineCore', 'MicrosoftEdgeUpdateTaskMachineUA')) {
-    $task = Get-ScheduledTask -TaskPath '\' -TaskName $name -ErrorAction SilentlyContinue
+    $task = $allScheduledTasks | Where-Object {
+        $_.TaskPath -eq '\' -and $_.TaskName -eq $name
+    } | Select-Object -First 1
     if ($null -ne $task) {
         $tasks += [pscustomobject]@{
             TaskPath = [string]$task.TaskPath
