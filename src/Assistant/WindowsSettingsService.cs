@@ -1548,11 +1548,22 @@ if (Test-Path -LiteralPath $vbsPolicyPath -ErrorAction Stop) {
     if ($vbsPolicyKey.GetValueNames() -contains 'EnableVirtualizationBasedSecurity') {
         $vbsPolicy = $vbsPolicyKey.GetValue('EnableVirtualizationBasedSecurity')
         if ($vbsPolicy -isnot [int] -or $vbsPolicy -notin @(0, 1)) {
+            throw 'Windows вернула некорректную локальную конфигурацию EnableVirtualizationBasedSecurity.'
+        }
+    }
+}
+$managedVbsPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard'
+$managedVbsPolicy = $null
+if (Test-Path -LiteralPath $managedVbsPath -ErrorAction Stop) {
+    $managedVbsKey = Get-Item -LiteralPath $managedVbsPath -ErrorAction Stop
+    if ($managedVbsKey.GetValueNames() -contains 'EnableVirtualizationBasedSecurity') {
+        $managedVbsPolicy = $managedVbsKey.GetValue('EnableVirtualizationBasedSecurity')
+        if ($managedVbsPolicy -isnot [int] -or $managedVbsPolicy -notin @(0, 1)) {
             throw 'Windows вернула некорректную политику EnableVirtualizationBasedSecurity.'
         }
     }
 }
-$vbs = if ($null -ne $vbsPolicy) { $vbsPolicy -eq 1 } else { $vbsStatus -gt 0 }
+$vbs = if ($null -ne $managedVbsPolicy) { $managedVbsPolicy -eq 1 } elseif ($null -ne $vbsPolicy) { $vbsPolicy -eq 1 } else { $vbsStatus -gt 0 }
 $vbsRunning = $vbsStatus -eq 2
 $indexingService = Get-CimInstance Win32_Service -Filter ""Name='WSearch'"" -ErrorAction Stop
 $indexing = ($indexingService.StartMode -ne 'Disabled')
@@ -2237,6 +2248,15 @@ if (" + (enabled ? "$true" : "$false") + @") {
 
         var backupPath = VbsConfigurationBackupPath.Replace("'", "''");
         var backupScript = "$backupPath = '" + backupPath + @"'
+$managedPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard'
+$managedNames = @('EnableVirtualizationBasedSecurity', 'RequirePlatformSecurityFeatures', 'RequireMicrosoftSignedBootChain', 'LsaCfgFlags', 'HypervisorEnforcedCodeIntegrity', 'HVCIMATRequired')
+if (Test-Path -LiteralPath $managedPath -ErrorAction Stop) {
+    $managedKey = Get-Item -LiteralPath $managedPath -ErrorAction Stop
+    $managedSettings = @($managedNames | Where-Object { $managedKey.GetValueNames() -contains $_ })
+    if ($managedSettings.Count -gt 0) {
+        throw ('Настройки VBS управляются политикой Windows (' + ($managedSettings -join ', ') + '). Измените эту политику средствами Windows; Assistant не будет обходить её.')
+    }
+}
 if (-not (Test-Path -LiteralPath $backupPath)) {
     $items = @(
         @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'; Name = 'EnableVirtualizationBasedSecurity' },
@@ -2594,7 +2614,20 @@ if ($null -eq $deviceGuard) { throw 'Windows не вернула состоян�
 if ($null -ne $registryValue -and ($registryValue -isnot [int] -or $registryValue -notin @(0, 1))) {
     throw 'Windows вернула некорректное значение целостности памяти.'
 }
-if ($null -ne $registryValue) {
+$managedPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard'
+$managedValue = $null
+if (Test-Path -LiteralPath $managedPath -ErrorAction Stop) {
+    $managedKey = Get-Item -LiteralPath $managedPath -ErrorAction Stop
+    if ($managedKey.GetValueNames() -contains 'HypervisorEnforcedCodeIntegrity') {
+        $managedValue = $managedKey.GetValue('HypervisorEnforcedCodeIntegrity')
+        if ($managedValue -isnot [int] -or $managedValue -notin @(0, 1, 2)) {
+            throw 'Windows вернула некорректную политику HypervisorEnforcedCodeIntegrity.'
+        }
+    }
+}
+if ($null -ne $managedValue) {
+    $configured = $managedValue -gt 0
+} elseif ($null -ne $registryValue) {
     $configured = $registryValue -eq 1
 } else {
     $configured = @($deviceGuard.SecurityServicesConfigured) -contains 2
@@ -2623,6 +2656,13 @@ $running = @($deviceGuard.SecurityServicesRunning) -contains 2
         const string path = "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity";
         var value = enabled ? 1 : 0;
         var script = $@"
+$managedPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard'
+if (Test-Path -LiteralPath $managedPath -ErrorAction Stop) {
+    $managedKey = Get-Item -LiteralPath $managedPath -ErrorAction Stop
+    if ($managedKey.GetValueNames() -contains 'HypervisorEnforcedCodeIntegrity') {
+        throw 'Целостность памяти управляется политикой Windows. Измените эту политику средствами Windows; Assistant не будет обходить её.'
+    }
+}
 $path = '{path}'
 $name = 'Enabled'
 $pathExists = Test-Path -LiteralPath $path -ErrorAction Stop
