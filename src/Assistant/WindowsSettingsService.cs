@@ -2302,7 +2302,7 @@ else { throw ('Windows вернула неизвестное состояние 
         key.SetValue("HightLight", highlight, RegistryValueKind.String);
         key.SetValue("HotTrackingColor", highlight, RegistryValueKind.String);
 
-        var broadcastResult = SendMessageTimeout(
+        _ = SendMessageTimeout(
             new IntPtr(0xFFFF),
             0x001A,
             UIntPtr.Zero,
@@ -2310,8 +2310,6 @@ else { throw ('Windows вернула неизвестное состояние 
             0x0002,
             5000,
             out _);
-        if (broadcastResult == IntPtr.Zero)
-            throw new InvalidOperationException("Цвет записан в реестр, но Windows не подтвердила широковещательное уведомление об изменении.");
 
         return Task.CompletedTask;
     }
