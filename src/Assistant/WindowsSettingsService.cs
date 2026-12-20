@@ -3336,11 +3336,12 @@ $items = @(
 )
 $before = @{}
 foreach ($item in $items) {
-    $key = Get-Item -LiteralPath $item.Path -ErrorAction SilentlyContinue
-    $exists = $null -ne $key -and $key.GetValueNames() -contains $item.Name
+    $exists = Test-Path -LiteralPath $item.Path -ErrorAction Stop
+    $key = if ($exists) { Get-Item -LiteralPath $item.Path -ErrorAction Stop } else { $null }
+    $hasValue = $null -ne $key -and $key.GetValueNames() -contains $item.Name
     $before[$item.Path + '|' + $item.Name] = @{
-        Exists = $exists
-        Value = if ($exists) { $key.GetValue($item.Name) } else { $null }
+        Exists = $hasValue
+        Value = if ($hasValue) { $key.GetValue($item.Name) } else { $null }
     }
 }
 try {
@@ -3369,7 +3370,10 @@ catch {
             }
             else {
                 if (Test-Path -LiteralPath $item.Path -ErrorAction Stop) {
-                    Remove-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop
+                    $existingKey = Get-Item -LiteralPath $item.Path -ErrorAction Stop
+                    if ($existingKey.GetValueNames() -contains $item.Name) {
+                        Remove-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop
+                    }
                 }
             }
         }
@@ -3377,7 +3381,8 @@ catch {
     }
 
     foreach ($item in $items) {
-        $key = Get-Item -LiteralPath $item.Path -ErrorAction SilentlyContinue
+        $pathExists = Test-Path -LiteralPath $item.Path -ErrorAction Stop
+        $key = if ($pathExists) { Get-Item -LiteralPath $item.Path -ErrorAction Stop } else { $null }
         $exists = $null -ne $key -and $key.GetValueNames() -contains $item.Name
         $saved = $before[$item.Path + '|' + $item.Name]
         if ($exists -ne $saved.Exists -or ($exists -and $key.GetValue($item.Name) -ne $saved.Value)) {
