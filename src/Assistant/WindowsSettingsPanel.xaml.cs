@@ -520,7 +520,7 @@ public partial class WindowsSettingsPanel : UserControl
         try
         {
             PcHardwareInfoItems.ItemsSource = await _service.ReadPcHardwareInfoAsync();
-            PcHardwareInfoStatusText.Text = "Данные получены через WMI. Недоступные поля отмечены отдельно; объём VRAM WMI может ограничивать.";
+            PcHardwareInfoStatusText.Text = "Данные получены через WMI и реестр драйверов. Отдельные устройства показаны раздельно; при отсутствии данных источника поля отмечены отдельно.";
         }
         catch (Exception exception)
         {
