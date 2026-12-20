@@ -102,9 +102,30 @@ public sealed class HardwareMonitorService
     {
         try
         {
+            // GPU Engine counters do not reliably identify the physical adapter in this query.
+            // Do not attribute an aggregate value when Windows reports multiple display adapters.
+            using (var adapterSearcher = new ManagementObjectSearcher(
+                "SELECT PNPDeviceID FROM Win32_VideoController"))
+            using (var adapters = adapterSearcher.Get())
+            {
+                var adapterCount = 0;
+                foreach (ManagementObject adapter in adapters)
+                {
+                    using (adapter)
+                    {
+                        adapterCount++;
+                        if (adapterCount > 1)
+                            return null;
+                    }
+                }
+
+                if (adapterCount != 1)
+                    return null;
+            }
+
             using var searcher = new ManagementObjectSearcher(
                 "SELECT Name, UtilizationPercentage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine");
-            var total = 0d;
+            var busiestEngine = 0d;
             var found = false;
             foreach (ManagementObject item in searcher.Get())
             {
@@ -117,12 +138,15 @@ public sealed class HardwareMonitorService
                     if (double.TryParse(Convert.ToString(item["UtilizationPercentage"], CultureInfo.InvariantCulture),
                         NumberStyles.Any, CultureInfo.InvariantCulture, out var value))
                     {
-                        total += Math.Max(0, value);
+                        busiestEngine = Math.Max(busiestEngine, value);
                         found = true;
                     }
                 }
             }
-            return found ? Math.Clamp(total, 0, 100) : null;
+
+            // Counters are emitted per process/engine instance. Summing them double-counts
+            // concurrent work; the busiest 3D engine is the safer aggregate estimate.
+            return found ? Math.Clamp(busiestEngine, 0, 100) : null;
         }
         catch { return null; }
     }
