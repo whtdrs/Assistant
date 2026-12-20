@@ -1485,6 +1485,10 @@ public partial class WindowsSettingsPanel : UserControl
             ResourceCpuClockValue.Text = snapshot.CpuClockMhz is double clock ? FormatResourceClock(clock) : "н/д";
             ResourceCpuTemperatureValue.Text = snapshot.CpuTemperatureC is double cpuTemp ? $"{cpuTemp:0} °C" : "н/д";
             ResourceCpuPowerValue.Text = snapshot.CpuPowerWatts is double cpuPower ? $"{cpuPower:0.0} Вт" : "н/д";
+            var uptime = snapshot.SystemUptime;
+            ResourceCpuSystemInfoText.Text =
+                $"Процессов: {snapshot.ProcessCount?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "н/д"} · " +
+                $"Время работы: {(int)uptime.TotalDays}:{uptime.Hours:D2}:{uptime.Minutes:D2}:{uptime.Seconds:D2}";
 
             ResourceGpuLoadValue.Text = gpu?.LoadPercent is double gpuLoad ? FormatResourcePercent(gpuLoad) : "н/д";
             ResourceGpuMemoryValue.Text = gpu?.MemoryLoadPercent is double gpuMemory
