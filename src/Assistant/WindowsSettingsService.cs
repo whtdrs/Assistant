@@ -5833,6 +5833,16 @@ catch {
     public Task<bool> IsPhotoViewerRegisteredAsync()
     {
         const string expectedCommand = @"%SystemRoot%\System32\rundll32.exe ""%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll"", ImageView_Fullscreen %1";
+        using var applicationKey = Registry.LocalMachine.OpenSubKey(
+            @"SOFTWARE\Classes\Applications\photoviewer.dll\shell\open", writable: false);
+        if (applicationKey is null ||
+            !applicationKey.GetValueNames().Contains("MuiVerb", StringComparer.OrdinalIgnoreCase) ||
+            applicationKey.GetValueKind("MuiVerb") != RegistryValueKind.String ||
+            !string.Equals(applicationKey.GetValue("MuiVerb") as string, "@photoviewer.dll,-3043", StringComparison.Ordinal))
+        {
+            return Task.FromResult(false);
+        }
+
         using var commandKey = Registry.LocalMachine.OpenSubKey(
             @"SOFTWARE\Classes\Applications\photoviewer.dll\shell\open\command", writable: false);
         if (commandKey is null ||
@@ -5853,6 +5863,8 @@ catch {
 
         var extensions = new[] { ".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tif", ".tiff" };
         var registered = extensions.All(extension =>
+            associations.GetValueNames().Contains(extension, StringComparer.OrdinalIgnoreCase) &&
+            associations.GetValueKind(extension) == RegistryValueKind.String &&
             string.Equals(associations.GetValue(extension) as string, "PhotoViewer.FileAssoc.Tiff", StringComparison.Ordinal));
         return Task.FromResult(registered);
     }
@@ -5913,7 +5925,7 @@ function Get-ValueSnapshot([string]$path, [string]$name) {
 }
 $keyPaths = @()
 foreach ($targetPath in @($targets.Path | Select-Object -Unique)) {
-    $segments = $targetPath.Substring(6).Split('\')
+    $segments = $targetPath.Substring(6).Split([char]'\')
     $currentPath = 'HKLM:'
     foreach ($segment in $segments) {
         $currentPath += '\' + $segment
