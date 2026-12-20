@@ -5434,7 +5434,7 @@ if ($restartRequired) { exit 3010 }
     public Task<string> GetPowerShellCurrentUserExecutionPolicyAsync()
     {
         using var key = Registry.CurrentUser.OpenSubKey(
-            @"Software\\Microsoft\\PowerShell\\1\\ShellIds\\Microsoft.PowerShell", writable: false);
+            @"Software\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell", writable: false);
         var policy = key?.GetValue("ExecutionPolicy")?.ToString();
         return Task.FromResult(string.IsNullOrWhiteSpace(policy) ? "Не задана" : policy);
     }
@@ -5445,11 +5445,11 @@ if ($restartRequired) { exit 3010 }
             key?.GetValue(name) is int value && value == 0 &&
             key.GetValueKind(name) == RegistryValueKind.DWord;
 
-        using var gameConfig = Registry.CurrentUser.OpenSubKey(@"System\\GameConfigStore", writable: false);
+        using var gameConfig = Registry.CurrentUser.OpenSubKey(@"System\GameConfigStore", writable: false);
         using var gameDvr = Registry.CurrentUser.OpenSubKey(
-            @"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\GameDVR", writable: false);
+            @"SOFTWARE\Microsoft\Windows\CurrentVersion\GameDVR", writable: false);
         using var policy = Registry.LocalMachine.OpenSubKey(
-            @"SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR", writable: false);
+            @"SOFTWARE\Policies\Microsoft\Windows\GameDVR", writable: false);
         return Task.FromResult(
             IsDwordZero(gameConfig, "GameDVR_Enabled") &&
             IsDwordZero(gameDvr, "AppCaptureEnabled") &&
@@ -5458,9 +5458,9 @@ if ($restartRequired) { exit 3010 }
 
     public Task<bool> IsPhotoViewerRegisteredAsync()
     {
-        const string expectedCommand = @"%SystemRoot%\\System32\\rundll32.exe """"%ProgramFiles%\\Windows Photo Viewer\\PhotoViewer.dll"""", ImageView_Fullscreen %1";
+        const string expectedCommand = @"%SystemRoot%\System32\rundll32.exe ""%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll"", ImageView_Fullscreen %1";
         using var commandKey = Registry.LocalMachine.OpenSubKey(
-            @"SOFTWARE\\Classes\\Applications\\photoviewer.dll\\shell\\open\\command", writable: false);
+            @"SOFTWARE\Classes\Applications\photoviewer.dll\shell\open\command", writable: false);
         if (commandKey is null ||
             commandKey.GetValueKind(string.Empty) != RegistryValueKind.ExpandString ||
             !string.Equals(
@@ -5472,7 +5472,7 @@ if ($restartRequired) { exit 3010 }
         }
 
         using var associations = Registry.LocalMachine.OpenSubKey(
-            @"SOFTWARE\\Microsoft\\Windows Photo Viewer\\Capabilities\\FileAssociations", writable: false);
+            @"SOFTWARE\Microsoft\Windows Photo Viewer\Capabilities\FileAssociations", writable: false);
         if (associations is null)
             return Task.FromResult(false);
 
