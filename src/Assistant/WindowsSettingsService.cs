@@ -1768,7 +1768,17 @@ $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue
         using (var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings", writable: false))
         {
             foreach (var name in WindowsUpdatePauseBackupValueNames)
-                previous[name] = Convert.ToString(key?.GetValue(name));
+            {
+                var value = key?.GetValue(name);
+                if (name is "ActiveHoursStart" or "ActiveHoursEnd" && value is not null &&
+                    (key?.GetValueKind(name) != RegistryValueKind.DWord ||
+                     value is not int activeHour || activeHour is < 0 or > 23))
+                {
+                    throw new InvalidOperationException(
+                        "Исходное значение " + name + " имеет неизвестный тип или диапазон. Приостановка обновлений отменена без изменения настроек.");
+                }
+                previous[name] = Convert.ToString(value);
+            }
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(WindowsUpdatePauseBackupPath)!);
@@ -1824,7 +1834,7 @@ New-ItemProperty -Path $path -Name ActiveHoursEnd -PropertyType DWord -Value 2 -
                 var actual = Convert.ToString(verifyKey?.GetValue(name));
                 if (!string.Equals(actual, expected, StringComparison.Ordinal))
                     throw new InvalidOperationException("Windows не подтвердила параметр " + name + ".");
-                if (name is "ActiveHoursStart" or "ActiveHoursEnd" &&
+                if ((name is "ActiveHoursStart" or "ActiveHoursEnd") &&
                     verifyKey?.GetValueKind(name) != RegistryValueKind.DWord)
                     throw new InvalidOperationException("Windows не подтвердила тип DWORD параметра " + name + ".");
             }
@@ -1904,7 +1914,7 @@ foreach ($name in @(" + names + @")) {
             var actual = Convert.ToString(key?.GetValue(name));
             if (!string.Equals(actual, expected, StringComparison.Ordinal))
                 throw new InvalidOperationException("Windows не подтвердила восстановление параметра " + name + ". Резервная копия сохранена.");
-            if (expected is not null && name is "ActiveHoursStart" or "ActiveHoursEnd" &&
+            if (expected is not null && (name is "ActiveHoursStart" or "ActiveHoursEnd") &&
                 key?.GetValueKind(name) != RegistryValueKind.DWord)
                 throw new InvalidOperationException("Windows не подтвердила исходный тип параметра " + name + ". Резервная копия сохранена.");
         }
