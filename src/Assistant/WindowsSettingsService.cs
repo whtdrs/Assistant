@@ -784,7 +784,7 @@ return entries;
             return null;
         }
 
-        Query("Видеокарты", "SELECT Name, DriverVersion, DriverDate, AdapterRAM FROM Win32_VideoController", item =>
+        Query("Видеокарты", "SELECT Name, AdapterCompatibility, VideoProcessor, DriverVersion, DriverDate, AdapterRAM, PNPDeviceID, CurrentBitsPerPixel, CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate FROM Win32_VideoController", item =>
         {
             var name = V(item, "Name");
             var wmiBytes = ulong.TryParse(V(item, "AdapterRAM"), out var value) && value > 0 ? value : 0UL;
@@ -797,7 +797,20 @@ return entries;
             var driver = V(item, "DriverVersion");
             var driverDate = V(item, "DriverDate");
             if (driverDate.Length >= 8) { try { driverDate = ManagementDateTimeConverter.ToDateTime(driverDate).ToString("dd.MM.yyyy"); } catch { } }
-            return string.Join(" · ", new[] { name, driver.Length > 0 ? "драйвер " + driver : null, driverDate.Length > 0 ? "дата " + driverDate : null, ram }.Where(z => !string.IsNullOrWhiteSpace(z)));
+            var width = V(item, "CurrentHorizontalResolution");
+            var height = V(item, "CurrentVerticalResolution");
+            var refresh = V(item, "CurrentRefreshRate");
+            return string.Join(Environment.NewLine, new[]
+            {
+                name,
+                string.Join(" · ", new[] { V(item, "AdapterCompatibility"), V(item, "VideoProcessor") }.Where(z => !string.IsNullOrWhiteSpace(z))),
+                ram,
+                driver.Length > 0 ? "Драйвер: " + driver : null,
+                driverDate.Length > 0 ? "Дата драйвера: " + driverDate : null,
+                width.Length > 0 && height.Length > 0 ? "Режим: " + width + " × " + height + (refresh.Length > 0 ? " · " + refresh + " Гц" : string.Empty) : null,
+                string.IsNullOrWhiteSpace(V(item, "CurrentBitsPerPixel")) ? null : "Цветность: " + V(item, "CurrentBitsPerPixel") + " бит",
+                string.IsNullOrWhiteSpace(V(item, "PNPDeviceID")) ? null : "Устройство: " + V(item, "PNPDeviceID")
+            }.Where(z => !string.IsNullOrWhiteSpace(z)));
         });
         Query("Материнская плата", "SELECT Manufacturer, Product, Version, SerialNumber, HostingBoard FROM Win32_BaseBoard",
             item => string.Join(Environment.NewLine, new[]
@@ -819,11 +832,24 @@ return entries;
                 "SMBIOS: " + V(item, "SMBIOSMajorVersion") + "." + V(item, "SMBIOSMinorVersion")
             }.Where(z => !string.IsNullOrWhiteSpace(z)));
         });
-        Query("Накопители", "SELECT Model, Size, MediaType, DeviceID, Index FROM Win32_DiskDrive", item =>
+        Query("Накопители", "SELECT Model, Size, MediaType, DeviceID, Index, InterfaceType, FirmwareRevision, SerialNumber, Partitions, Status FROM Win32_DiskDrive", item =>
         {
             var size = ulong.TryParse(V(item, "Size"), out var value) ? Bytes(value) : "объём н/д";
             var diskType = DetectDiskType(V(item, "Index"), V(item, "Model"), V(item, "MediaType"), V(item, "DeviceID"));
-            return string.Join(" · ", new[] { V(item, "Model"), size, diskType.DisplayName }.Where(z => !string.IsNullOrWhiteSpace(z)));
+            var mediaType = V(item, "MediaType");
+            var serial = V(item, "SerialNumber").Trim();
+            if (serial.Length == 0 || serial.All(ch => ch == '0')) serial = string.Empty;
+            return string.Join(Environment.NewLine, new[]
+            {
+                V(item, "Model"),
+                "Ёмкость: " + size + " · Тип: " + diskType.DisplayName,
+                string.IsNullOrWhiteSpace(V(item, "InterfaceType")) ? null : "Интерфейс: " + V(item, "InterfaceType"),
+                string.IsNullOrWhiteSpace(mediaType) ? null : "Носитель: " + mediaType,
+                string.IsNullOrWhiteSpace(V(item, "FirmwareRevision")) ? null : "Прошивка: " + V(item, "FirmwareRevision"),
+                string.IsNullOrWhiteSpace(V(item, "Partitions")) ? null : "Разделов: " + V(item, "Partitions"),
+                string.IsNullOrWhiteSpace(V(item, "Status")) ? null : "Состояние: " + V(item, "Status"),
+                serial.Length > 0 ? "Серийный номер: " + serial : null
+            }.Where(z => !string.IsNullOrWhiteSpace(z)));
         });
         Query("Разделы и свободное место", "SELECT DeviceID, VolumeName, FileSystem, Size, FreeSpace FROM Win32_LogicalDisk WHERE DriveType = 3", item =>
         {
@@ -852,9 +878,9 @@ return entries;
         Query("TPM", "SELECT IsEnabled_InitialValue, IsActivated_InitialValue, SpecVersion FROM Win32_Tpm",
             item => $"Версия {V(item, "SpecVersion")} · включён: {V(item, "IsEnabled_InitialValue")} · активирован: {V(item, "IsActivated_InitialValue")}",
             @"root\CIMV2\Security\MicrosoftTpm");
-        Query("Мониторы", "SELECT UserFriendlyName, ManufacturerName, ProductCodeID, InstanceName FROM WmiMonitorID", item =>
+        Query("Мониторы", "SELECT UserFriendlyName, ManufacturerName, ProductCodeID, SerialNumberID, WeekOfManufacture, YearOfManufacture, InstanceName FROM WmiMonitorID", item =>
         {
-            static string DecodeMonitorField(ManagementObject monitor, string propertyName)
+            static string DecodeMonitorField(ManagementBaseObject monitor, string propertyName)
             {
                 var chars = monitor[propertyName] as ushort[];
                 return chars is null ? string.Empty : new string(chars.Where(ch => ch != 0).Select(ch => (char)ch).ToArray()).Trim();
@@ -863,8 +889,16 @@ return entries;
             var name = DecodeMonitorField(item, "UserFriendlyName");
             var manufacturer = DecodeMonitorField(item, "ManufacturerName");
             var productCode = DecodeMonitorField(item, "ProductCodeID");
-            return string.Join(" · ", new[] { name, manufacturer, productCode }
-                .Where(value => !string.IsNullOrWhiteSpace(value)));
+            var serial = DecodeMonitorField(item, "SerialNumberID");
+            var week = V(item, "WeekOfManufacture");
+            var year = V(item, "YearOfManufacture");
+            return string.Join(Environment.NewLine, new[]
+            {
+                string.Join(" · ", new[] { name, manufacturer, productCode }.Where(value => !string.IsNullOrWhiteSpace(value))),
+                serial.Length > 0 && serial.All(ch => ch == '0') ? null : serial.Length > 0 ? "Серийный номер: " + serial : null,
+                week.Length > 0 && year.Length > 0 ? "Дата производства: неделя " + week + " / " + year : null,
+                "ID: " + V(item, "InstanceName")
+            }.Where(value => !string.IsNullOrWhiteSpace(value)));
         }, @"root\wmi");
         return entries;
     });
