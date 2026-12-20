@@ -4719,12 +4719,14 @@ $items = @(
 )
 $before = @{}
 foreach ($item in $items) {
-    $exists = Test-Path -LiteralPath $item.Path -ErrorAction Stop
-    $key = if ($exists) { Get-Item -LiteralPath $item.Path -ErrorAction Stop } else { $null }
+    $pathExists = Test-Path -LiteralPath $item.Path -ErrorAction Stop
+    $key = if ($pathExists) { Get-Item -LiteralPath $item.Path -ErrorAction Stop } else { $null }
     $hasValue = $null -ne $key -and $key.GetValueNames() -contains $item.Name
-    $before[$item.Path + '|' + $item.Name] = @{
+    $keyName = $item.Path + '|' + $item.Name
+    $before[$keyName] = @{
         Exists = $hasValue
         Value = if ($hasValue) { $key.GetValue($item.Name) } else { $null }
+        Kind = if ($hasValue) { [string]$key.GetValueKind($item.Name) } else { $null }
     }
 }
 try {
@@ -4735,9 +4737,12 @@ try {
     }
 
     foreach ($item in $items) {
+        $key = Get-Item -LiteralPath $item.Path -ErrorAction Stop
         $value = if ($restricted) { $item.Value } else { 1 - $item.Value }
-        $actual = (Get-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop).($item.Name)
-        if ($actual -ne $value) { throw ('Windows не подтвердила параметр телеметрии ' + $item.Name) }
+        if ($key.GetValueKind($item.Name) -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+            $key.GetValue($item.Name) -ne $value) {
+            throw ('Windows не подтвердила DWORD-параметр телеметрии ' + $item.Name)
+        }
     }
 }
 catch {
@@ -4749,14 +4754,14 @@ catch {
         try {
             if ($saved.Exists) {
                 New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null
-                New-ItemProperty -Path $item.Path -Name $item.Name -PropertyType DWord -Value ([int]$saved.Value) -Force -ErrorAction Stop | Out-Null
+                $key = Get-Item -LiteralPath $item.Path -ErrorAction Stop
+                $kind = [Enum]::Parse([Microsoft.Win32.RegistryValueKind], [string]$saved.Kind)
+                $key.SetValue($item.Name, $saved.Value, $kind)
             }
-            else {
-                if (Test-Path -LiteralPath $item.Path -ErrorAction Stop) {
-                    $existingKey = Get-Item -LiteralPath $item.Path -ErrorAction Stop
-                    if ($existingKey.GetValueNames() -contains $item.Name) {
-                        Remove-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop
-                    }
+            elseif (Test-Path -LiteralPath $item.Path -ErrorAction Stop) {
+                $key = Get-Item -LiteralPath $item.Path -ErrorAction Stop
+                if ($key.GetValueNames() -contains $item.Name) {
+                    Remove-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop
                 }
             }
         }
@@ -4768,8 +4773,12 @@ catch {
         $key = if ($pathExists) { Get-Item -LiteralPath $item.Path -ErrorAction Stop } else { $null }
         $exists = $null -ne $key -and $key.GetValueNames() -contains $item.Name
         $saved = $before[$item.Path + '|' + $item.Name]
-        if ($exists -ne $saved.Exists -or ($exists -and $key.GetValue($item.Name) -ne $saved.Value)) {
-            $rollbackErrors += ('Не подтверждено восстановление ' + $item.Name)
+        if ($exists -ne $saved.Exists) {
+            $rollbackErrors += ('Не подтверждено восстановление наличия ' + $item.Name)
+        }
+        elseif ($exists -and ($key.GetValue($item.Name) -ne $saved.Value -or
+            [string]$key.GetValueKind($item.Name) -ne [string]$saved.Kind)) {
+            $rollbackErrors += ('Не подтверждено восстановление значения или типа ' + $item.Name)
         }
     }
 
