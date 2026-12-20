@@ -1370,7 +1370,7 @@ public partial class WindowsSettingsPanel : UserControl
 
             var gpuInfo = Entry("Видеокарты");
             var gpuVramGb = System.Text.RegularExpressions.Regex.Matches(
-                    gpuInfo, @"WMI VRAM:\s*([\d.,]+)\s*ГБ", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+                    gpuInfo, @"VRAM:\s*([\d.,]+)\s*ГБ", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
                 .Cast<System.Text.RegularExpressions.Match>()
                 .Sum(match => double.TryParse(
                     match.Groups[1].Value.Replace(',', '.'),
@@ -1387,11 +1387,11 @@ public partial class WindowsSettingsPanel : UserControl
             var cpuName = Entry("Процессор");
             SystemRatingCpuText.Text = $"CPU — {cpuScore:0.0} / 10 · {cpuName}";
             SystemRatingRamText.Text = $"ОЗУ — {ramScore:0.0} / 10 · {ramGb:0.##} ГБ {ramType}";
-            SystemRatingGpuText.Text = $"GPU — {gpuScore:0.0} / 10 · {gpuVramGb:0.##} ГБ VRAM по WMI";
+            SystemRatingGpuText.Text = $"GPU — {gpuScore:0.0} / 10 · {gpuVramGb:0.##} ГБ VRAM";
             SystemRatingStorageText.Text = $"Накопитель — {storageScore:0.0} / 10 · {diskType.DisplayName}; запись {disk.WriteMegabytesPerSecond:0} МБ/с, чтение {disk.ReadMegabytesPerSecond:0} МБ/с";
             SystemRatingTotalText.Text = $"Итоговая оценка: {totalScore:0.0} / 10";
             SystemRatingStatusText.Text = gpuVramGb <= 0
-                ? "Оценка условная, не является игровым FPS или стандартизированным бенчмарком. WMI не предоставила объём VRAM, поэтому оценка GPU равна 0."
+                ? "Оценка условная, не является игровым FPS или стандартизированным бенчмарком. Не удалось получить объём VRAM из драйвера или WMI, поэтому оценка GPU равна 0."
                 : "Оценка условная, не является игровым FPS или стандартизированным бенчмарком. GPU оценивается по объёму VRAM, накопитель — по последовательной скорости.";
         }
         catch (Exception exception)
