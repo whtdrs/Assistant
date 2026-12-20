@@ -166,7 +166,7 @@ public partial class WindowsSettingsPanel : UserControl
             WindowsUpdatePauseStatusText.Text = pauseState.PauseUntil is { } pauseUntil && pauseUntil > DateTimeOffset.UtcNow
                 ? pauseState.HasBackup
                     ? "Обновления приостановлены до " + pauseUntil.ToLocalTime().ToString("dd.MM.yyyy HH:mm") + "; исходные параметры сохранены."
-                    : "Обновления уже приостановлены до " + pauseUntil.ToLocalTime().ToString("dd.MM.yyyy HH:mm") + ". Можно заменить срок на 35 дней с резервным копированием текущих значений."
+                    : "Обновления уже приостановлены до " + pauseUntil.ToLocalTime().ToString("dd.MM.yyyy HH:mm") + ". Можно обновить срок до 01.01.2077 с резервным копированием текущих значений."
                 : pauseState.HasBackup
                     ? "Период приостановки завершён или не подтверждён; можно восстановить исходные параметры."
                     : "Обновления не приостановлены.";
@@ -379,7 +379,7 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async void PauseWindowsUpdate_Click(object sender, RoutedEventArgs e)
     {
-        var paused = await RunOperationAsync("Приостанавливаем обновления Windows на 35 дней...", _service.PauseWindowsUpdateAsync, false);
+        var paused = await RunOperationAsync("Приостанавливаем обновления Windows до 01.01.2077...", _service.PauseWindowsUpdateAsync, false);
         if (paused)
         {
             var state = await _service.ReadWindowsUpdatePauseStateAsync();
