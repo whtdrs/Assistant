@@ -2214,9 +2214,9 @@ if ($service.StartMode -notin @('Auto', 'Manual', 'Disabled')) { throw ('Неп�
 $serviceNames = @('wuauserv', 'UsoSvc', 'WaaSMedicSvc', 'DoSvc', 'BITS')
 $services = @()
 foreach ($name in $serviceNames) {
-    $current = Get-CimInstance Win32_Service -Filter ("Name='" + $name + "'") -ErrorAction Stop
+    $current = Get-CimInstance Win32_Service -Filter (""Name='" + $name + "'"") -ErrorAction Stop
     if ($null -eq $current) { continue }
-    $serviceKey = "HKLM:\SYSTEM\CurrentControlSet\Services\" + $name
+    $serviceKey = ""HKLM:\SYSTEM\CurrentControlSet\Services\"" + $name
     $startValue = $null
     $delayedValue = $null
     if (Test-Path -LiteralPath $serviceKey) {
@@ -2290,7 +2290,7 @@ New-ItemProperty -Path $wuPath -Name 'DisableWindowsUpdateAccess' -PropertyType 
 New-ItemProperty -Path $wuPath -Name 'DisableDualScan' -PropertyType DWord -Value 1 -Force -ErrorAction Stop | Out-Null
 New-ItemProperty -Path $auPath -Name 'NoAutoUpdate' -PropertyType DWord -Value 1 -Force -ErrorAction Stop | Out-Null
 foreach ($entry in $document.Services) {
-    $current = Get-CimInstance Win32_Service -Filter ("Name='" + $entry.Name + "'") -ErrorAction Stop
+    $current = Get-CimInstance Win32_Service -Filter (""Name='" + $entry.Name + "'"") -ErrorAction Stop
     if ($null -eq $current) { throw ('Служба ' + $entry.Name + ' исчезла во время отключения.') }
     if ($current.State -ne 'Stopped') { Stop-Service -Name $entry.Name -ErrorAction Stop }
     Set-Service -Name $entry.Name -StartupType Disabled -ErrorAction Stop
@@ -2316,7 +2316,7 @@ if ($existingHosts.Length -gt 0 -and -not $existingHosts.EndsWith("`n")) {
 }
 [IO.File]::AppendAllText($hostsPath, $hostsBlock, [Text.Encoding]::ASCII)
 foreach ($entry in $document.Services) {
-    $current = Get-CimInstance Win32_Service -Filter ("Name='" + $entry.Name + "'") -ErrorAction Stop
+    $current = Get-CimInstance Win32_Service -Filter (""Name='" + $entry.Name + "'"") -ErrorAction Stop
     if ($current.State -ne 'Stopped' -or $current.StartMode -ne 'Disabled') {
         throw ('Windows не подтвердила отключение службы ' + $entry.Name + '.')
     }
@@ -2426,7 +2426,7 @@ foreach ($entry in $savedServices) {
     }
 }
 foreach ($entry in $savedServices) {
-    $current = Get-CimInstance Win32_Service -Filter ("Name='" + $entry.Name + "'") -ErrorAction Stop
+    $current = Get-CimInstance Win32_Service -Filter (""Name='" + $entry.Name + "'"") -ErrorAction Stop
     if ($entry.State -eq 'Running' -and $current.State -ne 'Running') {
         Start-Service -Name $entry.Name -ErrorAction Stop
     } elseif ($entry.State -eq 'Stopped' -and $current.State -ne 'Stopped') {
@@ -2437,7 +2437,7 @@ $deadline = (Get-Date).AddSeconds(45)
 do {
     $allServicesRestored = $true
     foreach ($entry in $savedServices) {
-        $current = Get-CimInstance Win32_Service -Filter ("Name='" + $entry.Name + "'") -ErrorAction Stop
+        $current = Get-CimInstance Win32_Service -Filter (""Name='" + $entry.Name + "'"") -ErrorAction Stop
         if ([string]$current.State -ne [string]$entry.State -or [string]$current.StartMode -ne [string]$entry.StartMode) {
             $allServicesRestored = $false
             break
