@@ -3956,7 +3956,7 @@ if ($actual -ne {value}) {{ throw 'Windows не подтвердила сост�
         const string script = """
 $output = & bcdedit.exe /enum {globalsettings} 2>&1
 if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
-$elements = @('bootuxdisabled', 'custom:16000067', 'bootlogo', 'nobootlogo')
+$elements = @('custom:16000067', 'bootlogo', 'nobootlogo')
 $enabled = $false
 foreach ($line in $output) {
     $parts = @($line.Trim() -split ' +')
@@ -3973,7 +3973,7 @@ if ($enabled) { 'True' } else { 'False' }
     {
         var script = BuildBootBcdTransactionScript(disabled,
             ("{globalsettings}", "custom:16000067",
-                new[] { "bootuxdisabled", "custom:16000067", "bootlogo", "nobootlogo" }));
+                new[] { "custom:16000067" }));
         var actual = await RunElevatedPowerShellWithOutputAsync(script);
         return ParseBooleanOutput(actual, "проверка параметра загрузки Windows");
     }
@@ -4104,11 +4104,9 @@ if ($actual) { 'True' } else { 'False' }
         const string script = """
 $globalOutput = & bcdedit.exe /enum {globalsettings} 2>&1
 if ($LASTEXITCODE -ne 0) { throw ($globalOutput -join [Environment]::NewLine) }
-$currentOutput = & bcdedit.exe /enum {current} 2>&1
-if ($LASTEXITCODE -ne 0) { throw ($currentOutput -join [Environment]::NewLine) }
-$elements = @('custom:16000069', 'nobootuxprogress', 'quietboot')
+$elements = @('custom:16000069', 'nobootuxprogress')
 $enabled = $false
-foreach ($line in @($globalOutput) + @($currentOutput)) {
+foreach ($line in $globalOutput) {
     $parts = @($line.Trim() -split ' +')
     if ($parts.Count -ge 2 -and $parts[0] -in $elements) {
         if ($parts[-1] -notin @('No', 'Off', '0', 'False')) { $enabled = $true }
@@ -4123,8 +4121,7 @@ if ($enabled) { 'True' } else { 'False' }
     {
         var script = BuildBootBcdTransactionScript(disabled,
             ("{globalsettings}", "custom:16000069",
-                new[] { "custom:16000069", "nobootuxprogress", "quietboot" }),
-            ("{current}", "quietboot", new[] { "quietboot" }));
+                new[] { "custom:16000069" }));
         var actual = await RunElevatedPowerShellWithOutputAsync(script);
         return ParseBooleanOutput(actual, "проверка параметра загрузки Windows");
     }
