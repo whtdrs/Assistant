@@ -2166,7 +2166,7 @@ public partial class WindowsSettingsPanel : UserControl
     private CheckBox[] RareQuickChecks =>
     [
         QuickHideGalleryCheck, QuickHideFrequentCheck, QuickHideRecentCheck, QuickDuplicateDriveCheck, QuickIndexingCheck,
-        QuickDarkThemeCheck, QuickTransparencyCheck, QuickClassicMenuCheck,
+        QuickDarkThemeCheck, QuickTransparencyCheck, QuickClassicMenuCheck, QuickDirectPlayCheck,
         QuickBingSearchCheck, QuickStickyKeysCheck, QuickHibernationCheck,
         QuickSmartScreenCheck, QuickMemoryIntegrityCheck,
         QuickVbsCheck, QuickHyperVCheck, QuickBitLockerAutoCheck,
@@ -2257,6 +2257,7 @@ public partial class WindowsSettingsPanel : UserControl
             SetQuickVisibility(QuickTransparencyCheck, !await _service.GetTransparencyEnabledAsync());
             SetQuickVisibility(QuickClassicMenuCheck, await _service.GetClassicContextMenuEnabledAsync());
             SetQuickVisibility(QuickBingSearchCheck, await _service.GetBingSearchDisabledAsync());
+            SetQuickVisibility(QuickDirectPlayCheck, !await _service.GetDirectPlayEnabledAsync());
             SetQuickVisibility(QuickStickyKeysCheck, !await _service.GetStickyKeysEnabledAsync());
             SetQuickVisibility(QuickHibernationCheck, !await _service.GetHibernationEnabledAsync());
             SetQuickVisibility(QuickUacCheck, !await _service.GetUacEnabledAsync());
@@ -2446,6 +2447,10 @@ public partial class WindowsSettingsPanel : UserControl
                 if (!await _service.GetBingSearchDisabledAsync())
                     await _service.SetBingSearchDisabledAsync(true);
                 return await _service.GetBingSearchDisabledAsync();
+            case "DirectPlay":
+                if (!await _service.GetDirectPlayEnabledAsync())
+                    await _service.InstallDirectPlayAsync();
+                return await _service.GetDirectPlayEnabledAsync();
             case "StickyKeys":
                 if (await _service.GetStickyKeysEnabledAsync())
                     await _service.SetStickyKeysEnabledAsync(false);
