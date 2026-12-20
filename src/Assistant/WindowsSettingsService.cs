@@ -2294,7 +2294,7 @@ else { throw ('Windows вернула неизвестное состояние 
         using var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Colors", writable: false);
         var raw = key?.GetValue("Hilight") as string;
         if (string.IsNullOrWhiteSpace(raw))
-            return Task.FromResult("#0078D7");
+            return Task.FromResult("#3399FF");
 
         var parts = raw.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length != 3 ||
@@ -2318,9 +2318,15 @@ else { throw ('Windows вернула неизвестное состояние 
         using var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\Colors", writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть настройки цветов Windows.");
         var highlight = $"{red} {green} {blue}";
+        var hotTracking = hexColor.ToUpperInvariant() switch
+        {
+            "#3399FF" => "0 102 204",
+            "#B400B4" => "110 0 110",
+            _ => highlight
+        };
         key.SetValue("Hilight", highlight, RegistryValueKind.String);
         key.SetValue("HightLight", highlight, RegistryValueKind.String);
-        key.SetValue("HotTrackingColor", highlight, RegistryValueKind.String);
+        key.SetValue("HotTrackingColor", hotTracking, RegistryValueKind.String);
 
         _ = SendMessageTimeout(
             new IntPtr(0xFFFF),
