@@ -5706,32 +5706,81 @@ $display = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07
             "powercfg.exe /setactive SCHEME_CURRENT; if ($LASTEXITCODE -ne 0) { throw 'Не удалось активировать схему электропитания.' }");
     }
     public Task InstallLocalGroupPolicyEditorAsync() => RunElevatedPowerShellAsync(@"
-$gpedit = Join-Path $env:SystemRoot 'System32\gpedit.msc'
+$ErrorActionPreference = 'Stop'
+$gpedit = Join-Path $env:SystemRoot 'System32\\gpedit.msc'
 if (Test-Path -LiteralPath $gpedit -ErrorAction Stop) { return }
-$packageRoot = Join-Path $env:SystemRoot 'servicing\Packages'
+$packageRoot = Join-Path $env:SystemRoot 'servicing\\Packages'
 $extensions = @(Get-ChildItem -LiteralPath $packageRoot -Filter 'Microsoft-Windows-GroupPolicy-ClientExtensions-Package~3*.mum' -File -ErrorAction Stop)
 $tools = @(Get-ChildItem -LiteralPath $packageRoot -Filter 'Microsoft-Windows-GroupPolicy-ClientTools-Package~3*.mum' -File -ErrorAction Stop)
 $packages = @($extensions + $tools)
 if ($packages.Count -eq 0) { throw 'В локальном хранилище Windows не найдены пакеты редактора групповой политики.' }
+
+$before = @(Get-WindowsPackage -Online -ErrorAction Stop | Where-Object {
+    $_.PackageName -like 'Microsoft-Windows-GroupPolicy-ClientExtensions-Package~3*' -or
+    $_.PackageName -like 'Microsoft-Windows-GroupPolicy-ClientTools-Package~3*'
+} | Select-Object -ExpandProperty PackageName)
 $restartRequired = $false
-$installedPackages = @()
-foreach ($item in $packages) {
-    & dism.exe /Online /Add-Package ('/PackagePath:' + $item.FullName) /NoRestart
-    $code = $LASTEXITCODE
-    if ($code -eq 0) {
-        $installedPackages += $item.Name
-    } elseif ($code -eq 3010) {
-        $installedPackages += $item.Name
-        $restartRequired = $true
-    } else {
-        $partial = if ($installedPackages.Count -gt 0) {
-            ' Уже установлены пакеты: ' + ($installedPackages -join ', ') + '. Система находится в частично изменённом состоянии; проверьте компоненты после перезагрузки.'
-        } else { '' }
-        throw ('DISM не смог установить пакет ' + $item.Name + '. Код: ' + $code + '.' + $partial)
+$installedThisRun = @()
+try {
+    foreach ($item in $packages) {
+        & dism.exe /Online /Add-Package ('/PackagePath:' + $item.FullName) /NoRestart
+        $code = $LASTEXITCODE
+        if ($code -eq 0) {
+            $installedThisRun += $item.Name
+        } elseif ($code -eq 3010) {
+            $installedThisRun += $item.Name
+            $restartRequired = $true
+        } else {
+            throw ('DISM не смог установить пакет ' + $item.Name + '. Код: ' + $code)
+        }
     }
+    $after = @(Get-WindowsPackage -Online -ErrorAction Stop | Where-Object {
+        ($_.PackageName -like 'Microsoft-Windows-GroupPolicy-ClientExtensions-Package~3*' -or
+         $_.PackageName -like 'Microsoft-Windows-GroupPolicy-ClientTools-Package~3*') -and
+        $_.PackageState -in @('Installed','InstallPending')
+    })
+    $newPackages = @($after | Where-Object { $before -notcontains $_.PackageName })
+    if ($newPackages.Count -eq 0 -and -not (Test-Path -LiteralPath $gpedit -ErrorAction Stop)) {
+        throw 'DISM не установил пакеты редактора групповой политики.'
+    }
+    if ($restartRequired -or @($newPackages | Where-Object PackageState -eq 'InstallPending').Count -gt 0) { exit 3010 }
+    if (-not (Test-Path -LiteralPath $gpedit -ErrorAction Stop)) { throw 'После установки gpedit.msc не появился.' }
 }
-if (-not (Test-Path -LiteralPath $gpedit -ErrorAction Stop) -and -not $restartRequired) { throw 'DISM завершился, но gpedit.msc не появился.' }
-if ($restartRequired) { exit 3010 }
+catch {
+    $installError = $_.Exception.Message
+    $rollbackFailures = @()
+    try {
+        $current = @(Get-WindowsPackage -Online -ErrorAction Stop | Where-Object {
+            ($_.PackageName -like 'Microsoft-Windows-GroupPolicy-ClientExtensions-Package~3*' -or
+             $_.PackageName -like 'Microsoft-Windows-GroupPolicy-ClientTools-Package~3*') -and
+            $_.PackageState -in @('Installed','InstallPending')
+        })
+        foreach ($package in $current) {
+            if ($before -contains $package.PackageName) { continue }
+            & dism.exe /Online /Remove-Package ('/PackageName:' + $package.PackageName) /NoRestart
+            $removeCode = $LASTEXITCODE
+            if ($removeCode -notin @(0,3010)) {
+                $rollbackFailures += ($package.PackageName + ' (код ' + $removeCode + ')')
+            }
+        }
+        $remaining = @(Get-WindowsPackage -Online -ErrorAction Stop | Where-Object {
+            ($_.PackageName -like 'Microsoft-Windows-GroupPolicy-ClientExtensions-Package~3*' -or
+             $_.PackageName -like 'Microsoft-Windows-GroupPolicy-ClientTools-Package~3*') -and
+            $_.PackageState -in @('Installed','InstallPending') -and
+            $before -notcontains $_.PackageName
+        })
+        foreach ($package in $remaining) {
+            if ($rollbackFailures -notcontains $package.PackageName) { $rollbackFailures += $package.PackageName }
+        }
+    }
+    catch {
+        $rollbackFailures += ('Проверка отката: ' + $_.Exception.Message)
+    }
+    if ($rollbackFailures.Count -gt 0) {
+        throw ($installError + ' Автоматический откат не завершён; требуется ручная проверка пакетов: ' + ($rollbackFailures -join '; '))
+    }
+    throw ('Установка Group Policy Editor отменена; новые пакеты удалены, исходные пакеты сохранены. Причина: ' + $installError)
+}
 ");
 
     public Task<bool> GetNetFx3EnabledAsync()
@@ -5837,37 +5886,98 @@ if ($state -ne 'Enabled') { throw ('.NET Framework 3.5 не включён. Со
 ");
 
     public Task EnablePhotoViewerAsync() => RunElevatedPowerShellAsync(@"
-$applicationKey = 'HKLM:\SOFTWARE\Classes\Applications\photoviewer.dll\shell\open'
-$commandKey = Join-Path $applicationKey 'command'
-New-Item -Path $applicationKey -Force -ErrorAction Stop | Out-Null
-New-ItemProperty -LiteralPath $applicationKey -Name 'MuiVerb' -Value '@photoviewer.dll,-3043' -PropertyType String -Force -ErrorAction Stop | Out-Null
-New-Item -Path $commandKey -Force -ErrorAction Stop | Out-Null
-$command = '%SystemRoot%\System32\rundll32.exe ""%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll"", ImageView_Fullscreen %1'
-$commandRegistryKey = Get-Item -LiteralPath $commandKey -ErrorAction Stop
-$commandRegistryKey.SetValue('', $command, [Microsoft.Win32.RegistryValueKind]::ExpandString)
-$actualCommand = $commandRegistryKey.GetValue('', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
-$actualKind = $commandRegistryKey.GetValueKind('')
-if ($actualCommand -ne $command -or $actualKind -ne [Microsoft.Win32.RegistryValueKind]::ExpandString) {
-  throw 'Не удалось зарегистрировать команду запуска Windows Photo Viewer.'
-}
-
-$base = 'HKLM:\SOFTWARE\Microsoft\Windows Photo Viewer\Capabilities\FileAssociations'
-New-Item -Path $base -Force -ErrorAction Stop | Out-Null
+$ErrorActionPreference = 'Stop'
+$targets = @(
+    @{ Path = 'HKLM:\\SOFTWARE\\Classes\\Applications\\photoviewer.dll\\shell\\open'; Name = 'MuiVerb' },
+    @{ Path = 'HKLM:\\SOFTWARE\\Classes\\Applications\\photoviewer.dll\\shell\\open\\command'; Name = '' }
+)
+$base = 'HKLM:\\SOFTWARE\\Microsoft\\Windows Photo Viewer\\Capabilities\\FileAssociations'
 $extensions = @('.jpg','.jpeg','.png','.bmp','.gif','.tif','.tiff')
-foreach ($extension in $extensions) {
-  New-ItemProperty -LiteralPath $base -Name $extension -Value 'PhotoViewer.FileAssoc.Tiff' -PropertyType String -Force -ErrorAction Stop | Out-Null
+foreach ($extension in $extensions) { $targets += @{ Path = $base; Name = $extension } }
+
+function Get-KeySnapshot([string]$path) {
+    $key = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
+    if ($null -eq $key) { return @{ Path = $path; Exists = $false } }
+    return @{ Path = $path; Exists = $true }
 }
-$missing = @()
-$associationKey = Get-Item -LiteralPath $base -ErrorAction Stop
-foreach ($extension in $extensions) {
-  if ($associationKey.GetValueNames() -notcontains $extension) {
-    $missing += $extension
-    continue
-  }
-  $actual = $associationKey.GetValue($extension)
-  if ($actual -ne 'PhotoViewer.FileAssoc.Tiff') { $missing += $extension }
+function Get-ValueSnapshot([string]$path, [string]$name) {
+    $key = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
+    if ($null -eq $key -or $key.GetValueNames() -notcontains $name) {
+        return @{ Path = $path; Name = $name; Exists = $false; Value = $null; Kind = $null }
+    }
+    return @{
+        Path = $path; Name = $name; Exists = $true
+        Value = $key.GetValue($name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        Kind = [string]$key.GetValueKind($name)
+    }
 }
-if ($missing.Count -gt 0) { throw ('Не удалось зарегистрировать расширения: ' + ($missing -join ', ')) }
+$keyPaths = @($targets.Path | Select-Object -Unique)
+$keySnapshots = @($keyPaths | ForEach-Object { Get-KeySnapshot $_ })
+$valueSnapshots = @($targets | ForEach-Object { Get-ValueSnapshot $_.Path $_.Name })
+try {
+    $applicationKey = 'HKLM:\\SOFTWARE\\Classes\\Applications\\photoviewer.dll\\shell\\open'
+    $commandKey = Join-Path $applicationKey 'command'
+    New-Item -Path $applicationKey -Force -ErrorAction Stop | Out-Null
+    New-ItemProperty -LiteralPath $applicationKey -Name 'MuiVerb' -Value '@photoviewer.dll,-3043' -PropertyType String -Force -ErrorAction Stop | Out-Null
+    New-Item -Path $commandKey -Force -ErrorAction Stop | Out-Null
+    $command = '%SystemRoot%\\System32\\rundll32.exe ""%ProgramFiles%\\Windows Photo Viewer\\PhotoViewer.dll"", ImageView_Fullscreen %1'
+    $commandRegistryKey = Get-Item -LiteralPath $commandKey -ErrorAction Stop
+    $commandRegistryKey.SetValue('', $command, [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    $actualCommand = $commandRegistryKey.GetValue('', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    if ($actualCommand -ne $command -or $commandRegistryKey.GetValueKind('') -ne [Microsoft.Win32.RegistryValueKind]::ExpandString) {
+        throw 'Не удалось зарегистрировать команду запуска Windows Photo Viewer.'
+    }
+
+    New-Item -Path $base -Force -ErrorAction Stop | Out-Null
+    foreach ($extension in $extensions) {
+        New-ItemProperty -LiteralPath $base -Name $extension -Value 'PhotoViewer.FileAssoc.Tiff' -PropertyType String -Force -ErrorAction Stop | Out-Null
+    }
+    $associationKey = Get-Item -LiteralPath $base -ErrorAction Stop
+    foreach ($extension in $extensions) {
+        if ($associationKey.GetValue($extension) -ne 'PhotoViewer.FileAssoc.Tiff' -or
+            $associationKey.GetValueKind($extension) -ne [Microsoft.Win32.RegistryValueKind]::String) {
+            throw ('Не удалось подтвердить регистрацию расширения ' + $extension)
+        }
+    }
+}
+catch {
+    $applyError = $_.Exception.Message
+    try {
+        foreach ($snapshot in $valueSnapshots) {
+            $key = Get-Item -LiteralPath $snapshot.Path -ErrorAction SilentlyContinue
+            if ($snapshot.Exists) {
+                New-Item -Path $snapshot.Path -Force -ErrorAction Stop | Out-Null
+                $key = Get-Item -LiteralPath $snapshot.Path -ErrorAction Stop
+                $key.SetValue($snapshot.Name, $snapshot.Value, [Microsoft.Win32.RegistryValueKind]::Parse([Microsoft.Win32.RegistryValueKind], $snapshot.Kind))
+            } elseif ($null -ne $key -and $key.GetValueNames() -contains $snapshot.Name) {
+                $key.DeleteValue($snapshot.Name, $false)
+            }
+        }
+        foreach ($snapshot in @($keySnapshots | Sort-Object { $_.Path.Length } -Descending)) {
+            if (-not $snapshot.Exists) {
+                $key = Get-Item -LiteralPath $snapshot.Path -ErrorAction SilentlyContinue
+                if ($null -ne $key -and $key.SubKeyCount -eq 0 -and $key.ValueCount -eq 0) {
+                    Remove-Item -LiteralPath $snapshot.Path -Force -ErrorAction Stop
+                }
+            }
+        }
+        foreach ($snapshot in $valueSnapshots) {
+            $key = Get-Item -LiteralPath $snapshot.Path -ErrorAction SilentlyContinue
+            $exists = $null -ne $key -and $key.GetValueNames() -contains $snapshot.Name
+            if ($exists -ne [bool]$snapshot.Exists) { throw ('Не восстановлено наличие параметра ' + $snapshot.Path + '\\' + $snapshot.Name) }
+            if ($snapshot.Exists) {
+                if ($key.GetValueKind($snapshot.Name) -ne [Microsoft.Win32.RegistryValueKind]::Parse([Microsoft.Win32.RegistryValueKind], $snapshot.Kind) -or
+                    $key.GetValue($snapshot.Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -ne $snapshot.Value) {
+                    throw ('Не восстановлено исходное значение ' + $snapshot.Path + '\\' + $snapshot.Name)
+                }
+            }
+        }
+    }
+    catch {
+        throw ($applyError + ' Откат Windows Photo Viewer не подтверждён: ' + $_.Exception.Message)
+    }
+    throw ('Регистрация Windows Photo Viewer отменена; исходные параметры восстановлены. Причина: ' + $applyError)
+}
 ");
 
     public Task EnablePowerShellScriptsAsync() => RunElevatedPowerShellAsync(@"
