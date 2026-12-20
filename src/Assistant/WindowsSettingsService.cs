@@ -2876,7 +2876,7 @@ foreach ($path in $paths) {
         }
     }
 }
-[Console]::WriteLine($total)
+$total
 ";
         var output = (await RunElevatedPowerShellWithOutputAsync(script)).Trim();
         if (!long.TryParse(output, System.Globalization.NumberStyles.None,
