@@ -508,7 +508,7 @@ public sealed class ResourceMonitorService : IDisposable
                 .GroupBy(item => item.Index!.Value)
                 .OrderBy(group => group.Key)
                 .Select(group => new ResourceCpuThreadSnapshot(
-                    "Ядро " + (group.Key + 1).ToString(CultureInfo.InvariantCulture),
+                    group.First().Sensor.Name,
                     ClampPercent(group.First().Sensor.Value)))
                 .ToArray();
 
