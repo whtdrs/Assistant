@@ -83,6 +83,7 @@ public partial class WindowsSettingsPanel : UserControl
 
     public WindowsSettingsPanel()
     {
+        _isLoadingTaskManagerSettings = true;
         InitializeComponent();
         LoadTaskManagerSettings();
         InitializeResourceGraphs();
@@ -3807,7 +3808,16 @@ public partial class WindowsSettingsPanel : UserControl
         SaveTaskManagerSettings();
 
         if (_taskManagerLastProcesses.Count > 0)
-            _ = RefreshTaskManagerProcessesAsync();
+        {
+            _taskManagerLastProcesses = _taskManagerLastProcesses
+                .Select(process => process with
+                {
+                    DisplayName = GetTaskManagerDisplayName(process.ProcessId, process.Name),
+                    MemoryText = FormatTaskManagerMemory(process.MemoryBytes)
+                })
+                .ToList();
+            ApplyTaskManagerFilters();
+        }
     }
 
     private void ResourceMonitorUpdateInterval_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
