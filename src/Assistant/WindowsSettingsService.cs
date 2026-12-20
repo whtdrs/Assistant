@@ -2904,14 +2904,33 @@ try {
         }
     }
 
+    function Remove-CacheEntry {
+        param([Parameter(Mandatory = $true)][string]$Path)
+        $entry = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+        if (($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            Remove-Item -LiteralPath $Path -Force -ErrorAction Stop
+            return
+        }
+        if ($entry.PSIsContainer) {
+            foreach ($child in @(Get-ChildItem -LiteralPath $Path -Force -ErrorAction Stop)) {
+                Remove-CacheEntry -Path $child.FullName
+            }
+        }
+        Remove-Item -LiteralPath $Path -Force -ErrorAction Stop
+    }
     $cachePaths = @(
         (Join-Path $env:windir 'SoftwareDistribution\Download'),
         (Join-Path $env:windir 'ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache')
     )
     foreach ($cachePath in $cachePaths) {
         if (Test-Path -LiteralPath $cachePath -PathType Container -ErrorAction Stop) {
-            Get-ChildItem -LiteralPath $cachePath -Force -ErrorAction Stop |
-                Remove-Item -Recurse -Force -ErrorAction Stop
+            $cacheRoot = Get-Item -LiteralPath $cachePath -Force -ErrorAction Stop
+            if (($cacheRoot.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+                throw ('Очистка отменена: каталог кэша является точкой повторной обработки: ' + $cachePath)
+            }
+            foreach ($child in @(Get-ChildItem -LiteralPath $cachePath -Force -ErrorAction Stop)) {
+                Remove-CacheEntry -Path $child.FullName
+            }
             $remaining = @(Get-ChildItem -LiteralPath $cachePath -Force -ErrorAction Stop)
             if ($remaining.Count -gt 0) {
                 throw ('После очистки в кэше ' + $cachePath + ' осталось объектов: ' + $remaining.Count)
