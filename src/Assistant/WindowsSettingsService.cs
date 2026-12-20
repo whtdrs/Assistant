@@ -3565,9 +3565,6 @@ if ($null -eq $key -or $key.GetValueNames() -notcontains 'EnableLUA') {
         return ParseBooleanOutput(await RunPowerShellAsync(script), "состояние UAC");
     }
 
-    // Deliberately changes only EnableLUA. MakuTweaker also disables attachment zone marking
-    // and adds LowRiskFileTypes when UAC is turned off; those side effects weaken file protection
-    // and are not restored when UAC is re-enabled, so Assistant does not reproduce them.
     public Task SetUacEnabledAsync(bool enabled)
     {
         var value = enabled ? 1 : 0;
@@ -3724,7 +3721,8 @@ $items = @(
     @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'; Name = 'EnableSmartScreen'; Kind = 'DWord'; On = 1; Off = 0 },
     @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'; Name = 'ShellSmartScreenLevel'; Kind = 'String'; On = 'Warn'; Off = 'Off' },
     @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'; Name = 'EnableSmartScreen'; Kind = 'DWord'; On = 1; Off = 0 },
-    @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer'; Name = 'SmartScreenEnabled'; Kind = 'String'; On = 'Warn'; Off = 'Off' }
+    @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer'; Name = 'SmartScreenEnabled'; Kind = 'String'; On = 'Warn'; Off = 'Off' },
+    @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Attachments'; Name = 'SaveZoneInformation'; Kind = 'DWord'; On = 0; Off = 1 }
 )
 $before = @{}
 foreach ($item in $items) {
