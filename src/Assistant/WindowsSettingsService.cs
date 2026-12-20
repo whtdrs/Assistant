@@ -1906,13 +1906,27 @@ if ($reservedText -notin @('Enabled', 'Disabled')) { throw ('Неизвестн�
 $reservedState = $reservedText -eq 'Disabled'
 $targetFlag = $null
 $targetInfo = $null
+$productVersion = $null
 if ($null -ne $policy) {
     if ($policy.GetValueNames() -contains 'TargetReleaseVersion') { $targetFlag = $policy.GetValue('TargetReleaseVersion') }
     if ($policy.GetValueNames() -contains 'TargetReleaseVersionInfo') { $targetInfo = $policy.GetValue('TargetReleaseVersionInfo') }
+    if ($policy.GetValueNames() -contains 'ProductVersion') { $productVersion = $policy.GetValue('ProductVersion') }
 }
 if ($null -eq $targetFlag -or ($targetFlag -is [int] -and $targetFlag -eq 0)) {
     $target = ''
-} elseif ($targetFlag -is [int] -and $targetFlag -eq 1 -and $targetInfo -is [string] -and -not [string]::IsNullOrWhiteSpace($targetInfo)) {
+} elseif ($targetFlag -is [int] -and $targetFlag -eq 1 -and
+    $targetInfo -is [string] -and -not [string]::IsNullOrWhiteSpace($targetInfo) -and
+    $productVersion -is [string]) {
+    $os = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -Name CurrentBuildNumber -ErrorAction Stop
+    $build = 0
+    if (-not [int]::TryParse([string]$os.CurrentBuildNumber, [ref]$build)) {
+        throw 'Не удалось определить версию Windows для проверки политики целевого выпуска.'
+    }
+    $expectedProductVersion = if ($build -ge 22000) { 'Windows 11' } else { 'Windows 10' }
+    if ($productVersion -ne $expectedProductVersion) {
+        throw ('Политика целевого выпуска некорректна: ProductVersion=' + $productVersion +
+            ', ожидалось ' + $expectedProductVersion + '.')
+    }
     $target = $targetInfo
 } else {
     throw 'Windows вернула неполную или некорректную политику целевого выпуска Windows.'
