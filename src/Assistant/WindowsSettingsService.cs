@@ -564,11 +564,21 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         entries.Add(new PcInfoEntry("Контроль учётных записей (UAC)", uac == "0" ? "Отключён" : uac == "1" ? "Включён" : "Состояние не определено"));
         var smartScreen = ReadRegistryValue(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer", "SmartScreenEnabled", "Не задано");
         entries.Add(new PcInfoEntry("SmartScreen (параметр Проводника)", smartScreen));
-        var vbs = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\DeviceGuard", "EnableVirtualizationBasedSecurity", "Не задано");
+        var managedDeviceGuardPath = @"SOFTWARE\Policies\Microsoft\Windows\DeviceGuard";
+        var vbsPolicy = ReadRegistryValue(managedDeviceGuardPath, "EnableVirtualizationBasedSecurity", "Не задано");
+        var vbs = vbsPolicy != "Не задано"
+            ? vbsPolicy
+            : ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\DeviceGuard", "EnableVirtualizationBasedSecurity", "Не задано");
         entries.Add(new PcInfoEntry("VBS", vbs == "1" ? "Включена в конфигурации" : vbs == "0" ? "Отключена в конфигурации" : "Состояние не определено"));
-        var memoryIntegrity = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity", "Enabled", "Не задано");
+        var memoryIntegrityPolicy = ReadRegistryValue(managedDeviceGuardPath, "HypervisorEnforcedCodeIntegrity", "Не задано");
+        var memoryIntegrity = memoryIntegrityPolicy != "Не задано"
+            ? (memoryIntegrityPolicy == "0" ? "0" : memoryIntegrityPolicy is "1" or "2" ? "1" : memoryIntegrityPolicy)
+            : ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity", "Enabled", "Не задано");
         entries.Add(new PcInfoEntry("Целостность памяти", memoryIntegrity == "1" ? "Включена в конфигурации" : memoryIntegrity == "0" ? "Отключена в конфигурации" : "Состояние не определено"));
-        var credentialGuard = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\Lsa", "LsaCfgFlags", "Не задано");
+        var credentialGuardPolicy = ReadRegistryValue(managedDeviceGuardPath, "LsaCfgFlags", "Не задано");
+        var credentialGuard = credentialGuardPolicy != "Не задано"
+            ? credentialGuardPolicy
+            : ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\Lsa", "LsaCfgFlags", "Не задано");
         entries.Add(new PcInfoEntry("Credential Guard", credentialGuard switch
         {
             "0" => "Отключён",
@@ -576,8 +586,27 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
             "2" => "Включён без UEFI lock",
             _ => "Не задано (значение: " + credentialGuard + ")"
         }));
-        var dmaProtection = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\DeviceGuard", "KernelDMAProtection", "Не задано");
-        entries.Add(new PcInfoEntry("Kernel DMA Protection", dmaProtection == "1" ? "Включена в конфигурации" : dmaProtection == "0" ? "Отключена в конфигурации" : "Состояние не определено"));
+        var dmaProtection = "Не удалось определить";
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                @"root\Microsoft\Windows\DeviceGuard",
+                "SELECT AvailableSecurityProperties FROM Win32_DeviceGuard");
+            using var results = searcher.Get();
+            var deviceGuard = results.Cast<ManagementObject>().FirstOrDefault();
+            if (deviceGuard is not null)
+            {
+                var available = deviceGuard["AvailableSecurityProperties"] as ushort[] ?? Array.Empty<ushort>();
+                dmaProtection = available.Contains((ushort)3)
+                    ? "Поддерживается платформой; не управляется переключателем VBS"
+                    : "Поддержка платформой не подтверждена";
+            }
+        }
+        catch
+        {
+            dmaProtection = "Не удалось прочитать Win32_DeviceGuard";
+        }
+        entries.Add(new PcInfoEntry("Kernel DMA Protection", dmaProtection));
         var signedBoot = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\DeviceGuard", "RequireMicrosoftSignedBootChain", "Не задано");
         entries.Add(new PcInfoEntry("Microsoft signed boot chain", signedBoot == "1" ? "Требуется" : signedBoot == "0" ? "Не требуется" : "Состояние не определено"));
         var platformFeatures = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\DeviceGuard", "RequirePlatformSecurityFeatures", "Не задано");
