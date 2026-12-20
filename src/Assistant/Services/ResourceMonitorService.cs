@@ -27,7 +27,7 @@ public sealed record ResourceDiskSnapshot(
 public sealed record ResourceMonitorSnapshot(
     string CpuName, double? CpuLoadPercent, double? CpuClockMhz, double? CpuTemperatureC, double? CpuPowerWatts,
     IReadOnlyList<ResourceCpuThreadSnapshot> CpuThreads,
-    ulong? RamTotalBytes, ulong? RamUsedBytes, ulong PageFileTotalBytes, ulong PageFileUsedBytes,
+    ulong? RamTotalBytes, ulong? RamUsedBytes, ulong? PageFileTotalBytes, ulong? PageFileUsedBytes,
     IReadOnlyList<ResourceGpuSnapshot> Gpus,
     IReadOnlyList<ResourceNetworkAdapter> NetworkAdapters,
     IReadOnlyList<ResourceDiskSnapshot> Disks);
@@ -311,7 +311,7 @@ public sealed class ResourceMonitorService : IDisposable
         catch { return null; }
     }
 
-    private static (ulong TotalBytes, ulong UsedBytes) ReadPageFileUsage()
+    private static (ulong? TotalBytes, ulong? UsedBytes) ReadPageFileUsage()
     {
         ulong totalBytes = 0;
         ulong usedBytes = 0;
@@ -330,7 +330,7 @@ public sealed class ResourceMonitorService : IDisposable
                 }
             }
         }
-        catch { }
+        catch { return (null, null); }
         return (totalBytes, usedBytes);
     }
 
