@@ -7906,7 +7906,7 @@ if (Get-Process -Name OneDrive -ErrorAction SilentlyContinue) {
 
     private static async Task<string> RunPowerShellAsync(string script)
     {
-        script = "$ErrorActionPreference = 'Stop'; " + script;
+        script = "$ErrorActionPreference = 'Stop'; $utf8 = New-Object System.Text.UTF8Encoding($false); [Console]::OutputEncoding = $utf8; $OutputEncoding = $utf8; " + script;
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
         var startInfo = new ProcessStartInfo
         {
@@ -7915,6 +7915,8 @@ if (Get-Process -Name OneDrive -ErrorAction SilentlyContinue) {
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
             CreateNoWindow = true
         };
 
