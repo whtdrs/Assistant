@@ -2211,7 +2211,7 @@ public partial class WindowsSettingsPanel : UserControl
             SetQuickVisibility(QuickDarkThemeCheck, await _service.GetDarkThemeEnabledAsync());
             SetQuickVisibility(QuickTransparencyCheck, !await _service.GetTransparencyEnabledAsync());
             SetQuickVisibility(QuickBingSearchCheck, await _service.GetBingSearchDisabledAsync());
-            SetQuickVisibility(QuickDirectPlayCheck, !await _service.GetDirectPlayEnabledAsync());
+            SetQuickVisibility(QuickDirectPlayCheck, await _service.GetDirectPlayEnabledAsync());
             SetQuickVisibility(QuickStickyKeysCheck, !await _service.GetStickyKeysEnabledAsync());
             SetQuickVisibility(QuickHibernationCheck, !await _service.GetHibernationEnabledAsync());
             SetQuickVisibility(QuickUacCheck, !await _service.GetUacEnabledAsync());
