@@ -255,6 +255,9 @@ public sealed class WindowsSettingsService
     private static readonly string WindowsUpdateDisableBackupPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Assistant", "WindowsSettings", "windows-update-disable-backup.json");
+    private static readonly string TargetReleaseVersionBackupPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Assistant", "WindowsSettings", "target-release-version-backup.json");
     private static readonly string EdgeUpdateDisableBackupPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Assistant", "WindowsSettings", "edge-update-disable-backup.json");
@@ -3048,7 +3051,9 @@ catch {
         if (!supportedVersions.Contains(version, StringComparer.OrdinalIgnoreCase))
             throw new ArgumentException("Выберите поддерживаемую версию Windows.", nameof(version));
 
+        var backupPath = TargetReleaseVersionBackupPath.Replace("'", "''");
         var script = "$requestedVersion = '" + version + @"'
+$backupPath = '" + backupPath + @"'
 $path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
 $osPath = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
 $os = Get-ItemProperty -LiteralPath $osPath -Name CurrentBuildNumber -ErrorAction Stop
@@ -3058,19 +3063,51 @@ if (-not [int]::TryParse([string]$os.CurrentBuildNumber, [ref]$build)) {
 }
 $productVersion = if ($build -ge 22000) { 'Windows 11' } else { 'Windows 10' }
 $keyExisted = Test-Path -LiteralPath $path -ErrorAction Stop
-New-Item -Path $path -Force -ErrorAction Stop | Out-Null
-$key = Get-Item -LiteralPath $path -ErrorAction Stop
+$key = if ($keyExisted) { Get-Item -LiteralPath $path -ErrorAction Stop } else { $null }
 $names = @('ProductVersion', 'TargetReleaseVersion', 'TargetReleaseVersionInfo')
 $saved = foreach ($name in $names) {
-    $exists = $key.GetValueNames() -contains $name
+    $exists = $null -ne $key -and $key.GetValueNames() -contains $name
+    $kind = if ($exists) { $key.GetValueKind($name).ToString() } else { $null }
+    if ($exists -and $kind -notin @('String', 'ExpandString', 'DWord', 'QWord')) {
+        throw ('Исходный тип параметра ' + $name + ' не поддерживается безопасным резервированием: ' + $kind)
+    }
     [pscustomobject]@{
         Name = $name
         Exists = $exists
-        Kind = if ($exists) { $key.GetValueKind($name).ToString() } else { $null }
+        Kind = $kind
         Value = if ($exists) { $key.GetValue($name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) } else { $null }
     }
 }
+
+$backupCreated = $false
+if (Test-Path -LiteralPath $backupPath -ErrorAction Stop) {
+    $existingBackup = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+    $existingNames = @($existingBackup.Values | ForEach-Object { [string]$_.Name } | Sort-Object)
+    if ($existingBackup.KeyExisted -isnot [bool] -or
+        @($existingBackup.Values).Count -ne 3 -or
+        ($existingNames -join '|') -ne 'ProductVersion|TargetReleaseVersion|TargetReleaseVersionInfo') {
+        throw 'Резервная копия целевого выпуска повреждена или имеет неизвестную структуру. Изменение заблокировано.'
+    }
+} else {
+    $backupDirectory = Split-Path -Parent $backupPath
+    New-Item -ItemType Directory -Path $backupDirectory -Force -ErrorAction Stop | Out-Null
+    $backupDocument = [pscustomobject]@{ KeyExisted = [bool]$keyExisted; Values = @($saved) }
+    $temporaryBackupPath = $backupPath + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+    try {
+        $backupJson = $backupDocument | ConvertTo-Json -Depth 8 -ErrorAction Stop
+        [IO.File]::WriteAllText($temporaryBackupPath, $backupJson, [Text.UTF8Encoding]::new($false))
+        Move-Item -LiteralPath $temporaryBackupPath -Destination $backupPath -ErrorAction Stop
+        $backupCreated = $true
+    }
+    finally {
+        if (Test-Path -LiteralPath $temporaryBackupPath) {
+            Remove-Item -LiteralPath $temporaryBackupPath -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 try {
+    New-Item -Path $path -Force -ErrorAction Stop | Out-Null
     New-ItemProperty -LiteralPath $path -Name ProductVersion -PropertyType String -Value $productVersion -Force -ErrorAction Stop | Out-Null
     New-ItemProperty -LiteralPath $path -Name TargetReleaseVersion -PropertyType DWord -Value 1 -Force -ErrorAction Stop | Out-Null
     New-ItemProperty -LiteralPath $path -Name TargetReleaseVersionInfo -PropertyType String -Value $requestedVersion -Force -ErrorAction Stop | Out-Null
@@ -3090,89 +3127,162 @@ try {
 catch {
     $applyError = $_.Exception.Message
     try {
-        $restore = Get-Item -LiteralPath $path -ErrorAction Stop
+        $restore = if (Test-Path -LiteralPath $path -ErrorAction Stop) { Get-Item -LiteralPath $path -ErrorAction Stop } else { $null }
+        if ($null -eq $restore -and $keyExisted) {
+            New-Item -Path $path -Force -ErrorAction Stop | Out-Null
+            $restore = Get-Item -LiteralPath $path -ErrorAction Stop
+        }
         foreach ($item in $saved) {
             if ($item.Exists) {
                 $kind = [Enum]::Parse([Microsoft.Win32.RegistryValueKind], [string]$item.Kind)
-                $restore.SetValue($item.Name, $item.Value, $kind)
-            } elseif ($restore.GetValueNames() -contains $item.Name) {
+                $typedValue = switch ([string]$item.Kind) {
+                    'DWord' { [int]$item.Value }
+                    'QWord' { [long]$item.Value }
+                    default { [string]$item.Value }
+                }
+                $restore.SetValue($item.Name, $typedValue, $kind)
+            } elseif ($null -ne $restore -and $restore.GetValueNames() -contains $item.Name) {
                 $restore.DeleteValue($item.Name, $false)
             }
         }
-        $verifyRestore = Get-Item -LiteralPath $path -ErrorAction Stop
+        $verifyRestore = if (Test-Path -LiteralPath $path -ErrorAction Stop) { Get-Item -LiteralPath $path -ErrorAction Stop } else { $null }
         foreach ($item in $saved) {
-            $existsNow = $verifyRestore.GetValueNames() -contains $item.Name
+            $existsNow = $null -ne $verifyRestore -and $verifyRestore.GetValueNames() -contains $item.Name
             if ($existsNow -ne [bool]$item.Exists) { throw ('Не удалось откатить значение ' + $item.Name) }
             if ($item.Exists -and ($verifyRestore.GetValueKind($item.Name).ToString() -ne $item.Kind -or
                 $verifyRestore.GetValue($item.Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -ne $item.Value)) {
                 throw ('Откат значения ' + $item.Name + ' не подтверждён.')
             }
         }
-        if (-not $keyExisted -and $verifyRestore.ValueCount -eq 0 -and $verifyRestore.SubKeyCount -eq 0) {
+        if (-not $keyExisted -and $null -ne $verifyRestore -and $verifyRestore.ValueCount -eq 0 -and $verifyRestore.SubKeyCount -eq 0) {
             Remove-Item -LiteralPath $path -Force -ErrorAction Stop
+        }
+        if ($backupCreated) {
+            Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
         }
     }
     catch {
-        throw ($applyError + ' Откат политики целевого выпуска не завершился: ' + $_.Exception.Message)
+        throw ($applyError + ' Откат политики целевого выпуска не завершился: ' + $_.Exception.Message + '. Резервная копия сохранена: ' + $backupPath)
     }
     throw ('Политика целевого выпуска не применена; исходные значения восстановлены. Причина: ' + $applyError)
 }";
         return RunElevatedPowerShellAsync(script);
     }
 
-    public Task ClearTargetReleaseVersionAsync() => RunElevatedPowerShellAsync(@"
+    public Task ClearTargetReleaseVersionAsync()
+    {
+        var backupPath = TargetReleaseVersionBackupPath.Replace("'", "''");
+        var script = "$backupPath = '" + backupPath + @"'
 $path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
 $names = @('ProductVersion', 'TargetReleaseVersion', 'TargetReleaseVersionInfo')
-if (-not (Test-Path -LiteralPath $path -ErrorAction Stop)) { return }
-$key = Get-Item -LiteralPath $path -ErrorAction Stop
-$saved = foreach ($name in $names) {
-    $exists = $key.GetValueNames() -contains $name
+$keyExisted = Test-Path -LiteralPath $path -ErrorAction Stop
+$key = if ($keyExisted) { Get-Item -LiteralPath $path -ErrorAction Stop } else { $null }
+$current = foreach ($name in $names) {
+    $exists = $null -ne $key -and $key.GetValueNames() -contains $name
+    $kind = if ($exists) { $key.GetValueKind($name).ToString() } else { $null }
+    if ($exists -and $kind -notin @('String', 'ExpandString', 'DWord', 'QWord')) {
+        throw ('Текущий тип параметра ' + $name + ' не поддерживается безопасным откатом: ' + $kind)
+    }
     [pscustomobject]@{
         Name = $name
         Exists = $exists
-        Kind = if ($exists) { $key.GetValueKind($name).ToString() } else { $null }
+        Kind = $kind
         Value = if ($exists) { $key.GetValue($name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) } else { $null }
     }
 }
-try {
-    foreach ($name in $names) {
-        if ($key.GetValueNames() -contains $name) {
-            Remove-ItemProperty -LiteralPath $path -Name $name -ErrorAction Stop
+$hasBackup = Test-Path -LiteralPath $backupPath -ErrorAction Stop
+$originalKeyExisted = $false
+$originalValues = @()
+if ($hasBackup) {
+    $backup = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+    $backupNames = @($backup.Values | ForEach-Object { [string]$_.Name } | Sort-Object)
+    if ($backup.KeyExisted -isnot [bool] -or @($backup.Values).Count -ne 3 -or
+        ($backupNames -join '|') -ne 'ProductVersion|TargetReleaseVersion|TargetReleaseVersionInfo') {
+        throw 'Резервная копия целевого выпуска повреждена или имеет неизвестную структуру. Реестр не изменён.'
+    }
+    $originalKeyExisted = [bool]$backup.KeyExisted
+    $originalValues = @($backup.Values)
+}
+
+function Restore-TargetReleaseSnapshot {
+    param([bool]$KeyExisted, [object[]]$Values)
+    $restoreKey = if (Test-Path -LiteralPath $path -ErrorAction Stop) {
+        Get-Item -LiteralPath $path -ErrorAction Stop
+    } else { $null }
+    if ($KeyExisted -and $null -eq $restoreKey) {
+        New-Item -Path $path -Force -ErrorAction Stop | Out-Null
+        $restoreKey = Get-Item -LiteralPath $path -ErrorAction Stop
+    }
+    foreach ($item in $Values) {
+        if ($item.Exists) {
+            if ([string]$item.Kind -notin @('String', 'ExpandString', 'DWord', 'QWord')) {
+                throw ('Неподдерживаемый тип резервной копии параметра ' + $item.Name + ': ' + $item.Kind)
+            }
+            $kind = [Enum]::Parse([Microsoft.Win32.RegistryValueKind], [string]$item.Kind)
+            $typedValue = switch ([string]$item.Kind) {
+                'DWord' { [int]$item.Value }
+                'QWord' { [long]$item.Value }
+                default { [string]$item.Value }
+            }
+            $restoreKey.SetValue([string]$item.Name, $typedValue, $kind)
+        } elseif ($null -ne $restoreKey -and $restoreKey.GetValueNames() -contains [string]$item.Name) {
+            $restoreKey.DeleteValue([string]$item.Name, $false)
         }
     }
-    $verify = Get-Item -LiteralPath $path -ErrorAction Stop
-    $remaining = @($verify.GetValueNames() | Where-Object { $_ -in $names })
-    if ($remaining.Count -gt 0) {
-        throw ('Не удалось снять политику целевого выпуска: ' + ($remaining -join ', '))
+    if (-not $KeyExisted -and $null -ne $restoreKey -and $restoreKey.ValueCount -eq 0 -and $restoreKey.SubKeyCount -eq 0) {
+        Remove-Item -LiteralPath $path -Force -ErrorAction Stop
+        $restoreKey = $null
+    }
+    $verifyKey = if (Test-Path -LiteralPath $path -ErrorAction Stop) {
+        Get-Item -LiteralPath $path -ErrorAction Stop
+    } else { $null }
+    if (($null -ne $verifyKey) -ne $KeyExisted) {
+        throw 'Наличие исходного раздела политики целевого выпуска не восстановлено.'
+    }
+    foreach ($item in $Values) {
+        $existsNow = $null -ne $verifyKey -and $verifyKey.GetValueNames() -contains [string]$item.Name
+        if ($existsNow -ne [bool]$item.Exists) {
+            throw ('Исходное наличие параметра ' + $item.Name + ' не восстановлено.')
+        }
+        if ($item.Exists -and ($verifyKey.GetValueKind([string]$item.Name).ToString() -ne [string]$item.Kind -or
+            $verifyKey.GetValue([string]$item.Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -ne $item.Value)) {
+            throw ('Исходное значение параметра ' + $item.Name + ' не восстановлено.')
+        }
+    }
+}
+
+try {
+    if ($hasBackup) {
+        Restore-TargetReleaseSnapshot -KeyExisted $originalKeyExisted -Values $originalValues
+    } elseif ($null -ne $key) {
+        foreach ($name in $names) {
+            if ($key.GetValueNames() -contains $name) {
+                Remove-ItemProperty -LiteralPath $path -Name $name -ErrorAction Stop
+            }
+        }
+        $verify = Get-Item -LiteralPath $path -ErrorAction Stop
+        $remaining = @($verify.GetValueNames() | Where-Object { $_ -in $names })
+        if ($remaining.Count -gt 0) {
+            throw ('Не удалось снять политику целевого выпуска: ' + ($remaining -join ', '))
+        }
+    }
+    if ($hasBackup) {
+        Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
     }
 }
 catch {
     $applyError = $_.Exception.Message
     try {
-        $restore = Get-Item -LiteralPath $path -ErrorAction Stop
-        foreach ($item in $saved) {
-            if ($item.Exists) {
-                $kind = [Enum]::Parse([Microsoft.Win32.RegistryValueKind], [string]$item.Kind)
-                $restore.SetValue($item.Name, $item.Value, $kind)
-            } elseif ($restore.GetValueNames() -contains $item.Name) {
-                $restore.DeleteValue($item.Name, $false)
-            }
-        }
-        $verifyRestore = Get-Item -LiteralPath $path -ErrorAction Stop
-        foreach ($item in $saved) {
-            $existsNow = $verifyRestore.GetValueNames() -contains $item.Name
-            if ($existsNow -ne [bool]$item.Exists) { throw ('Наличие исходного значения ' + $item.Name + ' не восстановлено.') }
-            if ($item.Exists -and ($verifyRestore.GetValueKind($item.Name).ToString() -ne $item.Kind -or
-                $verifyRestore.GetValue($item.Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -ne $item.Value)) {
-                throw ('Исходное значение ' + $item.Name + ' не восстановлено.')
-            }
-        }
+        Restore-TargetReleaseSnapshot -KeyExisted ([bool]$keyExisted) -Values @($current)
     }
     catch {
-        throw ($applyError + ' Откат политики целевого выпуска не подтверждён: ' + $_.Exception.Message)
+        throw ($applyError + ' Откат политики целевого выпуска не подтверждён: ' + $_.Exception.Message + '. Резервная копия сохранена: ' + $backupPath)
     }
-    throw ('Политика целевого выпуска не снята; исходные значения восстановлены. Причина: ' + $applyError)
-}");
+    throw ('Политика целевого выпуска не снята; текущее состояние восстановлено. Причина: ' + $applyError)
+}
+";
+        return RunElevatedPowerShellAsync(script);
+    }
 
     public async Task<IReadOnlyList<UwpAppEntry>> GetUwpAppsAsync()
     {
