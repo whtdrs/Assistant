@@ -1529,7 +1529,7 @@
         </StackPanel>
        </Border>
       </StackPanel>
-      <StackPanel x:Name="TaskManagerPage" Visibility="Collapsed">
+      <StackPanel x:Name="TaskManagerPage" Visibility="Collapsed" PreviewKeyDown="TaskManagerPage_PreviewKeyDown">
        <TextBlock Text="Диспетчер задач" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
        <TextBlock Text="Поиск, фильтрация и управление запущенными процессами. Критические процессы и сам Assistant защищены." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,16"/>
        <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="14">
