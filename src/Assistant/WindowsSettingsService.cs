@@ -5792,7 +5792,7 @@ else { throw 'Windows вернула некорректное значение H
     private static void CleanTempDirectorySafely(string root)
     {
         root = Path.GetFullPath(root);
-        if (!Directory.Exists(root))
+        if (!DirectoryExistsStrict(root))
             return;
         if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
             throw new IOException("Каталог TEMP является точкой повторной обработки; очистка заблокирована: " + root);
@@ -5813,7 +5813,10 @@ else { throw 'Windows вернула некорректное значение H
                     {
                         var attributes = File.GetAttributes(file);
                         if ((attributes & FileAttributes.ReparsePoint) != 0)
+                        {
+                            failures.Add(Path.GetFileName(file) + ": точка повторной обработки пропущена");
                             continue;
+                        }
                         if ((attributes & FileAttributes.ReadOnly) != 0)
                             File.SetAttributes(file, attributes & ~FileAttributes.ReadOnly);
                         File.Delete(file);
@@ -5886,8 +5889,13 @@ else { throw 'Windows вернула некорректное значение H
         {
             await RunElevatedPowerShellAsync(@"
 $root = Join-Path $env:SystemRoot 'Temp'
-if (-not (Test-Path -LiteralPath $root -PathType Container -ErrorAction Stop)) { return }
-$rootItem = Get-Item -LiteralPath $root -Force -ErrorAction Stop
+$rootItem = $null
+try { $rootItem = Get-Item -LiteralPath $root -Force -ErrorAction Stop }
+catch [System.Management.Automation.ItemNotFoundException] { }
+catch [System.IO.FileNotFoundException] { }
+catch [System.IO.DirectoryNotFoundException] { }
+if ($null -eq $rootItem) { return }
+if (-not $rootItem.PSIsContainer) { throw 'Путь Windows Temp не является каталогом.' }
 if (($rootItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
     throw 'Каталог Windows Temp является точкой повторной обработки; очистка заблокирована.'
 }
@@ -5900,7 +5908,10 @@ while ($pending.Count -gt 0) {
     try { $items = @(Get-ChildItem -LiteralPath $current -Force -ErrorAction Stop) }
     catch { $failures.Add(($current + ': ' + $_.Exception.Message)); continue }
     foreach ($item in $items) {
-        if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
+        if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            $failures.Add(($item.FullName + ': точка повторной обработки пропущена'))
+            continue
+        }
         if ($item.PSIsContainer) {
             $directories.Add($item.FullName)
             $pending.Push($item.FullName)
