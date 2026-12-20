@@ -5456,95 +5456,73 @@ catch {{
 
     public Task<bool> GetStickyKeysEnabledAsync()
     {
-        var settings = new (string Path, string Enabled, string Disabled)[]
-        {
-            (@"Control Panel\Accessibility\StickyKeys", "510", "506"),
-            (@"Control Panel\Accessibility\Keyboard Response", "126", "122"),
-            (@"Control Panel\Accessibility\ToggleKeys", "62", "58")
-        };
+        // Sticky Keys is independent from ToggleKeys and FilterKeys.
+        // Missing Flags means the feature has not been explicitly enabled.
+        using var key = Registry.CurrentUser.OpenSubKey(
+            @"Control Panel\Accessibility\StickyKeys", writable: false);
+        if (key is null || !key.GetValueNames().Contains("Flags", StringComparer.OrdinalIgnoreCase))
+            return Task.FromResult(false);
 
-        var allEnabled = true;
-        var allDisabled = true;
-        foreach (var setting in settings)
-        {
-            using var key = Registry.CurrentUser.OpenSubKey(setting.Path, writable: false);
-            var raw = key?.GetValue("Flags") as string;
-            var value = string.IsNullOrWhiteSpace(raw) ? setting.Enabled : raw.Trim();
-            if (value == setting.Enabled)
-                allDisabled = false;
-            else if (value == setting.Disabled)
-                allEnabled = false;
-            else
-                throw new InvalidOperationException("Неизвестная конфигурация специальных возможностей клавиатуры в " + setting.Path + ".");
+        if (key.GetValueKind("Flags") != RegistryValueKind.String ||
+            key.GetValue("Flags") is not string raw ||
+            !int.TryParse(raw, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var flags) ||
+            flags is < 0 or > 999)
+            throw new InvalidOperationException("Windows вернула некорректное значение Sticky Keys.");
 
-        }
-
-        if (allEnabled) return Task.FromResult(true);
-        if (allDisabled) return Task.FromResult(false);
-        throw new InvalidOperationException("Параметры StickyKeys, ToggleKeys и Keyboard Response настроены неодинаково.");
+        // In the Windows accessibility Flags string, bit 0 controls the feature.
+        return Task.FromResult((flags & 1) != 0);
     }
 
     public Task SetStickyKeysEnabledAsync(bool enabled)
     {
-        var settings = new (string Path, string Value)[]
-        {
-            (@"Control Panel\Accessibility\StickyKeys", enabled ? "510" : "506"),
-            (@"Control Panel\Accessibility\Keyboard Response", enabled ? "126" : "122"),
-            (@"Control Panel\Accessibility\ToggleKeys", enabled ? "62" : "58")
-        };
+        const string path = @"Control Panel\Accessibility\StickyKeys";
+        const string valueName = "Flags";
+        using var readKey = Registry.CurrentUser.OpenSubKey(path, writable: false);
+        var existed = readKey is not null &&
+            readKey.GetValueNames().Contains(valueName, StringComparer.OrdinalIgnoreCase);
+        var previousValue = existed
+            ? readKey!.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames)
+            : null;
+        var previousKind = existed ? readKey!.GetValueKind(valueName) : RegistryValueKind.String;
 
-        var previous = new Dictionary<string, (bool Exists, object? Value, RegistryValueKind Kind)>(StringComparer.OrdinalIgnoreCase);
-        foreach (var setting in settings)
-        {
-            using var key = Registry.CurrentUser.OpenSubKey(setting.Path, writable: false);
-            var exists = key is not null && key.GetValueNames().Contains("Flags", StringComparer.OrdinalIgnoreCase);
-            previous[setting.Path] = (exists,
-                exists ? key!.GetValue("Flags", null, RegistryValueOptions.DoNotExpandEnvironmentNames) : null,
-                exists ? key!.GetValueKind("Flags") : RegistryValueKind.String);
-        }
+        // Preserve all unrelated Sticky Keys options and change only the enabled bit.
+        var current = existed && previousValue is string previousText &&
+            int.TryParse(previousText, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : 506;
+        var desired = enabled ? (current | 1) : (current & ~1);
+        var desiredText = desired.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         try
         {
-            foreach (var setting in settings)
-            {
-                using var key = Registry.CurrentUser.CreateSubKey(setting.Path, writable: true)
-                    ?? throw new InvalidOperationException("Не удалось открыть настройки специальных возможностей: " + setting.Path);
-                key.SetValue("Flags", setting.Value, RegistryValueKind.String);
-                if (!string.Equals(key.GetValue("Flags") as string, setting.Value, StringComparison.Ordinal))
-                    throw new InvalidOperationException("Windows не подтвердила изменение Flags в " + setting.Path + ".");
-            }
+            using var key = Registry.CurrentUser.CreateSubKey(path, writable: true)
+                ?? throw new InvalidOperationException("Не удалось открыть настройки Sticky Keys.");
+            key.SetValue(valueName, desiredText, RegistryValueKind.String);
+            if (!string.Equals(key.GetValue(valueName) as string, desiredText, StringComparison.Ordinal))
+                throw new InvalidOperationException("Windows не подтвердила изменение Sticky Keys.");
         }
         catch (Exception applyException)
         {
             try
             {
-                foreach (var setting in settings)
-                {
-                    var saved = previous[setting.Path];
-                    using var key = Registry.CurrentUser.CreateSubKey(setting.Path, writable: true)
-                        ?? throw new InvalidOperationException("Не удалось восстановить " + setting.Path);
-                    if (saved.Exists)
-                        key.SetValue("Flags", saved.Value!, saved.Kind);
-                    else
-                        key.DeleteValue("Flags", throwOnMissingValue: false);
-                }
+                using var rollbackKey = Registry.CurrentUser.CreateSubKey(path, writable: true)
+                    ?? throw new InvalidOperationException("Не удалось восстановить настройки Sticky Keys.");
+                if (existed)
+                    rollbackKey.SetValue(valueName, previousValue!, previousKind);
+                else
+                    rollbackKey.DeleteValue(valueName, throwOnMissingValue: false);
 
-                foreach (var setting in settings)
-                {
-                    var saved = previous[setting.Path];
-                    using var key = Registry.CurrentUser.OpenSubKey(setting.Path, writable: false);
-                    var exists = key is not null && key.GetValueNames().Contains("Flags", StringComparer.OrdinalIgnoreCase);
-                    if (exists != saved.Exists ||
-                        (exists && (key!.GetValueKind("Flags") != saved.Kind ||
-                            !Equals(key.GetValue("Flags", null, RegistryValueOptions.DoNotExpandEnvironmentNames), saved.Value))))
-                        throw new InvalidOperationException("Не подтверждено восстановление " + setting.Path + ".");
-                }
+                var restoredExists = rollbackKey.GetValueNames().Contains(valueName, StringComparer.OrdinalIgnoreCase);
+                if (restoredExists != existed ||
+                    (existed && (rollbackKey.GetValueKind(valueName) != previousKind ||
+                        !Equals(rollbackKey.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames), previousValue))))
+                    throw new InvalidOperationException("Не подтверждено восстановление исходного значения Sticky Keys.");
             }
             catch (Exception rollbackException)
             {
-                throw new AggregateException(
-                    "Не удалось изменить параметры специальных возможностей клавиатуры и подтвердить откат.",
-                    applyException, rollbackException);
+                throw new AggregateException("Не удалось изменить Sticky Keys и подтвердить откат.", applyException, rollbackException);
             }
             throw;
         }
