@@ -2314,7 +2314,7 @@ $hostsBlock = @(
     ''
 ) -join [Environment]::NewLine
 $existingHosts = [IO.File]::ReadAllText($hostsPath)
-if ($existingHosts.Length -gt 0 -and -not $existingHosts.EndsWith("`n")) {
+if ($existingHosts.Length -gt 0 -and -not $existingHosts.EndsWith(""`n"")) {
     [IO.File]::AppendAllText($hostsPath, [Environment]::NewLine, [Text.Encoding]::ASCII)
 }
 [IO.File]::AppendAllText($hostsPath, $hostsBlock, [Text.Encoding]::ASCII)
