@@ -3636,7 +3636,7 @@ Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
     }
 
     public Task CleanupWinSxsAsync() => RunElevatedPowerShellAsync(
-        "dism.exe /Online /Cleanup-Image /StartComponentCleanup");
+        "dism.exe /Online /Cleanup-Image /StartComponentCleanup /ResetBase");
 
     private static string PagingFileBackupPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
