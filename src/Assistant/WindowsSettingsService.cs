@@ -4379,32 +4379,67 @@ else { throw 'Windows вернула некорректное значение H
     public Task RunDismRestoreHealthAsync() => RunElevatedPowerShellAsync(
         "dism.exe /Online /Cleanup-Image /RestoreHealth");
 
-    public async Task CleanupUserTempAsync()
+    public Task CleanupUserTempAsync() => Task.Run(() =>
     {
-        const string script = @"
-$tempPath = [System.IO.Path]::GetTempPath()
-if (-not (Test-Path -LiteralPath $tempPath -PathType Container -ErrorAction Stop)) {
-    throw 'Папка TEMP недоступна.'
-}
+        var root = Path.GetFullPath(Path.GetTempPath());
+        if (!Directory.Exists(root))
+            throw new DirectoryNotFoundException("Папка TEMP недоступна.");
+        if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("Папка TEMP является точкой повторной обработки; очистка заблокирована.");
 
-$failures = [System.Collections.Generic.List[string]]::new()
-$items = Get-ChildItem -LiteralPath $tempPath -Force -ErrorAction Stop
-foreach ($item in $items) {
-    try {
-        Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop
-    }
-    catch {
-        $failures.Add(('{0}: {1}' -f $item.Name, $_.Exception.Message))
-    }
-}
+        var pending = new Stack<string>();
+        var directories = new List<string>();
+        var failures = new List<string>();
+        pending.Push(root);
 
-if ($failures.Count -gt 0) {
-    $details = ($failures | Select-Object -First 5) -join '; '
-    throw ('Не удалось удалить {0} объект(ов) TEMP. {1}' -f $failures.Count, $details)
-}
-";
-        await RunPowerShellAsync(script);
-    }
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+            foreach (var file in Directory.EnumerateFiles(current, "*", SearchOption.TopDirectoryOnly))
+            {
+                try
+                {
+                    var attributes = File.GetAttributes(file);
+                    if ((attributes & FileAttributes.ReparsePoint) != 0)
+                        continue;
+                    if ((attributes & FileAttributes.ReadOnly) != 0)
+                        File.SetAttributes(file, attributes & ~FileAttributes.ReadOnly);
+                    File.Delete(file);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    failures.Add(Path.GetFileName(file) + ": " + exception.Message);
+                }
+            }
+
+            foreach (var child in Directory.EnumerateDirectories(current, "*", SearchOption.TopDirectoryOnly))
+            {
+                try
+                {
+                    if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) != 0)
+                        continue;
+                    directories.Add(child);
+                    pending.Push(child);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    failures.Add(Path.GetFileName(child) + ": " + exception.Message);
+                }
+            }
+        }
+
+        foreach (var directory in directories.OrderByDescending(path => path.Length))
+        {
+            try { Directory.Delete(directory, recursive: false); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                failures.Add(Path.GetFileName(directory) + ": " + exception.Message);
+            }
+        }
+
+        if (failures.Count > 0)
+            throw new IOException("Не удалось очистить часть TEMP: " + string.Join("; ", failures.Take(5)));
+    });
 
 
     private static string PipCacheDirectory => Path.Combine(
@@ -4430,10 +4465,29 @@ if ($failures.Count -gt 0) {
     {
         if (!DirectoryExistsStrict(directory))
             return 0L;
+        if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("Каталог кэша является точкой повторной обработки; подсчёт размера заблокирован.");
 
         long total = 0;
-        foreach (var file in Directory.EnumerateFiles(directory, searchPattern, SearchOption.AllDirectories))
-            total = checked(total + new FileInfo(file).Length);
+        var pending = new Stack<string>();
+        pending.Push(directory);
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+            foreach (var file in Directory.EnumerateFiles(current, searchPattern, SearchOption.TopDirectoryOnly))
+            {
+                if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)
+                    continue;
+                total = checked(total + new FileInfo(file).Length);
+            }
+
+            foreach (var child in Directory.EnumerateDirectories(current, "*", SearchOption.TopDirectoryOnly))
+            {
+                if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0)
+                    pending.Push(child);
+            }
+        }
+
         return total;
     });
 
@@ -4445,9 +4499,33 @@ if ($failures.Count -gt 0) {
     {
         if (!DirectoryExistsStrict(directory))
             return;
+        if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("Каталог кэша является точкой повторной обработки; очистка заблокирована.");
 
         var failures = new List<string>();
-        var files = Directory.EnumerateFiles(directory, searchPattern, SearchOption.AllDirectories).ToArray();
+        var files = new List<string>();
+        var directories = new List<string>();
+        var pending = new Stack<string>();
+        pending.Push(directory);
+
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+            foreach (var file in Directory.EnumerateFiles(current, searchPattern, SearchOption.TopDirectoryOnly))
+            {
+                if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) == 0)
+                    files.Add(file);
+            }
+
+            foreach (var child in Directory.EnumerateDirectories(current, "*", SearchOption.TopDirectoryOnly))
+            {
+                if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) != 0)
+                    continue;
+                directories.Add(child);
+                pending.Push(child);
+            }
+        }
+
         foreach (var file in files)
         {
             try { File.Delete(file); }
@@ -4459,9 +4537,7 @@ if ($failures.Count -gt 0) {
 
         if (searchPattern == "*")
         {
-            var subdirectories = Directory.EnumerateDirectories(directory, "*", SearchOption.AllDirectories)
-                .OrderByDescending(path => path.Length).ToArray();
-            foreach (var subdirectory in subdirectories)
+            foreach (var subdirectory in directories.OrderByDescending(path => path.Length))
             {
                 try { Directory.Delete(subdirectory, false); }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -4527,9 +4603,11 @@ if ($failures.Count -gt 0) {
 
     public Task<long> GetUserTempSizeAsync() => Task.Run(() =>
     {
-        var tempPath = Path.GetTempPath();
+        var tempPath = Path.GetFullPath(Path.GetTempPath());
         if (!Directory.Exists(tempPath))
             throw new DirectoryNotFoundException("Папка TEMP не найдена или недоступна.");
+        if ((File.GetAttributes(tempPath) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("Папка TEMP является точкой повторной обработки; подсчёт размера заблокирован.");
 
         long totalBytes = 0;
         var pending = new Stack<string>();
@@ -4537,11 +4615,17 @@ if ($failures.Count -gt 0) {
         while (pending.Count > 0)
         {
             var directory = pending.Pop();
-            foreach (var file in Directory.EnumerateFiles(directory))
-                totalBytes = checked(totalBytes + new FileInfo(file).Length);
+            foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly))
+            {
+                if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) == 0)
+                    totalBytes = checked(totalBytes + new FileInfo(file).Length);
+            }
 
-            foreach (var child in Directory.EnumerateDirectories(directory))
-                pending.Push(child);
+            foreach (var child in Directory.EnumerateDirectories(directory, "*", SearchOption.TopDirectoryOnly))
+            {
+                if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0)
+                    pending.Push(child);
+            }
         }
 
         return totalBytes;
