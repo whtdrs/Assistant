@@ -4545,7 +4545,7 @@ public partial class WindowsSettingsPanel : UserControl
             () => _service.BlockDomainsAsync(domains),
             false);
         DomainBlockStatusText.Text = changed
-            ? $"В hosts добавлено {count} домен(ов). Может потребоваться очистка DNS-кэша."
+            ? $"Проверена блокировка для {count} домен(ов). Может потребоваться очистка DNS-кэша."
             : "Список заблокирован не полностью или не изменён. Проверьте сообщение выше.";
     }
 
@@ -4559,7 +4559,7 @@ public partial class WindowsSettingsPanel : UserControl
             () => _service.UnblockDomainsAsync(domains),
             false);
         DomainBlockStatusText.Text = changed
-            ? $"Блокировка снята с {count} домен(ов)."
+            ? $"Проверено снятие блокировки для {count} домен(ов). Домены без записей Assistant не изменялись."
             : "Список разблокирован не полностью или не изменён. Проверьте сообщение выше.";
     }
 
