@@ -205,8 +205,9 @@ public sealed class ResourceMonitorService : IDisposable
                 ClampPercent(fallback.CoreLoad), null, null, null, null,
                 ClampPercent(fallback.EncoderLoad), fallback.MemoryUsedBytes));
         }
-        else if (result.Count > 0)
+        else if (result.Count == 1)
         {
+            // WMI fallback counters are aggregated across adapters and cannot be attributed safely on multi-GPU systems.
             var first = result[0];
             result[0] = first with
             {
