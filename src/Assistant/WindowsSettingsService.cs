@@ -5370,14 +5370,14 @@ if ($restartRequired) { exit 3010 }
     public Task InstallDirectPlayAsync() => RunElevatedPowerShellAsync(@"
 $result = Enable-WindowsOptionalFeature -Online -FeatureName DirectPlay -All -NoRestart -ErrorAction Stop
 $state = [string](Get-WindowsOptionalFeature -Online -FeatureName DirectPlay -ErrorAction Stop).State
-if ($state -eq 'EnablePending') { exit 3010 }
+if ($result.RestartNeeded -eq $true -or $state -eq 'EnablePending') { exit 3010 }
 if ($state -ne 'Enabled') { throw ('DirectPlay не включён. Состояние: ' + $state) }
 ");
 
     public Task InstallNetFx3Async() => RunElevatedPowerShellAsync(@"
 $result = Enable-WindowsOptionalFeature -Online -FeatureName NetFx3 -All -NoRestart -ErrorAction Stop
 $state = [string](Get-WindowsOptionalFeature -Online -FeatureName NetFx3 -ErrorAction Stop).State
-if ($state -eq 'EnablePending') { exit 3010 }
+if ($result.RestartNeeded -eq $true -or $state -eq 'EnablePending') { exit 3010 }
 if ($state -ne 'Enabled') { throw ('.NET Framework 3.5 не включён. Состояние: ' + $state) }
 ");
 
