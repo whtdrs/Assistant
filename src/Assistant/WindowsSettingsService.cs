@@ -3718,22 +3718,28 @@ catch {
         }
     }
 
-    public Task<bool> GetClassicContextMenuEnabledAsync()
+    public async Task<bool> GetClassicContextMenuEnabledAsync()
     {
+        if (!await IsWindows11OrLaterAsync())
+            throw new NotSupportedException("Классическое контекстное меню этой настройкой поддерживается только в Windows 11.");
+
         const string keyPath = @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32";
         using var key = Registry.CurrentUser.OpenSubKey(keyPath, writable: false);
         if (key is null || !key.GetValueNames().Contains(string.Empty))
-            return Task.FromResult(false);
+            return false;
 
         if (key.GetValueKind(string.Empty) != RegistryValueKind.String ||
             key.GetValue(string.Empty) is not string value)
             throw new InvalidOperationException("В реестре сохранено некорректное состояние классического контекстного меню.");
 
-        return Task.FromResult(value.Length == 0);
+        return value.Length == 0;
     }
 
-    public Task SetClassicContextMenuEnabledAsync(bool enabled)
+    public async Task SetClassicContextMenuEnabledAsync(bool enabled)
     {
+        if (!await IsWindows11OrLaterAsync())
+            throw new NotSupportedException("Классическое контекстное меню этой настройкой поддерживается только в Windows 11.");
+
         const string clsidPath = @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}";
         const string inprocPath = clsidPath + @"\InprocServer32";
         if (enabled)
@@ -3752,8 +3758,6 @@ catch {
                 Registry.CurrentUser.DeleteSubKeyTree(clsidPath, throwOnMissingSubKey: false);
             }
         }
-
-        return Task.CompletedTask;
     }
 
     public Task<int> GetContextMenuDelayAsync()
