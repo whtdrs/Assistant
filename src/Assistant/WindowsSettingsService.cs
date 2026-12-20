@@ -2540,21 +2540,27 @@ foreach ($entry in $savedServices) {
     $serviceKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\' + $entry.Name
     $serviceRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
     $serviceValueNames = $serviceRegistry.GetValueNames()
-    $startExists = if ($null -ne $entry.PSObject.Properties['StartExists']) { [bool]$entry.StartExists } else { $null -ne $entry.StartValue }
-    $delayedExists = if ($null -ne $entry.PSObject.Properties['DelayedAutoStartExists']) { [bool]$entry.DelayedAutoStartExists } else { $null -ne $entry.DelayedAutoStart }
-    if ($startExists) {
-        if (-not ($serviceValueNames -contains 'Start') -or [int]$serviceRegistry.GetValue('Start', -1) -ne [int]$entry.StartValue) {
-            New-ItemProperty -LiteralPath $serviceKey -Name Start -PropertyType DWord -Value ([int]$entry.StartValue) -Force -ErrorAction Stop | Out-Null
+    $hasStartSnapshot = $null -ne $entry.PSObject.Properties['StartExists'] -or $null -ne $entry.StartValue
+    $hasDelayedSnapshot = $null -ne $entry.PSObject.Properties['DelayedAutoStartExists'] -or $null -ne $entry.DelayedAutoStart
+    if ($hasStartSnapshot) {
+        $startExists = if ($null -ne $entry.PSObject.Properties['StartExists']) { [bool]$entry.StartExists } else { $true }
+        if ($startExists) {
+            if (-not ($serviceValueNames -contains 'Start') -or [int]$serviceRegistry.GetValue('Start', -1) -ne [int]$entry.StartValue) {
+                New-ItemProperty -LiteralPath $serviceKey -Name Start -PropertyType DWord -Value ([int]$entry.StartValue) -Force -ErrorAction Stop | Out-Null
+            }
+        } elseif ($serviceValueNames -contains 'Start') {
+            Remove-ItemProperty -LiteralPath $serviceKey -Name Start -ErrorAction Stop
         }
-    } elseif ($serviceValueNames -contains 'Start') {
-        Remove-ItemProperty -LiteralPath $serviceKey -Name Start -ErrorAction Stop
     }
-    if ($delayedExists) {
-        if (-not ($serviceValueNames -contains 'DelayedAutoStart') -or [int]$serviceRegistry.GetValue('DelayedAutoStart', -1) -ne [int]$entry.DelayedAutoStart) {
-            New-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -PropertyType DWord -Value ([int]$entry.DelayedAutoStart) -Force -ErrorAction Stop | Out-Null
+    if ($hasDelayedSnapshot) {
+        $delayedExists = if ($null -ne $entry.PSObject.Properties['DelayedAutoStartExists']) { [bool]$entry.DelayedAutoStartExists } else { $true }
+        if ($delayedExists) {
+            if (-not ($serviceValueNames -contains 'DelayedAutoStart') -or [int]$serviceRegistry.GetValue('DelayedAutoStart', -1) -ne [int]$entry.DelayedAutoStart) {
+                New-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -PropertyType DWord -Value ([int]$entry.DelayedAutoStart) -Force -ErrorAction Stop | Out-Null
+            }
+        } elseif ($serviceValueNames -contains 'DelayedAutoStart') {
+            Remove-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -ErrorAction Stop
         }
-    } elseif ($serviceValueNames -contains 'DelayedAutoStart') {
-        Remove-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -ErrorAction Stop
     }
 }
 foreach ($entry in $savedServices) {
@@ -2578,13 +2584,19 @@ do {
         $serviceRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
         $actualStart = if ($serviceRegistry.GetValueNames() -contains 'Start') { [int]$serviceRegistry.GetValue('Start') } else { $null }
         $actualDelayed = if ($serviceRegistry.GetValueNames() -contains 'DelayedAutoStart') { [int]$serviceRegistry.GetValue('DelayedAutoStart') } else { $null }
-        $startExists = if ($null -ne $entry.PSObject.Properties['StartExists']) { [bool]$entry.StartExists } else { $null -ne $entry.StartValue }
-        $delayedExists = if ($null -ne $entry.PSObject.Properties['DelayedAutoStartExists']) { [bool]$entry.DelayedAutoStartExists } else { $null -ne $entry.DelayedAutoStart }
-        if ($startExists -ne ($null -ne $actualStart) -or ($startExists -and $actualStart -ne [int]$entry.StartValue)) {
-            throw ('Не восстановлен параметр Start службы ' + $entry.Name + '.')
+        $hasStartSnapshot = $null -ne $entry.PSObject.Properties['StartExists'] -or $null -ne $entry.StartValue
+        $hasDelayedSnapshot = $null -ne $entry.PSObject.Properties['DelayedAutoStartExists'] -or $null -ne $entry.DelayedAutoStart
+        if ($hasStartSnapshot) {
+            $startExists = if ($null -ne $entry.PSObject.Properties['StartExists']) { [bool]$entry.StartExists } else { $true }
+            if ($startExists -ne ($null -ne $actualStart) -or ($startExists -and $actualStart -ne [int]$entry.StartValue)) {
+                throw ('Не восстановлен параметр Start службы ' + $entry.Name + '.')
+            }
         }
-        if ($delayedExists -ne ($null -ne $actualDelayed) -or ($delayedExists -and $actualDelayed -ne [int]$entry.DelayedAutoStart)) {
-            throw ('Не восстановлен параметр DelayedAutoStart службы ' + $entry.Name + '.')
+        if ($hasDelayedSnapshot) {
+            $delayedExists = if ($null -ne $entry.PSObject.Properties['DelayedAutoStartExists']) { [bool]$entry.DelayedAutoStartExists } else { $true }
+            if ($delayedExists -ne ($null -ne $actualDelayed) -or ($delayedExists -and $actualDelayed -ne [int]$entry.DelayedAutoStart)) {
+                throw ('Не восстановлен параметр DelayedAutoStart службы ' + $entry.Name + '.')
+            }
         }
     }
     if ($allServicesRestored) { break }
