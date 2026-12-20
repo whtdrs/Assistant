@@ -3018,11 +3018,20 @@ $explorerState = if ([string]::IsNullOrWhiteSpace($explorer)) { $null }
 elseif ($explorer -in @('Warn', 'Block', 'RequireAdmin', 'On')) { $true }
 elseif ($explorer -eq 'Off') { $false }
 else { throw ('Windows вернула неизвестное состояние SmartScreen: ' + $explorer) }
+$shellLevel = if ($null -ne $policyKey -and $policyKey.GetValueNames() -contains 'ShellSmartScreenLevel') {
+    [string]$policyKey.GetValue('ShellSmartScreenLevel')
+} else { $null }
+$shellState = if ([string]::IsNullOrWhiteSpace($shellLevel)) { $null }
+elseif ($shellLevel -in @('Warn', 'Block', 'RequireAdmin', 'On')) { $true }
+elseif ($shellLevel -eq 'Off') { $false }
+else { throw ('Windows вернула неизвестный уровень политики SmartScreen: ' + $shellLevel) }
 $legacyState = if ($null -ne $legacy) { $legacy -eq 1 } else { $null }
-if ($null -ne $legacyState -and $null -ne $explorerState -and $legacyState -ne $explorerState) {
-    throw 'Устаревшая политика и пользовательское состояние SmartScreen противоречат друг другу.'
+$states = @($legacyState, $explorerState, $shellState) | Where-Object { $null -ne $_ } | Select-Object -Unique
+if (@($states).Count -gt 1) {
+    throw 'Политика SmartScreen, ShellSmartScreenLevel и состояние Explorer противоречат друг другу.'
 }
-if ($null -ne $legacyState) { $legacyState }
+if ($null -ne $shellState) { $shellState }
+elseif ($null -ne $legacyState) { $legacyState }
 elseif ($null -ne $explorerState) { $explorerState }
 else { 'True' }
 ";
