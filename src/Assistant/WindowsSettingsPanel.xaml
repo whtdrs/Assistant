@@ -1541,12 +1541,14 @@
        <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="14">
         <StackPanel>
          <Grid Margin="0,0,0,12">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <TextBlock x:Name="TaskManagerStatusText" Text="Загрузка списка процессов..." Foreground="#A99EAF" FontSize="11" VerticalAlignment="Center"/>
-          <Button Grid.Column="2" Content="Обновить" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="RefreshTaskManager_Click"/>
-          <Button x:Name="TaskManagerPauseButton" Grid.Column="4" Content="Пауза" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerPause_Click"/>
-          <Button x:Name="TaskManagerTopmostButton" Grid.Column="6" Content="Поверх окон" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerTopmost_Click"/>
-          <Button x:Name="TaskManagerEndProcessButton" Grid.Column="8" Content="Завершить выбранные" Style="{StaticResource ProfileActionButtonStyle}" Click="EndTaskManagerProcess_Click" IsEnabled="False"/>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBlock x:Name="TaskManagerStatusText" Text="Загрузка списка процессов..." Foreground="#A99EAF" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap"/>
+          <WrapPanel Grid.Column="2" HorizontalAlignment="Right">
+           <Button Content="Обновить" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="RefreshTaskManager_Click" Margin="0,0,6,6"/>
+           <Button x:Name="TaskManagerPauseButton" Content="Пауза" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerPause_Click" Margin="0,0,6,6"/>
+           <Button x:Name="TaskManagerTopmostButton" Content="Поверх окон" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerTopmost_Click" Margin="0,0,6,6"/>
+           <Button x:Name="TaskManagerEndProcessButton" Content="Завершить выбранные" Style="{StaticResource ProfileActionButtonStyle}" Click="EndTaskManagerProcess_Click" IsEnabled="False" Margin="0,0,0,6"/>
+          </WrapPanel>
          </Grid>
          <Border x:Name="TaskManagerConfirmPanel" Visibility="Collapsed" Background="#171020" BorderBrush="#6D28D9" BorderThickness="1" CornerRadius="9" Padding="10" Margin="0,0,0,10">
           <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -1569,17 +1571,14 @@
           </ComboBox>
           <CheckBox x:Name="TaskManagerGroupProcessesCheck" Grid.Column="4" Content="Группировать" Foreground="#BFB4C9" VerticalAlignment="Center" Checked="TaskManagerFilters_Changed" Unchecked="TaskManagerFilters_Changed"/>
          </Grid>
-         <Grid Margin="0,0,0,9">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <WrapPanel VerticalAlignment="Center">
-           <CheckBox x:Name="TaskManagerCompactViewCheck" Content="Компактный список" Foreground="#BFB4C9" VerticalAlignment="Center" Margin="0,0,12,0"/>
-           <CheckBox x:Name="TaskManagerOnlyNotRespondingCheck" Content="Только зависшие" Foreground="#BFB4C9" VerticalAlignment="Center" Checked="TaskManagerFilters_Changed" Unchecked="TaskManagerFilters_Changed"/>
-           <CheckBox x:Name="TaskManagerShowHiddenProcessesCheck" Content="Показывать скрытые" Foreground="#BFB4C9" VerticalAlignment="Center" Checked="TaskManagerFilters_Changed" Unchecked="TaskManagerFilters_Changed" Margin="12,0,0,0"/>
-          </WrapPanel>
-          <Button Grid.Column="1" x:Name="TaskManagerOpenLocationButton" Content="Расположение файла" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerOpenLocation_Click" IsEnabled="False"/>
-          <Button Grid.Column="3" x:Name="TaskManagerExcludeButton" Content="В исключения" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerExcludeSelected_Click" IsEnabled="False"/>
-          <Button Grid.Column="5" x:Name="TaskManagerClearExclusionsButton" Content="Сбросить исключения" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerClearExclusions_Click" IsEnabled="False"/>
-         </Grid>
+         <WrapPanel Margin="0,0,0,9" VerticalAlignment="Center">
+          <CheckBox x:Name="TaskManagerCompactViewCheck" Content="Компактный список" Foreground="#BFB4C9" VerticalAlignment="Center" Margin="0,0,14,8"/>
+          <CheckBox x:Name="TaskManagerOnlyNotRespondingCheck" Content="Только зависшие" Foreground="#BFB4C9" VerticalAlignment="Center" Checked="TaskManagerFilters_Changed" Unchecked="TaskManagerFilters_Changed" Margin="0,0,14,8"/>
+          <CheckBox x:Name="TaskManagerShowHiddenProcessesCheck" Content="Показывать скрытые" Foreground="#BFB4C9" VerticalAlignment="Center" Checked="TaskManagerFilters_Changed" Unchecked="TaskManagerFilters_Changed" Margin="0,0,14,8"/>
+          <Button x:Name="TaskManagerOpenLocationButton" Content="Расположение файла" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerOpenLocation_Click" IsEnabled="False" Margin="0,0,6,8"/>
+          <Button x:Name="TaskManagerExcludeButton" Content="В исключения" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerExcludeSelected_Click" IsEnabled="False" Margin="0,0,6,8"/>
+          <Button x:Name="TaskManagerClearExclusionsButton" Content="Сбросить исключения" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerClearExclusions_Click" IsEnabled="False" Margin="0,0,0,8"/>
+         </WrapPanel>
          <Grid Margin="6,0,6,7">
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="78"/><ColumnDefinition Width="78"/><ColumnDefinition Width="100"/></Grid.ColumnDefinitions>
           <TextBlock Text="ПРОЦЕСС" Foreground="#74687D" FontSize="10" FontWeight="SemiBold"/>
