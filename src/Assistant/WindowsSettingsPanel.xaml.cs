@@ -1477,8 +1477,8 @@ public partial class WindowsSettingsPanel : UserControl
                     ? "Видеокарта обнаружена, но драйвер не предоставляет доступные датчики."
                     : "Показаны только датчики, которые реально предоставляет оборудование.";
 
-            var ramPercent = snapshot.RamTotalBytes > 0
-                ? snapshot.RamUsedBytes * 100d / snapshot.RamTotalBytes
+            var ramPercent = snapshot.RamTotalBytes is > 0 && snapshot.RamUsedBytes is ulong usedRam
+                ? usedRam * 100d / snapshot.RamTotalBytes.Value
                 : (double?)null;
             ResourceRamUsageValue.Text = FormatResourcePercent(ramPercent);
             ResourceRamDetailsText.Text = $"Использовано: {FormatResourceBytes(snapshot.RamUsedBytes)} / {FormatResourceBytes(snapshot.RamTotalBytes)}";
@@ -1690,6 +1690,9 @@ public partial class WindowsSettingsPanel : UserControl
 
     private static string FormatResourceClock(double value) =>
         value >= 1000 ? $"{value / 1000d:0.00} ГГц" : $"{value:0} МГц";
+
+    private static string FormatResourceBytes(ulong? bytes) =>
+        bytes.HasValue ? FormatResourceBytes(bytes.Value) : "н/д";
 
     private static string FormatResourceBytes(ulong bytes)
     {
