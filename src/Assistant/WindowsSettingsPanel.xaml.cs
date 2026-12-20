@@ -1270,7 +1270,7 @@ public partial class WindowsSettingsPanel : UserControl
                     : $"Файл подкачки: {FormatResourceBytes(snapshot.PageFileUsedBytes)} / {FormatResourceBytes(pageTotal)}"
                 : "Файл подкачки: н/д";
 
-            var (downloadMbps, uploadMbps) = ReadResourceNetworkRates(network);
+            var (downloadMbps, uploadMbps) = ReadResourceNetworkRates(snapshot.NetworkAdapters, network?.Id);
             ResourceNetworkDownloadValue.Text = FormatResourceNetworkRate(downloadMbps);
             ResourceNetworkUploadValue.Text = FormatResourceNetworkRate(uploadMbps);
             _lastResourceNetworkAdapter = network;
@@ -1360,25 +1360,47 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
-    private (double? DownloadMbps, double? UploadMbps) ReadResourceNetworkRates(ResourceNetworkAdapter? adapter)
+    private (double? DownloadMbps, double? UploadMbps) ReadResourceNetworkRates(
+        IReadOnlyList<ResourceNetworkAdapter> adapters, string? selectedAdapterId)
     {
-        if (adapter is null)
-            return (null, null);
-
-        var now = DateTimeOffset.UtcNow;
-        if (!_resourceNetworkSamples.TryGetValue(adapter.Id, out var previous))
+        if (adapters.Count == 0)
         {
-            _resourceNetworkSamples[adapter.Id] = (adapter.BytesReceived, adapter.BytesSent, now);
+            _resourceNetworkSamples.Clear();
             return (null, null);
         }
 
-        var seconds = (now - previous.SampledAt).TotalSeconds;
-        var receivedDelta = Math.Max(0, adapter.BytesReceived - previous.Received);
-        var sentDelta = Math.Max(0, adapter.BytesSent - previous.Sent);
-        _resourceNetworkSamples[adapter.Id] = (adapter.BytesReceived, adapter.BytesSent, now);
-        return seconds <= 0
-            ? (null, null)
-            : (receivedDelta * 8d / seconds / 1_000_000d, sentDelta * 8d / seconds / 1_000_000d);
+        var now = DateTimeOffset.UtcNow;
+        var activeIds = new HashSet<string>(adapters.Select(adapter => adapter.Id), StringComparer.Ordinal);
+        (double? DownloadMbps, double? UploadMbps) selectedRates = (null, null);
+
+        // Sample every active adapter on every refresh. Otherwise switching back to an
+        // adapter would calculate its rate over the entire time it was not selected.
+        foreach (var adapter in adapters)
+        {
+            if (!_resourceNetworkSamples.TryGetValue(adapter.Id, out var previous))
+            {
+                _resourceNetworkSamples[adapter.Id] = (adapter.BytesReceived, adapter.BytesSent, now);
+                continue;
+            }
+
+            var seconds = (now - previous.SampledAt).TotalSeconds;
+            var countersReset = adapter.BytesReceived < previous.Received || adapter.BytesSent < previous.Sent;
+            var receivedDelta = countersReset ? 0 : adapter.BytesReceived - previous.Received;
+            var sentDelta = countersReset ? 0 : adapter.BytesSent - previous.Sent;
+            var rates = seconds <= 0 || countersReset
+                ? (DownloadMbps: (double?)null, UploadMbps: (double?)null)
+                : (DownloadMbps: receivedDelta * 8d / seconds / 1_000_000d,
+                   UploadMbps: sentDelta * 8d / seconds / 1_000_000d);
+
+            _resourceNetworkSamples[adapter.Id] = (adapter.BytesReceived, adapter.BytesSent, now);
+            if (string.Equals(adapter.Id, selectedAdapterId, StringComparison.Ordinal))
+                selectedRates = rates;
+        }
+
+        foreach (var staleId in _resourceNetworkSamples.Keys.Where(id => !activeIds.Contains(id)).ToArray())
+            _resourceNetworkSamples.Remove(staleId);
+
+        return selectedRates;
     }
 
     private void ResourceNetworkPrivacy_Click(object sender, RoutedEventArgs e)
