@@ -1638,6 +1638,38 @@ public partial class WindowsSettingsPanel : UserControl
             : _lastResourceNetworkAdapter is null
                 ? "Сетевые адаптеры не обнаружены."
                 : $"IPv4: {_lastResourceNetworkAdapter.Ipv4Address} · MAC: {_lastResourceNetworkAdapter.MacAddress}";
+        var canCopy = _resourceNetworkDetailsVisible && _lastResourceNetworkAdapter is not null;
+        CopyResourceNetworkIpv4Button.IsEnabled = canCopy &&
+            !string.IsNullOrWhiteSpace(_lastResourceNetworkAdapter?.Ipv4Address) &&
+            _lastResourceNetworkAdapter.Ipv4Address != "н/д";
+        CopyResourceNetworkMacButton.IsEnabled = canCopy &&
+            !string.IsNullOrWhiteSpace(_lastResourceNetworkAdapter?.MacAddress) &&
+            _lastResourceNetworkAdapter.MacAddress != "н/д";
+    }
+
+    private void CopyResourceNetworkInfo_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_resourceNetworkDetailsVisible || _lastResourceNetworkAdapter is null || sender is not Button button)
+            return;
+
+        var value = button.Tag?.ToString() switch
+        {
+            "IPv4" => _lastResourceNetworkAdapter.Ipv4Address,
+            "MAC" => _lastResourceNetworkAdapter.MacAddress,
+            _ => string.Empty
+        };
+        if (string.IsNullOrWhiteSpace(value) || value is "н/д" or "—")
+            return;
+
+        try
+        {
+            Clipboard.SetText(value);
+            ResourceNetworkDetailsText.Text = $"{button.Tag}: {value} · скопировано";
+        }
+        catch (Exception exception)
+        {
+            ResourceNetworkDetailsText.Text = "Не удалось скопировать: " + exception.Message;
+        }
     }
 
     private void ResourceGpuCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
