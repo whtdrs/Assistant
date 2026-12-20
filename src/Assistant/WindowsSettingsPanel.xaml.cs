@@ -57,6 +57,7 @@ public partial class WindowsSettingsPanel : UserControl
 
     private bool _operationInProgress;
     private bool _taskManagerRefreshInProgress;
+    private bool _taskManagerSelectionUpdating;
     private System.Windows.Threading.DispatcherTimer? _taskManagerRefreshTimer;
     private readonly Dictionary<int, (TimeSpan CpuTime, DateTimeOffset SampledAt)> _taskManagerCpuSamples = new();
     private List<TaskManagerProcessView> _taskManagerLastProcesses = new();
@@ -3896,15 +3897,27 @@ public partial class WindowsSettingsPanel : UserControl
                 process.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture).Contains(query, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
-        var selectedPid = (TaskManagerProcessesList.SelectedItem as TaskManagerProcessView)?.ProcessId;
+        var selectedPids = GetSelectedTaskManagerProcesses().Select(process => process.ProcessId).ToHashSet();
         var collectionView = System.Windows.Data.CollectionViewSource.GetDefaultView(filtered);
         collectionView.GroupDescriptions.Clear();
         if (TaskManagerGroupProcessesCheck.IsChecked == true)
             collectionView.GroupDescriptions.Add(new System.Windows.Data.PropertyGroupDescription(nameof(TaskManagerProcessView.Name)));
 
-        TaskManagerProcessesList.ItemsSource = collectionView;
-        if (selectedPid is int pid)
-            TaskManagerProcessesList.SelectedItem = filtered.FirstOrDefault(view => view.ProcessId == pid);
+        _taskManagerSelectionUpdating = true;
+        try
+        {
+            TaskManagerProcessesList.ItemsSource = collectionView;
+            foreach (TaskManagerProcessView process in TaskManagerProcessesList.Items)
+            {
+                if (selectedPids.Contains(process.ProcessId))
+                    TaskManagerProcessesList.SelectedItems.Add(process);
+            }
+        }
+        finally
+        {
+            _taskManagerSelectionUpdating = false;
+        }
+        UpdateTaskManagerSelectionButtons();
 
         TaskManagerStatusText.Text = $"Показано: {filtered.Count} из {_taskManagerLastProcesses.Count}. Исключений: {_taskManagerExcludedNames.Count}. Обновлено: {DateTime.Now:HH:mm:ss}.";
         TaskManagerEndProcessButton.IsEnabled =
@@ -3957,12 +3970,17 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void TaskManagerProcessesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_pendingTaskManagerTerminations is not null)
+        if (!_taskManagerSelectionUpdating && _pendingTaskManagerTerminations is not null)
         {
             _pendingTaskManagerTerminations = null;
             TaskManagerConfirmPanel.Visibility = Visibility.Collapsed;
         }
 
+        UpdateTaskManagerSelectionButtons();
+    }
+
+    private void UpdateTaskManagerSelectionButtons()
+    {
         var selected = GetSelectedTaskManagerProcesses();
         TaskManagerEndProcessButton.IsEnabled = selected.Length > 0 && selected.All(item => item.CanTerminate) && !_operationInProgress;
         TaskManagerOpenLocationButton.IsEnabled = selected.Length == 1;
