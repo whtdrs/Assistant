@@ -5653,10 +5653,10 @@ if ($restartRequired) { exit 3010 }
         return Task.FromResult(File.Exists(path));
     }
 
-    public Task<string> GetPowerShellCurrentUserExecutionPolicyAsync()
+    public Task<string> GetPowerShellMachineExecutionPolicyAsync()
     {
-        using var key = Registry.CurrentUser.OpenSubKey(
-            @"Software\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell", writable: false);
+        using var key = Registry.LocalMachine.OpenSubKey(
+            @"SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell", writable: false);
         var policy = key?.GetValue("ExecutionPolicy")?.ToString();
         return Task.FromResult(string.IsNullOrWhiteSpace(policy) ? "Не задана" : policy);
     }
@@ -5767,15 +5767,15 @@ foreach ($extension in $extensions) {
 if ($missing.Count -gt 0) { throw ('Не удалось зарегистрировать расширения: ' + ($missing -join ', ')) }
 ");
 
-    public Task EnablePowerShellScriptsAsync() => RunPowerShellAsync(@"
-Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned -Force
-$userPolicy = Get-ExecutionPolicy -Scope CurrentUser
+    public Task EnablePowerShellScriptsAsync() => RunElevatedPowerShellAsync(@"
+Set-ExecutionPolicy -Scope LocalMachine -ExecutionPolicy RemoteSigned -Force
+$machinePolicy = Get-ExecutionPolicy -Scope LocalMachine
 $effectivePolicy = Get-ExecutionPolicy
-if ($userPolicy -ne 'RemoteSigned') {
-    throw ('Не удалось установить ExecutionPolicy для текущего пользователя. Текущее значение: ' + $userPolicy)
+if ($machinePolicy -ne 'RemoteSigned') {
+    throw ('Не удалось установить машинную ExecutionPolicy. Текущее значение: ' + $machinePolicy)
 }
 if ($effectivePolicy -notin @('RemoteSigned', 'Unrestricted', 'Bypass')) {
-    throw ('Политика PowerShell более высокого приоритета блокирует запуск неподписанных сценариев. Эффективная политика: ' + $effectivePolicy)
+    throw ('Политика MachinePolicy/UserPolicy более высокого приоритета блокирует запуск сценариев. Эффективная политика: ' + $effectivePolicy)
 }
 ");
 
