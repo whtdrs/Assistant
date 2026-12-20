@@ -1931,9 +1931,11 @@ foreach ($item in $document.Registry) {
         New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null
         New-ItemProperty -Path $item.Path -Name $item.Name -PropertyType DWord -Value ([int]$item.Value) -Force -ErrorAction Stop | Out-Null
     } else {
-        $key = Get-ItemProperty -LiteralPath $item.Path -ErrorAction SilentlyContinue
-        if ($null -ne $key -and $key.PSObject.Properties.Name -contains $item.Name) {
-            Remove-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop
+        if (Test-Path -LiteralPath $item.Path -ErrorAction Stop) {
+            $key = Get-Item -LiteralPath $item.Path -ErrorAction Stop
+            if ($key.GetValueNames() -contains $item.Name) {
+                Remove-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop
+            }
         }
     }
 }
@@ -2213,11 +2215,20 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
     )
     $saved = @()
     foreach ($item in $items) {
-        $key = Get-ItemProperty -LiteralPath $item.Path -ErrorAction SilentlyContinue
-        $property = if ($null -eq $key) { $null } else { $key.PSObject.Properties[$item.Name] }
-        $exists = $null -ne $property
+        $pathExists = Test-Path -LiteralPath $item.Path -ErrorAction Stop
+        $key = if ($pathExists) { Get-Item -LiteralPath $item.Path -ErrorAction Stop } else { $null }
+        $exists = $null -ne $key -and $key.GetValueNames() -contains $item.Name
         $value = 0
-        if ($exists) { $value = [int]$property.Value }
+        if ($exists) {
+            if ($key.GetValueKind($item.Name) -ne [Microsoft.Win32.RegistryValueKind]::DWord) {
+                throw ('Невозможно безопасно сохранить параметр VBS ' + $item.Name + ': ожидается DWORD.')
+            }
+            $rawValue = $key.GetValue($item.Name)
+            if ($rawValue -isnot [int]) {
+                throw ('Некорректный тип значения VBS ' + $item.Name + '.')
+            }
+            $value = $rawValue
+        }
         $saved += [pscustomobject]@{
             Path = $item.Path
             Name = $item.Name
@@ -2266,8 +2277,19 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
         {
             await RunElevatedPowerShellAsync(backupScript + Environment.NewLine + applyScript);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException cancellationException)
         {
+            try
+            {
+                if (File.Exists(VbsConfigurationBackupPath))
+                    await RestoreVbsConfigurationAsync();
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException(
+                    "Операция VBS была отменена, но восстановление исходной конфигурации не подтверждено. Резервная копия сохранена.",
+                    cancellationException, rollbackException);
+            }
             throw;
         }
         catch (Exception applyException)
@@ -2321,10 +2343,13 @@ $verifyMatch = [regex]::Match(($verifyBcd -join [Environment]::NewLine), '(?im)^
 if ($document.BcdExists -and (-not $verifyMatch.Success -or $verifyMatch.Groups[1].Value -ne [string]$document.BcdValue)) { throw 'Windows не подтвердила восстановление hypervisorlaunchtype.' }
 if (-not $document.BcdExists -and $verifyMatch.Success) { throw 'hypervisorlaunchtype должен отсутствовать после восстановления.' }
 foreach ($item in $document.Registry) {
-    $key = Get-ItemProperty -LiteralPath $item.Path -ErrorAction SilentlyContinue
-    $property = if ($null -eq $key) { $null } else { $key.PSObject.Properties[$item.Name] }
-    if ($item.Exists -and ($null -eq $property -or [int]$property.Value -ne [int]$item.Value)) { throw ('Windows не подтвердила восстановление ' + $item.Name) }
-    if (-not $item.Exists -and $null -ne $property) { throw ('Параметр ' + $item.Name + ' должен отсутствовать после восстановления.') }
+    $pathExists = Test-Path -LiteralPath $item.Path -ErrorAction Stop
+    $key = if ($pathExists) { Get-Item -LiteralPath $item.Path -ErrorAction Stop } else { $null }
+    $exists = $null -ne $key -and $key.GetValueNames() -contains $item.Name
+    if ($item.Exists -and (-not $exists -or $key.GetValueKind($item.Name) -ne [Microsoft.Win32.RegistryValueKind]::DWord -or [int]$key.GetValue($item.Name) -ne [int]$item.Value)) {
+        throw ('Windows не подтвердила восстановление ' + $item.Name)
+    }
+    if (-not $item.Exists -and $exists) { throw ('Параметр ' + $item.Name + ' должен отсутствовать после восстановления.') }
 }
 Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
 ";
