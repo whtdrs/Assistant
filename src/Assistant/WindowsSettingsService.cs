@@ -5454,12 +5454,12 @@ $end = '" + end + @"'
 if ($lines.Contains($begin) -or $lines.Contains($end)) { throw 'Этот домен уже имеет блокировку Assistant.' }
 $lines.Add($begin)
 $lines.Add('0.0.0.0 " + domain + @"')
-$lines.Add(':: " + domain + @"')
+$lines.Add('::1 " + domain + @"')
 $lines.Add($end)
 [IO.File]::WriteAllLines($path, $lines, [Text.UTF8Encoding]::new($false))
 $verify = [IO.File]::ReadAllLines($path)
 if ($verify -notcontains $begin -or $verify -notcontains $end -or
-    $verify -notcontains '0.0.0.0 " + domain + @"' -or $verify -notcontains ':: " + domain + @"') {
+    $verify -notcontains '0.0.0.0 " + domain + @"' -or $verify -notcontains '::1 " + domain + @"') {
     throw 'Блокировка домена не прошла проверку hosts-файла.'
 }
 ";
