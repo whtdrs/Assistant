@@ -933,7 +933,7 @@ return entries;
             item => ulong.TryParse(V(item, "TotalPhysicalMemory"), out var value) ? Bytes(value) : "Недоступно");
         Query("Модули ОЗУ", "SELECT DeviceLocator, BankLabel, Manufacturer, PartNumber, Capacity, Speed, ConfiguredClockSpeed, SMBIOSMemoryType, FormFactor, DataWidth, TotalWidth, ConfiguredVoltage FROM Win32_PhysicalMemory", item =>
         {
-            var type = V(item, "SMBIOSMemoryType") switch { "20" => "DDR", "21" => "DDR2", "24" => "DDR3", "26" => "DDR4", "34" => "DDR5", _ => "тип н/д" };
+            var type = V(item, "SMBIOSMemoryType") switch { "20" => "DDR", "21" => "DDR2", "22" => "DDR2 FB-DIMM", "24" => "DDR3", "25" => "FBD2", "26" => "DDR4", "27" => "LPDDR", "28" => "LPDDR2", "29" => "LPDDR3", "30" => "LPDDR4", "32" => "HBM", "33" => "HBM2", "34" => "DDR5", "35" => "LPDDR5", _ => "тип н/д" };
             var size = ulong.TryParse(V(item, "Capacity"), out var value) ? Bytes(value) : "объём н/д";
             var speed = V(item, "Speed");
             var configuredSpeed = V(item, "ConfiguredClockSpeed");
