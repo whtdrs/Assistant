@@ -983,6 +983,7 @@
            <CheckBox x:Name="QuickSearchAdsCheck" Content="Отключить динамические предложения поиска" Tag="RemoveSearchAds" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
            <CheckBox x:Name="QuickContextDelayCheck" Content="Убрать задержку контекстного меню" Tag="ContextMenuDelay" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
            <CheckBox x:Name="QuickEndTaskCheck" Content="Добавить «Завершить задачу» на панель задач" Tag="TaskbarEndTask" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickTelemetryCheck" Content="Ограничить системную телеметрию политикой Windows" Tag="Telemetry" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
           </UniformGrid>
 
           <TextBlock Text="СИСТЕМА" Foreground="#A78BFA" FontSize="10" FontWeight="Bold" Margin="0,8,0,3"/>
