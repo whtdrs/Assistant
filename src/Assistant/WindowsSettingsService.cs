@@ -2454,6 +2454,17 @@ do {
             $allServicesRestored = $false
             break
         }
+        $serviceKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\' + $entry.Name
+        $serviceRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
+        $actualStart = if ($serviceRegistry.GetValueNames() -contains 'Start') { [int]$serviceRegistry.GetValue('Start') } else { $null }
+        $actualDelayed = if ($serviceRegistry.GetValueNames() -contains 'DelayedAutoStart') { [int]$serviceRegistry.GetValue('DelayedAutoStart') } else { $null }
+        if ($null -ne $entry.StartValue -and $actualStart -ne [int]$entry.StartValue) {
+            throw ('Не восстановлен параметр Start службы ' + $entry.Name + '.')
+        }
+        if (($null -eq $entry.DelayedAutoStart) -ne ($null -eq $actualDelayed) -or
+            ($null -ne $entry.DelayedAutoStart -and $actualDelayed -ne [int]$entry.DelayedAutoStart)) {
+            throw ('Не восстановлен параметр DelayedAutoStart службы ' + $entry.Name + '.')
+        }
     }
     if ($allServicesRestored) { break }
     Start-Sleep -Milliseconds 500
