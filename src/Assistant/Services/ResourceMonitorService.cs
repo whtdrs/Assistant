@@ -313,7 +313,13 @@ public sealed class ResourceMonitorService : IDisposable
                 {
                     var dedicated = Convert.ToDouble(item["DedicatedUsage"] ?? 0, CultureInfo.InvariantCulture);
                     var shared = Convert.ToDouble(item["SharedUsage"] ?? 0, CultureInfo.InvariantCulture);
+                    if (!double.IsFinite(dedicated) || !double.IsFinite(shared) ||
+                        dedicated < 0 || shared < 0)
+                        continue;
+
                     var total = dedicated + shared;
+                    if (!double.IsFinite(total) || total < 0 || total > ulong.MaxValue)
+                        continue;
                     if (total > (memoryUsed ?? 0))
                         memoryUsed = total;
                 }
