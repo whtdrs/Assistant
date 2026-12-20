@@ -2412,10 +2412,10 @@ $hostsHadTrailingNewline = $true
 if ($hostsFileExisted) {
     $originalHostsBytes = [IO.File]::ReadAllBytes($hostsPath)
     $hostsHadContent = $originalHostsBytes.Length -gt 0
-    if ($hostsHadContent) {
-        $hostsHadTrailingNewline = $originalHostsBytes[$originalHostsBytes.Length - 1] -eq 10
-    }
     $hostsText = [IO.File]::ReadAllText($hostsPath)
+    if ($hostsHadContent) {
+        $hostsHadTrailingNewline = $hostsText.EndsWith(""`n"")
+    }
     if ($hostsText.Contains($hostsMarker)) { throw 'В hosts уже найден блок Assistant. Сначала восстановите предыдущую операцию.' }
 }
 $document = [pscustomobject]@{
