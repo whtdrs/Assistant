@@ -6086,7 +6086,29 @@ foreach ($domain in $domains) {
         "svchost.exe", "taskmgr.exe", "cmd.exe", "powershell.exe", "pwsh.exe", "regedit.exe",
         "mmc.exe", "conhost.exe", "userinit.exe", "logonui.exe", "sihost.exe",
         "startmenuexperiencehost.exe", "shellexperiencehost.exe", "runtimebroker.exe",
-        "searchhost.exe", "applicationframehost.exe", "fontdrvhost.exe", "spoolsv.exe"
+        "searchhost.exe", "applicationframehost.exe", "fontdrvhost.exe", "spoolsv.exe",
+        "dllhost.exe", "ctfmon.exe", "searchindexer.exe", "msbuild.exe",
+        "crossdeviceservice.exe", "bioenrollmenthost.exe", "searchapp.exe", "wpfsurface.exe",
+        "phoneexperiencehost.exe", "textinputhost.exe", "lockapp.exe", "shellhost.exe",
+        "systemsettings.exe", "crossdeviceresume.exe", "searchui.exe", "gamebar.exe",
+        "xboxgamebarwidgets.exe", "xboxpcappft.exe", "icloudservices.exe", "widgets.exe",
+        "xboxgamebarspotify.exe", "backgroundtaskhost.exe", "perfwatson2.exe", "onedrive.exe",
+        "onedrive.sync.service.exe", "igcctray.exe", "igcc.exe", "microsoft.cmdpal.ui.exe",
+        "wwahost.exe", "onedrive.setup.exe", "rtkuwp.exe", "msedge.exe", "msedgewebview2.exe",
+        "nvcontainer.exe", "snippingtool.exe", "softlandingtask.exe", "unsecapp.exe",
+        "gameinputredistservice.exe", "accuserps.exe", "useroobebroker.exe", "smartscreen.exe",
+        "nvsphelper64.exe", "acerhardwareservice.exe", "rtkauduservice64.exe",
+        "acersyshardwareservice.exe", "openrgb.exe", "widgetservice.exe",
+        "applemobiledeviceprocess.exe", "aqauserps.exe", "windowspackagemanagerserver.exe",
+        "dataexchangehost.exe", "inputpersonalization.exe", "bootcamp.exe", "settingsynchost.exe",
+        "igfxtray.exe", "igfxhk.exe", "securityhealthsystray.exe", "filecoauth.exe",
+        "storedesktopextension.exe", "vm3dservice.exe", "rundll32.exe", "searchprotocolhost.exe",
+        "backgroundtransferhost.exe", "systemsettingsadminflows.exe", "rstrui.exe", "control.exe",
+        "taskhostw.exe", "wmiprvse.exe", "audiodg.exe", "wudfhost.exe", "werfault.exe",
+        "msmpeng.exe", "nissrv.exe", "securityhealthservice.exe", "radeonsoftware.exe",
+        "amdrsserv.exe", "cncmd.exe", "wavessyssvc64.exe", "maxxaudio.exe", "xgamehelper.exe",
+        "comppkgsrv.exe", "onedrivestandaloneupdater.exe", "gamebarftserver.exe",
+        "appactions.exe", "systemsettingsbroker.exe", "vscodium.exe"
     };
 
     public Task<IReadOnlyList<string>> ReadAssistantBlockedProcessesAsync() => Task.Run<IReadOnlyList<string>>(() =>
