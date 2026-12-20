@@ -2405,6 +2405,9 @@ if (Test-Path -LiteralPath $hostsPath) {
 $document = [pscustomobject]@{
     Registry = $saved
     RegistryKeys = @(
+        [pscustomobject]@{ Path = 'HKLM:\SOFTWARE\Policies'; Exists = (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Policies' -ErrorAction Stop) },
+        [pscustomobject]@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft'; Exists = (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft' -ErrorAction Stop) },
+        [pscustomobject]@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows'; Exists = (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows' -ErrorAction Stop) },
         [pscustomobject]@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'; Exists = (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -ErrorAction Stop) },
         [pscustomobject]@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'; Exists = (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' -ErrorAction Stop) }
     )
