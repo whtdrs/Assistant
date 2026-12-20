@@ -3392,11 +3392,21 @@ if ($state -ne 'Enabled') { throw ('.NET Framework 3.5 не включён. Со
 ");
 
     public Task EnablePhotoViewerAsync() => RunElevatedPowerShellAsync(@"
+$applicationKey = 'HKLM:\SOFTWARE\Classes\Applications\photoviewer.dll\shell\open'
+$commandKey = Join-Path $applicationKey 'command'
+New-Item -Path $applicationKey -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -LiteralPath $applicationKey -Name 'MuiVerb' -Value '@photoviewer.dll,-3043' -PropertyType String -Force -ErrorAction Stop | Out-Null
+New-Item -Path $commandKey -Force -ErrorAction Stop | Out-Null
+$command = '%SystemRoot%\System32\rundll32.exe ""%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll"", ImageViewer_Fullscreen %1'
+Set-Item -LiteralPath $commandKey -Value $command -Force -ErrorAction Stop
+$actualCommand = (Get-Item -LiteralPath $commandKey -ErrorAction Stop).GetValue('')
+if ($actualCommand -ne $command) { throw 'Не удалось зарегистрировать команду запуска Windows Photo Viewer.' }
+
 $base = 'HKLM:\SOFTWARE\Microsoft\Windows Photo Viewer\Capabilities\FileAssociations'
-New-Item -Path $base -Force | Out-Null
+New-Item -Path $base -Force -ErrorAction Stop | Out-Null
 $extensions = @('.jpg','.jpeg','.png','.bmp','.gif','.tif','.tiff')
 foreach ($extension in $extensions) {
-  New-ItemProperty -Path $base -Name $extension -Value 'PhotoViewer.FileAssoc.Tiff' -PropertyType String -Force | Out-Null
+  New-ItemProperty -LiteralPath $base -Name $extension -Value 'PhotoViewer.FileAssoc.Tiff' -PropertyType String -Force -ErrorAction Stop | Out-Null
 }
 $missing = @()
 $associationKey = Get-Item -LiteralPath $base -ErrorAction Stop
