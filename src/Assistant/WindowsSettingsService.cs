@@ -2792,7 +2792,11 @@ if ($hostsFileExistsNow) {
     }
 }
 foreach ($item in $document.Registry) {
-    $key = Get-ItemProperty -LiteralPath $item.Path -ErrorAction SilentlyContinue
+    $key = if (Test-Path -LiteralPath $item.Path -ErrorAction Stop) {
+        Get-ItemProperty -LiteralPath $item.Path -ErrorAction Stop
+    } else {
+        $null
+    }
     $property = if ($null -eq $key) { $null } else { $key.PSObject.Properties[$item.Name] }
     if ($item.Exists) {
         $expectedKind = if ($null -ne $item.PSObject.Properties['Kind']) { [string]$item.Kind } else { 'DWord' }
