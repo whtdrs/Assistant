@@ -2344,7 +2344,7 @@ foreach ($name in $serviceNames) {
     $delayedValue = $null
     $startExists = $false
     $delayedExists = $false
-    if (Test-Path -LiteralPath $serviceKey) {
+    if (Test-Path -LiteralPath $serviceKey -ErrorAction Stop) {
         $serviceRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
         $serviceValueNames = $serviceRegistry.GetValueNames()
         $startExists = $serviceValueNames -contains 'Start'
@@ -2366,6 +2366,21 @@ foreach ($name in $serviceNames) {
             if ($delayedValue -isnot [int] -or $delayedValue -notin @(0, 1)) {
                 throw ('Невозможно безопасно сохранить неизвестное значение DelayedAutoStart службы ' + $name + '.')
             }
+        }
+        if ($startExists) {
+            $expectedStartValue = switch ([string]$current.StartMode) {
+                'Auto' { 2 }
+                'Manual' { 3 }
+                'Disabled' { 4 }
+                default { throw ('Неподдерживаемый режим запуска службы ' + $name + '.') }
+            }
+            if ($startValue -ne $expectedStartValue) {
+                throw ('Состояние службы ' + $name + ' противоречиво: CIM StartMode=' +
+                    $current.StartMode + ', реестровый Start=' + $startValue + '.')
+            }
+        }
+        if ($delayedExists -and $delayedValue -eq 1 -and $current.StartMode -ne 'Auto') {
+            throw ('Служба ' + $name + ' имеет DelayedAutoStart=1 при режиме запуска ' + $current.StartMode + '.')
         }
     }
     $services += [pscustomobject]@{
