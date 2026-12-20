@@ -471,6 +471,15 @@
           <ComboBoxItem Content="26H2 // 26300" Tag="26H2"/>
           <ComboBoxItem Content="25H2 // 26200" Tag="25H2"/>
           <ComboBoxItem Content="24H2 // 26100" Tag="24H2"/>
+          <ComboBoxItem Content="23H2 // 22631" Tag="23H2"/>
+          <ComboBoxItem Content="22H2 // 19045 / 22621" Tag="22H2"/>
+          <ComboBoxItem Content="21H2 // 19044 / 22000" Tag="21H2"/>
+          <ComboBoxItem Content="20H2 // 19042" Tag="20H2"/>
+          <ComboBoxItem Content="2004 // 19041" Tag="2004"/>
+          <ComboBoxItem Content="1909 // 18363" Tag="1909"/>
+          <ComboBoxItem Content="1809 // 17763" Tag="1809"/>
+          <ComboBoxItem Content="1709 // 16299" Tag="1709"/>
+          <ComboBoxItem Content="1607 // 14393" Tag="1607"/>
          </ComboBox>
          <StackPanel Grid.Column="3" Orientation="Horizontal">
           <Button x:Name="ApplyTargetWindowsVersionButton" Content="Заблокировать" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ApplyTargetWindowsVersion_Click"/>
