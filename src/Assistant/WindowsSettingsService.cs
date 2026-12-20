@@ -1719,60 +1719,80 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         const string namingTemplatesPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\NamingTemplates";
         const string thisPcClsid = "{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
 
-        switch (setting)
+        var (keyPath, valueName, desiredValue, desiredKind, deleteValue) = setting switch
         {
-            case "Hidden":
-            case "HideFileExt":
-            case "LaunchTo":
-            case "ShowFrequent":
-            case "AutoCheckSelect":
-                using (var key = Registry.CurrentUser.CreateSubKey(advancedPath, true)
-                    ?? throw new InvalidOperationException("Не удалось открыть пользовательские настройки Проводника."))
-                {
-                    switch (setting)
-                    {
-                        case "Hidden": key.SetValue("Hidden", enabled ? 1 : 2, RegistryValueKind.DWord); break;
-                        case "HideFileExt": key.SetValue("HideFileExt", enabled ? 0 : 1, RegistryValueKind.DWord); break;
-                        case "LaunchTo": key.SetValue("LaunchTo", enabled ? 1 : 2, RegistryValueKind.DWord); break;
-                        case "ShowFrequent": key.SetValue("ShowFrequent", enabled ? 0 : 1, RegistryValueKind.DWord); break;
-                        case "AutoCheckSelect": key.SetValue("AutoCheckSelect", enabled ? 1 : 0, RegistryValueKind.DWord); break;
-                    }
-                }
-                break;
-            case "HideGallery":
-                using (var key = Registry.CurrentUser.CreateSubKey(galleryPath, true)
-                    ?? throw new InvalidOperationException("Не удалось изменить видимость раздела «Галерея»."))
-                    key.SetValue("System.IsPinnedToNameSpaceTree", enabled ? 0 : 1, RegistryValueKind.DWord);
-                break;
-            case "ShowThisPcDesktopIcon":
-                using (var key = Registry.CurrentUser.CreateSubKey(desktopIconsPath, true)
-                    ?? throw new InvalidOperationException("Не удалось изменить значки рабочего стола."))
-                    key.SetValue(thisPcClsid, enabled ? 0 : 1, RegistryValueKind.DWord);
-                break;
-            case "RemoveShortcutSuffix":
-                using (var key = Registry.CurrentUser.CreateSubKey(namingTemplatesPath, true)
-                    ?? throw new InvalidOperationException("Не удалось изменить шаблон имени ярлыка."))
-                {
-                    if (enabled)
-                        key.SetValue("ShortcutNameTemplate", "%s.lnk", RegistryValueKind.String);
-                    else
-                        key.DeleteValue("ShortcutNameTemplate", false);
-                }
-                break;
-            case "ShowRecent":
-                using (var key = Registry.CurrentUser.CreateSubKey(policiesPath, true)
-                    ?? throw new InvalidOperationException("Не удалось изменить историю недавних документов."))
-                    key.SetValue("NoRecentDocsHistory", enabled ? 1 : 0, RegistryValueKind.DWord);
-                break;
-            case "ConfirmFileDelete":
-                using (var key = Registry.CurrentUser.CreateSubKey(policiesPath, true)
-                    ?? throw new InvalidOperationException("Не удалось изменить подтверждение удаления файлов."))
-                    key.SetValue("ConfirmFileDelete", enabled ? 1 : 0, RegistryValueKind.DWord);
-                break;
-            default:
-                throw new ArgumentOutOfRangeException(nameof(setting), "Неизвестная настройка Проводника.");
+            "Hidden" => (advancedPath, "Hidden", (object)(enabled ? 1 : 2), RegistryValueKind.DWord, false),
+            "HideFileExt" => (advancedPath, "HideFileExt", (object)(enabled ? 0 : 1), RegistryValueKind.DWord, false),
+            "LaunchTo" => (advancedPath, "LaunchTo", (object)(enabled ? 1 : 2), RegistryValueKind.DWord, false),
+            "ShowFrequent" => (advancedPath, "ShowFrequent", (object)(enabled ? 0 : 1), RegistryValueKind.DWord, false),
+            "AutoCheckSelect" => (advancedPath, "AutoCheckSelect", (object)(enabled ? 1 : 0), RegistryValueKind.DWord, false),
+            "HideGallery" => (galleryPath, "System.IsPinnedToNameSpaceTree", (object)(enabled ? 0 : 1), RegistryValueKind.DWord, false),
+            "ShowThisPcDesktopIcon" => (desktopIconsPath, thisPcClsid, (object)(enabled ? 0 : 1), RegistryValueKind.DWord, false),
+            "RemoveShortcutSuffix" => (namingTemplatesPath, "ShortcutNameTemplate", (object)"%s.lnk", RegistryValueKind.String, !enabled),
+            "ShowRecent" => (policiesPath, "NoRecentDocsHistory", (object)(enabled ? 1 : 0), RegistryValueKind.DWord, false),
+            "ConfirmFileDelete" => (policiesPath, "ConfirmFileDelete", (object)(enabled ? 1 : 0), RegistryValueKind.DWord, false),
+            _ => throw new ArgumentOutOfRangeException(nameof(setting), "Неизвестная настройка Проводника.")
+        };
+
+        var keyExisted = Registry.CurrentUser.OpenSubKey(keyPath, writable: false) is not null;
+        using var key = Registry.CurrentUser.CreateSubKey(keyPath, writable: true)
+            ?? throw new InvalidOperationException("Не удалось открыть пользовательские настройки Проводника.");
+
+        var previousExists = key.GetValueNames().Contains(valueName, StringComparer.OrdinalIgnoreCase);
+        var previousValue = previousExists
+            ? key.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames)
+            : null;
+        var previousKind = previousExists ? key.GetValueKind(valueName) : RegistryValueKind.String;
+
+        try
+        {
+            if (deleteValue)
+                key.DeleteValue(valueName, throwOnMissingValue: false);
+            else
+                key.SetValue(valueName, desiredValue, desiredKind);
+
+            var actualExists = key.GetValueNames().Contains(valueName, StringComparer.OrdinalIgnoreCase);
+            var verified = deleteValue
+                ? !actualExists
+                : actualExists &&
+                    key.GetValueKind(valueName) == desiredKind &&
+                    Equals(key.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames), desiredValue);
+            if (!verified)
+                throw new InvalidOperationException("Windows не подтвердила изменение параметра Проводника: " + valueName + ".");
+        }
+        catch (Exception applyException)
+        {
+            try
+            {
+                if (previousExists)
+                    key.SetValue(valueName, previousValue!, previousKind);
+                else
+                    key.DeleteValue(valueName, throwOnMissingValue: false);
+
+                var rollbackExists = key.GetValueNames().Contains(valueName, StringComparer.OrdinalIgnoreCase);
+                if (rollbackExists != previousExists ||
+                    (previousExists &&
+                        (key.GetValueKind(valueName) != previousKind ||
+                         !Equals(key.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames), previousValue))))
+                    throw new InvalidOperationException("Windows не подтвердила восстановление исходного параметра " + valueName + ".");
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException(
+                    "Не удалось изменить настройку Проводника и подтвердить восстановление исходного значения.",
+                    applyException, rollbackException);
+            }
+
+            if (!keyExisted && key.GetValueNames().Length == 0 && key.GetSubKeyNames().Length == 0)
+            {
+                key.Dispose();
+                Registry.CurrentUser.DeleteSubKey(keyPath, throwOnMissingSubKey: false);
+            }
+
+            throw;
         }
     }
+
 
     public async Task<WindowsSettingsSnapshot> ReadSnapshotAsync()
     {
