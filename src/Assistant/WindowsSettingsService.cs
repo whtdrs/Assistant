@@ -2601,8 +2601,15 @@ else { throw ('Windows вернула неизвестное состояние 
         const string script = """
 $output = & bcdedit.exe /enum {globalsettings} 2>&1
 if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
-$match = $output | Where-Object { $_ -match '^\s*bootuxdisabled\s+(Yes|On)\s*$' }
-if ($match) { 'True' } else { 'False' }
+$elements = @('bootuxdisabled', 'custom:16000067', 'bootlogo', 'nobootlogo')
+$enabled = $false
+foreach ($line in $output) {
+    $parts = @($line.Trim() -split ' +')
+    if ($parts.Count -ge 2 -and $parts[0] -in $elements) {
+        if ($parts[-1] -notin @('No', 'Off', '0', 'False')) { $enabled = $true }
+    }
+}
+if ($enabled) { 'True' } else { 'False' }
 """;
         return ParseBooleanOutput(await RunElevatedPowerShellWithOutputAsync(script), "параметр загрузки Windows");
     }
@@ -2615,18 +2622,27 @@ if ($match) { 'True' } else { 'False' }
 if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить bootuxdisabled.' }
 """
             : """
-$output = & bcdedit.exe /enum {globalsettings} 2>&1
-if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
-if ($output | Where-Object { $_ -match '^\s*bootuxdisabled\s+' }) {
-    & bcdedit.exe /deletevalue {globalsettings} bootuxdisabled | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить параметр bootuxdisabled.' }
+foreach ($element in @('bootuxdisabled', 'custom:16000067', 'bootlogo', 'nobootlogo')) {
+    $output = & bcdedit.exe /enum {globalsettings} 2>&1
+    if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
+    if ($output | Where-Object { $_.Trim().StartsWith($element, [StringComparison]::OrdinalIgnoreCase) }) {
+        & bcdedit.exe /deletevalue {globalsettings} $element | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw ('Не удалось удалить параметр загрузки ' + $element + '.') }
+    }
 }
 """;
         const string verify = """
 $output = & bcdedit.exe /enum {globalsettings} 2>&1
 if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
-$match = $output | Where-Object { $_ -match '^\s*bootuxdisabled\s+(Yes|On)\s*$' }
-if ($match) { 'True' } else { 'False' }
+$elements = @('bootuxdisabled', 'custom:16000067', 'bootlogo', 'nobootlogo')
+$enabled = $false
+foreach ($line in $output) {
+    $parts = @($line.Trim() -split ' +')
+    if ($parts.Count -ge 2 -and $parts[0] -in $elements) {
+        if ($parts[-1] -notin @('No', 'Off', '0', 'False')) { $enabled = $true }
+    }
+}
+if ($enabled) { 'True' } else { 'False' }
 """;
         var actual = await RunElevatedPowerShellWithOutputAsync(script + Environment.NewLine + verify);
         return ParseBooleanOutput(actual, "проверка параметра загрузки Windows");
@@ -2635,10 +2651,19 @@ if ($match) { 'True' } else { 'False' }
     public async Task<bool> GetBootAnimationDisabledAsync()
     {
         const string script = """
-$output = & bcdedit.exe /enum {current} 2>&1
-if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
-$match = $output | Where-Object { $_ -match '^\s*quietboot\s+(Yes|On)\s*$' }
-if ($match) { 'True' } else { 'False' }
+$globalOutput = & bcdedit.exe /enum {globalsettings} 2>&1
+if ($LASTEXITCODE -ne 0) { throw ($globalOutput -join [Environment]::NewLine) }
+$currentOutput = & bcdedit.exe /enum {current} 2>&1
+if ($LASTEXITCODE -ne 0) { throw ($currentOutput -join [Environment]::NewLine) }
+$elements = @('custom:16000069', 'nobootuxprogress', 'quietboot')
+$enabled = $false
+foreach ($line in @($globalOutput) + @($currentOutput)) {
+    $parts = @($line.Trim() -split ' +')
+    if ($parts.Count -ge 2 -and $parts[0] -in $elements) {
+        if ($parts[-1] -notin @('No', 'Off', '0', 'False')) { $enabled = $true }
+    }
+}
+if ($enabled) { 'True' } else { 'False' }
 """;
         return ParseBooleanOutput(await RunElevatedPowerShellWithOutputAsync(script), "параметр загрузки Windows");
     }
@@ -2651,18 +2676,35 @@ if ($match) { 'True' } else { 'False' }
 if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить quietboot.' }
 """
             : """
-$output = & bcdedit.exe /enum {current} 2>&1
-if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
-if ($output | Where-Object { $_ -match '^\s*quietboot\s+' }) {
+$currentOutput = & bcdedit.exe /enum {current} 2>&1
+if ($LASTEXITCODE -ne 0) { throw ($currentOutput -join [Environment]::NewLine) }
+if ($currentOutput | Where-Object { $_.Trim().StartsWith('quietboot', [StringComparison]::OrdinalIgnoreCase) }) {
     & bcdedit.exe /deletevalue {current} quietboot | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Не удалось восстановить параметр quietboot.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось удалить параметр quietboot.' }
+}
+foreach ($element in @('custom:16000069', 'nobootuxprogress')) {
+    $globalOutput = & bcdedit.exe /enum {globalsettings} 2>&1
+    if ($LASTEXITCODE -ne 0) { throw ($globalOutput -join [Environment]::NewLine) }
+    if ($globalOutput | Where-Object { $_.Trim().StartsWith($element, [StringComparison]::OrdinalIgnoreCase) }) {
+        & bcdedit.exe /deletevalue {globalsettings} $element | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw ('Не удалось удалить параметр загрузки ' + $element + '.') }
+    }
 }
 """;
         const string verify = """
-$output = & bcdedit.exe /enum {current} 2>&1
-if ($LASTEXITCODE -ne 0) { throw ($output -join [Environment]::NewLine) }
-$match = $output | Where-Object { $_ -match '^\s*quietboot\s+(Yes|On)\s*$' }
-if ($match) { 'True' } else { 'False' }
+$globalOutput = & bcdedit.exe /enum {globalsettings} 2>&1
+if ($LASTEXITCODE -ne 0) { throw ($globalOutput -join [Environment]::NewLine) }
+$currentOutput = & bcdedit.exe /enum {current} 2>&1
+if ($LASTEXITCODE -ne 0) { throw ($currentOutput -join [Environment]::NewLine) }
+$elements = @('custom:16000069', 'nobootuxprogress', 'quietboot')
+$enabled = $false
+foreach ($line in @($globalOutput) + @($currentOutput)) {
+    $parts = @($line.Trim() -split ' +')
+    if ($parts.Count -ge 2 -and $parts[0] -in $elements) {
+        if ($parts[-1] -notin @('No', 'Off', '0', 'False')) { $enabled = $true }
+    }
+}
+if ($enabled) { 'True' } else { 'False' }
 """;
         var actual = await RunElevatedPowerShellWithOutputAsync(script + Environment.NewLine + verify);
         return ParseBooleanOutput(actual, "проверка параметра загрузки Windows");
@@ -3510,7 +3552,7 @@ $commandKey = Join-Path $applicationKey 'command'
 New-Item -Path $applicationKey -Force -ErrorAction Stop | Out-Null
 New-ItemProperty -LiteralPath $applicationKey -Name 'MuiVerb' -Value '@photoviewer.dll,-3043' -PropertyType String -Force -ErrorAction Stop | Out-Null
 New-Item -Path $commandKey -Force -ErrorAction Stop | Out-Null
-$command = '%SystemRoot%\System32\rundll32.exe "%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll", ImageView_Fullscreen %1'
+$command = '%SystemRoot%\System32\rundll32.exe ""%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll"", ImageView_Fullscreen %1'
 $commandRegistryKey = Get-Item -LiteralPath $commandKey -ErrorAction Stop
 $commandRegistryKey.SetValue('', $command, [Microsoft.Win32.RegistryValueKind]::ExpandString)
 $actualCommand = $commandRegistryKey.GetValue('', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
