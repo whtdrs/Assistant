@@ -2014,12 +2014,37 @@ $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue
     public Task<WindowsUpdatePauseState> ReadWindowsUpdatePauseStateAsync()
     {
         using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings", writable: false);
-        var raw = Convert.ToString(key?.GetValue("PauseUpdatesExpiryTime"));
-        DateTimeOffset? pauseUntil = DateTimeOffset.TryParse(
-            raw,
-            System.Globalization.CultureInfo.InvariantCulture,
-            System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal,
-            out var parsed) ? parsed : null;
+        DateTimeOffset? pauseUntil = null;
+        if (key is not null)
+        {
+            var validPausePolicy = true;
+            DateTimeOffset? generalStart = null;
+            DateTimeOffset? generalEnd = null;
+            foreach (var name in WindowsUpdatePauseValueNames)
+            {
+                if (!key.GetValueNames().Contains(name, StringComparer.OrdinalIgnoreCase) ||
+                    key.GetValueKind(name) != RegistryValueKind.String ||
+                    key.GetValue(name) is not string raw ||
+                    !DateTimeOffset.TryParse(
+                        raw,
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal,
+                        out var parsed))
+                {
+                    validPausePolicy = false;
+                    break;
+                }
+
+                if (name == "PauseUpdatesStartTime")
+                    generalStart = parsed;
+                else if (name == "PauseUpdatesExpiryTime")
+                    generalEnd = parsed;
+            }
+
+            if (validPausePolicy && generalStart.HasValue && generalEnd.HasValue && generalEnd.Value > generalStart.Value)
+                pauseUntil = generalEnd;
+        }
+
         return Task.FromResult(new WindowsUpdatePauseState(pauseUntil, File.Exists(WindowsUpdatePauseBackupPath)));
     }
 
