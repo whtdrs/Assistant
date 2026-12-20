@@ -63,7 +63,7 @@ public partial class WindowsSettingsPanel : UserControl
     private readonly HashSet<string> _taskManagerExcludedNames = new(StringComparer.OrdinalIgnoreCase);
     private bool _taskManagerPaused;
     private bool _taskManagerTopmost;
-    private TaskManagerProcessView? _pendingTaskManagerTermination;
+    private List<TaskManagerProcessView>? _pendingTaskManagerTerminations;
     private string TaskManagerExclusionsFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant", "task-manager-exclusions.txt");
     private System.Windows.Threading.DispatcherTimer? _shutdownCountdownTimer;
     private DateTimeOffset _shutdownDeadline;
@@ -3946,63 +3946,92 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
+    private TaskManagerProcessView[] GetSelectedTaskManagerProcesses() =>
+        TaskManagerProcessesList.SelectedItems.Cast<TaskManagerProcessView>().ToArray();
+
     private void TaskManagerProcessesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_pendingTaskManagerTermination is not null)
+        if (_pendingTaskManagerTerminations is not null)
         {
-            _pendingTaskManagerTermination = null;
+            _pendingTaskManagerTerminations = null;
             TaskManagerConfirmPanel.Visibility = Visibility.Collapsed;
         }
 
-        var selected = TaskManagerProcessesList.SelectedItem as TaskManagerProcessView;
-        TaskManagerEndProcessButton.IsEnabled = selected is not null && selected.CanTerminate && !_operationInProgress;
-        TaskManagerOpenLocationButton.IsEnabled = selected is not null;
-        TaskManagerExcludeButton.IsEnabled = selected is not null;
+        var selected = GetSelectedTaskManagerProcesses();
+        TaskManagerEndProcessButton.IsEnabled = selected.Length > 0 && selected.All(item => item.CanTerminate) && !_operationInProgress;
+        TaskManagerOpenLocationButton.IsEnabled = selected.Length == 1;
+        TaskManagerExcludeButton.IsEnabled = selected.Length > 0;
     }
 
     private void EndTaskManagerProcess_Click(object sender, RoutedEventArgs e)
     {
-        if (TaskManagerProcessesList.SelectedItem is not TaskManagerProcessView selected || !selected.CanTerminate)
+        var selected = GetSelectedTaskManagerProcesses();
+        if (selected.Length == 0 || selected.Any(item => !item.CanTerminate))
         {
-            TaskManagerStatusText.Text = "Выберите процесс, который разрешено завершить.";
+            TaskManagerStatusText.Text = "Выберите только те процессы, которые разрешено завершить.";
             return;
         }
 
-        _pendingTaskManagerTermination = selected;
-        TaskManagerConfirmText.Text =
-            $"Завершить «{selected.Name}» (PID {selected.ProcessId})? Несохранённые данные приложения могут быть потеряны.";
+        _pendingTaskManagerTerminations = selected.ToList();
+        TaskManagerConfirmText.Text = selected.Length == 1
+            ? $"Завершить «{selected[0].Name}» (PID {selected[0].ProcessId})? Несохранённые данные могут быть потеряны."
+            : $"Завершить выбранные процессы: {selected.Length}? Несохранённые данные этих приложений могут быть потеряны.";
         TaskManagerConfirmPanel.Visibility = Visibility.Visible;
     }
 
     private async void ConfirmEndTaskManagerProcess_Click(object sender, RoutedEventArgs e)
     {
-        var selected = _pendingTaskManagerTermination;
-        _pendingTaskManagerTermination = null;
+        var selected = _pendingTaskManagerTerminations;
+        _pendingTaskManagerTerminations = null;
         TaskManagerConfirmPanel.Visibility = Visibility.Collapsed;
-        if (selected is null || !selected.CanTerminate)
+        if (selected is null || selected.Count == 0 || selected.Any(item => !item.CanTerminate))
             return;
 
-        var terminated = await RunOperationAsync(
-            $"Завершаем процесс {selected.Name} (PID {selected.ProcessId})...",
-            () => _service.TerminateTaskManagerProcessAsync(selected.ProcessId, selected.Name),
+        var terminatedIds = new List<int>();
+        var failures = new List<string>();
+        var completed = await RunOperationAsync(
+            $"Завершаем выбранные процессы: {selected.Count}...",
+            async () =>
+            {
+                foreach (var item in selected)
+                {
+                    try
+                    {
+                        await _service.TerminateTaskManagerProcessAsync(item.ProcessId, item.Name);
+                        terminatedIds.Add(item.ProcessId);
+                    }
+                    catch (Exception exception) when (exception is not OperationCanceledException)
+                    {
+                        failures.Add($"{item.Name} (PID {item.ProcessId}): {exception.Message}");
+                    }
+                }
+
+                if (failures.Count > 0)
+                    throw new InvalidOperationException(
+                        $"Завершено {terminatedIds.Count} из {selected.Count} процессов. " +
+                        string.Join("; ", failures.Take(6)));
+            },
             false);
 
-        if (terminated)
-            _taskManagerCpuSamples.Remove(selected.ProcessId);
+        foreach (var processId in terminatedIds)
+            _taskManagerCpuSamples.Remove(processId);
 
+        if (completed)
+            TaskManagerStatusText.Text = $"Завершено процессов: {terminatedIds.Count}.";
         await RefreshTaskManagerProcessesAsync();
     }
 
     private void CancelEndTaskManagerProcess_Click(object sender, RoutedEventArgs e)
     {
-        _pendingTaskManagerTermination = null;
+        _pendingTaskManagerTerminations = null;
         TaskManagerConfirmPanel.Visibility = Visibility.Collapsed;
     }
 
     private void TaskManagerOpenLocation_Click(object sender, RoutedEventArgs e)
     {
-        if (TaskManagerProcessesList.SelectedItem is not TaskManagerProcessView selected)
+        if (GetSelectedTaskManagerProcesses() is not { Length: 1 } selectedItems)
             return;
+        var selected = selectedItems[0];
 
         try
         {
@@ -4023,10 +4052,12 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void TaskManagerExcludeSelected_Click(object sender, RoutedEventArgs e)
     {
-        if (TaskManagerProcessesList.SelectedItem is not TaskManagerProcessView selected)
+        var selected = GetSelectedTaskManagerProcesses();
+        if (selected.Length == 0)
             return;
 
-        _taskManagerExcludedNames.Add(selected.Name);
+        foreach (var item in selected)
+            _taskManagerExcludedNames.Add(item.Name);
         SaveTaskManagerProcessExclusions();
         ApplyTaskManagerFilters();
     }
