@@ -6468,7 +6468,7 @@ $hvciKey = if (Test-Path -LiteralPath $hvciPath -ErrorAction Stop) { Get-Item -L
 $hvciConfigured = $null -ne $hvciKey -and $hvciKey.GetValueNames() -contains 'Enabled' -and $hvciKey.GetValue('Enabled') -in @(1, 2)
 $hvciPolicyConfigured = $null -ne $policyGuard -and $policyGuard.GetValueNames() -contains 'HypervisorEnforcedCodeIntegrity' -and $policyGuard.GetValue('HypervisorEnforcedCodeIntegrity') -in @(1, 2)
 if ($vbsConfigured -or $hvciConfigured -or $hvciPolicyConfigured -or [int]$deviceGuard.VirtualizationBasedSecurityStatus -gt 0 -or $credentialGuardConfigured) {
-    throw 'Нельзя принудительно отключить запуск гипервизора, пока VBS или Credential Guard настроены/активны. Сначала используйте штатное управление VBS и восстановите его резервную копию.'
+    throw 'Нельзя принудительно отключить запуск гипервизора, пока VBS, целостность памяти или Credential Guard настроены/активны. Сначала используйте штатное управление защитой и восстановите её резервную копию.'
 }
 $bcdBeforeOutput = & bcdedit.exe /enum '{current}' 2>&1
 if ($LASTEXITCODE -ne 0) { throw ('Не удалось прочитать BCD до изменения: ' + ($bcdBeforeOutput -join ' ')) }
