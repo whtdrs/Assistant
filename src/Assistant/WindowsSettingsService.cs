@@ -2620,6 +2620,19 @@ if ($null -ne $policy) {
     if ($policy -isnot [int] -or $policy -notin @(0, 1)) {
         throw 'Windows вернула некорректное значение политики SmartScreen.'
     }
+    $shellLevel = if ($null -ne $policyKey -and $policyKey.GetValueNames() -contains 'ShellSmartScreenLevel') {
+        [string]$policyKey.GetValue('ShellSmartScreenLevel')
+    } else { $null }
+    if (-not [string]::IsNullOrWhiteSpace($shellLevel)) {
+        $shellEnabled = $shellLevel -in @('Warn', 'Block', 'RequireAdmin', 'On')
+        $shellDisabled = $shellLevel -eq 'Off'
+        if (-not $shellEnabled -and -not $shellDisabled) {
+            throw ('Windows вернула неизвестный уровень SmartScreen: ' + $shellLevel)
+        }
+        if (($policy -eq 1) -ne $shellEnabled) {
+            throw 'Параметры EnableSmartScreen и ShellSmartScreenLevel противоречат друг другу.'
+        }
+    }
     $policy -eq 1
     return
 }
@@ -2635,11 +2648,85 @@ else { throw ('Windows вернула неизвестное состояние 
 
     public Task SetSmartScreenEnabledAsync(bool enabled)
     {
-        const string policyPath = "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System";
-        const string explorerPath = "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer";
-        var script = enabled
-            ? $"New-Item -Path '{policyPath}' -Force | Out-Null; New-ItemProperty -Path '{policyPath}' -Name EnableSmartScreen -PropertyType DWord -Value 1 -Force | Out-Null; New-ItemProperty -Path '{policyPath}' -Name ShellSmartScreenLevel -PropertyType String -Value 'Warn' -Force | Out-Null; New-Item -Path '{explorerPath}' -Force | Out-Null; New-ItemProperty -Path '{explorerPath}' -Name SmartScreenEnabled -PropertyType String -Value 'Warn' -Force | Out-Null"
-            : $"New-Item -Path '{policyPath}' -Force | Out-Null; New-ItemProperty -Path '{policyPath}' -Name EnableSmartScreen -PropertyType DWord -Value 0 -Force | Out-Null; New-ItemProperty -Path '{policyPath}' -Name ShellSmartScreenLevel -PropertyType String -Value 'Off' -Force | Out-Null; New-Item -Path '{explorerPath}' -Force | Out-Null; New-ItemProperty -Path '{explorerPath}' -Name SmartScreenEnabled -PropertyType String -Value 'Off' -Force | Out-Null";
+        var script = "$enabled = " + (enabled ? "$true" : "$false") + @"
+$items = @(
+    @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'; Name = 'EnableSmartScreen'; Kind = 'DWord'; On = 1; Off = 0 },
+    @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'; Name = 'ShellSmartScreenLevel'; Kind = 'String'; On = 'Warn'; Off = 'Off' },
+    @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer'; Name = 'SmartScreenEnabled'; Kind = 'String'; On = 'Warn'; Off = 'Off' }
+)
+$before = @{}
+foreach ($item in $items) {
+    $pathExists = Test-Path -LiteralPath $item.Path -ErrorAction Stop
+    $key = if ($pathExists) { Get-Item -LiteralPath $item.Path -ErrorAction Stop } else { $null }
+    $exists = $null -ne $key -and $key.GetValueNames() -contains $item.Name
+    $before[$item.Path + '|' + $item.Name] = @{
+        Exists = $exists
+        Value = if ($exists) { $key.GetValue($item.Name) } else { $null }
+        Kind = if ($exists) { [string]$key.GetValueKind($item.Name) } else { $null }
+    }
+}
+try {
+    foreach ($item in $items) {
+        New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null
+        $key = Get-Item -LiteralPath $item.Path -ErrorAction Stop
+        $kind = [Enum]::Parse([Microsoft.Win32.RegistryValueKind], $item.Kind)
+        $value = if ($enabled) { $item.On } else { $item.Off }
+        $key.SetValue($item.Name, $value, $kind)
+    }
+
+    foreach ($item in $items) {
+        $key = Get-Item -LiteralPath $item.Path -ErrorAction Stop
+        $expected = if ($enabled) { $item.On } else { $item.Off }
+        if ($key.GetValue($item.Name) -ne $expected) {
+            throw ('Windows не подтвердила параметр SmartScreen ' + $item.Name)
+        }
+        if ([string]$key.GetValueKind($item.Name) -ne $item.Kind) {
+            throw ('Windows сохранила неверный тип параметра SmartScreen ' + $item.Name)
+        }
+    }
+}
+catch {
+    $applyError = $_
+    $rollbackErrors = @()
+    foreach ($item in $items) {
+        $saved = $before[$item.Path + '|' + $item.Name]
+        try {
+            if ($saved.Exists) {
+                $key = Get-Item -LiteralPath $item.Path -ErrorAction Stop
+                $kind = [Enum]::Parse([Microsoft.Win32.RegistryValueKind], [string]$saved.Kind)
+                $key.SetValue($item.Name, $saved.Value, $kind)
+            }
+            elseif (Test-Path -LiteralPath $item.Path -ErrorAction Stop) {
+                $key = Get-Item -LiteralPath $item.Path -ErrorAction Stop
+                if ($key.GetValueNames() -contains $item.Name) {
+                    Remove-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop
+                }
+            }
+        }
+        catch { $rollbackErrors += ($item.Name + ': ' + $_.Exception.Message) }
+    }
+
+    foreach ($item in $items) {
+        $pathExists = Test-Path -LiteralPath $item.Path -ErrorAction Stop
+        $key = if ($pathExists) { Get-Item -LiteralPath $item.Path -ErrorAction Stop } else { $null }
+        $exists = $null -ne $key -and $key.GetValueNames() -contains $item.Name
+        $saved = $before[$item.Path + '|' + $item.Name]
+        if ($exists -ne $saved.Exists) {
+            $rollbackErrors += ('Не подтверждено восстановление наличия ' + $item.Name)
+        }
+        elseif ($exists -and ($key.GetValue($item.Name) -ne $saved.Value -or
+            [string]$key.GetValueKind($item.Name) -ne [string]$saved.Kind)) {
+            $rollbackErrors += ('Не подтверждено восстановление ' + $item.Name)
+        }
+    }
+
+    if ($rollbackErrors.Count -gt 0) {
+        throw ('Изменение SmartScreen завершилось ошибкой: ' + $applyError.Exception.Message +
+            '. Откат не подтверждён: ' + ($rollbackErrors -join '; '))
+    }
+    throw $applyError
+}
+";
         return RunElevatedPowerShellAsync(script);
     }
 
