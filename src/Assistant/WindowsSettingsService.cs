@@ -3954,8 +3954,14 @@ if ($missing.Count -gt 0) { throw ('Не удалось зарегистриро
 
     public Task EnablePowerShellScriptsAsync() => RunPowerShellAsync(@"
 Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned -Force
-$actual = Get-ExecutionPolicy -Scope CurrentUser
-if ($actual -ne 'RemoteSigned') { throw ('ExecutionPolicy не подтверждён. Текущее значение: ' + $actual) }
+$userPolicy = Get-ExecutionPolicy -Scope CurrentUser
+$effectivePolicy = Get-ExecutionPolicy
+if ($userPolicy -ne 'RemoteSigned') {
+    throw ('Не удалось установить ExecutionPolicy для текущего пользователя. Текущее значение: ' + $userPolicy)
+}
+if ($effectivePolicy -ne 'RemoteSigned') {
+    throw ('Политика PowerShell более высокого приоритета переопределяет настройку текущего пользователя. Эффективная политика: ' + $effectivePolicy)
+}
 ");
 
     public async Task DisableXboxDvrAsync()
