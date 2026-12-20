@@ -4566,17 +4566,33 @@ if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить advance
     {
         var previous = await ReadAdvancedBootOptionsStateAsync();
         var hadBackup = File.Exists(AdvancedBootOptionsBackupPath);
-        if (!hadBackup)
+        if (hadBackup)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(AdvancedBootOptionsBackupPath)!);
-            await File.WriteAllTextAsync(AdvancedBootOptionsBackupPath, previous.Enabled switch { true => "Yes", false => "No", null => "Absent" });
+            var existingBackup = (await File.ReadAllTextAsync(AdvancedBootOptionsBackupPath)).Trim();
+            if (existingBackup is not ("Absent" or "Yes" or "No" or "true" or "false"))
+                throw new InvalidDataException("Резервная копия advancedoptions повреждена. Сначала проверьте её вручную; новая операция заблокирована.");
         }
-        try { await ApplyAdvancedBootValueAsync(enabled ? "Yes" : "No"); }
-        catch (OperationCanceledException)
+        else
         {
-            if (!hadBackup && File.Exists(AdvancedBootOptionsBackupPath))
-                File.Delete(AdvancedBootOptionsBackupPath);
-            throw;
+            var directory = Path.GetDirectoryName(AdvancedBootOptionsBackupPath)!;
+            Directory.CreateDirectory(directory);
+            var temporaryPath = AdvancedBootOptionsBackupPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                var originalValue = previous.Enabled switch { true => "Yes", false => "No", null => "Absent" };
+                await File.WriteAllTextAsync(temporaryPath, originalValue);
+                File.Move(temporaryPath, AdvancedBootOptionsBackupPath);
+            }
+            finally
+            {
+                if (File.Exists(temporaryPath))
+                    File.Delete(temporaryPath);
+            }
+        }
+
+        try
+        {
+            await ApplyAdvancedBootValueAsync(enabled ? "Yes" : "No");
         }
         catch (Exception applyException)
         {
