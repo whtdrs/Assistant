@@ -3792,22 +3792,41 @@ catch {
         return Task.FromResult(int.TryParse(buildText, out var build) && build >= 22000);
     }
 
-    public Task<bool> GetTaskbarEndTaskEnabledAsync()
+    public async Task<bool> IsTaskbarEndTaskSupportedAsync()
     {
+        using var key = Registry.LocalMachine.OpenSubKey(
+            @"SOFTWARE\Microsoft\Windows NT\CurrentVersion", writable: false);
+        var buildText = key?.GetValue("CurrentBuildNumber")?.ToString();
+        var ubrValue = key?.GetValue("UBR");
+        if (!int.TryParse(buildText, out var build) || ubrValue is not int ubr)
+            return false;
+
+        // The taskbar End task option shipped in Windows 11 23H2 cumulative updates.
+        return build > 22631 || (build == 22631 && ubr >= 2715);
+    }
+
+    public async Task<bool> GetTaskbarEndTaskEnabledAsync()
+    {
+        if (!await IsTaskbarEndTaskSupportedAsync())
+            throw new NotSupportedException("Команда «Завершить задачу» не поддерживается этой сборкой Windows.");
+
         using var key = Registry.CurrentUser.OpenSubKey(
             @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings",
             writable: false);
         var value = key?.GetValue("TaskbarEndTask");
         if (value is null)
-            return Task.FromResult(false);
+            return false;
         if (value is not int number || number is not (0 or 1))
             throw new InvalidOperationException("В реестре сохранено некорректное состояние команды «Завершить задачу».");
 
-        return Task.FromResult(number == 1);
+        return number == 1;
     }
 
-    public Task SetTaskbarEndTaskEnabledAsync(bool enabled)
+    public async Task SetTaskbarEndTaskEnabledAsync(bool enabled)
     {
+        if (!await IsTaskbarEndTaskSupportedAsync())
+            throw new NotSupportedException("Команда «Завершить задачу» не поддерживается этой сборкой Windows.");
+
         const string subKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings";
         using var key = Registry.CurrentUser.CreateSubKey(subKeyPath, writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть настройки панели задач Windows.");
@@ -3818,7 +3837,6 @@ catch {
         });
         if (key.GetValue("TaskbarEndTask") is not int actual || actual != expected)
             throw new InvalidOperationException("Windows не подтвердила состояние команды «Завершить задачу».");
-        return Task.CompletedTask;
     }
 
     public Task<bool> GetLockScreenBlurDisabledAsync()
