@@ -7314,7 +7314,7 @@ $currentText = $current -join [Environment]::NewLine
 $match = [regex]::Match($currentText, '(?im)^\s*bootlog\s+(\S+)')
 $hadValue = $match.Success
 $previous = if ($hadValue) { $match.Groups[1].Value } else { $null }
-if ($hadValue -and $previous -notin @('Legacy', 'Standard')) { throw ('Неизвестное исходное значение bootmenupolicy: ' + $previous) }
+if ($hadValue -and $previous -notin @('Yes', 'No')) { throw ('Неизвестное исходное значение bootlog: ' + $previous) }
 try {
     & bcdedit.exe /set '{current}' bootlog $desired
     if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не применил bootlog.' }
