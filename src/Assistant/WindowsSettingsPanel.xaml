@@ -1496,6 +1496,15 @@
            <TextBox x:Name="ShutdownMinutesInput" Style="{StaticResource ProfileInputStyle}" Text="30" MaxLength="2"/>
           </StackPanel>
          </Grid>
+         <TextBlock Text="Быстрый выбор" Foreground="#BFB4C9" FontSize="11" Margin="0,12,0,6"/>
+         <WrapPanel Margin="0,0,0,10">
+          <Button Content="10 минут" Tag="10" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ShutdownPreset_Click" Margin="0,0,6,6"/>
+          <Button Content="30 минут" Tag="30" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ShutdownPreset_Click" Margin="0,0,6,6"/>
+          <Button Content="1 час" Tag="60" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ShutdownPreset_Click" Margin="0,0,6,6"/>
+          <Button Content="2 часа" Tag="120" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ShutdownPreset_Click" Margin="0,0,6,6"/>
+          <Button Content="4 часа" Tag="240" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ShutdownPreset_Click" Margin="0,0,6,6"/>
+          <Button Content="6 часов" Tag="360" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ShutdownPreset_Click" Margin="0,0,0,6"/>
+         </WrapPanel>
          <TextBlock Text="Допустимый диапазон: от 1 минуты до 7 дней." Foreground="#74687D" FontSize="11" Margin="0,8,0,12"/>
          <StackPanel Orientation="Horizontal">
           <Button Content="Выключить" Style="{StaticResource ProfileActionButtonStyle}" Click="ScheduleShutdown_Click" Margin="0,0,8,0"/>
