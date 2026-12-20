@@ -2879,8 +2879,12 @@ $lsaPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa'
 $lsaKey = if (Test-Path -LiteralPath $lsaPath -ErrorAction Stop) { Get-Item -LiteralPath $lsaPath -ErrorAction Stop } else { $null }
 $lsaValue = if ($null -ne $lsaKey -and $lsaKey.GetValueNames() -contains 'LsaCfgFlags') { $lsaKey.GetValue('LsaCfgFlags') } else { 0 }
 $credentialGuardConfigured = $lsaValue -in @(1, 2) -or ($null -ne $policyGuard -and $policyGuard.GetValueNames() -contains 'LsaCfgFlags' -and $policyGuard.GetValue('LsaCfgFlags') -in @(1, 2))
-if ($vbsConfigured -or [int]$deviceGuard.VirtualizationBasedSecurityStatus -gt 0 -or $credentialGuardConfigured) {
-    throw 'Нельзя отключить компонент Hyper-V, пока VBS или Credential Guard настроены/активны. Сначала отключите защиту штатным способом и восстановите её конфигурацию.'
+$hvciPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
+$hvciKey = if (Test-Path -LiteralPath $hvciPath -ErrorAction Stop) { Get-Item -LiteralPath $hvciPath -ErrorAction Stop } else { $null }
+$hvciConfigured = $null -ne $hvciKey -and $hvciKey.GetValueNames() -contains 'Enabled' -and $hvciKey.GetValue('Enabled') -in @(1, 2)
+$hvciPolicyConfigured = $null -ne $policyGuard -and $policyGuard.GetValueNames() -contains 'HypervisorEnforcedCodeIntegrity' -and $policyGuard.GetValue('HypervisorEnforcedCodeIntegrity') -in @(1, 2)
+if ($vbsConfigured -or $hvciConfigured -or $hvciPolicyConfigured -or [int]$deviceGuard.VirtualizationBasedSecurityStatus -gt 0 -or $credentialGuardConfigured) {
+    throw 'Нельзя отключить компонент Hyper-V, пока VBS, целостность памяти или Credential Guard настроены/активны. Сначала отключите защиту штатным способом и восстановите её резервную копию.'
 }
 ";
         await RunElevatedPowerShellAsync(guardScript + @"
