@@ -1198,10 +1198,19 @@ public partial class WindowsSettingsPanel : UserControl
 
             ResourceCpuNameText.Text = snapshot.CpuName;
             ResourceCpuLoadValue.Text = FormatResourcePercent(snapshot.CpuLoadPercent);
-            ResourceCpuThreadsList.ItemsSource = snapshot.CpuThreads;
-            var showCpuThreads = ResourceCpuViewCombo.SelectedItem is ComboBoxItem cpuView &&
-                string.Equals(cpuView.Tag?.ToString(), "Threads", StringComparison.Ordinal);
-            ResourceCpuThreadsUnavailableText.Visibility = showCpuThreads && snapshot.CpuThreads.Count == 0
+            var cpuViewTag = (ResourceCpuViewCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Total";
+            var cpuDetailItems = cpuViewTag switch
+            {
+                "PhysicalCores" => snapshot.CpuPhysicalCores,
+                "Threads" => snapshot.CpuThreads,
+                _ => Array.Empty<ResourceCpuThreadSnapshot>()
+            };
+            ResourceCpuThreadsList.ItemsSource = cpuDetailItems;
+            var showCpuDetails = cpuViewTag is "PhysicalCores" or "Threads";
+            ResourceCpuThreadsUnavailableText.Text = cpuViewTag == "PhysicalCores"
+                ? "Датчики не предоставляют достоверную загрузку физических ядер на этом процессоре."
+                : "Данные о логических потоках CPU недоступны.";
+            ResourceCpuThreadsUnavailableText.Visibility = showCpuDetails && cpuDetailItems.Count == 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             ResourceCpuClockValue.Text = snapshot.CpuClockMhz is double clock ? FormatResourceClock(clock) : "н/д";
