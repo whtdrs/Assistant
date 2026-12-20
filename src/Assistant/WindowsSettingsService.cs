@@ -2833,57 +2833,40 @@ Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
 
 
 
-    public Task<long> GetWindowsUpdateCacheSizeAsync() => GetWindowsUpdateCacheSizeCoreAsync();
-
-    private static Task<long> GetWindowsUpdateCacheSizeCoreAsync() => Task.Run(() =>
+    public async Task<long> GetWindowsUpdateCacheSizeAsync()
     {
-        var windowsDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-        var cachePaths = new[]
-        {
-            Path.Combine(windowsDirectory, "SoftwareDistribution", "Download"),
-            Path.Combine(windowsDirectory, "ServiceProfiles", "NetworkService", "AppData", "Local",
-                "Microsoft", "Windows", "DeliveryOptimization", "Cache")
-        };
-
-        long totalBytes = 0;
-        foreach (var cachePath in cachePaths)
-        {
-            FileAttributes attributes;
-            try
-            {
-                attributes = File.GetAttributes(cachePath);
-            }
-            catch (DirectoryNotFoundException)
-            {
-                continue;
-            }
-            catch (FileNotFoundException)
-            {
-                continue;
-            }
-
-            if ((attributes & FileAttributes.Directory) == 0)
-                throw new IOException("Путь к кэшу Windows Update существует, но не является каталогом: " + cachePath);
-
-            var pending = new Stack<string>();
-            pending.Push(cachePath);
-            while (pending.Count > 0)
-            {
-                var directory = pending.Pop();
-                foreach (var file in Directory.EnumerateFiles(directory))
-                    totalBytes = checked(totalBytes + new FileInfo(file).Length);
-
-                foreach (var child in Directory.EnumerateDirectories(directory))
-                {
-                    var childAttributes = File.GetAttributes(child);
-                    if ((childAttributes & FileAttributes.ReparsePoint) == 0)
-                        pending.Push(child);
-                }
-            }
+        // The Windows Update download cache is commonly protected by service ACLs.
+        // Read it through the same elevated, UTF-8 PowerShell path used by cleanup.
+        const string script = @"
+$ErrorActionPreference = 'Stop'
+$total = [int64]0
+$paths = @(
+    (Join-Path $env:windir 'SoftwareDistribution\Download'),
+    (Join-Path $env:windir 'ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache')
+)
+foreach ($path in $paths) {
+    if (-not (Test-Path -LiteralPath $path -PathType Container -ErrorAction Stop)) { continue }
+    $root = Get-Item -LiteralPath $path -Force -ErrorAction Stop
+    if (($root.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw ('Cache path is a reparse point: ' + $path) }
+    $pending = [Collections.Generic.Stack[string]]::new()
+    $pending.Push($path)
+    while ($pending.Count -gt 0) {
+        $current = $pending.Pop()
+        foreach ($entry in @(Get-ChildItem -LiteralPath $current -Force -ErrorAction Stop)) {
+            if (($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
+            if ($entry.PSIsContainer) { $pending.Push($entry.FullName); continue }
+            $total += [int64]$entry.Length
         }
-
-        return totalBytes;
-    });
+    }
+}
+[Console]::WriteLine($total)
+";
+        var output = (await RunElevatedPowerShellAsync(script)).Trim();
+        if (!long.TryParse(output, System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out var bytes) || bytes < 0)
+            throw new InvalidOperationException("Windows вернула некорректный размер кэша обновлений.");
+        return bytes;
+    }
 
     public Task ClearWindowsUpdateCacheAsync() => RunElevatedPowerShellAsync(@"
 $serviceStates = @()
