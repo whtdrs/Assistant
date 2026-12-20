@@ -12,7 +12,7 @@ using Assistant.Services;
 
 namespace Assistant;
 
-public sealed record TaskManagerProcessView(int ProcessId, string Name, string CpuText, string MemoryText, long MemoryBytes, bool CanTerminate, bool? IsResponding, bool IsHiddenByDefault);
+public sealed record TaskManagerProcessView(int ProcessId, string Name, string DisplayName, string CpuText, string MemoryText, long MemoryBytes, bool CanTerminate, bool? IsResponding, bool IsHiddenByDefault);
 
 public partial class WindowsSettingsPanel : UserControl
 { 
@@ -57,10 +57,16 @@ public partial class WindowsSettingsPanel : UserControl
     private readonly Dictionary<int, (TimeSpan CpuTime, DateTimeOffset SampledAt)> _taskManagerCpuSamples = new();
     private List<TaskManagerProcessView> _taskManagerLastProcesses = new();
     private readonly HashSet<string> _taskManagerExcludedNames = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _taskManagerFriendlyNameCache = new(StringComparer.OrdinalIgnoreCase);
+    private int _taskManagerNameDisplayMode = 1;
+    private bool _taskManagerOnlyMb;
+    private double _resourceMonitorIntervalMs = 1000;
+    private bool _isLoadingTaskManagerSettings;
     private bool _taskManagerPaused;
     private bool _taskManagerTopmost;
     private List<TaskManagerProcessView>? _pendingTaskManagerTerminations;
     private string TaskManagerExclusionsFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant", "task-manager-exclusions.txt");
+    private string TaskManagerSettingsFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant", "task-manager-settings.txt");
     private System.Windows.Threading.DispatcherTimer? _shutdownCountdownTimer;
     private DateTimeOffset _shutdownDeadline;
     private bool _shutdownIsRestart;
@@ -78,11 +84,12 @@ public partial class WindowsSettingsPanel : UserControl
     public WindowsSettingsPanel()
     {
         InitializeComponent();
+        LoadTaskManagerSettings();
         InitializeResourceGraphs();
         SetResourceMonitorSection("Cpu");
         _resourceMonitorTimer = new System.Windows.Threading.DispatcherTimer
         {
-            Interval = TimeSpan.FromSeconds(1)
+            Interval = TimeSpan.FromMilliseconds(_resourceMonitorIntervalMs)
         };
         _resourceMonitorTimer.Tick += async (_, _) => await RefreshResourceMonitorAsync();
         Unloaded += (_, _) => _resourceMonitorTimer?.Stop();
@@ -3724,6 +3731,142 @@ public partial class WindowsSettingsPanel : UserControl
     private async void RefreshTaskManager_Click(object sender, RoutedEventArgs e) =>
         await RefreshTaskManagerProcessesAsync();
 
+    private void LoadTaskManagerSettings()
+    {
+        _isLoadingTaskManagerSettings = true;
+        try
+        {
+            if (File.Exists(TaskManagerSettingsFile))
+            {
+                foreach (var line in File.ReadAllLines(TaskManagerSettingsFile))
+                {
+                    var separator = line.IndexOf('=');
+                    if (separator <= 0)
+                        continue;
+
+                    var key = line[..separator].Trim();
+                    var value = line[(separator + 1)..].Trim();
+                    switch (key)
+                    {
+                        case "nameDisplayMode" when int.TryParse(value, out var mode) && mode is >= 0 and <= 2:
+                            _taskManagerNameDisplayMode = mode;
+                            break;
+                        case "onlyMb":
+                            _taskManagerOnlyMb = value == "1";
+                            break;
+                        case "resourceIntervalMs" when double.TryParse(value, System.Globalization.NumberStyles.Float,
+                            System.Globalization.CultureInfo.InvariantCulture, out var interval) && interval is >= 500 and <= 10000:
+                            _resourceMonitorIntervalMs = Math.Round(interval / 100d) * 100d;
+                            break;
+                    }
+                }
+            }
+        }
+        catch
+        {
+            _taskManagerNameDisplayMode = 1;
+            _taskManagerOnlyMb = false;
+            _resourceMonitorIntervalMs = 1000;
+        }
+
+        TaskManagerDisplayNameCombo.SelectedIndex = _taskManagerNameDisplayMode;
+        TaskManagerOnlyMbCheck.IsChecked = _taskManagerOnlyMb;
+        ResourceMonitorUpdateIntervalSlider.Value = _resourceMonitorIntervalMs;
+        ResourceMonitorUpdateIntervalText.Text = _resourceMonitorIntervalMs.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " мс";
+        _isLoadingTaskManagerSettings = false;
+    }
+
+    private void SaveTaskManagerSettings()
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(TaskManagerSettingsFile)
+                ?? throw new InvalidOperationException("Не удалось определить папку настроек диспетчера задач.");
+            Directory.CreateDirectory(directory);
+            File.WriteAllLines(TaskManagerSettingsFile, new[]
+            {
+                "nameDisplayMode=" + _taskManagerNameDisplayMode.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                "onlyMb=" + (_taskManagerOnlyMb ? "1" : "0"),
+                "resourceIntervalMs=" + _resourceMonitorIntervalMs.ToString("0", System.Globalization.CultureInfo.InvariantCulture)
+            });
+        }
+        catch (Exception exception)
+        {
+            TaskManagerStatusText.Text = "Не удалось сохранить настройки диспетчера задач: " + exception.Message;
+        }
+    }
+
+    private void TaskManagerSettings_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isLoadingTaskManagerSettings)
+            return;
+
+        if (TaskManagerDisplayNameCombo.SelectedIndex is >= 0 and <= 2)
+            _taskManagerNameDisplayMode = TaskManagerDisplayNameCombo.SelectedIndex;
+        _taskManagerOnlyMb = TaskManagerOnlyMbCheck.IsChecked == true;
+        SaveTaskManagerSettings();
+
+        if (_taskManagerLastProcesses.Count > 0)
+            _ = RefreshTaskManagerProcessesAsync();
+    }
+
+    private void ResourceMonitorUpdateInterval_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_isLoadingTaskManagerSettings)
+            return;
+
+        _resourceMonitorIntervalMs = Math.Clamp(Math.Round(e.NewValue / 100d) * 100d, 500d, 10000d);
+        if (_resourceMonitorTimer is not null)
+            _resourceMonitorTimer.Interval = TimeSpan.FromMilliseconds(_resourceMonitorIntervalMs);
+
+        ResourceMonitorUpdateIntervalText.Text = _resourceMonitorIntervalMs.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " мс";
+        SaveTaskManagerSettings();
+    }
+
+    private string GetTaskManagerFriendlyName(int processId, string processName)
+    {
+        if (_taskManagerFriendlyNameCache.TryGetValue(processName, out var cached))
+            return cached;
+
+        var friendlyName = processName;
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            var description = process.MainModule?.FileVersionInfo?.FileDescription;
+            if (!string.IsNullOrWhiteSpace(description) &&
+                !description.Equals(processName, StringComparison.OrdinalIgnoreCase))
+                friendlyName = description.Trim();
+        }
+        catch
+        {
+            // Access to protected or elevated process modules may be denied; keep the system name.
+        }
+
+        _taskManagerFriendlyNameCache[processName] = friendlyName;
+        return friendlyName;
+    }
+
+    private string GetTaskManagerDisplayName(int processId, string processName)
+    {
+        if (_taskManagerNameDisplayMode == 1)
+            return processName;
+
+        var friendlyName = GetTaskManagerFriendlyName(processId, processName);
+        return _taskManagerNameDisplayMode == 2 && !friendlyName.Equals(processName, StringComparison.OrdinalIgnoreCase)
+            ? friendlyName + " (" + processName + ")"
+            : friendlyName;
+    }
+
+    private string FormatTaskManagerMemory(long memoryBytes)
+    {
+        if (memoryBytes <= 0)
+            return "н/д";
+
+        return _taskManagerOnlyMb
+            ? (memoryBytes / 1048576d).ToString("F1", System.Globalization.CultureInfo.CurrentCulture) + " МБ"
+            : FormatBytes(memoryBytes);
+    }
+
     private async Task RefreshTaskManagerProcessesAsync()
     {
         if (_taskManagerRefreshInProgress)
@@ -3759,9 +3902,10 @@ public partial class WindowsSettingsPanel : UserControl
                     _taskManagerCpuSamples.Remove(process.ProcessId);
                 }
 
-                var memoryText = process.MemoryBytes > 0 ? FormatBytes(process.MemoryBytes) : "н/д";
+                var memoryText = FormatTaskManagerMemory(process.MemoryBytes);
+                var displayName = GetTaskManagerDisplayName(process.ProcessId, process.Name);
                 views.Add(new TaskManagerProcessView(
-                    process.ProcessId, process.Name, cpuText, memoryText, process.MemoryBytes, process.CanTerminate, process.IsResponding, process.IsHiddenByDefault));
+                    process.ProcessId, process.Name, displayName, cpuText, memoryText, process.MemoryBytes, process.CanTerminate, process.IsResponding, process.IsHiddenByDefault));
             }
 
             var activeIds = processes.Select(process => process.ProcessId).ToHashSet();
@@ -3806,6 +3950,7 @@ public partial class WindowsSettingsPanel : UserControl
             .Where(process => TaskManagerOnlyNotRespondingCheck.IsChecked != true || process.IsResponding == false)
             .Where(process => string.IsNullOrWhiteSpace(query) ||
                 process.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                process.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 process.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture).Contains(query, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
