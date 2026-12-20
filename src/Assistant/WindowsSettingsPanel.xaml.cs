@@ -1299,7 +1299,11 @@ public partial class WindowsSettingsPanel : UserControl
             AddResourceGraphSample("disk-write", disk?.WriteBytesPerSecond);
             AddResourceGraphSample("disk-temperature", disk?.TemperatureC);
 
-            ResourceMonitorStatusText.Text = $"Обновлено: {DateTime.Now:HH:mm:ss} · история: 60 измерений · интервал: 1 сек.";
+            var intervalText = _resourceMonitorIntervalMs >= 1000
+                ? (_resourceMonitorIntervalMs / 1000d).ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) + " сек."
+                : _resourceMonitorIntervalMs.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " мс";
+            ResourceMonitorStatusText.Text =
+                $"Обновлено: {DateTime.Now:HH:mm:ss} · история: 60 измерений · интервал: {intervalText}";
         }
         catch (Exception exception)
         {
