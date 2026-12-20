@@ -109,29 +109,14 @@ public partial class WindowsSettingsPanel : UserControl
         _categoryPages["WindowsInfo"] = WindowsInfoPage;
         _categoryPages["Maintenance"] = MaintenancePage;
         ShowCategory("System");
-        Loaded += async (_, _) =>
+        Loaded += (_, _) =>
         {
+            // Keep startup limited to local, inexpensive state restoration.
+            // Each category loads its own Windows state when the user opens it.
             LoadRemovedUwpPackages();
             LoadDiskBenchmarkDrives();
             LoadTaskManagerProcessExclusions();
             RestoreShutdownScheduleState();
-            await RefreshNewObjectNameTemplateAsync();
-            await RefreshSelectionColorAsync();
-            await RefreshTaskbarEndTaskAsync();
-            await RefreshClassicContextMenuAsync();
-            await RefreshContextMenuDelayAsync();
-            await RefreshLockScreenBlurAsync();
-            await RefreshTransparencyAsync();
-            await RefreshDarkThemeAsync();
-            await RefreshVerboseStatusAsync();
-            await RefreshSmallTaskbarAsync();
-            await RefreshCompactWindowTitleBarsAsync();
-            RefreshExplorerTweakState();
-            await RefreshWindowsInfoAsync();
-            await RefreshOneDriveStatusAsync();
-            await RefreshSnapshotAsync();
-            await RefreshWindowsComponentsAsync();
-            RefreshHyperVForceState();
         };
     }
 
@@ -1033,6 +1018,12 @@ public partial class WindowsSettingsPanel : UserControl
         else
         {
             _taskManagerRefreshTimer?.Stop();
+        }
+
+        if (category == "Components")
+        {
+            _ = RefreshWindowsComponentsAsync();
+            RefreshHyperVForceState();
         }
 
         if (category == "WindowsInfo")
