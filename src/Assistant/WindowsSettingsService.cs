@@ -612,7 +612,7 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         entries.Add(new PcInfoEntry("Smart App Control", smartAppControlState switch
         {
             "1" => "Включён — принудительное применение",
-            "2" => "Режим аудита",
+            "2" => "Оценочный режим",
             "0" => "Отключён",
             _ => "Неизвестное состояние (значение: " + smartAppControlState + ")"
         }));
