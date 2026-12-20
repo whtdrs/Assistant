@@ -6074,7 +6074,10 @@ if ($failures.Count -gt 0) {
 $output = & bcdedit.exe /enum '{globalsettings}' 2>$null
 $bcdExitCode = $LASTEXITCODE
 if ($bcdExitCode -ne 0) { throw ('BCDEdit не смог прочитать глобальные параметры загрузки. Код завершения: ' + $bcdExitCode) }
-$match = [regex]::Match(($output -join [Environment]::NewLine), '(?im)^\s*advancedoptions\s+(Yes|No|true|false)\s*
+$match = [regex]::Match(($output -join [Environment]::NewLine), '(?im)^\s*advancedoptions\s+(Yes|No|true|false)\s*$')
+if (-not $match.Success) { 'Absent' } else { $match.Groups[1].Value }
+";
+        var value = (await RunElevatedPowerShellWithOutputAsync(script)).Trim();
         bool? enabled = value.Equals("Yes", StringComparison.OrdinalIgnoreCase) || value.Equals("true", StringComparison.OrdinalIgnoreCase) ? true :
             value.Equals("No", StringComparison.OrdinalIgnoreCase) || value.Equals("false", StringComparison.OrdinalIgnoreCase) ? false :
             value.Equals("Absent", StringComparison.OrdinalIgnoreCase) ? null :
