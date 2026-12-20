@@ -741,19 +741,27 @@ return entries;
     {
         var label = busType switch
         {
-            8 => "RAID",
-            17 => "NVMe SSD",
-            10 => "SAS",
             1 => "SCSI",
-            2 or 3 => mediaType == 4 ? "IDE SSD" : "IDE HDD",
-            11 => mediaType == 4 ? "SATA SSD" : "SATA HDD",
+            2 => mediaType switch { 4 => "ATAPI SSD", 3 => "ATAPI HDD", _ => "ATAPI" },
+            3 => mediaType switch { 4 => "ATA SSD", 3 => "ATA HDD", _ => "ATA" },
+            4 => "IEEE 1394",
+            5 => "SSA",
+            6 => "Fibre Channel",
             7 => "USB",
-            12 or 13 => "SD",
-            14 => "Virtual Disk",
+            8 => "RAID",
+            9 => "iSCSI",
+            10 => "SAS",
+            11 => mediaType switch { 4 => "SATA SSD", 3 => "SATA HDD", _ => "SATA" },
+            12 => "SD",
+            13 => "MMC",
+            15 => "File-Backed Virtual",
             16 => "Storage Spaces",
+            17 => "NVMe SSD",
+            18 => "SCM",
+            19 => "UFS",
             _ => mediaType switch
             {
-                5 => "NVMe SSD",
+                5 => "SCM",
                 4 => "SSD",
                 3 => "HDD",
                 _ => string.Empty
@@ -771,10 +779,22 @@ return entries;
                 label = "SAS";
             else if (fallback.Contains("scsi", StringComparison.Ordinal))
                 label = "SCSI";
-            else if (fallback.Contains("ide", StringComparison.Ordinal) || fallback.Contains("atapi", StringComparison.Ordinal) || fallback.Contains(" ata", StringComparison.Ordinal))
-                label = "IDE";
-            else if (fallback.Contains("sd card", StringComparison.Ordinal) || fallback.Contains("sdcard", StringComparison.Ordinal) || fallback.Contains("mmc", StringComparison.Ordinal))
+            else if (fallback.Contains("atapi", StringComparison.Ordinal))
+                label = "ATAPI";
+            else if (fallback.Contains("ide", StringComparison.Ordinal) || fallback.Contains(" ata", StringComparison.Ordinal))
+                label = "ATA";
+            else if (fallback.Contains("fibre channel", StringComparison.Ordinal))
+                label = "Fibre Channel";
+            else if (fallback.Contains("iscsi", StringComparison.Ordinal))
+                label = "iSCSI";
+            else if (fallback.Contains("sd card", StringComparison.Ordinal) || fallback.Contains("sdcard", StringComparison.Ordinal))
                 label = "SD";
+            else if (fallback.Contains("mmc", StringComparison.Ordinal))
+                label = "MMC";
+            else if (fallback.Contains("ufs", StringComparison.Ordinal))
+                label = "UFS";
+            else if (fallback.Contains("scm", StringComparison.Ordinal))
+                label = "SCM";
             else if (fallback.Contains("storage spaces", StringComparison.Ordinal) || fallback.Contains("storage space", StringComparison.Ordinal))
                 label = "Storage Spaces";
             else if (fallback.Contains("usb", StringComparison.Ordinal))
