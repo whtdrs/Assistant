@@ -2202,6 +2202,9 @@ if (" + (enabled ? "$true" : "$false") + @") {
 
     public async Task SetVbsAsync(bool enabled)
     {
+        if (File.Exists(VbsConfigurationBackupPath))
+            throw new InvalidOperationException("Для VBS уже сохранена исходная конфигурация. Сначала восстановите её отдельной кнопкой; повторное изменение поверх резервной копии запрещено.");
+
         var backupPath = VbsConfigurationBackupPath.Replace("'", "''");
         var backupScript = "$backupPath = '" + backupPath + @"'
 if (-not (Test-Path -LiteralPath $backupPath)) {
