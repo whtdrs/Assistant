@@ -3507,7 +3507,7 @@ New-Item -Path $commandKey -Force -ErrorAction Stop | Out-Null
 $command = '%SystemRoot%\System32\rundll32.exe "%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll", ImageView_Fullscreen %1'
 $commandRegistryKey = Get-Item -LiteralPath $commandKey -ErrorAction Stop
 $commandRegistryKey.SetValue('', $command, [Microsoft.Win32.RegistryValueKind]::ExpandString)
-$actualCommand = $commandRegistryKey.GetValue('')
+$actualCommand = $commandRegistryKey.GetValue('', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
 $actualKind = $commandRegistryKey.GetValueKind('')
 if ($actualCommand -ne $command -or $actualKind -ne [Microsoft.Win32.RegistryValueKind]::ExpandString) {
   throw 'Не удалось зарегистрировать команду запуска Windows Photo Viewer.'
