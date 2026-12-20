@@ -5487,7 +5487,7 @@ catch {{
             throw new InvalidOperationException("Windows вернула некорректное значение Sticky Keys.");
 
         // In the Windows accessibility Flags string, bit 0 controls the feature.
-        return Task.FromResult((flags & 4) != 0);
+        return Task.FromResult((flags & 1) != 0);
     }
 
     public Task SetStickyKeysEnabledAsync(bool enabled)
@@ -5507,8 +5507,8 @@ catch {{
             int.TryParse(previousText, System.Globalization.NumberStyles.None,
                 System.Globalization.CultureInfo.InvariantCulture, out var parsed)
             ? parsed
-            : 506;
-        var desired = enabled ? (current | 4) : (current & ~4);
+            : 510;
+        var desired = enabled ? (current | 1) : (current & ~1);
         var desiredText = desired.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         try
