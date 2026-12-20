@@ -719,13 +719,62 @@ return entries;
             var speed = V(item, "Speed");
             return string.Join(" · ", new[] { V(item, "Manufacturer").Trim(), V(item, "PartNumber").Trim(), size, speed.Length > 0 ? speed + " МГц" : null, type }.Where(z => !string.IsNullOrWhiteSpace(z)));
         });
+        static ulong? ReadDriverReportedVram(string adapterName)
+        {
+            const string adaptersPath = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+            using var adapters = Registry.LocalMachine.OpenSubKey(adaptersPath, writable: false);
+            if (adapters is null)
+                return null;
+
+            foreach (var subKeyName in adapters.GetSubKeyNames())
+            {
+                if (subKeyName.Length != 4 || !subKeyName.All(char.IsAsciiHexDigit))
+                    continue;
+
+                using var adapter = adapters.OpenSubKey(subKeyName, writable: false);
+                if (adapter is null)
+                    continue;
+
+                var description = Convert.ToString(adapter.GetValue("DriverDesc")) ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(description) ||
+                    (!string.Equals(description, adapterName, StringComparison.OrdinalIgnoreCase) &&
+                     !adapterName.Contains(description, StringComparison.OrdinalIgnoreCase) &&
+                     !description.Contains(adapterName, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+
+                var raw = adapter.GetValue("HardwareInformation.qwMemorySize");
+                if (raw is null)
+                    continue;
+
+                try
+                {
+                    var bytes = Convert.ToUInt64(raw, System.Globalization.CultureInfo.InvariantCulture);
+                    if (bytes > 0)
+                        return bytes;
+                }
+                catch (Exception exception) when (exception is FormatException or InvalidCastException or OverflowException)
+                {
+                    // Ignore malformed driver metadata and fall back to WMI below.
+                }
+            }
+
+            return null;
+        }
+
         Query("Видеокарты", "SELECT Name, DriverVersion, DriverDate, AdapterRAM FROM Win32_VideoController", item =>
         {
-            var ram = ulong.TryParse(V(item, "AdapterRAM"), out var value) && value > 0 ? "WMI VRAM: " + Bytes(value) : "VRAM не предоставлена WMI";
+            var name = V(item, "Name");
+            var wmiBytes = ulong.TryParse(V(item, "AdapterRAM"), out var value) && value > 0 ? value : 0UL;
+            var driverBytes = ReadDriverReportedVram(name);
+            var ram = driverBytes.HasValue
+                ? "VRAM: " + Bytes(driverBytes.Value) + " (данные драйвера)"
+                : wmiBytes > 0
+                    ? "VRAM: " + Bytes(wmiBytes) + " (WMI; источник может ограничивать значения до 4 ГБ)"
+                    : "VRAM: источник не предоставил объём";
             var driver = V(item, "DriverVersion");
             var driverDate = V(item, "DriverDate");
             if (driverDate.Length >= 8) { try { driverDate = ManagementDateTimeConverter.ToDateTime(driverDate).ToString("dd.MM.yyyy"); } catch { } }
-            return string.Join(" · ", new[] { V(item, "Name"), driver.Length > 0 ? "драйвер " + driver : null, driverDate.Length > 0 ? "дата " + driverDate : null, ram }.Where(z => !string.IsNullOrWhiteSpace(z)));
+            return string.Join(" · ", new[] { name, driver.Length > 0 ? "драйвер " + driver : null, driverDate.Length > 0 ? "дата " + driverDate : null, ram }.Where(z => !string.IsNullOrWhiteSpace(z)));
         });
         Query("Материнская плата", "SELECT Manufacturer, Product FROM Win32_BaseBoard",
             item => string.Join(" · ", new[] { V(item, "Manufacturer"), V(item, "Product") }.Where(z => !string.IsNullOrWhiteSpace(z))));
