@@ -8020,13 +8020,37 @@ $services = @()
 foreach ($name in $serviceNames) {
     $service = Get-CimInstance Win32_Service -Filter (""Name='"" + $name + ""'"") -ErrorAction Stop
     if ($null -eq $service) { continue }
+    if ($service.State -notin @('Running', 'Stopped')) {
+        throw ('Служба обновлений Edge ' + $name + ' меняет состояние: ' + $service.State + '.')
+    }
+    if ($service.StartMode -notin @('Auto', 'Manual', 'Disabled')) {
+        throw ('Неподдерживаемый режим запуска службы Edge ' + $name + ': ' + $service.StartMode + '.')
+    }
     $serviceKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\' + $name
     $registry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
     $serviceValueNames = $registry.GetValueNames()
     $startExists = $serviceValueNames -contains 'Start'
     $delayedExists = $serviceValueNames -contains 'DelayedAutoStart'
-    $startValue = if ($startExists) { [int]$registry.GetValue('Start') } else { $null }
-    $delayed = if ($delayedExists) { [int]$registry.GetValue('DelayedAutoStart') } else { $null }
+    $startValue = $null
+    $delayed = $null
+    if ($startExists) {
+        if ($registry.GetValueKind('Start') -ne [Microsoft.Win32.RegistryValueKind]::DWord) {
+            throw ('Невозможно безопасно сохранить Start службы Edge ' + $name + ': ожидается DWORD.')
+        }
+        $startValue = $registry.GetValue('Start')
+        if ($startValue -isnot [int] -or $startValue -notin @(0, 1, 2, 3, 4)) {
+            throw ('Неизвестное значение Start службы Edge ' + $name + '.')
+        }
+    }
+    if ($delayedExists) {
+        if ($registry.GetValueKind('DelayedAutoStart') -ne [Microsoft.Win32.RegistryValueKind]::DWord) {
+            throw ('Невозможно безопасно сохранить DelayedAutoStart службы Edge ' + $name + ': ожидается DWORD.')
+        }
+        $delayed = $registry.GetValue('DelayedAutoStart')
+        if ($delayed -isnot [int] -or $delayed -notin @(0, 1)) {
+            throw ('Неизвестное значение DelayedAutoStart службы Edge ' + $name + '.')
+        }
+    }
     $services += [pscustomobject]@{
         Name = $name
         StartMode = [string]$service.StartMode
@@ -8055,7 +8079,11 @@ $targets = @(
 )
 $registry = @()
 foreach ($target in $targets) {
-    $key = Get-Item -LiteralPath $target.Path -ErrorAction SilentlyContinue
+    $key = if (Test-Path -LiteralPath $target.Path -ErrorAction Stop) {
+        Get-Item -LiteralPath $target.Path -ErrorAction Stop
+    } else {
+        $null
+    }
     $exists = $null -ne $key -and $key.GetValueNames() -contains $target.Name
     $value = if ($exists) { $key.GetValue($target.Name) } else { 0 }
     $kind = if ($exists) { [string]$key.GetValueKind($target.Name) } else { 'DWord' }
@@ -8067,7 +8095,17 @@ foreach ($target in $targets) {
         Kind = $kind
     }
 }
-$document = [pscustomobject]@{ Services = @($services); Tasks = @($tasks); Registry = @($registry) }
+$document = [pscustomobject]@{
+    Services = @($services)
+    Tasks = @($tasks)
+    Registry = @($registry)
+    RegistryKeys = @(
+        [pscustomobject]@{ Path = 'HKLM:\SOFTWARE\Policies'; Exists = (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Policies' -ErrorAction Stop) },
+        [pscustomobject]@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft'; Exists = (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft' -ErrorAction Stop) },
+        [pscustomobject]@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate'; Exists = (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate' -ErrorAction Stop) },
+        [pscustomobject]@{ Path = 'HKLM:\SOFTWARE\Microsoft\EdgeUpdate'; Exists = (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\EdgeUpdate' -ErrorAction Stop) }
+    )
+}
 New-Item -ItemType Directory -Path (Split-Path -Parent $backupPath) -Force -ErrorAction Stop | Out-Null
 ConvertTo-Json -InputObject $document -Depth 6 | Set-Content -LiteralPath $backupPath -Encoding UTF8 -ErrorAction Stop
 foreach ($target in $targets) {
