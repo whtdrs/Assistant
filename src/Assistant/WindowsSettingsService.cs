@@ -2700,7 +2700,12 @@ if ($null -ne $document.Tasks) {
     }
 }
 $hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
-if (Test-Path -LiteralPath $hostsPath) {
+$hostsFileExistsNow = Test-Path -LiteralPath $hostsPath -ErrorAction Stop
+if ($null -ne $document.PSObject.Properties['HostsFileExisted'] -and
+    [bool]$document.HostsFileExisted -and -not $hostsFileExistsNow) {
+    throw 'Файл hosts отсутствует, хотя существовал до отключения Windows Update. Исходное содержимое нельзя восстановить автоматически; резервная копия сохранена.'
+}
+if ($hostsFileExistsNow) {
     $hostsBytes = [IO.File]::ReadAllBytes($hostsPath)
     $markerEncoding = [Text.Encoding]::ASCII
     if ($hostsBytes.Length -ge 4 -and $hostsBytes[0] -eq 0 -and $hostsBytes[1] -eq 0 -and $hostsBytes[2] -eq 254 -and $hostsBytes[3] -eq 255) {
