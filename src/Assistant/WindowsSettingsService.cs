@@ -5428,12 +5428,6 @@ catch {
                 throw ('Проверка отката не подтвердила исходный файл подкачки: ' + $expected.Name)
             }
         }
-        foreach ($expected in @($currentSnapshot.Settings)) {
-            $actual = @($rollbackVerifySettings | Where-Object { $_.Name -eq $expected.Name })
-            if ($actual.Count -ne 1 -or $actual[0].InitialSize -ne $expected.InitialSize -or $actual[0].MaximumSize -ne $expected.MaximumSize) {
-                throw ('Проверка отката не подтвердила исходный файл подкачки: ' + $expected.Name)
-            }
-        }
     }
     catch {
         throw ($restoreError + ' Откат не завершился: ' + $_.Exception.Message + '. Резервная копия сохранена: ' + $backupPath)
