@@ -2581,7 +2581,53 @@ $running = @($deviceGuard.SecurityServicesRunning) -contains 2
     {
         const string path = "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity";
         var value = enabled ? 1 : 0;
-        var script = $"New-Item -Path '{path}' -Force | Out-Null; New-ItemProperty -Path '{path}' -Name Enabled -PropertyType DWord -Value {value} -Force | Out-Null";
+        var script = $@"
+$path = '{path}'
+$name = 'Enabled'
+$pathExists = Test-Path -LiteralPath $path -ErrorAction Stop
+$key = if ($pathExists) {{ Get-Item -LiteralPath $path -ErrorAction Stop }} else {{ $null }}
+$exists = $null -ne $key -and $key.GetValueNames() -contains $name
+$previous = if ($exists) {{ $key.GetValue($name) }} else {{ $null }}
+$previousKind = if ($exists) {{ $key.GetValueKind($name) }} else {{ $null }}
+if ($exists -and ($previousKind -ne [Microsoft.Win32.RegistryValueKind]::DWord -or $previous -isnot [int])) {{
+    throw 'Невозможно безопасно изменить целостность памяти: исходное значение Enabled имеет неожиданный тип.'
+}}
+try {{
+    New-Item -Path $path -Force -ErrorAction Stop | Out-Null
+    New-ItemProperty -Path $path -Name $name -PropertyType DWord -Value {value} -Force -ErrorAction Stop | Out-Null
+    $actualKey = Get-Item -LiteralPath $path -ErrorAction Stop
+    if ($actualKey.GetValueKind($name) -ne [Microsoft.Win32.RegistryValueKind]::DWord -or $actualKey.GetValue($name) -ne {value}) {{
+        throw 'Windows не подтвердила настройку целостности памяти.'
+    }}
+}}
+catch {{
+    $applyError = $_
+    try {{
+        if ($exists) {{
+            New-Item -Path $path -Force -ErrorAction Stop | Out-Null
+            New-ItemProperty -Path $path -Name $name -PropertyType DWord -Value ([int]$previous) -Force -ErrorAction Stop | Out-Null
+        }} elseif (Test-Path -LiteralPath $path -ErrorAction Stop) {{
+            $rollbackKey = Get-Item -LiteralPath $path -ErrorAction Stop
+            if ($rollbackKey.GetValueNames() -contains $name) {{
+                Remove-ItemProperty -LiteralPath $path -Name $name -ErrorAction Stop
+            }}
+        }}
+        $rollbackPathExists = Test-Path -LiteralPath $path -ErrorAction Stop
+        $rollbackKey = if ($rollbackPathExists) {{ Get-Item -LiteralPath $path -ErrorAction Stop }} else {{ $null }}
+        $rollbackExists = $null -ne $rollbackKey -and $rollbackKey.GetValueNames() -contains $name
+        if ($rollbackExists -ne $exists -or ($exists -and (
+            $rollbackKey.GetValueKind($name) -ne $previousKind -or $rollbackKey.GetValue($name) -ne $previous
+        ))) {{
+            throw 'Windows не подтвердила восстановление исходного параметра целостности памяти.'
+        }}
+    }}
+    catch {{
+        throw ('Не удалось изменить целостность памяти: ' + $applyError.Exception.Message +
+            '. Откат не подтверждён: ' + $_.Exception.Message)
+    }}
+    throw $applyError
+}}
+";
         return RunElevatedPowerShellAsync(script);
     }
 
@@ -2632,7 +2678,54 @@ else { throw 'Windows вернула некорректное значение E
     {
         var value = enabled ? 1 : 0;
         const string path = @"HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System";
-        return RunElevatedPowerShellAsync($"New-ItemProperty -Path '{path}' -Name EnableLUA -PropertyType DWord -Value {value} -Force | Out-Null");
+        var script = $@"
+$path = '{path}'
+$name = 'EnableLUA'
+$pathExists = Test-Path -LiteralPath $path -ErrorAction Stop
+$key = if ($pathExists) {{ Get-Item -LiteralPath $path -ErrorAction Stop }} else {{ $null }}
+$exists = $null -ne $key -and $key.GetValueNames() -contains $name
+$previous = if ($exists) {{ $key.GetValue($name) }} else {{ $null }}
+$previousKind = if ($exists) {{ $key.GetValueKind($name) }} else {{ $null }}
+if ($exists -and ($previousKind -ne [Microsoft.Win32.RegistryValueKind]::DWord -or $previous -isnot [int] -or $previous -notin @(0, 1))) {{
+    throw 'Невозможно безопасно изменить UAC: исходное значение EnableLUA имеет неожиданный тип или значение.'
+}}
+try {{
+    New-Item -Path $path -Force -ErrorAction Stop | Out-Null
+    New-ItemProperty -Path $path -Name $name -PropertyType DWord -Value {value} -Force -ErrorAction Stop | Out-Null
+    $actualKey = Get-Item -LiteralPath $path -ErrorAction Stop
+    if ($actualKey.GetValueKind($name) -ne [Microsoft.Win32.RegistryValueKind]::DWord -or $actualKey.GetValue($name) -ne {value}) {{
+        throw 'Windows не подтвердила изменение EnableLUA.'
+    }}
+}}
+catch {{
+    $applyError = $_
+    try {{
+        if ($exists) {{
+            New-Item -Path $path -Force -ErrorAction Stop | Out-Null
+            New-ItemProperty -Path $path -Name $name -PropertyType DWord -Value ([int]$previous) -Force -ErrorAction Stop | Out-Null
+        }} elseif (Test-Path -LiteralPath $path -ErrorAction Stop) {{
+            $rollbackKey = Get-Item -LiteralPath $path -ErrorAction Stop
+            if ($rollbackKey.GetValueNames() -contains $name) {{
+                Remove-ItemProperty -LiteralPath $path -Name $name -ErrorAction Stop
+            }}
+        }}
+        $rollbackPathExists = Test-Path -LiteralPath $path -ErrorAction Stop
+        $rollbackKey = if ($rollbackPathExists) {{ Get-Item -LiteralPath $path -ErrorAction Stop }} else {{ $null }}
+        $rollbackExists = $null -ne $rollbackKey -and $rollbackKey.GetValueNames() -contains $name
+        if ($rollbackExists -ne $exists -or ($exists -and (
+            $rollbackKey.GetValueKind($name) -ne $previousKind -or $rollbackKey.GetValue($name) -ne $previous
+        ))) {{
+            throw 'Windows не подтвердила восстановление исходного значения EnableLUA.'
+        }}
+    }}
+    catch {{
+        throw ('Не удалось изменить UAC: ' + $applyError.Exception.Message +
+            '. Откат не подтверждён: ' + $_.Exception.Message)
+    }}
+    throw $applyError
+}}
+";
+        return RunElevatedPowerShellAsync(script);
     }
 
     public async Task<bool> GetSmartScreenEnabledAsync()
