@@ -7402,6 +7402,11 @@ foreach ($domain in $domains) {
         $start = $lines.IndexOf($begin)
         $finish = $lines.IndexOf($end)
         if ($finish -le $start) { throw ('Повреждены маркеры блокировки домена ' + $domain + '.') }
+        if (($finish - $start) -ne 3 -or
+            $lines[$start + 1] -cne ('0.0.0.0 ' + $domain) -or
+            $lines[$start + 2] -cne ('::1 ' + $domain)) {
+            throw ('Содержимое блока домена ' + $domain + ' изменено вручную. Файл hosts не изменён.')
+        }
         continue
     }
     if ($startCount -ne 0 -or $endCount -ne 0) {
@@ -7466,6 +7471,11 @@ foreach ($domain in $domains) {
     if ($start -lt 0 -or $finish -le $start -or
         $lines.LastIndexOf($begin) -ne $start -or $lines.LastIndexOf($end) -ne $finish) {
         throw ('Найдены повреждённые или неоднозначные маркеры домена ' + $domain + '. Файл hosts не изменён.')
+    }
+    if (($finish - $start) -ne 3 -or
+        $lines[$start + 1] -cne ('0.0.0.0 ' + $domain) -or
+        $lines[$start + 2] -cne ('::1 ' + $domain)) {
+        throw ('Содержимое блока домена ' + $domain + ' изменено вручную. Файл hosts не изменён.')
     }
     $lines.RemoveRange($start, $finish - $start + 1)
     $removed++
