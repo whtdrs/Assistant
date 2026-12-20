@@ -71,9 +71,26 @@ public sealed record WindowsUpdateSnapshot(
 
 public sealed record TaskManagerProcessSnapshot(int ProcessId, string Name, long MemoryBytes, TimeSpan? CpuTime, bool CanTerminate, bool? IsResponding, bool IsHiddenByDefault);
 
-public sealed record UwpAppEntry(string Name, string PackageFullName, bool IsInstalled = true)
+public sealed record UwpAppEntry(
+    string Name,
+    string PackageFullName,
+    bool IsInstalled = true,
+    string? ManifestDisplayName = null)
 {
-    public string DisplayName => IsInstalled ? Name : Name + " — уже удалено";
+    public string DisplayName
+    {
+        get
+        {
+            if (!IsInstalled)
+                return Name + " — уже удалено";
+
+            var friendly = ManifestDisplayName?.Trim();
+            return !string.IsNullOrWhiteSpace(friendly) &&
+                   !friendly.StartsWith("ms-resource:", StringComparison.OrdinalIgnoreCase)
+                ? friendly
+                : Name;
+        }
+    }
 }
 
 public sealed record ExplorerTweakState(
@@ -3200,7 +3217,21 @@ catch {
 
     public async Task<IReadOnlyList<UwpAppEntry>> GetUwpAppsAsync()
     {
-        const string script = "Get-AppxPackage | Select-Object Name, PackageFullName | Sort-Object Name -Unique | ConvertTo-Json -Compress";
+        const string script = @"
+Get-AppxPackage | ForEach-Object {
+    $package = $_
+    $displayName = $null
+    try {
+        $manifest = Get-AppxPackageManifest -Package $package -ErrorAction Stop
+        $displayName = [string]$manifest.Package.Properties.DisplayName
+    } catch { }
+    [pscustomobject]@{
+        Name = $package.Name
+        PackageFullName = $package.PackageFullName
+        DisplayName = $displayName
+    }
+} | Sort-Object Name -Unique | ConvertTo-Json -Compress
+";
         var output = await RunPowerShellAsync(script);
         if (string.IsNullOrWhiteSpace(output))
             return Array.Empty<UwpAppEntry>();
@@ -3218,8 +3249,12 @@ catch {
         {
             var name = item.TryGetProperty("Name", out var nameElement) ? nameElement.GetString() : null;
             var fullName = item.TryGetProperty("PackageFullName", out var fullNameElement) ? fullNameElement.GetString() : null;
+            var displayName = item.TryGetProperty("DisplayName", out var displayNameElement) &&
+                displayNameElement.ValueKind == JsonValueKind.String
+                    ? displayNameElement.GetString()
+                    : null;
             if (!string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(fullName))
-                entries.Add(new UwpAppEntry(name, fullName));
+                entries.Add(new UwpAppEntry(name, fullName, true, displayName));
         }
 
         return entries.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToArray();
