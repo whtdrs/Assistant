@@ -1489,7 +1489,7 @@
           <Button Grid.Column="2" Content="Обновить" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="RefreshTaskManager_Click"/>
           <Button x:Name="TaskManagerPauseButton" Grid.Column="4" Content="Пауза" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerPause_Click"/>
           <Button x:Name="TaskManagerTopmostButton" Grid.Column="6" Content="Поверх окон" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerTopmost_Click"/>
-          <Button x:Name="TaskManagerEndProcessButton" Grid.Column="8" Content="Завершить" Style="{StaticResource ProfileActionButtonStyle}" Click="EndTaskManagerProcess_Click" IsEnabled="False"/>
+          <Button x:Name="TaskManagerEndProcessButton" Grid.Column="8" Content="Завершить выбранные" Style="{StaticResource ProfileActionButtonStyle}" Click="EndTaskManagerProcess_Click" IsEnabled="False"/>
          </Grid>
          <Border x:Name="TaskManagerConfirmPanel" Visibility="Collapsed" Background="#171020" BorderBrush="#6D28D9" BorderThickness="1" CornerRadius="9" Padding="10" Margin="0,0,0,10">
           <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -1530,7 +1530,7 @@
           <TextBlock Grid.Column="2" Text="CPU" Foreground="#74687D" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Right"/>
           <TextBlock Grid.Column="3" Text="ПАМЯТЬ" Foreground="#74687D" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Right"/>
          </Grid>
-         <ListBox x:Name="TaskManagerProcessesList" MinHeight="280" MaxHeight="560" Background="#050407" Foreground="#F5EFFA" BorderThickness="0" ScrollViewer.VerticalScrollBarVisibility="Auto" SelectionChanged="TaskManagerProcessesList_SelectionChanged" Tag="{Binding IsChecked, ElementName=TaskManagerCompactViewCheck}">
+         <ListBox x:Name="TaskManagerProcessesList" SelectionMode="Extended" MinHeight="280" MaxHeight="560" Background="#050407" Foreground="#F5EFFA" BorderThickness="0" ScrollViewer.VerticalScrollBarVisibility="Auto" SelectionChanged="TaskManagerProcessesList_SelectionChanged" Tag="{Binding IsChecked, ElementName=TaskManagerCompactViewCheck}">
           <ListBox.GroupStyle>
            <GroupStyle>
             <GroupStyle.HeaderTemplate>
