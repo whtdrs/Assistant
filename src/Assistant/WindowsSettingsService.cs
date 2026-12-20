@@ -2297,9 +2297,12 @@ else { throw ('Windows вернула неизвестное состояние 
 
         using var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\Colors", writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть настройки цветов Windows.");
-        key.SetValue("Hilight", $"{red} {green} {blue}", RegistryValueKind.String);
+        var highlight = $"{red} {green} {blue}";
+        key.SetValue("Hilight", highlight, RegistryValueKind.String);
+        key.SetValue("HightLight", highlight, RegistryValueKind.String);
+        key.SetValue("HotTrackingColor", highlight, RegistryValueKind.String);
 
-        SendMessageTimeout(
+        var broadcastResult = SendMessageTimeout(
             new IntPtr(0xFFFF),
             0x001A,
             UIntPtr.Zero,
@@ -2307,6 +2310,8 @@ else { throw ('Windows вернула неизвестное состояние 
             0x0002,
             5000,
             out _);
+        if (broadcastResult == IntPtr.Zero)
+            throw new InvalidOperationException("Цвет записан в реестр, но Windows не подтвердила широковещательное уведомление об изменении.");
 
         return Task.CompletedTask;
     }
