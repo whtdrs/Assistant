@@ -2211,10 +2211,72 @@ foreach ($item in $items) {
 $service = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
 if ($service.State -notin @('Running', 'Stopped')) { throw ('Служба Windows Update сейчас меняет состояние: ' + $service.State + '. Повторите позже.') }
 if ($service.StartMode -notin @('Auto', 'Manual', 'Disabled')) { throw ('Неподдерживаемый исходный режим запуска wuauserv: ' + $service.StartMode) }
+$serviceNames = @('wuauserv', 'UsoSvc', 'WaaSMedicSvc', 'DoSvc', 'BITS')
+$services = @()
+foreach ($name in $serviceNames) {
+    $current = Get-CimInstance Win32_Service -Filter ("Name='" + $name + "'") -ErrorAction Stop
+    if ($null -eq $current) { continue }
+    $serviceKey = "HKLM:\SYSTEM\CurrentControlSet\Services\" + $name
+    $startValue = $null
+    $delayedValue = $null
+    if (Test-Path -LiteralPath $serviceKey) {
+        $serviceRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
+        if ($serviceRegistry.GetValueNames() -contains 'Start') { $startValue = [int]$serviceRegistry.GetValue('Start') }
+        if ($serviceRegistry.GetValueNames() -contains 'DelayedAutoStart') { $delayedValue = [int]$serviceRegistry.GetValue('DelayedAutoStart') }
+    }
+    $services += [pscustomobject]@{
+        Name = $name
+        StartMode = [string]$current.StartMode
+        State = [string]$current.State
+        StartValue = $startValue
+        DelayedAutoStart = $delayedValue
+    }
+}
+$taskPaths = @(
+    '\Microsoft\Windows\WindowsUpdate\',
+    '\Microsoft\Windows\UpdateOrchestrator\',
+    '\Microsoft\Windows\WaaSMedic\'
+)
+$taskMap = @{}
+foreach ($taskPath in $taskPaths) {
+    foreach ($task in @(Get-ScheduledTask -TaskPath $taskPath -ErrorAction SilentlyContinue)) {
+        $key = [string]$task.TaskPath + [string]$task.TaskName
+        $taskMap[$key] = [pscustomobject]@{
+            TaskPath = [string]$task.TaskPath
+            TaskName = [string]$task.TaskName
+            Enabled = ([string]$task.State -ne 'Disabled')
+        }
+    }
+}
+$extraTasks = @(
+    @{ Path = '\Microsoft\Windows\Filler\'; Name = 'SIH' },
+    @{ Path = '\Microsoft\Windows\Setup\'; Name = 'EOSNotify' },
+    @{ Path = '\Microsoft\Windows\Setup\'; Name = 'UpdateNotificationMgr' }
+)
+foreach ($entry in $extraTasks) {
+    $task = Get-ScheduledTask -TaskPath $entry.Path -TaskName $entry.Name -ErrorAction SilentlyContinue
+    if ($null -ne $task) {
+        $key = [string]$task.TaskPath + [string]$task.TaskName
+        $taskMap[$key] = [pscustomobject]@{
+            TaskPath = [string]$task.TaskPath
+            TaskName = [string]$task.TaskName
+            Enabled = ([string]$task.State -ne 'Disabled')
+        }
+    }
+}
+$hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+$hostsMarker = '# BEGIN ASSISTANT WINDOWS UPDATE BLOCK'
+if (Test-Path -LiteralPath $hostsPath) {
+    $hostsText = [IO.File]::ReadAllText($hostsPath)
+    if ($hostsText.Contains($hostsMarker)) { throw 'В hosts уже найден блок Assistant. Сначала восстановите предыдущую операцию.' }
+}
 $document = [pscustomobject]@{
     Registry = $saved
     ServiceStartMode = [string]$service.StartMode
     ServiceState = [string]$service.State
+    Services = @($services)
+    Tasks = @($taskMap.Values)
+    HostsBlockManaged = $true
 }
 New-Item -ItemType Directory -Path (Split-Path -Parent $backupPath) -Force -ErrorAction Stop | Out-Null
 ConvertTo-Json -InputObject $document -Depth 6 | Set-Content -LiteralPath $backupPath -Encoding UTF8 -ErrorAction Stop
@@ -2227,16 +2289,44 @@ New-ItemProperty -Path $wuPath -Name 'DoNotConnectToWindowsUpdateInternetLocatio
 New-ItemProperty -Path $wuPath -Name 'DisableWindowsUpdateAccess' -PropertyType DWord -Value 1 -Force -ErrorAction Stop | Out-Null
 New-ItemProperty -Path $wuPath -Name 'DisableDualScan' -PropertyType DWord -Value 1 -Force -ErrorAction Stop | Out-Null
 New-ItemProperty -Path $auPath -Name 'NoAutoUpdate' -PropertyType DWord -Value 1 -Force -ErrorAction Stop | Out-Null
-if ($service.State -ne 'Stopped') { Stop-Service -Name wuauserv -Force -ErrorAction Stop }
-Set-Service -Name wuauserv -StartupType Disabled -ErrorAction Stop
-$deadline = (Get-Date).AddSeconds(30)
-do {
-    $service = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
-    if ($service.State -eq 'Stopped' -and $service.StartMode -eq 'Disabled') { break }
-    if ($service.State -notin @('Stop Pending', 'Stopped')) { throw ('Не удалось остановить Windows Update: ' + $service.State) }
-    Start-Sleep -Milliseconds 500
-} while ((Get-Date) -lt $deadline)
-if ($service.State -ne 'Stopped' -or $service.StartMode -ne 'Disabled') { throw 'Windows Update не перешла в режим Disabled/Stopped.' }
+foreach ($entry in $document.Services) {
+    $current = Get-CimInstance Win32_Service -Filter ("Name='" + $entry.Name + "'") -ErrorAction Stop
+    if ($null -eq $current) { throw ('Служба ' + $entry.Name + ' исчезла во время отключения.') }
+    if ($current.State -ne 'Stopped') { Stop-Service -Name $entry.Name -Force -ErrorAction Stop }
+    Set-Service -Name $entry.Name -StartupType Disabled -ErrorAction Stop
+}
+foreach ($entry in $document.Tasks) {
+    if ($entry.Enabled) {
+        Disable-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop | Out-Null
+    }
+}
+$hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+$hostsBlock = @(
+    '# BEGIN ASSISTANT WINDOWS UPDATE BLOCK',
+    '127.0.0.1 index.wp.microsoft.com',
+    '127.0.0.1 update.microsoft.com',
+    '127.0.0.1 slscr.update.microsoft.com',
+    '127.0.0.1 fe2.update.microsoft.com',
+    '# END ASSISTANT WINDOWS UPDATE BLOCK',
+    ''
+) -join [Environment]::NewLine
+[IO.File]::AppendAllText($hostsPath, $hostsBlock, [Text.Encoding]::ASCII)
+foreach ($entry in $document.Services) {
+    $current = Get-CimInstance Win32_Service -Filter ("Name='" + $entry.Name + "'") -ErrorAction Stop
+    if ($current.State -ne 'Stopped' -or $current.StartMode -ne 'Disabled') {
+        throw ('Windows не подтвердила отключение службы ' + $entry.Name + '.')
+    }
+}
+foreach ($entry in $document.Tasks) {
+    $currentTask = Get-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop
+    if ([string]$currentTask.State -ne 'Disabled') {
+        throw ('Windows не подтвердила отключение задачи ' + $entry.TaskPath + $entry.TaskName + '.')
+    }
+}
+$hostsText = [IO.File]::ReadAllText($hostsPath)
+if (-not $hostsText.Contains('# BEGIN ASSISTANT WINDOWS UPDATE BLOCK') -or -not $hostsText.Contains('# END ASSISTANT WINDOWS UPDATE BLOCK')) {
+    throw 'Windows не подтвердила добавление блока блокировки обновлений в hosts.'
+}
 foreach ($item in $items) {
     $actual = (Get-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop).$($item.Name)
     if ([int]$actual -ne 1) { throw ('Windows не подтвердила политику ' + $item.Name) }
@@ -2299,28 +2389,90 @@ foreach ($item in $document.Registry) {
         }
     }
 }
-$startupType = switch ([string]$document.ServiceStartMode) {
-    'Auto' { 'Automatic' }
-    'Manual' { 'Manual' }
-    'Disabled' { 'Disabled' }
-    default { throw ('Неизвестный исходный режим запуска wuauserv: ' + $document.ServiceStartMode) }
+$savedServices = @()
+if ($null -ne $document.Services) {
+    $savedServices = @($document.Services)
+} else {
+    $savedServices = @([pscustomobject]@{
+        Name = 'wuauserv'
+        StartMode = [string]$document.ServiceStartMode
+        State = [string]$document.ServiceState
+        StartValue = $null
+        DelayedAutoStart = $null
+    })
 }
-Set-Service -Name wuauserv -StartupType $startupType -ErrorAction Stop
-$service = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
-if ($document.ServiceState -eq 'Running' -and $service.State -ne 'Running') {
-    Start-Service -Name wuauserv -ErrorAction Stop
-} elseif ($document.ServiceState -eq 'Stopped' -and $service.State -ne 'Stopped') {
-    Stop-Service -Name wuauserv -Force -ErrorAction Stop
+foreach ($entry in $savedServices) {
+    $startupType = switch ([string]$entry.StartMode) {
+        'Auto' { 'Automatic' }
+        'Manual' { 'Manual' }
+        'Disabled' { 'Disabled' }
+        default { throw ('Неизвестный исходный режим запуска службы ' + $entry.Name + ': ' + $entry.StartMode) }
+    }
+    Set-Service -Name $entry.Name -StartupType $startupType -ErrorAction Stop
+    if ($null -ne $entry.StartValue -or $null -ne $entry.DelayedAutoStart) {
+        $serviceKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\' + $entry.Name
+        if ($null -ne $entry.StartValue) {
+            New-ItemProperty -LiteralPath $serviceKey -Name Start -PropertyType DWord -Value ([int]$entry.StartValue) -Force -ErrorAction Stop | Out-Null
+        }
+        if ($null -ne $entry.DelayedAutoStart) {
+            New-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -PropertyType DWord -Value ([int]$entry.DelayedAutoStart) -Force -ErrorAction Stop | Out-Null
+        } else {
+            Remove-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -ErrorAction SilentlyContinue
+        }
+    }
 }
-$deadline = (Get-Date).AddSeconds(30)
+foreach ($entry in $savedServices) {
+    $current = Get-CimInstance Win32_Service -Filter ("Name='" + $entry.Name + "'") -ErrorAction Stop
+    if ($entry.State -eq 'Running' -and $current.State -ne 'Running') {
+        Start-Service -Name $entry.Name -ErrorAction Stop
+    } elseif ($entry.State -eq 'Stopped' -and $current.State -ne 'Stopped') {
+        Stop-Service -Name $entry.Name -Force -ErrorAction Stop
+    }
+}
+$deadline = (Get-Date).AddSeconds(45)
 do {
-    $service = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
-    $stateMatches = [string]$service.State -eq [string]$document.ServiceState
-    $modeMatches = [string]$service.StartMode -eq [string]$document.ServiceStartMode
-    if ($stateMatches -and $modeMatches) { break }
+    $allServicesRestored = $true
+    foreach ($entry in $savedServices) {
+        $current = Get-CimInstance Win32_Service -Filter ("Name='" + $entry.Name + "'") -ErrorAction Stop
+        if ([string]$current.State -ne [string]$entry.State -or [string]$current.StartMode -ne [string]$entry.StartMode) {
+            $allServicesRestored = $false
+            break
+        }
+    }
+    if ($allServicesRestored) { break }
     Start-Sleep -Milliseconds 500
 } while ((Get-Date) -lt $deadline)
-if (-not $stateMatches -or -not $modeMatches) { throw 'Windows не подтвердила восстановление службы Windows Update.' }
+if (-not $allServicesRestored) { throw 'Windows не подтвердила восстановление исходных состояний служб обновления.' }
+
+if ($null -ne $document.Tasks) {
+    foreach ($entry in @($document.Tasks)) {
+        $currentTask = Get-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop
+        if ($entry.Enabled -and [string]$currentTask.State -eq 'Disabled') {
+            Enable-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop | Out-Null
+        } elseif (-not $entry.Enabled -and [string]$currentTask.State -ne 'Disabled') {
+            Disable-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop | Out-Null
+        }
+    }
+    foreach ($entry in @($document.Tasks)) {
+        $currentTask = Get-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop
+        $isEnabled = [string]$currentTask.State -ne 'Disabled'
+        if ($isEnabled -ne [bool]$entry.Enabled) {
+            throw ('Windows не подтвердила восстановление задачи ' + $entry.TaskPath + $entry.TaskName + '.')
+        }
+    }
+}
+$hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+if (Test-Path -LiteralPath $hostsPath) {
+    $hostsText = [IO.File]::ReadAllText($hostsPath)
+    $pattern = '(?ms)^# BEGIN ASSISTANT WINDOWS UPDATE BLOCK\r?\n.*?^# END ASSISTANT WINDOWS UPDATE BLOCK\r?\n?'
+    $cleanHosts = [regex]::Replace($hostsText, $pattern, '')
+    if ($cleanHosts -ne $hostsText) {
+        [IO.File]::WriteAllText($hostsPath, $cleanHosts, [Text.Encoding]::UTF8)
+    }
+    if ([IO.File]::ReadAllText($hostsPath).Contains('# BEGIN ASSISTANT WINDOWS UPDATE BLOCK')) {
+        throw 'Не удалось удалить собственный блок Assistant из hosts.'
+    }
+}
 foreach ($item in $document.Registry) {
     $key = Get-ItemProperty -LiteralPath $item.Path -ErrorAction SilentlyContinue
     $property = if ($null -eq $key) { $null } else { $key.PSObject.Properties[$item.Name] }
