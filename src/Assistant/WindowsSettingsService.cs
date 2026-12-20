@@ -1289,11 +1289,12 @@ return entries;
                     19 => "Перемещение",
                     _ => "Код " + status.ToString(System.Globalization.CultureInfo.InvariantCulture)
                 }));
+            // MSFT_PhysicalDisk.MediaType: 0 = Unspecified, 3 = HDD, 4 = SSD, 5 = SCM.
             var media = Convert.ToInt32(item["MediaType"] ?? 0) switch
             {
-                1 => "HDD",
-                2 => "SSD",
-                3 => "SCM",
+                3 => "HDD",
+                4 => "SSD",
+                5 => "SCM",
                 _ => "Не определён"
             };
             var bus = Convert.ToInt32(item["BusType"] ?? 0) switch
