@@ -1226,8 +1226,8 @@ public partial class WindowsSettingsPanel : UserControl
             StopDiskBenchmarkButton.Visibility = Visibility.Collapsed;
             StopDiskBenchmarkButton.IsEnabled = false;
             _cpuBenchmarkRunning = false;
-            CpuBenchmarkSingleButton.IsEnabled = !_systemRatingRunning;
-            CpuBenchmarkMultiButton.IsEnabled = !_systemRatingRunning;
+            CpuBenchmarkSingleButton.IsEnabled = !_operationInProgress;
+            CpuBenchmarkMultiButton.IsEnabled = !_operationInProgress;
             SystemDiskBenchmarkButton.IsEnabled = DiskBenchmarkDriveCombo.Items.Count > 0;
             DiskBenchmarkDriveRefreshButton.IsEnabled = !_operationInProgress;
         }
@@ -1304,8 +1304,8 @@ public partial class WindowsSettingsPanel : UserControl
         finally
         {
             _cpuBenchmarkRunning = false;
-            CpuBenchmarkSingleButton.IsEnabled = !_systemRatingRunning;
-            CpuBenchmarkMultiButton.IsEnabled = !_systemRatingRunning;
+            CpuBenchmarkSingleButton.IsEnabled = !_operationInProgress;
+            CpuBenchmarkMultiButton.IsEnabled = !_operationInProgress;
             SystemDiskBenchmarkButton.IsEnabled = DiskBenchmarkDriveCombo.Items.Count > 0;
             DiskBenchmarkDriveRefreshButton.IsEnabled = !_operationInProgress;
         }
@@ -1313,13 +1313,13 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async void CpuBenchmarkSingle_Click(object sender, RoutedEventArgs e)
     {
-        if (!_systemRatingRunning)
+        if (!_operationInProgress)
             await RunCpuBenchmarkAsync(multithreaded: false);
     }
 
     private async void CpuBenchmarkMulti_Click(object sender, RoutedEventArgs e)
     {
-        if (!_systemRatingRunning)
+        if (!_operationInProgress)
             await RunCpuBenchmarkAsync(multithreaded: true);
     }
 
