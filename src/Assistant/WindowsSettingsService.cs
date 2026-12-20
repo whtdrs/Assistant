@@ -6324,6 +6324,14 @@ catch {
                 key.SetValue(valueName, previous.Value!, previous.Kind);
             else
                 key.DeleteValue(valueName, throwOnMissingValue: false);
+
+            var existsAfter = key.GetValueNames().Contains(valueName, StringComparer.OrdinalIgnoreCase);
+            if (existsAfter != previous.Exists ||
+                (previous.Exists && (key.GetValue(valueName) is not object restoredValue ||
+                    !Equals(restoredValue, previous.Value) || key.GetValueKind(valueName) != previous.Kind)))
+            {
+                throw new InvalidOperationException("Windows не подтвердила восстановление " + valueName + ".");
+            }
         }
 
         const string gameConfigPath = @"System\GameConfigStore";
@@ -6341,9 +6349,15 @@ New-Item -Path $gameConfig -Force -ErrorAction Stop | Out-Null
 New-Item -Path $gameDvr -Force -ErrorAction Stop | Out-Null
 New-ItemProperty -LiteralPath $gameConfig -Name 'GameDVR_Enabled' -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
 New-ItemProperty -LiteralPath $gameDvr -Name 'AppCaptureEnabled' -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
-$a = (Get-ItemProperty -LiteralPath $gameConfig -Name 'GameDVR_Enabled' -ErrorAction Stop).GameDVR_Enabled
-$b = (Get-ItemProperty -LiteralPath $gameDvr -Name 'AppCaptureEnabled' -ErrorAction Stop).AppCaptureEnabled
-if ($a -ne 0 -or $b -ne 0) { throw 'Windows не подтвердила отключение Game DVR для текущего пользователя.' }
+$gameConfigKey = Get-Item -LiteralPath $gameConfig -ErrorAction Stop
+$gameDvrKey = Get-Item -LiteralPath $gameDvr -ErrorAction Stop
+$a = $gameConfigKey.GetValue('GameDVR_Enabled')
+$b = $gameDvrKey.GetValue('AppCaptureEnabled')
+if ($gameConfigKey.GetValueKind('GameDVR_Enabled') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+    $gameDvrKey.GetValueKind('AppCaptureEnabled') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+    $a -ne 0 -or $b -ne 0) {
+    throw 'Windows не подтвердила отключение Game DVR для текущего пользователя.'
+}
 ");
 
             await RunElevatedPowerShellAsync(@"
