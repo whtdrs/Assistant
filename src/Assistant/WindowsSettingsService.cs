@@ -7758,7 +7758,7 @@ foreach ($domain in $domains) {
                     // when their executable name is not in the explicit critical-process list.
                     var canTerminate = processId > 4 &&
                         processId != Environment.ProcessId &&
-                        sessionId != 0 &&
+                        sessionId > 0 &&
                         !TaskManagerProtectedProcessNames.Contains(name) &&
                         !IsCriticalSystemProcess(processId);
 
