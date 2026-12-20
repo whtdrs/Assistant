@@ -536,7 +536,17 @@ public sealed class ResourceMonitorService : IDisposable
         long totalReceived = 0;
         long totalSent = 0;
 
-        foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces()
+        NetworkInterface[] availableAdapters;
+        try
+        {
+            availableAdapters = NetworkInterface.GetAllNetworkInterfaces();
+        }
+        catch
+        {
+            return Array.Empty<ResourceNetworkAdapter>();
+        }
+
+        foreach (var adapter in availableAdapters
             .Where(a => a.NetworkInterfaceType is not NetworkInterfaceType.Loopback and not NetworkInterfaceType.Tunnel)
             .Where(a => a.OperationalStatus == OperationalStatus.Up))
         {
@@ -561,6 +571,9 @@ public sealed class ResourceMonitorService : IDisposable
                 // Ignore adapters that cannot expose statistics.
             }
         }
+
+        if (adapters.Count == 0)
+            return Array.Empty<ResourceNetworkAdapter>();
 
         adapters.Insert(0, new ResourceNetworkAdapter(
             "*", "Все активные адаптеры", totalReceived, totalSent, "—", "—"));
