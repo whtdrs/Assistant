@@ -5326,7 +5326,26 @@ foreach ($item in @($backup.Settings)) {
     $itemProperties = @($item.PSObject.Properties.Name | Sort-Object)
     if ($itemProperties.Count -ne 3 -or $itemProperties[0] -ne 'InitialSize' -or $itemProperties[1] -ne 'MaximumSize' -or $itemProperties[2] -ne 'Name' -or
         [string]::IsNullOrWhiteSpace([string]$item.Name) -or
-        [string]$item.InitialSize -notmatch '^\d+
+        [string]$item.InitialSize -notmatch '^[0-9]+$' -or [string]$item.MaximumSize -notmatch '^[0-9]+$') {
+        throw 'Резервная копия содержит некорректную запись файла подкачки. Системные настройки не изменены.'
+    }
+    $initialSize = [uint64]$item.InitialSize
+    $maximumSize = [uint64]$item.MaximumSize
+    if ($initialSize -gt [uint32]::MaxValue -or $maximumSize -gt [uint32]::MaxValue -or $maximumSize -lt $initialSize) {
+        throw 'Размеры файла подкачки в резервной копии выходят за допустимые пределы.'
+    }
+    $pageFileName = [string]$item.Name
+    if ($seenPageFiles.ContainsKey($pageFileName)) {
+        throw 'Резервная копия содержит повторяющиеся пути файлов подкачки.'
+    }
+    $seenPageFiles[$pageFileName] = $true
+    $validatedSettings += [pscustomobject]@{
+        Name = $pageFileName
+        InitialSize = [uint32]$initialSize
+        MaximumSize = [uint32]$maximumSize
+    }
+}
+$backup.Settings = @($validatedSettings)
 $currentSettings = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop)
 $currentSnapshot = [pscustomobject]@{
     AutomaticManagedPagefile = [bool]$computer.AutomaticManagedPagefile
