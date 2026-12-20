@@ -181,6 +181,48 @@ public sealed class WindowsSettingsService
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern bool EnumDisplaySettings(string lpszDeviceName, int iModeNum, ref NativeDisplayMode lpDevMode);
 
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr OpenProcess(uint processAccess, bool inheritHandle, int processId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr handle);
+
+    [DllImport("ntdll.dll")]
+    private static extern int NtQueryInformationProcess(
+        IntPtr processHandle, int processInformationClass, ref int processInformation,
+        int processInformationLength, out int returnLength);
+
+    private const uint ProcessQueryLimitedInformation = 0x1000;
+    private const int ProcessBreakOnTermination = 29;
+
+    private static bool IsCriticalSystemProcess(int processId)
+    {
+        if (processId <= 4)
+            return true;
+
+        var handle = OpenProcess(ProcessQueryLimitedInformation, false, processId);
+        if (handle == IntPtr.Zero)
+            return true;
+
+        try
+        {
+            var isCritical = 0;
+            var status = NtQueryInformationProcess(
+                handle, ProcessBreakOnTermination, ref isCritical, sizeof(int), out _);
+            // Fail closed: if Windows cannot confirm that a process is non-critical,
+            // do not offer or perform termination.
+            return status < 0 || isCritical != 0;
+        }
+        catch
+        {
+            return true;
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+    }
+
     private static readonly HashSet<string> TaskManagerHiddenByDefaultProcessNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "msedgewebview2", "startmenuexperiencehost", "taskmgr", "explorer", "ctfmon",
@@ -7717,7 +7759,8 @@ foreach ($domain in $domains) {
                     var canTerminate = processId > 4 &&
                         processId != Environment.ProcessId &&
                         sessionId != 0 &&
-                        !TaskManagerProtectedProcessNames.Contains(name);
+                        !TaskManagerProtectedProcessNames.Contains(name) &&
+                        !IsCriticalSystemProcess(processId);
 
                     result.Add(new TaskManagerProcessSnapshot(
                         processId, name, memoryBytes, cpuTime, canTerminate, isResponding,
@@ -7759,8 +7802,8 @@ foreach ($domain in $domains) {
         if (!string.Equals(currentProcessName, expectedProcessName, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Процесс с выбранным PID уже изменился. Обновите список и повторите действие.");
 
-        if (TaskManagerProtectedProcessNames.Contains(currentProcessName))
-            throw new InvalidOperationException("Этот системный или оболочечный процесс защищён от завершения.");
+        if (TaskManagerProtectedProcessNames.Contains(currentProcessName) || IsCriticalSystemProcess(processId))
+            throw new InvalidOperationException("Этот системный или критический процесс защищён от завершения.");
 
         process.Kill(entireProcessTree: false);
         await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(8));
