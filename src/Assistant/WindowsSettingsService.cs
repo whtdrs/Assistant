@@ -128,6 +128,9 @@ public sealed class WindowsSettingsService
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool FlushFileBuffers(SafeFileHandle file);
 
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool SetFilePointerEx(SafeFileHandle file, long distance, out long newPosition, uint moveMethod);
+
     private const int EnumCurrentDisplaySettings = -1;
     private const uint DisplayDeviceAttachedToDesktop = 0x1;
     private const uint DisplayDevicePrimary = 0x4;
@@ -399,6 +402,8 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
 
     public async Task<DiskBenchmarkResult> MeasureDriveSpeedAsync(string driveRoot, CancellationToken cancellationToken = default)
     {
+        return await Task.Run(() =>
+        {
         const int bufferSize = 1024 * 1024;
         const int totalMegabytes = 128;
         var normalizedRoot = Path.GetFullPath(driveRoot);
@@ -452,6 +457,8 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
 
                 if (!FlushFileBuffers(file))
                     throw new Win32Exception(Marshal.GetLastWin32Error(), "Не удалось принудительно записать тестовые данные на накопитель.");
+                if (!SetFilePointerEx(file, 0, out _, 0))
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), "Не удалось перейти к началу тестового файла.");
                 writeTimer.Stop();
                 writeSpeed = totalMegabytes / Math.Max(writeTimer.Elapsed.TotalSeconds, 0.001);
 
@@ -497,6 +504,7 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         }
 
         return new DiskBenchmarkResult(drive.Name, writeSpeed, readSpeed, requiredBytes);
+        });
     }
 
     public Task<IReadOnlyList<PcInfoEntry>> ReadWindowsEnvironmentInfoAsync() => Task.Run<IReadOnlyList<PcInfoEntry>>(() =>
