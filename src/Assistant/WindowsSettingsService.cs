@@ -2018,8 +2018,7 @@ $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue
         if (key is not null)
         {
             var validPausePolicy = true;
-            DateTimeOffset? generalStart = null;
-            DateTimeOffset? generalEnd = null;
+            var pauseDates = new Dictionary<string, DateTimeOffset>(StringComparer.OrdinalIgnoreCase);
             foreach (var name in WindowsUpdatePauseValueNames)
             {
                 if (!key.GetValueNames().Contains(name, StringComparer.OrdinalIgnoreCase) ||
@@ -2035,14 +2034,19 @@ $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue
                     break;
                 }
 
-                if (name == "PauseUpdatesStartTime")
-                    generalStart = parsed;
-                else if (name == "PauseUpdatesExpiryTime")
-                    generalEnd = parsed;
+                pauseDates[name] = parsed;
             }
 
-            if (validPausePolicy && generalStart.HasValue && generalEnd.HasValue && generalEnd.Value > generalStart.Value)
-                pauseUntil = generalEnd;
+            if (validPausePolicy)
+            {
+                validPausePolicy =
+                    pauseDates["PauseUpdatesExpiryTime"] > pauseDates["PauseUpdatesStartTime"] &&
+                    pauseDates["PauseFeatureUpdatesEndTime"] > pauseDates["PauseFeatureUpdatesStartTime"] &&
+                    pauseDates["PauseQualityUpdatesEndTime"] > pauseDates["PauseQualityUpdatesStartTime"];
+            }
+
+            if (validPausePolicy)
+                pauseUntil = pauseDates["PauseUpdatesExpiryTime"];
         }
 
         return Task.FromResult(new WindowsUpdatePauseState(pauseUntil, File.Exists(WindowsUpdatePauseBackupPath)));
