@@ -40,7 +40,6 @@ public partial class WindowsSettingsPanel : UserControl
     private bool _resourceMonitorRefreshInProgress;
     private bool _resourceMonitorPaused;
     private bool _cpuBenchmarkRunning;
-    private bool _systemRatingRunning;
     private bool? _pendingHideNonRemovableFoldersState;
     private bool _pendingWindowsUpdateDisableConfirmation;
     private CancellationTokenSource? _diskBenchmarkCancellation;
@@ -1146,7 +1145,7 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void RefreshDiskBenchmarkDrives_Click(object sender, RoutedEventArgs e)
     {
-        if (_cpuBenchmarkRunning || _systemRatingRunning || _operationInProgress)
+        if (_cpuBenchmarkRunning || _operationInProgress)
             return;
         LoadDiskBenchmarkDrives();
     }
@@ -1163,8 +1162,8 @@ public partial class WindowsSettingsPanel : UserControl
                 .ToArray();
             DiskBenchmarkDriveCombo.ItemsSource = drives;
             DiskBenchmarkDriveCombo.SelectedIndex = drives.Length > 0 ? 0 : -1;
-            SystemDiskBenchmarkButton.IsEnabled = drives.Length > 0 && !_cpuBenchmarkRunning && !_systemRatingRunning;
-            DiskBenchmarkDriveRefreshButton.IsEnabled = !_cpuBenchmarkRunning && !_systemRatingRunning && !_operationInProgress;
+            SystemDiskBenchmarkButton.IsEnabled = drives.Length > 0 && !_cpuBenchmarkRunning;
+            DiskBenchmarkDriveRefreshButton.IsEnabled = !_cpuBenchmarkRunning && !_operationInProgress;
             SystemDiskBenchmarkStatusText.Text = drives.Length > 0
                 ? "Выберите диск или USB-накопитель для теста."
                 : "Не найдено доступных локальных дисков или USB-накопителей.";
@@ -1172,7 +1171,7 @@ public partial class WindowsSettingsPanel : UserControl
         catch (Exception exception)
         {
             SystemDiskBenchmarkButton.IsEnabled = false;
-            DiskBenchmarkDriveRefreshButton.IsEnabled = !_cpuBenchmarkRunning && !_systemRatingRunning && !_operationInProgress;
+            DiskBenchmarkDriveRefreshButton.IsEnabled = !_cpuBenchmarkRunning && !_operationInProgress;
             SystemDiskBenchmarkStatusText.Text = "Не удалось получить список дисков: " + exception.Message;
         }
     }
@@ -1188,7 +1187,7 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async void SystemDiskBenchmark_Click(object sender, RoutedEventArgs e)
     {
-        if (_cpuBenchmarkRunning || _systemRatingRunning)
+        if (_cpuBenchmarkRunning)
             return;
         if (DiskBenchmarkDriveCombo.SelectedValue is not string driveRoot)
         {
@@ -1205,8 +1204,7 @@ public partial class WindowsSettingsPanel : UserControl
         CpuBenchmarkMultiButton.IsEnabled = false;
         SystemDiskBenchmarkButton.IsEnabled = false;
         DiskBenchmarkDriveRefreshButton.IsEnabled = false;
-        SystemRatingButton.IsEnabled = false;
-        SystemDiskBenchmarkStatusText.Text = "Тестирует выбранный диск: запись и чтение временного файла 128 МБ...";
+                SystemDiskBenchmarkStatusText.Text = "Тестирует выбранный диск: запись и чтение временного файла 128 МБ...";
         try
         {
             var result = await _service.MeasureDriveSpeedAsync(driveRoot, _diskBenchmarkCancellation.Token);
@@ -1230,9 +1228,8 @@ public partial class WindowsSettingsPanel : UserControl
             _cpuBenchmarkRunning = false;
             CpuBenchmarkSingleButton.IsEnabled = !_systemRatingRunning;
             CpuBenchmarkMultiButton.IsEnabled = !_systemRatingRunning;
-            SystemDiskBenchmarkButton.IsEnabled = !_systemRatingRunning && DiskBenchmarkDriveCombo.Items.Count > 0;
-            DiskBenchmarkDriveRefreshButton.IsEnabled = !_systemRatingRunning && !_operationInProgress;
-            SystemRatingButton.IsEnabled = !_systemRatingRunning;
+            SystemDiskBenchmarkButton.IsEnabled = DiskBenchmarkDriveCombo.Items.Count > 0;
+            DiskBenchmarkDriveRefreshButton.IsEnabled = !_operationInProgress;
         }
     }
 
@@ -1244,8 +1241,7 @@ public partial class WindowsSettingsPanel : UserControl
         CpuBenchmarkMultiButton.IsEnabled = false;
         SystemDiskBenchmarkButton.IsEnabled = false;
         DiskBenchmarkDriveRefreshButton.IsEnabled = false;
-        SystemRatingButton.IsEnabled = false;
-        CpuBenchmarkResultText.Text = "Выполняется тест...";
+                CpuBenchmarkResultText.Text = "Выполняется тест...";
         CpuBenchmarkStatusText.Text = "Измерение длится 10 секунд. Во время теста загрузка процессора будет высокой.";
         try
         {
@@ -1310,9 +1306,8 @@ public partial class WindowsSettingsPanel : UserControl
             _cpuBenchmarkRunning = false;
             CpuBenchmarkSingleButton.IsEnabled = !_systemRatingRunning;
             CpuBenchmarkMultiButton.IsEnabled = !_systemRatingRunning;
-            SystemDiskBenchmarkButton.IsEnabled = !_systemRatingRunning && DiskBenchmarkDriveCombo.Items.Count > 0;
-            DiskBenchmarkDriveRefreshButton.IsEnabled = !_systemRatingRunning && !_operationInProgress;
-            SystemRatingButton.IsEnabled = !_systemRatingRunning;
+            SystemDiskBenchmarkButton.IsEnabled = DiskBenchmarkDriveCombo.Items.Count > 0;
+            DiskBenchmarkDriveRefreshButton.IsEnabled = !_operationInProgress;
         }
     }
 
@@ -1328,134 +1323,6 @@ public partial class WindowsSettingsPanel : UserControl
             await RunCpuBenchmarkAsync(multithreaded: true);
     }
 
-
-    private async void CalculateSystemRating_Click(object sender, RoutedEventArgs e)
-    {
-        if (_systemRatingRunning || _operationInProgress)
-            return;
-        if (_cpuBenchmarkRunning)
-        {
-            SystemRatingStatusText.Text = "Дождитесь завершения текущего теста CPU или диска.";
-            return;
-        }
-
-        _systemRatingRunning = true;
-        SystemRatingButton.IsEnabled = false;
-        CpuBenchmarkSingleButton.IsEnabled = false;
-        CpuBenchmarkMultiButton.IsEnabled = false;
-        SystemDiskBenchmarkButton.IsEnabled = false;
-        DiskBenchmarkDriveRefreshButton.IsEnabled = false;
-        SystemRatingStatusText.Text = "Подготавливаем данные для оценки...";
-        try
-        {
-            if (PcHardwareInfoItems.ItemsSource is not IEnumerable<PcInfoEntry>)
-                await RefreshWindowsInfoAsync();
-
-            if (!_lastSingleCpuBenchmarkScore.HasValue)
-            {
-                SystemRatingStatusText.Text = "Выполняется однопоточный тест CPU (10 секунд)...";
-                await RunCpuBenchmarkAsync(multithreaded: false);
-            }
-            if (!_lastSingleCpuBenchmarkScore.HasValue)
-                throw new InvalidOperationException("Однопоточный тест CPU не завершился успешно.");
-
-            var systemRoot = Path.GetPathRoot(Environment.SystemDirectory)
-                ?? throw new InvalidOperationException("Не удалось определить системный диск.");
-            SystemRatingStatusText.Text = "Измеряем скорость системного накопителя (временный файл 128 МБ)...";
-            var disk = await _service.MeasureDriveSpeedAsync(systemRoot);
-            var diskType = await _service.ReadSystemDiskTypeInfoAsync();
-
-            if (PcHardwareInfoItems.ItemsSource is not IEnumerable<PcInfoEntry> source)
-                throw new InvalidOperationException("Сведения об оборудовании не загружены.");
-            var entries = source.ToDictionary(entry => entry.Title, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
-            string Entry(string title)
-            {
-                if (entries.TryGetValue(title, out var exactValue))
-                    return exactValue;
-
-                return string.Join(Environment.NewLine, source
-                    .Where(entry => entry.Title.StartsWith(title + " · ", StringComparison.OrdinalIgnoreCase))
-                    .Select(entry => entry.Value));
-            }
-            static double Number(string value, string pattern)
-            {
-                var match = System.Text.RegularExpressions.Regex.Match(value, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                return match.Success && double.TryParse(
-                    match.Groups[1].Value.Replace(',', '.'),
-                    System.Globalization.NumberStyles.Float,
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    out var parsed) ? parsed : 0;
-            }
-
-            var cpuInfo = Entry("Ядра и потоки");
-            var coreMatches = System.Text.RegularExpressions.Regex.Matches(
-                cpuInfo, @"(\d+)\s+ядер\s*/\s*(\d+)\s+логических",
-                System.Text.RegularExpressions.RegexOptions.IgnoreCase).Cast<System.Text.RegularExpressions.Match>().ToArray();
-            var cores = coreMatches.Sum(match =>
-                int.TryParse(match.Groups[1].Value, out var coreCount) ? coreCount : 0);
-            var threads = coreMatches.Sum(match =>
-                int.TryParse(match.Groups[2].Value, out var threadCount) ? threadCount : 0);
-            var l3Matches = System.Text.RegularExpressions.Regex.Matches(
-                Entry("Частота и кэш CPU"), @"([\d.,]+)\s*МБ\s+L3",
-                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-            var l3 = l3Matches.Cast<System.Text.RegularExpressions.Match>().Sum(match =>
-                double.TryParse(match.Groups[1].Value.Replace(',', '.'),
-                    System.Globalization.NumberStyles.Float,
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    out var cacheMb) ? cacheMb : 0d);
-            var cpuScore = Math.Clamp(cores / 16d, 0, 1) +
-                Math.Clamp(threads / 32d, 0, 1) +
-                Math.Clamp(l3 / 16d, 0, 1) +
-                Math.Clamp(_lastSingleCpuBenchmarkScore.Value * (7d / 1500d), 0, 7);
-
-            var ramGb = Number(Entry("Объём ОЗУ"), @"([\d.,]+)\s*ГБ");
-            var ramType = System.Text.RegularExpressions.Regex.Match(Entry("Модули ОЗУ"), @"DDR[2-5]|DDR\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Value.ToUpperInvariant();
-            var ramTypeScore = ramType.Contains("DDR5", StringComparison.Ordinal) ? 5 :
-                ramType.Contains("DDR4", StringComparison.Ordinal) ? 4 :
-                ramType.Contains("DDR3", StringComparison.Ordinal) ? 3 :
-                ramType.Contains("DDR2", StringComparison.Ordinal) ? 2 : 1;
-            var ramScore = ramTypeScore + Math.Clamp(ramGb * (5d / 32d), 0, 5);
-
-            var gpuInfo = Entry("Видеокарты");
-            var gpuVramGb = System.Text.RegularExpressions.Regex.Matches(
-                    gpuInfo, @"VRAM:\s*([\d.,]+)\s*ГБ", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
-                .Cast<System.Text.RegularExpressions.Match>()
-                .Sum(match => double.TryParse(
-                    match.Groups[1].Value.Replace(',', '.'),
-                    System.Globalization.NumberStyles.Float,
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    out var value) ? value : 0);
-            var gpuScore = Math.Clamp(gpuVramGb * (10d / 16d), 0, 10);
-
-            var averageDiskSpeed = (disk.WriteMegabytesPerSecond + disk.ReadMegabytesPerSecond) / 2d;
-            var storageScore = Math.Clamp(averageDiskSpeed * (8d / 3000d), 0, 8) + diskType.BonusScore;
-            storageScore = Math.Clamp(storageScore, 0, 10);
-            var totalScore = (cpuScore + ramScore + gpuScore + storageScore) / 4d;
-
-            var cpuName = Entry("Процессор");
-            SystemRatingCpuText.Text = $"CPU — {cpuScore:0.0} / 10 · {cpuName}";
-            SystemRatingRamText.Text = $"ОЗУ — {ramScore:0.0} / 10 · {ramGb:0.##} ГБ {ramType}";
-            SystemRatingGpuText.Text = $"GPU — {gpuScore:0.0} / 10 · {gpuVramGb:0.##} ГБ VRAM";
-            SystemRatingStorageText.Text = $"Накопитель — {storageScore:0.0} / 10 · {diskType.DisplayName}; запись {disk.WriteMegabytesPerSecond:0} МБ/с, чтение {disk.ReadMegabytesPerSecond:0} МБ/с";
-            SystemRatingTotalText.Text = $"Итоговая оценка: {totalScore:0.0} / 10";
-            SystemRatingStatusText.Text = gpuVramGb <= 0
-                ? "Оценка условная, не является игровым FPS или стандартизированным бенчмарком. Не удалось получить объём VRAM из драйвера или WMI, поэтому оценка GPU равна 0."
-                : "Оценка условная, не является игровым FPS или стандартизированным бенчмарком. GPU оценивается по объёму VRAM, накопитель — по последовательной скорости.";
-        }
-        catch (Exception exception)
-        {
-            SystemRatingStatusText.Text = "Не удалось рассчитать оценку: " + exception.Message;
-        }
-        finally
-        {
-            _systemRatingRunning = false;
-            SystemRatingButton.IsEnabled = !_operationInProgress;
-            CpuBenchmarkSingleButton.IsEnabled = !_operationInProgress;
-            CpuBenchmarkMultiButton.IsEnabled = !_operationInProgress;
-            SystemDiskBenchmarkButton.IsEnabled = !_operationInProgress && DiskBenchmarkDriveCombo.Items.Count > 0;
-            DiskBenchmarkDriveRefreshButton.IsEnabled = !_operationInProgress;
-        }
-    }
 
     private async Task RefreshResourceMonitorAsync()
     {
