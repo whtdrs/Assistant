@@ -1145,11 +1145,11 @@ public partial class WindowsSettingsPanel : UserControl
             ResourceCpuThreadsUnavailableText is null || ResourceCpuViewCombo is null)
             return;
 
-        var showThreads = ResourceCpuViewCombo.SelectedItem is ComboBoxItem item &&
-            string.Equals(item.Tag?.ToString(), "Threads", StringComparison.Ordinal);
-        ResourceCpuLoadCanvas.Visibility = showThreads ? Visibility.Collapsed : Visibility.Visible;
-        ResourceCpuThreadsList.Visibility = showThreads ? Visibility.Visible : Visibility.Collapsed;
-        ResourceCpuThreadsUnavailableText.Visibility = showThreads && ResourceCpuThreadsList.Items.Count == 0
+        var viewTag = (ResourceCpuViewCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString();
+        var showCpuDetails = viewTag is "Threads" or "PhysicalCores";
+        ResourceCpuLoadCanvas.Visibility = showCpuDetails ? Visibility.Collapsed : Visibility.Visible;
+        ResourceCpuThreadsList.Visibility = showCpuDetails ? Visibility.Visible : Visibility.Collapsed;
+        ResourceCpuThreadsUnavailableText.Visibility = showCpuDetails && ResourceCpuThreadsList.Items.Count == 0
             ? Visibility.Visible
             : Visibility.Collapsed;
     }
