@@ -4842,10 +4842,11 @@ public partial class WindowsSettingsPanel : UserControl
             _shutdownIsRestart = restart;
             _shutdownDeadline = DateTimeOffset.Now.AddSeconds(totalSeconds);
             ShutdownActionText.Text = restart ? "Запланирована перезагрузка Windows." : "Запланировано выключение Windows.";
-            if (!SaveShutdownScheduleState())
-                WindowsSettingsStatusText.Text = "Windows создала расписание, но Assistant не смог сохранить его для восстановления интерфейса после повторного запуска.";
+            var stateSaved = SaveShutdownScheduleState();
             StartShutdownCountdown();
-            WindowsSettingsStatusText.Text = "Системное расписание создано командой Windows.";
+            WindowsSettingsStatusText.Text = stateSaved
+                ? "Системное расписание создано командой Windows."
+                : "Windows создала расписание, но Assistant не смог сохранить его для восстановления интерфейса после повторного запуска.";
         }
         catch (Exception exception)
         {
