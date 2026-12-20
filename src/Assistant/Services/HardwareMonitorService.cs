@@ -269,7 +269,7 @@ public sealed class HardwareMonitorService
                     continue;
 
                 var total = ToGb((ulong)drive.TotalSize);
-                var free = ToGb((ulong)drive.AvailableFreeSpace);
+                var free = ToGb((ulong)drive.TotalFreeSpace);
                 disks.Add(new DiskSensor(drive.Name.TrimEnd('\\'), drive.VolumeLabel, total, free));
             }
             catch { }
