@@ -3959,8 +3959,8 @@ $effectivePolicy = Get-ExecutionPolicy
 if ($userPolicy -ne 'RemoteSigned') {
     throw ('Не удалось установить ExecutionPolicy для текущего пользователя. Текущее значение: ' + $userPolicy)
 }
-if ($effectivePolicy -ne 'RemoteSigned') {
-    throw ('Политика PowerShell более высокого приоритета переопределяет настройку текущего пользователя. Эффективная политика: ' + $effectivePolicy)
+if ($effectivePolicy -notin @('RemoteSigned', 'Unrestricted', 'Bypass')) {
+    throw ('Политика PowerShell более высокого приоритета блокирует запуск неподписанных сценариев. Эффективная политика: ' + $effectivePolicy)
 }
 ");
 
