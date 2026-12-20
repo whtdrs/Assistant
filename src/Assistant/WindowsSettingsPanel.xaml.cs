@@ -2753,6 +2753,16 @@ public partial class WindowsSettingsPanel : UserControl
             SelectionColorInput.Text = color;
             SelectionColorPreview.Background = new System.Windows.Media.SolidColorBrush(
                 (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(color));
+            SelectionColorPresetCombo.SelectedIndex = -1;
+            for (var index = 0; index < SelectionColorPresetCombo.Items.Count; index++)
+            {
+                if (SelectionColorPresetCombo.Items[index] is ComboBoxItem item &&
+                    string.Equals(item.Tag as string, color, StringComparison.OrdinalIgnoreCase))
+                {
+                    SelectionColorPresetCombo.SelectedIndex = index;
+                    break;
+                }
+            }
             SelectionColorStatusText.Text = "Текущий цвет выделения загружен.";
         }
         catch (Exception exception)
@@ -3193,6 +3203,18 @@ public partial class WindowsSettingsPanel : UserControl
                 : "Параметр отключён и проверен. При необходимости перезапусти Проводник.",
             RefreshTaskbarEndTaskAsync);
     }
+    private void SelectionColorPreset_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (SelectionColorPresetCombo.SelectedItem is not ComboBoxItem item ||
+            item.Tag is not string color ||
+            !System.Text.RegularExpressions.Regex.IsMatch(color, "^#[0-9A-Fa-f]{6}$"))
+            return;
+
+        SelectionColorInput.Text = color;
+        SelectionColorPreview.Background = new System.Windows.Media.SolidColorBrush(
+            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(color));
+    }
+
     private async void ApplySelectionColor_Click(object sender, RoutedEventArgs e)
     {
         if (_operationInProgress)
@@ -3225,9 +3247,9 @@ public partial class WindowsSettingsPanel : UserControl
 
         var completed = await RunOperationAsync("Восстанавливаем стандартный цвет выделения...", async () =>
         {
-            await _service.SetSelectionColorHexAsync("#0078D7");
+            await _service.SetSelectionColorHexAsync("#3399FF");
             var actual = await _service.GetSelectionColorHexAsync();
-            if (!string.Equals(actual, "#0078D7", StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(actual, "#3399FF", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Windows не подтвердила стандартный цвет выделения.");
         }, false);
 
