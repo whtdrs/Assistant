@@ -2982,7 +2982,7 @@ if ($currentOutput | Where-Object { $_.Trim().StartsWith('quietboot', [StringCom
     & bcdedit.exe /deletevalue {current} quietboot | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Не удалось удалить параметр quietboot.' }
 }
-foreach ($element in @('custom:16000069', 'nobootuxprogress')) {
+foreach ($element in @('custom:16000069', 'nobootuxprogress', 'quietboot')) {
     $globalOutput = & bcdedit.exe /enum {globalsettings} 2>&1
     if ($LASTEXITCODE -ne 0) { throw ($globalOutput -join [Environment]::NewLine) }
     if ($globalOutput | Where-Object { $_.Trim().StartsWith($element, [StringComparison]::OrdinalIgnoreCase) }) {
