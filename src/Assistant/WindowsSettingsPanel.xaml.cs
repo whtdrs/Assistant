@@ -2114,7 +2114,7 @@ public partial class WindowsSettingsPanel : UserControl
         ];
 
         foreach (var check in preset)
-            check.IsChecked = check.Visibility == Visibility.Visible;
+            check.IsChecked = check.Visibility == Visibility.Visible && check.IsEnabled;
 
         await ApplyQuickSettingsAsync(preset, isPopular: false);
     }
@@ -2124,7 +2124,7 @@ public partial class WindowsSettingsPanel : UserControl
         if (_operationInProgress)
             return;
 
-        foreach (var check in PopularQuickChecks.Where(item => item.Visibility == Visibility.Visible))
+        foreach (var check in PopularQuickChecks.Where(item => item.Visibility == Visibility.Visible && item.IsEnabled))
             check.IsChecked = true;
         await ApplyQuickSettingsAsync(PopularQuickChecks, isPopular: true);
     }
@@ -2271,7 +2271,7 @@ public partial class WindowsSettingsPanel : UserControl
         if (_operationInProgress)
             return;
 
-        var selected = checks.Where(item => item.IsChecked == true && item.Visibility == Visibility.Visible).ToArray();
+        var selected = checks.Where(item => item.IsChecked == true && item.Visibility == Visibility.Visible && item.IsEnabled).ToArray();
         var status = isPopular ? PopularSettingsStatusText : RareSettingsStatusText;
         if (selected.Length == 0)
         {
