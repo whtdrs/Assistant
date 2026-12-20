@@ -3427,21 +3427,29 @@ $actual = Get-ExecutionPolicy -Scope CurrentUser
 if ($actual -ne 'RemoteSigned') { throw ('ExecutionPolicy не подтверждён. Текущее значение: ' + $actual) }
 ");
 
-    public Task DisableXboxDvrAsync() => RunElevatedPowerShellAsync(@"
+    public async Task DisableXboxDvrAsync()
+    {
+        await RunElevatedPowerShellAsync(@"
+$gameDvrPolicy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR'
+New-Item -Path $gameDvrPolicy -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -LiteralPath $gameDvrPolicy -Name 'AllowGameDVR' -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
+$actual = (Get-ItemProperty -LiteralPath $gameDvrPolicy -Name 'AllowGameDVR' -ErrorAction Stop).AllowGameDVR
+if ($actual -ne 0) { throw 'Windows не подтвердила отключение Game DVR в системной политике.' }
+");
+
+        // Keep per-user settings in the interactive user's registry hive, even if UAC uses another administrator account.
+        await RunPowerShellAsync(@"
 $gameConfig = 'HKCU:\System\GameConfigStore'
 $gameDvr = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\GameDVR'
-$gameDvrPolicy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR'
 New-Item -Path $gameConfig -Force -ErrorAction Stop | Out-Null
 New-Item -Path $gameDvr -Force -ErrorAction Stop | Out-Null
-New-Item -Path $gameDvrPolicy -Force -ErrorAction Stop | Out-Null
 New-ItemProperty -LiteralPath $gameConfig -Name 'GameDVR_Enabled' -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
 New-ItemProperty -LiteralPath $gameDvr -Name 'AppCaptureEnabled' -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
-New-ItemProperty -LiteralPath $gameDvrPolicy -Name 'AllowGameDVR' -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
 $a = (Get-ItemProperty -LiteralPath $gameConfig -Name 'GameDVR_Enabled' -ErrorAction Stop).GameDVR_Enabled
 $b = (Get-ItemProperty -LiteralPath $gameDvr -Name 'AppCaptureEnabled' -ErrorAction Stop).AppCaptureEnabled
-$c = (Get-ItemProperty -LiteralPath $gameDvrPolicy -Name 'AllowGameDVR' -ErrorAction Stop).AllowGameDVR
-if ($a -ne 0 -or $b -ne 0 -or $c -ne 0) { throw 'Windows не подтвердила отключение Game DVR на уровне пользователя и системной политики.' }
+if ($a -ne 0 -or $b -ne 0) { throw 'Windows не подтвердила отключение Game DVR для текущего пользователя.' }
 ");
+    }
 
     private static string HyperVForceDisableBackupPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
