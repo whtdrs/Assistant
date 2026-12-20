@@ -815,49 +815,56 @@ return entries;
             if (string.IsNullOrWhiteSpace(adapterName))
                 return null;
 
-            const string adaptersPath = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
-            using var adapters = Registry.LocalMachine.OpenSubKey(adaptersPath, writable: false);
-            if (adapters is null)
-                return null;
-
-            foreach (var subKeyName in adapters.GetSubKeyNames())
+            try
             {
-                if (subKeyName.Length != 4 || !subKeyName.All(char.IsAsciiHexDigit))
-                    continue;
+                const string adaptersPath = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+                using var adapters = Registry.LocalMachine.OpenSubKey(adaptersPath, writable: false);
+                if (adapters is null)
+                    return null;
 
-                using var adapter = adapters.OpenSubKey(subKeyName, writable: false);
-                if (adapter is null)
-                    continue;
-
-                var description = Convert.ToString(adapter.GetValue("DriverDesc")) ?? string.Empty;
-                if (string.IsNullOrWhiteSpace(description) ||
-                    (!string.Equals(description, adapterName, StringComparison.OrdinalIgnoreCase) &&
-                     !adapterName.Contains(description, StringComparison.OrdinalIgnoreCase) &&
-                     !description.Contains(adapterName, StringComparison.OrdinalIgnoreCase)))
-                    continue;
-
-                var raw = adapter.GetValue("HardwareInformation.qwMemorySize");
-                if (raw is null)
-                    continue;
-
-                try
+                foreach (var subKeyName in adapters.GetSubKeyNames())
                 {
-                    var bytes = raw switch
+                    if (subKeyName.Length != 4 || !subKeyName.All(char.IsAsciiHexDigit))
+                        continue;
+
+                    using var adapter = adapters.OpenSubKey(subKeyName, writable: false);
+                    if (adapter is null)
+                        continue;
+
+                    var description = Convert.ToString(adapter.GetValue("DriverDesc")) ?? string.Empty;
+                    if (string.IsNullOrWhiteSpace(description) ||
+                        (!string.Equals(description, adapterName, StringComparison.OrdinalIgnoreCase) &&
+                         !adapterName.Contains(description, StringComparison.OrdinalIgnoreCase) &&
+                         !description.Contains(adapterName, StringComparison.OrdinalIgnoreCase)))
+                        continue;
+
+                    var raw = adapter.GetValue("HardwareInformation.qwMemorySize");
+                    if (raw is null)
+                        continue;
+
+                    try
                     {
-                        ulong unsignedValue => unsignedValue,
-                        long signedValue when signedValue > 0 => (ulong)signedValue,
-                        byte[] binaryValue when binaryValue.Length >= sizeof(ulong) => BitConverter.ToUInt64(binaryValue, 0),
-                        string text when ulong.TryParse(text, System.Globalization.NumberStyles.Integer,
-                            System.Globalization.CultureInfo.InvariantCulture, out var parsedValue) => parsedValue,
-                        _ => 0UL
-                    };
-                    if (bytes > 0)
-                        return bytes;
+                        var bytes = raw switch
+                        {
+                            ulong unsignedValue => unsignedValue,
+                            long signedValue when signedValue > 0 => (ulong)signedValue,
+                            byte[] binaryValue when binaryValue.Length >= sizeof(ulong) => BitConverter.ToUInt64(binaryValue, 0),
+                            string text when ulong.TryParse(text, System.Globalization.NumberStyles.Integer,
+                                System.Globalization.CultureInfo.InvariantCulture, out var parsedValue) => parsedValue,
+                            _ => 0UL
+                        };
+                        if (bytes > 0)
+                            return bytes;
+                    }
+                    catch (Exception exception) when (exception is FormatException or InvalidCastException or OverflowException or ArgumentException)
+                    {
+                        // Ignore malformed driver metadata and fall back to WMI below.
+                    }
                 }
-                catch (Exception exception) when (exception is ArgumentException or FormatException or InvalidCastException or OverflowException)
-                {
-                    // Ignore malformed driver metadata and fall back to WMI below.
-                }
+            }
+            catch (Exception exception) when (exception is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+            {
+                // Registry access is optional; the WMI VRAM value remains available as a fallback.
             }
 
             return null;
