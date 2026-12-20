@@ -1907,14 +1907,26 @@ $reservedState = $reservedText -eq 'Disabled'
 $targetFlag = $null
 $targetInfo = $null
 $productVersion = $null
+$hasTargetFlag = $false
+$hasTargetInfo = $false
+$hasProductVersion = $false
 if ($null -ne $policy) {
-    if ($policy.GetValueNames() -contains 'TargetReleaseVersion') { $targetFlag = $policy.GetValue('TargetReleaseVersion') }
-    if ($policy.GetValueNames() -contains 'TargetReleaseVersionInfo') { $targetInfo = $policy.GetValue('TargetReleaseVersionInfo') }
-    if ($policy.GetValueNames() -contains 'ProductVersion') { $productVersion = $policy.GetValue('ProductVersion') }
+    $names = $policy.GetValueNames()
+    $hasTargetFlag = $names -contains 'TargetReleaseVersion'
+    $hasTargetInfo = $names -contains 'TargetReleaseVersionInfo'
+    $hasProductVersion = $names -contains 'ProductVersion'
+    if ($hasTargetFlag) { $targetFlag = $policy.GetValue('TargetReleaseVersion') }
+    if ($hasTargetInfo) { $targetInfo = $policy.GetValue('TargetReleaseVersionInfo') }
+    if ($hasProductVersion) { $productVersion = $policy.GetValue('ProductVersion') }
 }
-if ($null -eq $targetFlag -or ($targetFlag -is [int] -and $targetFlag -eq 0)) {
+if (-not $hasTargetFlag -and -not $hasTargetInfo -and -not $hasProductVersion) {
+    $target = ''
+} elseif ($targetFlag -is [int] -and $targetFlag -eq 0 -and -not $hasTargetInfo -and -not $hasProductVersion) {
     $target = ''
 } elseif ($targetFlag -is [int] -and $targetFlag -eq 1 -and
+    $hasTargetInfo -and $hasProductVersion -and
+    $policy.GetValueKind('TargetReleaseVersionInfo') -eq [Microsoft.Win32.RegistryValueKind]::String -and
+    $policy.GetValueKind('ProductVersion') -eq [Microsoft.Win32.RegistryValueKind]::String -and
     $targetInfo -is [string] -and -not [string]::IsNullOrWhiteSpace($targetInfo) -and
     $productVersion -is [string]) {
     $os = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -Name CurrentBuildNumber -ErrorAction Stop
