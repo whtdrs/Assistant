@@ -8089,8 +8089,18 @@ foreach ($target in $targets) {
         $null
     }
     $exists = $null -ne $key -and $key.GetValueNames() -contains $target.Name
-    $value = if ($exists) { $key.GetValue($target.Name) } else { 0 }
-    $kind = if ($exists) { [string]$key.GetValueKind($target.Name) } else { 'DWord' }
+    $value = 0
+    $kind = 'DWord'
+    if ($exists) {
+        $kind = [string]$key.GetValueKind($target.Name)
+        if ($kind -ne 'DWord') {
+            throw ('Невозможно безопасно сохранить политику обновлений Edge ' + $target.Name + ': ожидается DWORD, обнаружен ' + $kind + '.')
+        }
+        $value = $key.GetValue($target.Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        if ($value -isnot [int]) {
+            throw ('Невозможно безопасно сохранить значение политики обновлений Edge ' + $target.Name + '.')
+        }
+    }
     $registry += [pscustomobject]@{
         Path = $target.Path
         Name = $target.Name
