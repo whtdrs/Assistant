@@ -2674,6 +2674,9 @@ else { throw 'Windows вернула некорректное значение E
         return ParseBooleanOutput(await RunPowerShellAsync(script), "состояние UAC");
     }
 
+    // Deliberately changes only EnableLUA. MakuTweaker also disables attachment zone marking
+    // and adds LowRiskFileTypes when UAC is turned off; those side effects weaken file protection
+    // and are not restored when UAC is re-enabled, so Assistant does not reproduce them.
     public Task SetUacEnabledAsync(bool enabled)
     {
         var value = enabled ? 1 : 0;
@@ -2754,6 +2757,23 @@ if ($null -ne $policy) {
     }
     if ($null -ne $legacy -and $legacy -ne $policy) {
         throw 'Современная и устаревшая политики SmartScreen противоречат друг другу.'
+    }
+    $explorerPath = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer'
+    $explorerKey = if (Test-Path -LiteralPath $explorerPath -ErrorAction Stop) {
+        Get-Item -LiteralPath $explorerPath -ErrorAction Stop
+    } else { $null }
+    $explorer = if ($null -ne $explorerKey -and $explorerKey.GetValueNames() -contains 'SmartScreenEnabled') {
+        [string]$explorerKey.GetValue('SmartScreenEnabled')
+    } else { $null }
+    if (-not [string]::IsNullOrWhiteSpace($explorer)) {
+        $explorerEnabled = $explorer -in @('Warn', 'Block', 'RequireAdmin', 'On')
+        $explorerDisabled = $explorer -eq 'Off'
+        if (-not $explorerEnabled -and -not $explorerDisabled) {
+            throw ('Windows вернула неизвестное состояние SmartScreen: ' + $explorer)
+        }
+        if (($policy -eq 1) -ne $explorerEnabled) {
+            throw 'Политика SmartScreen и значение Explorer SmartScreenEnabled противоречат друг другу.'
+        }
     }
     $shellLevel = if ($null -ne $policyKey -and $policyKey.GetValueNames() -contains 'ShellSmartScreenLevel') {
         [string]$policyKey.GetValue('ShellSmartScreenLevel')
