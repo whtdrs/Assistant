@@ -1482,7 +1482,11 @@ public partial class WindowsSettingsPanel : UserControl
                 : (double?)null;
             ResourceRamUsageValue.Text = FormatResourcePercent(ramPercent);
             ResourceRamDetailsText.Text = $"Использовано: {FormatResourceBytes(snapshot.RamUsedBytes)} / {FormatResourceBytes(snapshot.RamTotalBytes)}";
-            ResourcePageFileText.Text = $"Файл подкачки: {FormatResourceBytes(snapshot.PageFileUsedBytes)} / {FormatResourceBytes(snapshot.PageFileTotalBytes)}";
+            ResourcePageFileText.Text = snapshot.PageFileTotalBytes is ulong pageTotal
+                ? pageTotal == 0
+                    ? "Файл подкачки: не настроен"
+                    : $"Файл подкачки: {FormatResourceBytes(snapshot.PageFileUsedBytes)} / {FormatResourceBytes(pageTotal)}"
+                : "Файл подкачки: н/д";
 
             var (downloadMbps, uploadMbps) = ReadResourceNetworkRates(network);
             ResourceNetworkDownloadValue.Text = FormatResourceNetworkRate(downloadMbps);
