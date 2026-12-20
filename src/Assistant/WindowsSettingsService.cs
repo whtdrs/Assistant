@@ -1454,7 +1454,7 @@ return entries;
                             var matchingNames = monitorNames
                                 .Where(pair =>
                                 {
-                                    var instanceParts = pair.Key.Split(new[] { '\\\\', '#' }, StringSplitOptions.RemoveEmptyEntries);
+                                    var instanceParts = pair.Key.Split(new[] { '\\', '#' }, StringSplitOptions.RemoveEmptyEntries);
                                     return instanceParts.Any(part => string.Equals(part, idParts[1], StringComparison.OrdinalIgnoreCase)) &&
                                         instanceParts.Any(part => string.Equals(part, idParts[2], StringComparison.OrdinalIgnoreCase));
                                 })
