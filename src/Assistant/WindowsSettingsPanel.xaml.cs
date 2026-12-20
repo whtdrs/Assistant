@@ -2641,7 +2641,7 @@ public partial class WindowsSettingsPanel : UserControl
         RestoreHyperVButton.Content = hasBackup ? "Восстановить исходные параметры" : "Сбросить параметр BCD";
         if (ForceHyperVStatusText.Text == "Состояние не проверено.")
             ForceHyperVStatusText.Text = hasBackup
-                ? "Исходная конфигурация сохранена; доступно полное восстановление."
+                ? "Исходное значение BCD сохранено; доступно восстановление."
                 : "Резервная копия отсутствует. Можно сбросить явный параметр BCD.";
     }
 
@@ -2661,7 +2661,7 @@ public partial class WindowsSettingsPanel : UserControl
             return;
         ForceHyperVConfirmationPanel.Visibility = Visibility.Collapsed;
         await RunComponentActionAsync(
-            "Принудительно отключаем Hyper-V и запуск гипервизора...",
+            "Отключаем запуск гипервизора через BCD...",
             _service.ForceDisableHyperVAsync,
             ForceHyperVStatusText,
             "Запуск гипервизора отключён через BCD. Компонент Hyper-V не удалялся. Требуется перезагрузка.");
