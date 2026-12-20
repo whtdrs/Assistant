@@ -1734,7 +1734,8 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
             _ => throw new ArgumentOutOfRangeException(nameof(setting), "Неизвестная настройка Проводника.")
         };
 
-        var keyExisted = Registry.CurrentUser.OpenSubKey(keyPath, writable: false) is not null;
+        using var existingKey = Registry.CurrentUser.OpenSubKey(keyPath, writable: false);
+        var keyExisted = existingKey is not null;
         using var key = Registry.CurrentUser.CreateSubKey(keyPath, writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть пользовательские настройки Проводника.");
 
