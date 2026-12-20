@@ -5527,6 +5527,8 @@ catch {
         var end = "# Assistant END " + domain;
         var script = @"
 $path = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+$originalBytes = [IO.File]::ReadAllBytes($path)
+$originalHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($originalBytes))
 $lines = [System.Collections.Generic.List[string]]::new()
 [IO.File]::ReadAllLines($path) | ForEach-Object { $lines.Add($_) }
 $begin = '" + begin + @"'
@@ -5536,7 +5538,16 @@ $lines.Add($begin)
 $lines.Add('0.0.0.0 " + domain + @"')
 $lines.Add('::1 " + domain + @"')
 $lines.Add($end)
-[IO.File]::WriteAllLines($path, $lines, [Text.UTF8Encoding]::new($false))
+$tempPath = Join-Path ([IO.Path]::GetDirectoryName($path)) ([IO.Path]::GetRandomFileName())
+try {
+    [IO.File]::WriteAllLines($tempPath, $lines, [Text.UTF8Encoding]::new($false))
+    $currentHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($path)))
+    if ($currentHash -cne $originalHash) { throw 'Файл hosts изменился параллельно. Изменения отменены.' }
+    [IO.File]::Replace($tempPath, $path, $null)
+}
+finally {
+    if ([IO.File]::Exists($tempPath)) { [IO.File]::Delete($tempPath) }
+}
 $verify = [IO.File]::ReadAllLines($path)
 if ($verify -notcontains $begin -or $verify -notcontains $end -or
     $verify -notcontains '0.0.0.0 " + domain + @"' -or $verify -notcontains '::1 " + domain + @"') {
@@ -5554,6 +5565,8 @@ if ($verify -notcontains $begin -or $verify -notcontains $end -or
         var end = "# Assistant END " + domain;
         var script = @"
 $path = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+$originalBytes = [IO.File]::ReadAllBytes($path)
+$originalHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($originalBytes))
 $lines = [System.Collections.Generic.List[string]]::new()
 [IO.File]::ReadAllLines($path) | ForEach-Object { $lines.Add($_) }
 $start = $lines.IndexOf('" + begin + @"')
@@ -5563,7 +5576,16 @@ if ($lines.LastIndexOf('" + begin + @"') -ne $start -or $lines.LastIndexOf('" + 
     throw 'Найдены неоднозначные маркеры. Файл hosts не изменён.'
 }
 $lines.RemoveRange($start, $finish - $start + 1)
-[IO.File]::WriteAllLines($path, $lines, [Text.UTF8Encoding]::new($false))
+$tempPath = Join-Path ([IO.Path]::GetDirectoryName($path)) ([IO.Path]::GetRandomFileName())
+try {
+    [IO.File]::WriteAllLines($tempPath, $lines, [Text.UTF8Encoding]::new($false))
+    $currentHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($path)))
+    if ($currentHash -cne $originalHash) { throw 'Файл hosts изменился параллельно. Изменения отменены.' }
+    [IO.File]::Replace($tempPath, $path, $null)
+}
+finally {
+    if ([IO.File]::Exists($tempPath)) { [IO.File]::Delete($tempPath) }
+}
 $verify = [IO.File]::ReadAllLines($path)
 if ($verify -contains '" + begin + @"' -or $verify -contains '" + end + @"') {
     throw 'Удаление блокировки не прошло проверку hosts-файла.'
