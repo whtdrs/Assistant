@@ -1302,6 +1302,10 @@
            <Border Background="#100B16" BorderBrush="#352044" BorderThickness="1" CornerRadius="9" Padding="12"><StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Отдача" Foreground="#A99EAF" FontSize="11"/><TextBlock x:Name="ResourceNetworkUploadValue" Grid.Column="1" Text="н/д" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"/></Grid><Canvas x:Name="ResourceNetworkUploadCanvas" Height="100" Background="#050407" ClipToBounds="True"><Polyline x:Name="ResourceNetworkUploadLine" Stroke="#A78BFA" StrokeThickness="2"/></Canvas></StackPanel></Border>
           </UniformGrid>
           <Grid Margin="0,8,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock x:Name="ResourceNetworkDetailsText" Text="Сведения адаптера скрыты." Foreground="#A99EAF" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center"/><Button x:Name="ResourceNetworkPrivacyButton" Grid.Column="1" Content="Показать" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ResourceNetworkPrivacy_Click" Margin="8,0,0,0"/></Grid>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+           <Button x:Name="CopyResourceNetworkIpv4Button" Content="Копировать IPv4" Tag="IPv4" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="CopyResourceNetworkInfo_Click" IsEnabled="False" Margin="0,0,8,0"/>
+           <Button x:Name="CopyResourceNetworkMacButton" Content="Копировать MAC" Tag="MAC" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="CopyResourceNetworkInfo_Click" IsEnabled="False"/>
+          </StackPanel>
          </StackPanel>
 
          <StackPanel x:Name="ResourceDiskPanel" Visibility="Collapsed">
