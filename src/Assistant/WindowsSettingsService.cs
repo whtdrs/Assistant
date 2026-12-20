@@ -5869,6 +5869,79 @@ if ($verify -contains '" + begin + @"' -or $verify -contains '" + end + @"') {
     }
 
 
+    private static IReadOnlyList<string> ParseDomainList(string domainsText)
+    {
+        if (string.IsNullOrWhiteSpace(domainsText))
+            throw new ArgumentException("Введите хотя бы один домен.", nameof(domainsText));
+
+        var domains = domainsText
+            .Split(new[] { '\\r', '\\n', ',' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(value => value.Trim())
+            .Where(value => value.Length > 0)
+            .Select(value =>
+            {
+                var normalized = Regex.Replace(value, @"^https?://", string.Empty, RegexOptions.IgnoreCase);
+                return normalized.Split('/')[0].Trim().TrimEnd('.');
+            })
+            .Select(value => value.ToLowerInvariant())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        if (domains.Length == 0)
+            throw new ArgumentException("Введите хотя бы один домен.", nameof(domainsText));
+        foreach (var domain in domains)
+            ValidateDomainName(domain);
+        return domains;
+    }
+
+    public async Task BlockDomainsAsync(string domainsText)
+    {
+        var domains = ParseDomainList(domainsText);
+        var failures = new List<string>();
+        var completed = new List<string>();
+        foreach (var domain in domains)
+        {
+            try
+            {
+                await BlockDomainAsync(domain);
+                completed.Add(domain);
+            }
+            catch (Exception exception)
+            {
+                failures.Add(domain + ": " + exception.Message);
+            }
+        }
+
+        if (failures.Count > 0)
+            throw new InvalidOperationException(
+                $"Заблокировано {completed.Count} из {domains.Count} доменов. Ошибки: " +
+                string.Join("; ", failures.Take(8)));
+    }
+
+    public async Task UnblockDomainsAsync(string domainsText)
+    {
+        var domains = ParseDomainList(domainsText);
+        var failures = new List<string>();
+        var completed = new List<string>();
+        foreach (var domain in domains)
+        {
+            try
+            {
+                await UnblockDomainAsync(domain);
+                completed.Add(domain);
+            }
+            catch (Exception exception)
+            {
+                failures.Add(domain + ": " + exception.Message);
+            }
+        }
+
+        if (failures.Count > 0)
+            throw new InvalidOperationException(
+                $"Снята блокировка с {completed.Count} из {domains.Count} доменов. Ошибки: " +
+                string.Join("; ", failures.Take(8)));
+    }
+
     private const string DisallowRunPolicyPath = @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer";
     private const string DisallowRunSubKeyName = "DisallowRun";
     private const string AssistantDisallowRunMarker = "AssistantDisallowRunCreated";
