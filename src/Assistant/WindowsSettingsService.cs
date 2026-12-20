@@ -1974,7 +1974,7 @@ $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue
             throw new InvalidOperationException("Windows вернула некорректное состояние параметров Windows Update.");
         }
 
-        updateDisabled = updateDisabled || policyDisabled || File.Exists(WindowsUpdateDisableBackupPath);
+        updateDisabled = updateDisabled || policyDisabled;
 
         return new WindowsUpdateSnapshot(
             updateDisabled,
