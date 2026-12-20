@@ -3273,10 +3273,17 @@ public partial class WindowsSettingsPanel : UserControl
             () => _service.SetCompactWindowTitleBarsAsync(enabled),
             false);
         await RefreshCompactWindowTitleBarsAsync();
-        if (changed)
+        if (changed && CompactWindowTitleBarsToggle.IsChecked == enabled)
+        {
             CompactWindowTitleBarsStatusText.Text = enabled
-                ? "Компактные заголовки заданы. Windows может применить изменение после выхода из системы."
-                : "Стандартные размеры заголовков восстановлены.";
+                ? "Компактные заголовки заданы и проверены. Windows может применить изменение после выхода из системы."
+                : "Стандартные размеры заголовков восстановлены и проверены.";
+        }
+        else if (changed)
+        {
+            CompactWindowTitleBarsStatusText.Text =
+                "Операция завершилась, но фактическое состояние не совпало с ожидаемым. Изменение не отмечено как применённое.";
+        }
     }
 
     private async void SmallTaskbarToggle_Click(object sender, RoutedEventArgs e)
