@@ -950,9 +950,9 @@ return entries;
                 voltage.Length > 0 && voltage != "0" ? "Напряжение: " + (int.TryParse(voltage, out var mv) ? (mv / 1000d).ToString("0.###") + " В" : voltage) : null
             }.Where(z => !string.IsNullOrWhiteSpace(z)));
         }, separateItems: true);
-        static ulong? ReadDriverReportedVram(string adapterName)
+        static ulong? ReadDriverReportedVram(string adapterName, string pnpDeviceId)
         {
-            if (string.IsNullOrWhiteSpace(adapterName))
+            if (string.IsNullOrWhiteSpace(adapterName) && string.IsNullOrWhiteSpace(pnpDeviceId))
                 return null;
 
             try
@@ -962,7 +962,8 @@ return entries;
                 if (adapters is null)
                     return null;
 
-                var matchingValues = new List<ulong>();
+                var deviceIdMatches = new List<ulong>();
+                var descriptionMatches = new List<ulong>();
                 foreach (var subKeyName in adapters.GetSubKeyNames())
                 {
                     if (subKeyName.Length != 4 || !subKeyName.All(char.IsAsciiHexDigit))
@@ -970,10 +971,6 @@ return entries;
 
                     using var adapter = adapters.OpenSubKey(subKeyName, writable: false);
                     if (adapter is null)
-                        continue;
-
-                    var description = Convert.ToString(adapter.GetValue("DriverDesc")) ?? string.Empty;
-                    if (!string.Equals(description, adapterName, StringComparison.OrdinalIgnoreCase))
                         continue;
 
                     var raw = adapter.GetValue("HardwareInformation.qwMemorySize");
@@ -989,13 +986,33 @@ return entries;
                             System.Globalization.CultureInfo.InvariantCulture, out var parsedValue) => parsedValue,
                         _ => 0UL
                     };
-                    if (bytes > 0)
-                        matchingValues.Add(bytes);
+                    if (bytes == 0)
+                        continue;
+
+                    var matchingDeviceId = Convert.ToString(adapter.GetValue("MatchingDeviceId")) ?? string.Empty;
+                    if (!string.IsNullOrWhiteSpace(pnpDeviceId) &&
+                        !string.IsNullOrWhiteSpace(matchingDeviceId) &&
+                        pnpDeviceId.StartsWith(matchingDeviceId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        deviceIdMatches.Add(bytes);
+                        continue;
+                    }
+
+                    var description = Convert.ToString(adapter.GetValue("DriverDesc")) ?? string.Empty;
+                    if (!string.IsNullOrWhiteSpace(adapterName) &&
+                        string.Equals(description, adapterName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        descriptionMatches.Add(bytes);
+                    }
                 }
 
-                // DriverDesc can be duplicated by stale or identical adapter instances.
-                // Do not attribute a VRAM value unless the registry match is unambiguous.
-                return matchingValues.Count == 1 ? matchingValues[0] : null;
+                // Prefer the PnP hardware identifier. Fall back to an exact driver-name match
+                // only when the registry match is unique; never use fuzzy names for VRAM attribution.
+                if (deviceIdMatches.Count == 1)
+                    return deviceIdMatches[0];
+                if (deviceIdMatches.Count > 1)
+                    return null;
+                return descriptionMatches.Count == 1 ? descriptionMatches[0] : null;
             }
             catch (Exception exception) when (exception is UnauthorizedAccessException or System.Security.SecurityException or IOException)
             {
@@ -1009,7 +1026,7 @@ return entries;
         {
             var name = V(item, "Name");
             var wmiBytes = ulong.TryParse(V(item, "AdapterRAM"), out var value) && value > 0 ? value : 0UL;
-            var driverBytes = ReadDriverReportedVram(name);
+            var driverBytes = ReadDriverReportedVram(name, V(item, "PNPDeviceID"));
             var ram = driverBytes.HasValue
                 ? "VRAM: " + Bytes(driverBytes.Value) + " (данные драйвера)"
                 : wmiBytes > 0
