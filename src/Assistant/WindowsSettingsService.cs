@@ -2202,15 +2202,19 @@ $items = @(
 )
 $saved = @()
 foreach ($item in $items) {
-    $key = Get-ItemProperty -LiteralPath $item.Path -ErrorAction SilentlyContinue
-    $property = if ($null -eq $key) { $null } else { $key.PSObject.Properties[$item.Name] }
-    $exists = $null -ne $property
+    $key = Get-Item -LiteralPath $item.Path -ErrorAction SilentlyContinue
+    $exists = $null -ne $key -and $key.GetValueNames() -contains $item.Name
     $value = 0
-    if ($exists) { $value = [int]$property.Value }
+    $kind = 'DWord'
+    if ($exists) {
+        $kind = $key.GetValueKind($item.Name).ToString()
+        $value = $key.GetValue($item.Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    }
     $saved += [pscustomobject]@{
         Path = $item.Path
         Name = $item.Name
         Exists = $exists
+        Kind = $kind
         Value = $value
     }
 }
@@ -2396,7 +2400,8 @@ $document = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | Conver
 foreach ($item in $document.Registry) {
     if ($item.Exists) {
         New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null
-        New-ItemProperty -Path $item.Path -Name $item.Name -PropertyType DWord -Value ([int]$item.Value) -Force -ErrorAction Stop | Out-Null
+        $kind = if ($null -ne $item.PSObject.Properties['Kind']) { [Enum]::Parse([Microsoft.Win32.RegistryValueKind], [string]$item.Kind) } else { [Microsoft.Win32.RegistryValueKind]::DWord }
+        New-ItemProperty -Path $item.Path -Name $item.Name -PropertyType $kind -Value $item.Value -Force -ErrorAction Stop | Out-Null
     } else {
         if (Test-Path -LiteralPath $item.Path -ErrorAction Stop) {
             $key = Get-Item -LiteralPath $item.Path -ErrorAction Stop
@@ -2517,7 +2522,14 @@ if (Test-Path -LiteralPath $hostsPath) {
 foreach ($item in $document.Registry) {
     $key = Get-ItemProperty -LiteralPath $item.Path -ErrorAction SilentlyContinue
     $property = if ($null -eq $key) { $null } else { $key.PSObject.Properties[$item.Name] }
-    if ($item.Exists -and ($null -eq $property -or [int]$property.Value -ne [int]$item.Value)) { throw ('Не восстановлена политика ' + $item.Name) }
+    if ($item.Exists) {
+        $expectedKind = if ($null -ne $item.PSObject.Properties['Kind']) { [string]$item.Kind } else { 'DWord' }
+        $actualKey = Get-Item -LiteralPath $item.Path -ErrorAction Stop
+        if ($null -eq $property -or $actualKey.GetValueKind($item.Name).ToString() -ne $expectedKind -or
+            $actualKey.GetValue($item.Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -ne $item.Value) {
+            throw ('Не восстановлена политика ' + $item.Name)
+        }
+    }
     if (-not $item.Exists -and $null -ne $property) { throw ('Политика ' + $item.Name + ' должна отсутствовать после восстановления.') }
 }
 Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
