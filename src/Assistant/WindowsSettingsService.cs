@@ -2918,8 +2918,8 @@ if ($enabled) { 'True' } else { 'False' }
     {
         var script = disabled
             ? """
-& bcdedit.exe /set {globalsettings} bootuxdisabled on | Out-Null
-if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить bootuxdisabled.' }
+& bcdedit.exe /set {globalsettings} custom:16000067 true | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог установить custom:16000067.' }
 """
             : """
 foreach ($element in @('bootuxdisabled', 'custom:16000067', 'bootlogo', 'nobootlogo')) {
@@ -2972,8 +2972,8 @@ if ($enabled) { 'True' } else { 'False' }
     {
         var script = disabled
             ? """
-& bcdedit.exe /set {current} quietboot on | Out-Null
-if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить quietboot.' }
+& bcdedit.exe /set {globalsettings} custom:16000069 true | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог установить custom:16000069.' }
 """
             : """
 $currentOutput = & bcdedit.exe /enum {current} 2>&1
