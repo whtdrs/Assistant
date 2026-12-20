@@ -2884,18 +2884,32 @@ try {
         (Join-Path $env:windir 'ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache')
     )
     foreach ($cachePath in $cachePaths) {
-        if (Test-Path -LiteralPath $cachePath -PathType Container -ErrorAction Stop) {
+        $cacheRoot = $null
+        try {
             $cacheRoot = Get-Item -LiteralPath $cachePath -Force -ErrorAction Stop
-            if (($cacheRoot.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
-                throw ('Очистка отменена: каталог кэша является точкой повторной обработки: ' + $cachePath)
-            }
-            foreach ($child in @(Get-ChildItem -LiteralPath $cachePath -Force -ErrorAction Stop)) {
-                Remove-CacheEntry -Path $child.FullName
-            }
-            $remaining = @(Get-ChildItem -LiteralPath $cachePath -Force -ErrorAction Stop)
-            if ($remaining.Count -gt 0) {
-                throw ('После очистки в кэше ' + $cachePath + ' осталось объектов: ' + $remaining.Count)
-            }
+        }
+        catch [System.Management.Automation.ItemNotFoundException] {
+            continue
+        }
+        catch [System.IO.FileNotFoundException] {
+            continue
+        }
+        catch [System.IO.DirectoryNotFoundException] {
+            continue
+        }
+
+        if (-not $cacheRoot.PSIsContainer) {
+            throw ('Очистка отменена: путь кэша не является каталогом: ' + $cachePath)
+        }
+        if (($cacheRoot.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw ('Очистка отменена: каталог кэша является точкой повторной обработки: ' + $cachePath)
+        }
+        foreach ($child in @(Get-ChildItem -LiteralPath $cachePath -Force -ErrorAction Stop)) {
+            Remove-CacheEntry -Path $child.FullName
+        }
+        $remaining = @(Get-ChildItem -LiteralPath $cachePath -Force -ErrorAction Stop)
+        if ($remaining.Count -gt 0) {
+            throw ('После очистки в кэше ' + $cachePath + ' осталось объектов: ' + $remaining.Count)
         }
     }
 }
