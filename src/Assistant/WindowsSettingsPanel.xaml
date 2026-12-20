@@ -1187,7 +1187,7 @@
        <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="14" Margin="0,0,0,10">
         <StackPanel>
          <TextBlock Text="Включить сторонние скрипты PowerShell" Foreground="#F5EFFA" FontSize="14" FontWeight="SemiBold"/>
-         <TextBlock Text="Устанавливает ExecutionPolicy RemoteSigned только для текущего пользователя. Это не отключает все ограничения безопасности; запускайте только доверенные скрипты." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,10"/>
+         <TextBlock Text="Устанавливает ExecutionPolicy RemoteSigned на уровне всей системы (LocalMachine), как в оригинальном MakuTweaker. Политики MachinePolicy и UserPolicy могут иметь приоритет; запускайте только доверенные скрипты." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,10"/>
          <StackPanel Orientation="Horizontal">
           <Button Content="Включить" Style="{StaticResource ProfileActionButtonStyle}" Click="EnablePowerShellScripts_Click" Margin="0,0,10,0"/>
           <TextBlock x:Name="PowerShellScriptsStatusText" Text="Состояние не проверено." Foreground="#A99EAF" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap"/>
