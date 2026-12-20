@@ -27,7 +27,7 @@ public sealed record ResourceDiskSnapshot(
 public sealed record ResourceMonitorSnapshot(
     string CpuName, double? CpuLoadPercent, double? CpuClockMhz, double? CpuTemperatureC, double? CpuPowerWatts,
     IReadOnlyList<ResourceCpuThreadSnapshot> CpuThreads,
-    ulong RamTotalBytes, ulong RamUsedBytes, ulong PageFileTotalBytes, ulong PageFileUsedBytes,
+    ulong? RamTotalBytes, ulong? RamUsedBytes, ulong PageFileTotalBytes, ulong PageFileUsedBytes,
     IReadOnlyList<ResourceGpuSnapshot> Gpus,
     IReadOnlyList<ResourceNetworkAdapter> NetworkAdapters,
     IReadOnlyList<ResourceDiskSnapshot> Disks);
@@ -88,8 +88,8 @@ public sealed class ResourceMonitorService : IDisposable
 
             var memory = new MemoryStatus { Length = MemoryStatusLength };
             var memoryRead = GlobalMemoryStatusEx(ref memory);
-            var ramTotal = memoryRead ? memory.TotalPhysical : 0;
-            var ramUsed = memoryRead ? memory.TotalPhysical - Math.Min(memory.TotalPhysical, memory.AvailablePhysical) : 0;
+            ulong? ramTotal = memoryRead ? memory.TotalPhysical : null;
+            ulong? ramUsed = memoryRead ? memory.TotalPhysical - Math.Min(memory.TotalPhysical, memory.AvailablePhysical) : null;
             var (pageTotal, pageUsed) = ReadPageFileUsage();
 
             var gpus = ReadGpus();
