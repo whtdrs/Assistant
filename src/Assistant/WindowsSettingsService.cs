@@ -2386,6 +2386,30 @@ else { throw ('Windows вернула неизвестное состояние 
         return Task.FromResult(build > 26200 || (build >= 26100 && ubr >= 9278));
     }
 
+    public Task<bool?> ReadCompactWindowTitleBarsAsync()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop\WindowMetrics", writable: false);
+        var height = Convert.ToString(key?.GetValue("CaptionHeight"));
+        var width = Convert.ToString(key?.GetValue("CaptionWidth"));
+        if (height == "-270" && width == "-270") return Task.FromResult<bool?>(true);
+        if (height == "-330" && width == "-330") return Task.FromResult<bool?>(false);
+        return Task.FromResult<bool?>(null);
+    }
+
+    public Task SetCompactWindowTitleBarsAsync(bool compact)
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\Desktop\WindowMetrics", writable: true)
+            ?? throw new InvalidOperationException("Не удалось открыть параметры размеров окон.");
+        var value = compact ? "-270" : "-330";
+        key.SetValue("CaptionHeight", value, RegistryValueKind.String);
+        key.SetValue("CaptionWidth", value, RegistryValueKind.String);
+        var actualHeight = Convert.ToString(key.GetValue("CaptionHeight"));
+        var actualWidth = Convert.ToString(key.GetValue("CaptionWidth"));
+        if (actualHeight != value || actualWidth != value)
+            throw new InvalidOperationException("Windows не подтвердила новые размеры заголовков окон.");
+        return Task.CompletedTask;
+    }
+
     public Task<bool> GetSmallTaskbarEnabledAsync()
     {
         using var key = Registry.CurrentUser.OpenSubKey(
