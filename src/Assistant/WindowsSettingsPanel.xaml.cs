@@ -2640,14 +2640,15 @@ public partial class WindowsSettingsPanel : UserControl
             "Устанавливаем локальные пакеты редактора групповой политики через DISM...",
             _service.InstallLocalGroupPolicyEditorAsync,
             GroupPolicyStatusText,
-            "Пакеты редактора установлены. При запросе Windows перезагрузите компьютер, затем откройте gpedit.msc.");
+            "Пакеты редактора установлены. При запросе Windows перезагрузите компьютер, затем откройте gpedit.msc.",
+            _service.IsGroupPolicyEditorInstalledAsync);
     }
 
     private async void InstallDirectPlay_Click(object sender, RoutedEventArgs e) =>
-        await RunComponentActionAsync("Устанавливаем DirectPlay...", _service.InstallDirectPlayAsync, DirectPlayStatusText, "DirectPlay установлен. Windows подтвердила состояние компонента.");
+        await RunComponentActionAsync("Устанавливаем DirectPlay...", _service.InstallDirectPlayAsync, DirectPlayStatusText, "DirectPlay включён.", _service.GetDirectPlayEnabledAsync);
 
     private async void InstallNetFx3_Click(object sender, RoutedEventArgs e) =>
-        await RunComponentActionAsync("Устанавливаем .NET Framework 3.5...", _service.InstallNetFx3Async, NetFx3StatusText, ".NET Framework 3.5 включён. Windows подтвердила состояние компонента.");
+        await RunComponentActionAsync("Устанавливаем .NET Framework 3.5...", _service.InstallNetFx3Async, NetFx3StatusText, ".NET Framework 3.5 включён.", _service.GetNetFx3EnabledAsync);
 
     private void CleanupComponents_Click(object sender, RoutedEventArgs e)
     {
@@ -2668,18 +2669,18 @@ public partial class WindowsSettingsPanel : UserControl
             "Выполняем необратимую очистку WinSxS через DISM /ResetBase...",
             _service.CleanupWinSxsResetBaseAsync,
             ComponentCleanupStatusText,
-            "Хранилище компонентов очищено. Удаление уже установленных обновлений через откат больше недоступно.");
+            "DISM завершил очистку хранилища компонентов. Удаление уже установленных обновлений через откат больше недоступно.");
         CleanupComponentsButton.IsEnabled = !_operationInProgress;
     }
 
     private async void EnablePhotoViewer_Click(object sender, RoutedEventArgs e) =>
-        await RunComponentActionAsync("Регистрируем классический просмотрщик фотографий...", _service.EnablePhotoViewerAsync, PhotoViewerStatusText, "Windows Photo Viewer зарегистрирован. Назначение приложением по умолчанию выполняется в параметрах Windows.");
+        await RunComponentActionAsync("Регистрируем классический просмотрщик фотографий...", _service.EnablePhotoViewerAsync, PhotoViewerStatusText, "Windows Photo Viewer зарегистрирован. Назначение приложением по умолчанию выполняется в параметрах Windows.", _service.IsPhotoViewerRegisteredAsync);
 
     private async void EnablePowerShellScripts_Click(object sender, RoutedEventArgs e) =>
-        await RunComponentActionAsync("Настраиваем системную ExecutionPolicy...", _service.EnablePowerShellScriptsAsync, PowerShellScriptsStatusText, "ExecutionPolicy RemoteSigned подтверждён для всей системы.");
+        await RunComponentActionAsync("Настраиваем системную ExecutionPolicy...", _service.EnablePowerShellScriptsAsync, PowerShellScriptsStatusText, "ExecutionPolicy RemoteSigned установлен для LocalMachine.", async () => string.Equals(await _service.GetPowerShellMachineExecutionPolicyAsync(), "RemoteSigned", StringComparison.OrdinalIgnoreCase));
 
     private async void DisableXboxDvr_Click(object sender, RoutedEventArgs e) =>
-        await RunComponentActionAsync("Отключаем Xbox Game DVR для текущего пользователя...", _service.DisableXboxDvrAsync, XboxDvrStatusText, "Параметры Game DVR отключены и проверены.");
+        await RunComponentActionAsync("Отключаем Xbox Game DVR для текущего пользователя...", _service.DisableXboxDvrAsync, XboxDvrStatusText, "Параметры Game DVR отключены.", _service.GetXboxDvrDisabledAsync);
 
     private void RefreshHyperVForceState()
     {
@@ -2801,13 +2802,36 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
-    private async Task RunComponentActionAsync(string progress, Func<Task> action, TextBlock status, string success)
+    private async Task RunComponentActionAsync(
+        string progress,
+        Func<Task> action,
+        TextBlock status,
+        string success,
+        Func<Task<bool>>? verify = null)
     {
         status.Text = "Выполняется...";
         var completed = await RunOperationAsync(progress, action, false);
         var operationStatus = WindowsSettingsStatusText.Text;
         var restartRequired = operationStatus.Contains("требуется перезагрузка", StringComparison.OrdinalIgnoreCase)
             || operationStatus.Contains("инициировала перезагрузку", StringComparison.OrdinalIgnoreCase);
+
+        if (completed && verify is not null)
+        {
+            try
+            {
+                if (!await verify())
+                {
+                    completed = false;
+                    operationStatus = "Команда завершилась, но Windows не подтвердила ожидаемое состояние.";
+                }
+            }
+            catch (Exception exception)
+            {
+                completed = false;
+                operationStatus = "Не удалось проверить результат: " + exception.Message;
+            }
+        }
+
         await RefreshWindowsComponentsAsync();
         status.Text = completed
             ? (restartRequired ? operationStatus : success)
