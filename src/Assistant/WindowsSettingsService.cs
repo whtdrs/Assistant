@@ -2606,9 +2606,13 @@ else { throw 'Windows вернула некорректное значение �
     public Task SetAutomaticDeviceEncryptionPreventedAsync(bool prevented)
     {
         const string path = "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\BitLocker";
-        var script = prevented
-            ? $"New-Item -Path '{path}' -Force | Out-Null; New-ItemProperty -Path '{path}' -Name PreventDeviceEncryption -PropertyType DWord -Value 1 -Force | Out-Null"
-            : $"if (Test-Path -LiteralPath '{path}' -ErrorAction Stop) {{ $key = Get-Item -LiteralPath '{path}' -ErrorAction Stop; if ($key.GetValueNames() -contains 'PreventDeviceEncryption') {{ Remove-ItemProperty -LiteralPath '{path}' -Name PreventDeviceEncryption -ErrorAction Stop }} }}";
+        var value = prevented ? 1 : 0;
+        var script = $@"
+New-Item -Path '{path}' -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -Path '{path}' -Name PreventDeviceEncryption -PropertyType DWord -Value {value} -Force -ErrorAction Stop | Out-Null
+$actual = (Get-ItemProperty -LiteralPath '{path}' -Name PreventDeviceEncryption -ErrorAction Stop).PreventDeviceEncryption
+if ($actual -ne {value}) {{ throw 'Windows не подтвердила состояние запрета автоматического шифрования.' }}
+";
         return RunElevatedPowerShellAsync(script);
     }
 
@@ -3628,38 +3632,112 @@ else { throw 'Некорректное значение AutoChkTimeOut.' }
     public Task SetChkdskTimeoutIs60Async(bool enabled)
     {
         const string path = "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager";
-        var script = enabled
-            ? $"New-Item -Path '{path}' -Force | Out-Null; New-ItemProperty -Path '{path}' -Name AutoChkTimeOut -PropertyType DWord -Value 60 -Force | Out-Null"
-            : $"if (Test-Path -LiteralPath '{path}' -ErrorAction Stop) {{ $key = Get-Item -LiteralPath '{path}' -ErrorAction Stop; if ($key.GetValueNames() -contains 'AutoChkTimeOut') {{ Remove-ItemProperty -LiteralPath '{path}' -Name AutoChkTimeOut -ErrorAction Stop }} }}";
+        var value = enabled ? 60 : 8;
+        var script = $@"
+New-Item -Path '{path}' -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -Path '{path}' -Name AutoChkTimeOut -PropertyType DWord -Value {value} -Force -ErrorAction Stop | Out-Null
+$actual = (Get-ItemProperty -LiteralPath '{path}' -Name AutoChkTimeOut -ErrorAction Stop).AutoChkTimeOut
+if ($actual -ne {value}) {{ throw 'Windows не подтвердила таймаут CHKDSK.' }}
+";
         return RunElevatedPowerShellAsync(script);
     }
 
-    public async Task<bool> GetStickyKeysEnabledAsync()
+    public Task<bool> GetStickyKeysEnabledAsync()
     {
-        const string script = @"
-$path = 'HKCU:\Control Panel\Accessibility\StickyKeys'
-$flags = $null
-if (Test-Path -LiteralPath $path -ErrorAction Stop) {
-    $key = Get-Item -LiteralPath $path -ErrorAction Stop
-    if ($key.GetValueNames() -contains 'Flags') { $flags = $key.GetValue('Flags') }
-}
-if ($null -eq $flags) { 'False' }
-elseif ($flags -is [string]) {
-    $parsedFlags = 0
-    if (-not [int]::TryParse($flags, [ref]$parsedFlags) -or $parsedFlags -lt 0 -or $parsedFlags -gt 65535) {
-        throw 'Некорректное значение Flags для залипания клавиш.'
-    }
-    ($parsedFlags -band 1) -eq 1
-} else { throw 'Некорректный тип Flags для залипания клавиш.' }
-";
-        return ParseBooleanOutput(await RunPowerShellAsync(script), "залипание клавиш");
+        var settings = new (string Path, string Enabled, string Disabled)[]
+        {
+            (@"Control Panel\Accessibility\StickyKeys", "510", "506"),
+            (@"Control Panel\Accessibility\Keyboard Response", "126", "122"),
+            (@"Control Panel\Accessibility\ToggleKeys", "62", "58")
+        };
+
+        var allEnabled = true;
+        var allDisabled = true;
+        foreach (var setting in settings)
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(setting.Path, writable: false);
+            var raw = key?.GetValue("Flags") as string;
+            var value = string.IsNullOrWhiteSpace(raw) ? setting.Enabled : raw.Trim();
+            if (value == setting.Enabled)
+                allDisabled = false;
+            else if (value == setting.Disabled)
+                allEnabled = false;
+            else
+                throw new InvalidOperationException("Неизвестная конфигурация специальных возможностей клавиатуры в " + setting.Path + ".");
+
+        }
+
+        if (allEnabled) return Task.FromResult(true);
+        if (allDisabled) return Task.FromResult(false);
+        throw new InvalidOperationException("Параметры StickyKeys, ToggleKeys и Keyboard Response настроены неодинаково.");
     }
 
     public Task SetStickyKeysEnabledAsync(bool enabled)
     {
-        var flags = enabled ? "511" : "506";
-        var script = $"New-Item -Path 'HKCU:\\Control Panel\\Accessibility\\StickyKeys' -Force | Out-Null; New-ItemProperty -Path 'HKCU:\\Control Panel\\Accessibility\\StickyKeys' -Name Flags -PropertyType String -Value '{flags}' -Force | Out-Null";
-        return RunPowerShellAsync(script);
+        var settings = new (string Path, string Value)[]
+        {
+            (@"Control Panel\Accessibility\StickyKeys", enabled ? "510" : "506"),
+            (@"Control Panel\Accessibility\Keyboard Response", enabled ? "126" : "122"),
+            (@"Control Panel\Accessibility\ToggleKeys", enabled ? "62" : "58")
+        };
+
+        var previous = new Dictionary<string, (bool Exists, object? Value, RegistryValueKind Kind)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var setting in settings)
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(setting.Path, writable: false);
+            var exists = key is not null && key.GetValueNames().Contains("Flags", StringComparer.OrdinalIgnoreCase);
+            previous[setting.Path] = (exists,
+                exists ? key!.GetValue("Flags", null, RegistryValueOptions.DoNotExpandEnvironmentNames) : null,
+                exists ? key!.GetValueKind("Flags") : RegistryValueKind.String);
+        }
+
+        try
+        {
+            foreach (var setting in settings)
+            {
+                using var key = Registry.CurrentUser.CreateSubKey(setting.Path, writable: true)
+                    ?? throw new InvalidOperationException("Не удалось открыть настройки специальных возможностей: " + setting.Path);
+                key.SetValue("Flags", setting.Value, RegistryValueKind.String);
+                if (!string.Equals(key.GetValue("Flags") as string, setting.Value, StringComparison.Ordinal))
+                    throw new InvalidOperationException("Windows не подтвердила изменение Flags в " + setting.Path + ".");
+            }
+        }
+        catch (Exception applyException)
+        {
+            try
+            {
+                foreach (var setting in settings)
+                {
+                    var saved = previous[setting.Path];
+                    using var key = Registry.CurrentUser.CreateSubKey(setting.Path, writable: true)
+                        ?? throw new InvalidOperationException("Не удалось восстановить " + setting.Path);
+                    if (saved.Exists)
+                        key.SetValue("Flags", saved.Value!, saved.Kind);
+                    else
+                        key.DeleteValue("Flags", throwOnMissingValue: false);
+                }
+
+                foreach (var setting in settings)
+                {
+                    var saved = previous[setting.Path];
+                    using var key = Registry.CurrentUser.OpenSubKey(setting.Path, writable: false);
+                    var exists = key is not null && key.GetValueNames().Contains("Flags", StringComparer.OrdinalIgnoreCase);
+                    if (exists != saved.Exists ||
+                        (exists && (key!.GetValueKind("Flags") != saved.Kind ||
+                            !Equals(key.GetValue("Flags", null, RegistryValueOptions.DoNotExpandEnvironmentNames), saved.Value))))
+                        throw new InvalidOperationException("Не подтверждено восстановление " + setting.Path + ".");
+                }
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException(
+                    "Не удалось изменить параметры специальных возможностей клавиатуры и подтвердить откат.",
+                    applyException, rollbackException);
+            }
+            throw;
+        }
+
+        return Task.CompletedTask;
     }
 
     public async Task<bool> GetHibernationEnabledAsync()
