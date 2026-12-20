@@ -2941,10 +2941,10 @@ public partial class WindowsSettingsPanel : UserControl
         var operationStatus = WindowsSettingsStatusText.Text;
         var restartRequired = operationStatus.Contains("требуется перезагрузка", StringComparison.OrdinalIgnoreCase)
             || operationStatus.Contains("инициировала перезагрузку", StringComparison.OrdinalIgnoreCase);
+        await RefreshWindowsComponentsAsync();
         status.Text = completed
             ? (restartRequired ? operationStatus : success)
             : "Не подтверждено. " + operationStatus;
-        await RefreshWindowsComponentsAsync();
     }
 
     private async void CleanupWinSxs_Click(object sender, RoutedEventArgs e) =>
