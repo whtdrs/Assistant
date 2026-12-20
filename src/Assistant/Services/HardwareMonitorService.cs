@@ -338,7 +338,7 @@ public sealed class HardwareMonitorService
 
             if (speeds.Count > 0)
             {
-                var averageSpeed = speeds.Average();
+                var averageSpeed = speeds.Average(speed => (double)speed);
                 if (averageSpeed >= 4800) return "DDR5 (по частоте)";
                 if (averageSpeed >= 2133) return "DDR4 (по частоте)";
                 if (averageSpeed >= 800) return "DDR3 (по частоте)";
