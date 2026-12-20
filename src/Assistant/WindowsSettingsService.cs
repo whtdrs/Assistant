@@ -3299,19 +3299,24 @@ else { throw 'Некорректное значение VerboseStatus.' }
             (@"SOFTWARE\Policies\Microsoft\Windows\AppCompat", "DisableUAR", 1)
         };
 
+        var allRequirementsMatch = true;
         foreach (var requirement in requirements)
         {
             using var key = Registry.LocalMachine.OpenSubKey(requirement.Path, writable: false);
             var raw = key?.GetValue(requirement.Name);
             if (raw is null)
-                return Task.FromResult(false);
+            {
+                allRequirementsMatch = false;
+                continue;
+            }
+
             if (raw is not int value)
                 throw new InvalidOperationException("Windows вернула некорректное значение политики " + requirement.Name + ".");
             if (value != requirement.Value)
-                return Task.FromResult(false);
+                allRequirementsMatch = false;
         }
 
-        return Task.FromResult(true);
+        return Task.FromResult(allRequirementsMatch);
     }
 
     public async Task SetTelemetryRestrictedAsync(bool restricted)
@@ -3329,10 +3334,62 @@ $items = @(
     @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat'; Name = 'DisablePCA'; Value = 1 },
     @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat'; Name = 'DisableUAR'; Value = 1 }
 )
+$before = @{}
 foreach ($item in $items) {
-    New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null
-    $value = if ($restricted) { $item.Value } else { 1 - $item.Value }
-    New-ItemProperty -Path $item.Path -Name $item.Name -PropertyType DWord -Value $value -Force -ErrorAction Stop | Out-Null
+    $key = Get-Item -LiteralPath $item.Path -ErrorAction SilentlyContinue
+    $exists = $null -ne $key -and $key.GetValueNames() -contains $item.Name
+    $before[$item.Path + '|' + $item.Name] = @{
+        Exists = $exists
+        Value = if ($exists) { $key.GetValue($item.Name) } else { $null }
+    }
+}
+try {
+    foreach ($item in $items) {
+        New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null
+        $value = if ($restricted) { $item.Value } else { 1 - $item.Value }
+        New-ItemProperty -Path $item.Path -Name $item.Name -PropertyType DWord -Value $value -Force -ErrorAction Stop | Out-Null
+    }
+
+    foreach ($item in $items) {
+        $value = if ($restricted) { $item.Value } else { 1 - $item.Value }
+        $actual = (Get-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop).($item.Name)
+        if ($actual -ne $value) { throw ('Windows не подтвердила параметр телеметрии ' + $item.Name) }
+    }
+}
+catch {
+    $applyError = $_
+    $rollbackErrors = @()
+    foreach ($item in $items) {
+        $keyName = $item.Path + '|' + $item.Name
+        $saved = $before[$keyName]
+        try {
+            if ($saved.Exists) {
+                New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null
+                New-ItemProperty -Path $item.Path -Name $item.Name -PropertyType DWord -Value ([int]$saved.Value) -Force -ErrorAction Stop | Out-Null
+            }
+            else {
+                if (Test-Path -LiteralPath $item.Path -ErrorAction Stop) {
+                    Remove-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop
+                }
+            }
+        }
+        catch { $rollbackErrors += ($item.Name + ': ' + $_.Exception.Message) }
+    }
+
+    foreach ($item in $items) {
+        $key = Get-Item -LiteralPath $item.Path -ErrorAction SilentlyContinue
+        $exists = $null -ne $key -and $key.GetValueNames() -contains $item.Name
+        $saved = $before[$item.Path + '|' + $item.Name]
+        if ($exists -ne $saved.Exists -or ($exists -and $key.GetValue($item.Name) -ne $saved.Value)) {
+            $rollbackErrors += ('Не подтверждено восстановление ' + $item.Name)
+        }
+    }
+
+    if ($rollbackErrors.Count -gt 0) {
+        throw ('Изменение телеметрии завершилось ошибкой: ' + $applyError.Exception.Message +
+            '. Откат не подтверждён: ' + ($rollbackErrors -join '; '))
+    }
+    throw $applyError
 }
 ";
         await RunElevatedPowerShellAsync(script);
@@ -3367,7 +3424,10 @@ foreach ($item in $items) {
             chat is not int chatValue || chatValue is not (0 or 1))
             throw new InvalidOperationException("Windows вернула некорректное состояние кнопок панели задач.");
 
-        return Task.FromResult(taskViewValue == 0 && widgetsValue == 0 && chatValue == 0);
+        if (taskViewValue != widgetsValue || taskViewValue != chatValue)
+            throw new InvalidOperationException("Кнопки представления задач, виджетов и чата настроены по-разному; единое состояние определить нельзя.");
+
+        return Task.FromResult(taskViewValue == 0);
     }
 
     public Task SetTaskViewAndWidgetsHiddenAsync(bool hidden)
