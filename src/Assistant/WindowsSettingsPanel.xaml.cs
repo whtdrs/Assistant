@@ -2189,8 +2189,11 @@ public partial class WindowsSettingsPanel : UserControl
             SetQuickVisibility(QuickHibernationCheck, !await _service.GetHibernationEnabledAsync());
             SetQuickVisibility(QuickUacCheck, !await _service.GetUacEnabledAsync());
             SetQuickVisibility(QuickSmartScreenCheck, !await _service.GetSmartScreenEnabledAsync());
+            var memoryIntegrityState = await _service.GetMemoryIntegrityStateAsync();
             SetQuickVisibility(QuickMemoryIntegrityCheck,
-                !(await _service.GetMemoryIntegrityStateAsync()).Configured && !_service.HasVbsConfigurationBackup());
+                !memoryIntegrityState.Configured && !_service.HasVbsConfigurationBackup());
+            var memoryIntegrityRestartPending = memoryIntegrityState.Running.HasValue &&
+                memoryIntegrityState.Configured != memoryIntegrityState.Running.Value;
             var securitySnapshot = await _service.ReadSnapshotAsync();
             SetQuickVisibility(QuickVbsCheck, !securitySnapshot.VbsEnabled && !_service.HasVbsConfigurationBackup());
             var hyperVAvailable = await _service.IsHyperVFeatureAvailableAsync();
@@ -2239,6 +2242,9 @@ public partial class WindowsSettingsPanel : UserControl
                 RareSettingsStatusText.Text = RareQuickChecks.Count(item => item.Visibility == Visibility.Visible) == 0
                     ? "Все редко используемые функции уже применены."
                     : "Этот раздел применяется отдельно и не входит в массовую активацию популярных настроек.";
+
+                if (memoryIntegrityRestartPending)
+                    PopularSettingsStatusText.Text += " Конфигурация целостности памяти уже изменена, но фактическое состояние ещё ожидает перезагрузки Windows.";
             }
         }
         catch (Exception exception)
