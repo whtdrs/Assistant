@@ -2274,7 +2274,7 @@ else { throw ('Windows вернула неизвестное состояние 
     {
         using var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\Desktop", writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть настройки рабочего стола Windows.");
-        key.SetValue("MenuShowDelay", removeDelay ? "0" : "400", RegistryValueKind.String);
+        key.SetValue("MenuShowDelay", removeDelay ? "50" : "400", RegistryValueKind.String);
         return Task.CompletedTask;
     }
 
