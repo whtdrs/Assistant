@@ -851,6 +851,7 @@ return entries;
             if (string.IsNullOrWhiteSpace(systemDrive))
                 return new SystemDiskTypeInfo(0, "Тип не определён");
 
+            var detectedDisks = new Dictionary<string, SystemDiskTypeInfo>(StringComparer.OrdinalIgnoreCase);
             using var partitionSearcher = new ManagementObjectSearcher(
                 $"ASSOCIATORS OF {{Win32_LogicalDisk.DeviceID='{systemDrive}'}} WHERE AssocClass=Win32_LogicalDiskToPartition");
             using var partitions = partitionSearcher.Get();
@@ -868,17 +869,26 @@ return entries;
                     {
                         using (drive)
                         {
-                            var result = DetectDiskType(
-                                Convert.ToString(drive["Index"]) ?? string.Empty,
+                            var index = Convert.ToString(drive["Index"]) ?? string.Empty;
+                            var deviceId = Convert.ToString(drive["DeviceID"]) ?? string.Empty;
+                            var key = string.IsNullOrWhiteSpace(deviceId) ? "index:" + index : deviceId;
+                            if (string.IsNullOrWhiteSpace(key) || detectedDisks.ContainsKey(key))
+                                continue;
+
+                            detectedDisks[key] = DetectDiskType(
+                                index,
                                 Convert.ToString(drive["Model"]) ?? string.Empty,
                                 Convert.ToString(drive["MediaType"]) ?? string.Empty,
-                                Convert.ToString(drive["DeviceID"]) ?? string.Empty);
-                            if (result.DisplayName != "Тип не определён")
-                                return result;
+                                deviceId);
                         }
                     }
                 }
             }
+
+            if (detectedDisks.Count == 1)
+                return detectedDisks.Values.First();
+            if (detectedDisks.Count > 1)
+                return new SystemDiskTypeInfo(0, "Несколько физических дисков");
         }
         catch
         {
