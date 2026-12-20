@@ -3862,10 +3862,43 @@ catch {
         const string valueName = "DisableAcrylicBackgroundOnLogon";
         var value = disabled ? 1 : 0;
         var script = $@"
-New-Item -Path '{keyPath}' -Force -ErrorAction Stop | Out-Null
-New-ItemProperty -Path '{keyPath}' -Name '{valueName}' -PropertyType DWord -Value {value} -Force -ErrorAction Stop | Out-Null
-$actual = (Get-ItemProperty -LiteralPath '{keyPath}' -Name '{valueName}' -ErrorAction Stop).'{valueName}'
-if ($actual -ne {value}) {{ throw 'Windows не подтвердила состояние размытия экрана входа.' }}
+$keyExisted = Test-Path -LiteralPath '{keyPath}' -ErrorAction Stop
+$key = if ($keyExisted) {{ Get-Item -LiteralPath '{keyPath}' -ErrorAction Stop }} else {{ $null }}
+$hadValue = $null -ne $key -and $key.GetValueNames() -contains '{valueName}'
+$previousValue = if ($hadValue) {{ $key.GetValue('{valueName}') }} else {{ $null }}
+$previousKind = if ($hadValue) {{ $key.GetValueKind('{valueName}') }} else {{ [Microsoft.Win32.RegistryValueKind]::DWord }}
+try {{
+    New-Item -Path '{keyPath}' -Force -ErrorAction Stop | Out-Null
+    New-ItemProperty -LiteralPath '{keyPath}' -Name '{valueName}' -PropertyType DWord -Value {value} -Force -ErrorAction Stop | Out-Null
+    $verify = Get-Item -LiteralPath '{keyPath}' -ErrorAction Stop
+    if ($verify.GetValue('{valueName}') -ne {value} -or $verify.GetValueKind('{valueName}') -ne [Microsoft.Win32.RegistryValueKind]::DWord) {{
+        throw 'Windows не подтвердила состояние размытия экрана входа.'
+    }}
+}}
+catch {{
+    $applyError = $_.Exception.Message
+    try {{
+        $restore = Get-Item -LiteralPath '{keyPath}' -ErrorAction Stop
+        if ($hadValue) {{
+            $restore.SetValue('{valueName}', $previousValue, $previousKind)
+        }} else {{
+            $restore.DeleteValue('{valueName}', $false)
+        }}
+        $restored = Get-Item -LiteralPath '{keyPath}' -ErrorAction Stop
+        $stillExists = $restored.GetValueNames() -contains '{valueName}'
+        if ($hadValue) {{
+            if (-not $stillExists -or $restored.GetValue('{valueName}') -ne $previousValue -or $restored.GetValueKind('{valueName}') -ne $previousKind) {{
+                throw 'Исходное значение размытия экрана входа не восстановлено.'
+            }}
+        }} elseif ($stillExists) {{
+            throw 'Временное значение размытия экрана входа осталось после отката.'
+        }}
+    }}
+    catch {{
+        throw ('Не удалось применить параметр размытия: ' + $applyError + '. Не удалось подтвердить откат: ' + $_.Exception.Message)
+    }}
+    throw $applyError
+}}
 ";
         return RunElevatedPowerShellAsync(script);
     }
@@ -3985,7 +4018,13 @@ if ($actual -ne {value}) {{ throw 'Windows не подтвердила сост�
         using var key = Registry.CurrentUser.CreateSubKey(
             @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть настройки панели задач.");
-        key.SetValue("TaskbarSize", enabled ? 1 : 0, RegistryValueKind.DWord);
+        var expected = enabled ? 1 : 0;
+        SetRegistryValuesTransactionally(key, new Dictionary<string, (object Value, RegistryValueKind Kind)>
+        {
+            ["TaskbarSize"] = (expected, RegistryValueKind.DWord)
+        });
+        if (key.GetValue("TaskbarSize") is not int actual || actual != expected)
+            throw new InvalidOperationException("Windows не подтвердила размер панели задач.");
     }
 
     public async Task<bool> GetBootLogoDisabledAsync()
