@@ -5593,36 +5593,50 @@ else { throw 'Windows вернула некорректное значение H
         while (pending.Count > 0)
         {
             var current = pending.Pop();
-            foreach (var file in Directory.EnumerateFiles(current, "*", SearchOption.TopDirectoryOnly))
+            try
             {
-                try
+                foreach (var file in Directory.EnumerateFiles(current, "*", SearchOption.TopDirectoryOnly))
                 {
-                    var attributes = File.GetAttributes(file);
-                    if ((attributes & FileAttributes.ReparsePoint) != 0)
-                        continue;
-                    if ((attributes & FileAttributes.ReadOnly) != 0)
-                        File.SetAttributes(file, attributes & ~FileAttributes.ReadOnly);
-                    File.Delete(file);
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                {
-                    failures.Add(Path.GetFileName(file) + ": " + exception.Message);
+                    try
+                    {
+                        var attributes = File.GetAttributes(file);
+                        if ((attributes & FileAttributes.ReparsePoint) != 0)
+                            continue;
+                        if ((attributes & FileAttributes.ReadOnly) != 0)
+                            File.SetAttributes(file, attributes & ~FileAttributes.ReadOnly);
+                        File.Delete(file);
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                    {
+                        failures.Add(Path.GetFileName(file) + ": " + exception.Message);
+                    }
                 }
             }
-
-            foreach (var child in Directory.EnumerateDirectories(current, "*", SearchOption.TopDirectoryOnly))
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                try
+                failures.Add(current + ": " + exception.Message);
+            }
+
+            try
+            {
+                foreach (var child in Directory.EnumerateDirectories(current, "*", SearchOption.TopDirectoryOnly))
                 {
-                    if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) != 0)
-                        continue;
-                    directories.Add(child);
-                    pending.Push(child);
+                    try
+                    {
+                        if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) != 0)
+                            continue;
+                        directories.Add(child);
+                        pending.Push(child);
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                    {
+                        failures.Add(Path.GetFileName(child) + ": " + exception.Message);
+                    }
                 }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                {
-                    failures.Add(Path.GetFileName(child) + ": " + exception.Message);
-                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                failures.Add(current + ": " + exception.Message);
             }
         }
 
@@ -5778,18 +5792,46 @@ if ($failures.Count -gt 0) {
         while (pending.Count > 0)
         {
             var current = pending.Pop();
-            foreach (var file in Directory.EnumerateFiles(current, searchPattern, SearchOption.TopDirectoryOnly))
+            try
             {
-                if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) == 0)
-                    files.Add(file);
+                foreach (var file in Directory.EnumerateFiles(current, searchPattern, SearchOption.TopDirectoryOnly))
+                {
+                    try
+                    {
+                        if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) == 0)
+                            files.Add(file);
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                    {
+                        failures.Add(Path.GetFileName(file) + ": " + exception.Message);
+                    }
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                failures.Add(current + ": " + exception.Message);
             }
 
-            foreach (var child in Directory.EnumerateDirectories(current, "*", SearchOption.TopDirectoryOnly))
+            try
             {
-                if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) != 0)
-                    continue;
-                directories.Add(child);
-                pending.Push(child);
+                foreach (var child in Directory.EnumerateDirectories(current, "*", SearchOption.TopDirectoryOnly))
+                {
+                    try
+                    {
+                        if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) != 0)
+                            continue;
+                        directories.Add(child);
+                        pending.Push(child);
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                    {
+                        failures.Add(Path.GetFileName(child) + ": " + exception.Message);
+                    }
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                failures.Add(current + ": " + exception.Message);
             }
         }
 
