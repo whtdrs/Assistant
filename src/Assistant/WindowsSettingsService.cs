@@ -5895,52 +5895,124 @@ if ($verify -contains '" + begin + @"' -or $verify -contains '" + end + @"') {
         return domains;
     }
 
-    public async Task BlockDomainsAsync(string domainsText)
+    private static string ToPowerShellStringArray(IEnumerable<string> values) =>
+        "@(" + string.Join(", ", values.Select(value => "'" + value.Replace("'", "''") + "'")) + ")";
+
+    public Task BlockDomainsAsync(string domainsText)
     {
         var domains = ParseDomainList(domainsText);
-        var failures = new List<string>();
-        var completed = new List<string>();
-        foreach (var domain in domains)
-        {
-            try
-            {
-                await BlockDomainAsync(domain);
-                completed.Add(domain);
-            }
-            catch (Exception exception)
-            {
-                failures.Add(domain + ": " + exception.Message);
-            }
+        var script = "$domains = " + ToPowerShellStringArray(domains) + Environment.NewLine + @"
+$path = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+if (-not [IO.File]::Exists($path)) { throw 'Файл hosts не найден.' }
+$originalBytes = [IO.File]::ReadAllBytes($path)
+function Get-BytesHash([byte[]]$bytes) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '') }
+    finally { $sha.Dispose() }
+}
+$originalHash = Get-BytesHash $originalBytes
+$lines = [System.Collections.Generic.List[string]]::new()
+[IO.File]::ReadAllLines($path) | ForEach-Object { $lines.Add($_) }
+$added = 0
+foreach ($domain in $domains) {
+    $begin = '# Assistant BEGIN ' + $domain
+    $end = '# Assistant END ' + $domain
+    $startCount = @($lines | Where-Object { $_ -ceq $begin }).Count
+    $endCount = @($lines | Where-Object { $_ -ceq $end }).Count
+    if ($startCount -eq 1 -and $endCount -eq 1) {
+        $start = $lines.IndexOf($begin)
+        $finish = $lines.IndexOf($end)
+        if ($finish -le $start) { throw ('Повреждены маркеры блокировки домена ' + $domain + '.') }
+        continue
+    }
+    if ($startCount -ne 0 -or $endCount -ne 0) {
+        throw ('Найдены неоднозначные маркеры домена ' + $domain + '. Файл hosts не изменён.')
+    }
+    $lines.Add($begin)
+    $lines.Add('0.0.0.0 ' + $domain)
+    $lines.Add('::1 ' + $domain)
+    $lines.Add($end)
+    $added++
+}
+if ($added -gt 0) {
+    $tempPath = Join-Path ([IO.Path]::GetDirectoryName($path)) ([IO.Path]::GetRandomFileName())
+    try {
+        [IO.File]::WriteAllLines($tempPath, $lines, [Text.UTF8Encoding]::new($false))
+        if ((Get-BytesHash ([IO.File]::ReadAllBytes($path))) -cne $originalHash) {
+            throw 'Файл hosts изменился параллельно. Изменения отменены.'
         }
+        [IO.File]::Replace($tempPath, $path, $null)
+    }
+    finally {
+        if ([IO.File]::Exists($tempPath)) { [IO.File]::Delete($tempPath) }
+    }
+}
+foreach ($domain in $domains) {
+    $begin = '# Assistant BEGIN ' + $domain
+    $end = '# Assistant END ' + $domain
+    $verify = [IO.File]::ReadAllLines($path)
+    if (@($verify | Where-Object { $_ -ceq $begin }).Count -ne 1 -or
+        @($verify | Where-Object { $_ -ceq $end }).Count -ne 1 -or
+        $verify -notcontains ('0.0.0.0 ' + $domain) -or $verify -notcontains ('::1 ' + $domain)) {
+        throw ('Блокировка домена ' + $domain + ' не прошла проверку hosts-файла.')
+    }
+}
+";
 
-        if (failures.Count > 0)
-            throw new InvalidOperationException(
-                $"Заблокировано {completed.Count} из {domains.Count} доменов. Ошибки: " +
-                string.Join("; ", failures.Take(8)));
+        return RunElevatedPowerShellAsync(script);
     }
 
-    public async Task UnblockDomainsAsync(string domainsText)
+    public Task UnblockDomainsAsync(string domainsText)
     {
         var domains = ParseDomainList(domainsText);
-        var failures = new List<string>();
-        var completed = new List<string>();
-        foreach (var domain in domains)
-        {
-            try
-            {
-                await UnblockDomainAsync(domain);
-                completed.Add(domain);
-            }
-            catch (Exception exception)
-            {
-                failures.Add(domain + ": " + exception.Message);
-            }
-        }
+        var script = "$domains = " + ToPowerShellStringArray(domains) + Environment.NewLine + @"
+$path = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+if (-not [IO.File]::Exists($path)) { throw 'Файл hosts не найден.' }
+$originalBytes = [IO.File]::ReadAllBytes($path)
+function Get-BytesHash([byte[]]$bytes) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '') }
+    finally { $sha.Dispose() }
+}
+$originalHash = Get-BytesHash $originalBytes
+$lines = [System.Collections.Generic.List[string]]::new()
+[IO.File]::ReadAllLines($path) | ForEach-Object { $lines.Add($_) }
+$removed = 0
+foreach ($domain in $domains) {
+    $begin = '# Assistant BEGIN ' + $domain
+    $end = '# Assistant END ' + $domain
+    $start = $lines.IndexOf($begin)
+    $finish = $lines.IndexOf($end)
+    if ($start -lt 0 -and $finish -lt 0) { continue }
+    if ($start -lt 0 -or $finish -le $start -or
+        $lines.LastIndexOf($begin) -ne $start -or $lines.LastIndexOf($end) -ne $finish) {
+        throw ('Найдены повреждённые или неоднозначные маркеры домена ' + $domain + '. Файл hosts не изменён.')
+    }
+    $lines.RemoveRange($start, $finish - $start + 1)
+    $removed++
+}
+if ($removed -eq 0) { throw 'В hosts не найдены управляемые Assistant блокировки из указанного списка.' }
+$tempPath = Join-Path ([IO.Path]::GetDirectoryName($path)) ([IO.Path]::GetRandomFileName())
+try {
+    [IO.File]::WriteAllLines($tempPath, $lines, [Text.UTF8Encoding]::new($false))
+    if ((Get-BytesHash ([IO.File]::ReadAllBytes($path))) -cne $originalHash) {
+        throw 'Файл hosts изменился параллельно. Изменения отменены.'
+    }
+    [IO.File]::Replace($tempPath, $path, $null)
+}
+finally {
+    if ([IO.File]::Exists($tempPath)) { [IO.File]::Delete($tempPath) }
+}
+$verify = [IO.File]::ReadAllLines($path)
+foreach ($domain in $domains) {
+    if ($verify -contains ('# Assistant BEGIN ' + $domain) -or
+        $verify -contains ('# Assistant END ' + $domain)) {
+        throw ('Удаление блокировки домена ' + $domain + ' не прошло проверку.')
+    }
+}
+";
 
-        if (failures.Count > 0)
-            throw new InvalidOperationException(
-                $"Снята блокировка с {completed.Count} из {domains.Count} доменов. Ошибки: " +
-                string.Join("; ", failures.Take(8)));
+        return RunElevatedPowerShellAsync(script);
     }
 
     private const string DisallowRunPolicyPath = @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer";
