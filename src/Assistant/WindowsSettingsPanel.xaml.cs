@@ -986,6 +986,7 @@ public partial class WindowsSettingsPanel : UserControl
             _ = RefreshSnapshotAsync();
             _ = RefreshPagingFileStateAsync();
             _ = RefreshBlockedProcessesAsync();
+            _ = RefreshLegacyBootMenuStateAsync();
         }
 
         if (category == "Advanced")
@@ -1800,6 +1801,25 @@ public partial class WindowsSettingsPanel : UserControl
         {
             _operationInProgress = false;
             await RefreshUltimatePerformanceStateAsync();
+        }
+    }
+
+    private async Task RefreshLegacyBootMenuStateAsync()
+    {
+        LegacyBootMenuStatusText.Text = "Читаем bootmenupolicy из BCD...";
+        try
+        {
+            var state = await _service.ReadLegacyBootMenuStateAsync();
+            LegacyBootMenuStatusText.Text = state switch
+            {
+                "Legacy" => "Текущее значение BCD: Legacy.",
+                "Standard" => "Текущее значение BCD: Standard.",
+                _ => "Параметр не задан явно; используется значение Windows по умолчанию."
+            };
+        }
+        catch (Exception exception)
+        {
+            LegacyBootMenuStatusText.Text = "Не удалось прочитать bootmenupolicy: " + exception.Message;
         }
     }
 
@@ -4191,6 +4211,7 @@ public partial class WindowsSettingsPanel : UserControl
         LegacyBootMenuStatusText.Text = changed
             ? "Legacy задано в BCD. Требуется перезагрузка."
             : "Не удалось изменить BCD. Проверьте сообщение выше.";
+        await RefreshLegacyBootMenuStateAsync();
     }
 
     private async void DisableLegacyBootMenu_Click(object sender, RoutedEventArgs e)
@@ -4202,6 +4223,7 @@ public partial class WindowsSettingsPanel : UserControl
         LegacyBootMenuStatusText.Text = changed
             ? "Standard задано в BCD. Требуется перезагрузка."
             : "Не удалось изменить BCD. Проверьте сообщение выше.";
+        await RefreshLegacyBootMenuStateAsync();
     }
 
     private async void BlockDomain_Click(object sender, RoutedEventArgs e)
