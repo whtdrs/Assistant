@@ -131,6 +131,7 @@ public partial class WindowsSettingsPanel : UserControl
             await RefreshWindowsInfoAsync();
             await RefreshOneDriveStatusAsync();
             await RefreshSnapshotAsync();
+            await RefreshWindowsComponentsAsync();
             RefreshHyperVForceState();
         };
     }
@@ -2863,6 +2864,76 @@ public partial class WindowsSettingsPanel : UserControl
         RefreshHyperVForceState();
     }
 
+    private async Task RefreshWindowsComponentsAsync()
+    {
+        try
+        {
+            var enabled = await _service.GetDirectPlayEnabledAsync();
+            DirectPlayStatusText.Text = enabled ? "DirectPlay уже включён." : "DirectPlay не включён.";
+        }
+        catch (Exception exception)
+        {
+            DirectPlayStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+        }
+
+        try
+        {
+            var enabled = await _service.GetNetFx3EnabledAsync();
+            NetFx3StatusText.Text = enabled ? ".NET Framework 3.5 уже включён." : ".NET Framework 3.5 не включён.";
+        }
+        catch (Exception exception)
+        {
+            NetFx3StatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+        }
+
+        try
+        {
+            var registered = await _service.IsPhotoViewerRegisteredAsync();
+            PhotoViewerStatusText.Text = registered
+                ? "Windows Photo Viewer зарегистрирован."
+                : "Windows Photo Viewer не зарегистрирован полностью.";
+        }
+        catch (Exception exception)
+        {
+            PhotoViewerStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+        }
+
+        try
+        {
+            var policy = await _service.GetPowerShellCurrentUserExecutionPolicyAsync();
+            PowerShellScriptsStatusText.Text = "ExecutionPolicy (текущий пользователь): " + policy +
+                ". Политики MachinePolicy и UserPolicy могут иметь приоритет.";
+        }
+        catch (Exception exception)
+        {
+            PowerShellScriptsStatusText.Text = "Не удалось прочитать ExecutionPolicy: " + exception.Message;
+        }
+
+        try
+        {
+            var disabled = await _service.GetXboxDvrDisabledAsync();
+            XboxDvrStatusText.Text = disabled
+                ? "Game DVR отключён в пользовательских и системной настройках."
+                : "Отключение Game DVR не подтверждено для всех областей.";
+        }
+        catch (Exception exception)
+        {
+            XboxDvrStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+        }
+
+        try
+        {
+            var installed = await _service.IsGroupPolicyEditorInstalledAsync();
+            GroupPolicyStatusText.Text = installed
+                ? "Редактор локальной групповой политики установлен."
+                : "Редактор локальной групповой политики не найден.";
+        }
+        catch (Exception exception)
+        {
+            GroupPolicyStatusText.Text = "Не удалось проверить редактор: " + exception.Message;
+        }
+    }
+
     private async Task RunComponentActionAsync(string progress, Func<Task> action, TextBlock status, string success)
     {
         status.Text = "Выполняется...";
@@ -2873,6 +2944,7 @@ public partial class WindowsSettingsPanel : UserControl
         status.Text = completed
             ? (restartRequired ? operationStatus : success)
             : "Не подтверждено. " + operationStatus;
+        await RefreshWindowsComponentsAsync();
     }
 
     private async void CleanupWinSxs_Click(object sender, RoutedEventArgs e) =>
