@@ -3912,7 +3912,6 @@ public partial class WindowsSettingsPanel : UserControl
         if (TaskManagerDisplayNameCombo.SelectedIndex is >= 0 and <= 2)
             _taskManagerNameDisplayMode = TaskManagerDisplayNameCombo.SelectedIndex;
         _taskManagerOnlyMb = TaskManagerOnlyMbCheck.IsChecked == true;
-        SaveTaskManagerSettings();
 
         if (_taskManagerLastProcesses.Count > 0)
         {
@@ -3925,6 +3924,8 @@ public partial class WindowsSettingsPanel : UserControl
                 .ToList();
             ApplyTaskManagerFilters();
         }
+
+        SaveTaskManagerSettings();
     }
 
     private void ResourceMonitorUpdateInterval_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
