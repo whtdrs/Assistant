@@ -1681,12 +1681,14 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
     public ExplorerTweakState ReadExplorerTweakState()
     {
         const string advancedPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
+        const string explorerPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer";
         const string policiesPath = @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer";
         const string galleryPath = @"Software\Classes\CLSID\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}";
         const string desktopIconsPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel";
         const string namingTemplatesPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\NamingTemplates";
 
         using var key = Registry.CurrentUser.OpenSubKey(advancedPath);
+        using var explorerKey = Registry.CurrentUser.OpenSubKey(explorerPath);
         using var policiesKey = Registry.CurrentUser.OpenSubKey(policiesPath);
         using var galleryKey = Registry.CurrentUser.OpenSubKey(galleryPath);
         using var desktopIconsKey = Registry.CurrentUser.OpenSubKey(desktopIconsPath);
@@ -1700,7 +1702,7 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         var showThisPc = Convert.ToInt32(desktopIconsKey?.GetValue(thisPcClsid, 0) ?? 0) == 0;
         var shortcutTemplate = Convert.ToString(namingTemplatesKey?.GetValue("ShortcutNameTemplate"));
         var removeShortcutSuffix = string.Equals(shortcutTemplate?.Trim('"'), "%s.lnk", StringComparison.OrdinalIgnoreCase);
-        var hideFrequent = Convert.ToInt32(key?.GetValue("ShowFrequent", 1) ?? 1) == 0;
+        var hideFrequent = Convert.ToInt32(explorerKey?.GetValue("ShowFrequent", 1) ?? 1) == 0;
         var hideRecent = Convert.ToInt32(policiesKey?.GetValue("NoRecentDocsHistory", 0) ?? 0) == 1;
         var checkBoxes = Convert.ToInt32(key?.GetValue("AutoCheckSelect", 0) ?? 0) == 1;
         var confirmDelete = Convert.ToInt32(policiesKey?.GetValue("ConfirmFileDelete", 0) ?? 0) == 1;
@@ -1713,6 +1715,7 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
     public void SetExplorerTweak(string setting, bool enabled)
     {
         const string advancedPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
+        const string explorerPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer";
         const string policiesPath = @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer";
         const string galleryPath = @"Software\Classes\CLSID\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}";
         const string desktopIconsPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel";
@@ -1724,7 +1727,7 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
             "Hidden" => (advancedPath, "Hidden", (object)(enabled ? 1 : 2), RegistryValueKind.DWord, false),
             "HideFileExt" => (advancedPath, "HideFileExt", (object)(enabled ? 0 : 1), RegistryValueKind.DWord, false),
             "LaunchTo" => (advancedPath, "LaunchTo", (object)(enabled ? 1 : 2), RegistryValueKind.DWord, false),
-            "ShowFrequent" => (advancedPath, "ShowFrequent", (object)(enabled ? 0 : 1), RegistryValueKind.DWord, false),
+            "ShowFrequent" => (explorerPath, "ShowFrequent", (object)(enabled ? 0 : 1), RegistryValueKind.DWord, false),
             "AutoCheckSelect" => (advancedPath, "AutoCheckSelect", (object)(enabled ? 1 : 0), RegistryValueKind.DWord, false),
             "HideGallery" => (galleryPath, "System.IsPinnedToNameSpaceTree", (object)(enabled ? 0 : 1), RegistryValueKind.DWord, false),
             "ShowThisPcDesktopIcon" => (desktopIconsPath, thisPcClsid, (object)(enabled ? 0 : 1), RegistryValueKind.DWord, false),
