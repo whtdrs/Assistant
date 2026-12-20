@@ -4557,18 +4557,18 @@ if ($verify -contains '" + begin + @"' -or $verify -contains '" + end + @"') {
             throw new ArgumentException("Некорректное имя UWP-пакета.", nameof(packageName));
 
         var script = $@"
-$packages = @(Get-AppxPackage -AllUsers -Name '{packageName}' -ErrorAction Stop |
+$packages = @(Get-AppxPackage -Name '{packageName}' -ErrorAction Stop |
     Where-Object {{ $_.Name -eq '{packageName}' }})
 if ($packages.Count -eq 0) {{
-    throw 'Установленный пакет не найден ни для одного пользователя.'
+    throw 'Установленный пакет не найден для текущего пользователя.'
 }}
 foreach ($package in $packages) {{
-    Remove-AppxPackage -Package $package.PackageFullName -AllUsers -ErrorAction Stop
+    Remove-AppxPackage -Package $package.PackageFullName -ErrorAction Stop
 }}
-$remaining = @(Get-AppxPackage -AllUsers -Name '{packageName}' -ErrorAction Stop |
+$remaining = @(Get-AppxPackage -Name '{packageName}' -ErrorAction Stop |
     Where-Object {{ $_.Name -eq '{packageName}' }})
 if ($remaining.Count -gt 0) {{
-    throw ('Пакет не удалён для всех пользователей. Осталось экземпляров: ' + $remaining.Count)
+    throw ('Пакет не удалён для текущего пользователя. Осталось экземпляров: ' + $remaining.Count)
 }}";
         return RunElevatedPowerShellAsync(script);
     }
