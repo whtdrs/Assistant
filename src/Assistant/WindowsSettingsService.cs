@@ -5707,9 +5707,9 @@ $display = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07
     }
     public Task InstallLocalGroupPolicyEditorAsync() => RunElevatedPowerShellAsync(@"
 $ErrorActionPreference = 'Stop'
-$gpedit = Join-Path $env:SystemRoot 'System32\\gpedit.msc'
+$gpedit = Join-Path $env:SystemRoot 'System32\gpedit.msc'
 if (Test-Path -LiteralPath $gpedit -ErrorAction Stop) { return }
-$packageRoot = Join-Path $env:SystemRoot 'servicing\\Packages'
+$packageRoot = Join-Path $env:SystemRoot 'servicing\Packages'
 $extensions = @(Get-ChildItem -LiteralPath $packageRoot -Filter 'Microsoft-Windows-GroupPolicy-ClientExtensions-Package~3*.mum' -File -ErrorAction Stop)
 $tools = @(Get-ChildItem -LiteralPath $packageRoot -Filter 'Microsoft-Windows-GroupPolicy-ClientTools-Package~3*.mum' -File -ErrorAction Stop)
 $packages = @($extensions + $tools)
@@ -5888,10 +5888,10 @@ if ($state -ne 'Enabled') { throw ('.NET Framework 3.5 не включён. Со
     public Task EnablePhotoViewerAsync() => RunElevatedPowerShellAsync(@"
 $ErrorActionPreference = 'Stop'
 $targets = @(
-    @{ Path = 'HKLM:\\SOFTWARE\\Classes\\Applications\\photoviewer.dll\\shell\\open'; Name = 'MuiVerb' },
-    @{ Path = 'HKLM:\\SOFTWARE\\Classes\\Applications\\photoviewer.dll\\shell\\open\\command'; Name = '' }
+    @{ Path = 'HKLM:\SOFTWARE\Classes\Applications\photoviewer.dll\shell\open'; Name = 'MuiVerb' },
+    @{ Path = 'HKLM:\SOFTWARE\Classes\Applications\photoviewer.dll\shell\open\command'; Name = '' }
 )
-$base = 'HKLM:\\SOFTWARE\\Microsoft\\Windows Photo Viewer\\Capabilities\\FileAssociations'
+$base = 'HKLM:\SOFTWARE\Microsoft\Windows Photo Viewer\Capabilities\FileAssociations'
 $extensions = @('.jpg','.jpeg','.png','.bmp','.gif','.tif','.tiff')
 foreach ($extension in $extensions) { $targets += @{ Path = $base; Name = $extension } }
 
@@ -5915,12 +5915,12 @@ $keyPaths = @($targets.Path | Select-Object -Unique)
 $keySnapshots = @($keyPaths | ForEach-Object { Get-KeySnapshot $_ })
 $valueSnapshots = @($targets | ForEach-Object { Get-ValueSnapshot $_.Path $_.Name })
 try {
-    $applicationKey = 'HKLM:\\SOFTWARE\\Classes\\Applications\\photoviewer.dll\\shell\\open'
+    $applicationKey = 'HKLM:\SOFTWARE\Classes\Applications\photoviewer.dll\shell\open'
     $commandKey = Join-Path $applicationKey 'command'
     New-Item -Path $applicationKey -Force -ErrorAction Stop | Out-Null
     New-ItemProperty -LiteralPath $applicationKey -Name 'MuiVerb' -Value '@photoviewer.dll,-3043' -PropertyType String -Force -ErrorAction Stop | Out-Null
     New-Item -Path $commandKey -Force -ErrorAction Stop | Out-Null
-    $command = '%SystemRoot%\\System32\\rundll32.exe ""%ProgramFiles%\\Windows Photo Viewer\\PhotoViewer.dll"", ImageView_Fullscreen %1'
+    $command = '%SystemRoot%\System32\rundll32.exe ""%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll"", ImageView_Fullscreen %1'
     $commandRegistryKey = Get-Item -LiteralPath $commandKey -ErrorAction Stop
     $commandRegistryKey.SetValue('', $command, [Microsoft.Win32.RegistryValueKind]::ExpandString)
     $actualCommand = $commandRegistryKey.GetValue('', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
@@ -5964,11 +5964,11 @@ catch {
         foreach ($snapshot in $valueSnapshots) {
             $key = Get-Item -LiteralPath $snapshot.Path -ErrorAction SilentlyContinue
             $exists = $null -ne $key -and $key.GetValueNames() -contains $snapshot.Name
-            if ($exists -ne [bool]$snapshot.Exists) { throw ('Не восстановлено наличие параметра ' + $snapshot.Path + '\\' + $snapshot.Name) }
+            if ($exists -ne [bool]$snapshot.Exists) { throw ('Не восстановлено наличие параметра ' + $snapshot.Path + '\' + $snapshot.Name) }
             if ($snapshot.Exists) {
                 if ($key.GetValueKind($snapshot.Name) -ne [Microsoft.Win32.RegistryValueKind]::Parse([Microsoft.Win32.RegistryValueKind], $snapshot.Kind) -or
                     $key.GetValue($snapshot.Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -ne $snapshot.Value) {
-                    throw ('Не восстановлено исходное значение ' + $snapshot.Path + '\\' + $snapshot.Name)
+                    throw ('Не восстановлено исходное значение ' + $snapshot.Path + '\' + $snapshot.Name)
                 }
             }
         }
