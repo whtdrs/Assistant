@@ -2409,22 +2409,28 @@ if ($null -ne $document.Services) {
     })
 }
 foreach ($entry in $savedServices) {
-    $startupType = switch ([string]$entry.StartMode) {
-        'Auto' { 'Automatic' }
-        'Manual' { 'Manual' }
-        'Disabled' { 'Disabled' }
-        default { throw ('Неизвестный исходный режим запуска службы ' + $entry.Name + ': ' + $entry.StartMode) }
+    $current = Get-CimInstance Win32_Service -Filter (""Name='"" + $entry.Name + ""'"") -ErrorAction Stop
+    if ($null -eq $current) { throw ('Служба ' + $entry.Name + ' не найдена при восстановлении.') }
+    if ([string]$current.StartMode -ne [string]$entry.StartMode) {
+        $startupType = switch ([string]$entry.StartMode) {
+            'Auto' { 'Automatic' }
+            'Manual' { 'Manual' }
+            'Disabled' { 'Disabled' }
+            default { throw ('Неизвестный исходный режим запуска службы ' + $entry.Name + ': ' + $entry.StartMode) }
+        }
+        Set-Service -Name $entry.Name -StartupType $startupType -ErrorAction Stop
     }
-    Set-Service -Name $entry.Name -StartupType $startupType -ErrorAction Stop
     if ($null -ne $entry.StartValue -or $null -ne $entry.DelayedAutoStart) {
         $serviceKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\' + $entry.Name
-        if ($null -ne $entry.StartValue) {
+        $serviceRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
+        if ($null -ne $entry.StartValue -and [int]$serviceRegistry.GetValue('Start', -1) -ne [int]$entry.StartValue) {
             New-ItemProperty -LiteralPath $serviceKey -Name Start -PropertyType DWord -Value ([int]$entry.StartValue) -Force -ErrorAction Stop | Out-Null
         }
-        if ($null -ne $entry.DelayedAutoStart) {
+        $currentDelayed = if ($serviceRegistry.GetValueNames() -contains 'DelayedAutoStart') { [int]$serviceRegistry.GetValue('DelayedAutoStart') } else { $null }
+        if ($null -ne $entry.DelayedAutoStart -and $currentDelayed -ne [int]$entry.DelayedAutoStart) {
             New-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -PropertyType DWord -Value ([int]$entry.DelayedAutoStart) -Force -ErrorAction Stop | Out-Null
-        } else {
-            Remove-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -ErrorAction SilentlyContinue
+        } elseif ($null -eq $entry.DelayedAutoStart -and $null -ne $currentDelayed) {
+            Remove-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -ErrorAction Stop
         }
     }
 }
