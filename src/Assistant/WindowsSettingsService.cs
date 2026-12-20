@@ -2471,11 +2471,12 @@ do {
         $serviceRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
         $actualStart = if ($serviceRegistry.GetValueNames() -contains 'Start') { [int]$serviceRegistry.GetValue('Start') } else { $null }
         $actualDelayed = if ($serviceRegistry.GetValueNames() -contains 'DelayedAutoStart') { [int]$serviceRegistry.GetValue('DelayedAutoStart') } else { $null }
-        if ($null -ne $entry.StartValue -and $actualStart -ne [int]$entry.StartValue) {
+        $startExists = if ($null -ne $entry.PSObject.Properties['StartExists']) { [bool]$entry.StartExists } else { $null -ne $entry.StartValue }
+        $delayedExists = if ($null -ne $entry.PSObject.Properties['DelayedAutoStartExists']) { [bool]$entry.DelayedAutoStartExists } else { $null -ne $entry.DelayedAutoStart }
+        if ($startExists -ne ($null -ne $actualStart) -or ($startExists -and $actualStart -ne [int]$entry.StartValue)) {
             throw ('Не восстановлен параметр Start службы ' + $entry.Name + '.')
         }
-        if (($null -eq $entry.DelayedAutoStart) -ne ($null -eq $actualDelayed) -or
-            ($null -ne $entry.DelayedAutoStart -and $actualDelayed -ne [int]$entry.DelayedAutoStart)) {
+        if ($delayedExists -ne ($null -ne $actualDelayed) -or ($delayedExists -and $actualDelayed -ne [int]$entry.DelayedAutoStart)) {
             throw ('Не восстановлен параметр DelayedAutoStart службы ' + $entry.Name + '.')
         }
     }
@@ -7374,11 +7375,12 @@ foreach ($entry in $document.Services) {
     $serviceRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
     $actualStart = if ($serviceRegistry.GetValueNames() -contains 'Start') { [int]$serviceRegistry.GetValue('Start') } else { $null }
     $actualDelayed = if ($serviceRegistry.GetValueNames() -contains 'DelayedAutoStart') { [int]$serviceRegistry.GetValue('DelayedAutoStart') } else { $null }
-    if ($null -ne $entry.StartValue -and $actualStart -ne [int]$entry.StartValue) {
+    $startExists = if ($null -ne $entry.PSObject.Properties['StartExists']) { [bool]$entry.StartExists } else { $null -ne $entry.StartValue }
+    $delayedExists = if ($null -ne $entry.PSObject.Properties['DelayedAutoStartExists']) { [bool]$entry.DelayedAutoStartExists } else { $null -ne $entry.DelayedAutoStart }
+    if ($startExists -ne ($null -ne $actualStart) -or ($startExists -and $actualStart -ne [int]$entry.StartValue)) {
         throw ('Не восстановлен параметр Start службы Edge ' + $entry.Name + '.')
     }
-    if (($null -eq $entry.DelayedAutoStart) -ne ($null -eq $actualDelayed) -or
-        ($null -ne $entry.DelayedAutoStart -and $actualDelayed -ne [int]$entry.DelayedAutoStart)) {
+    if ($delayedExists -ne ($null -ne $actualDelayed) -or ($delayedExists -and $actualDelayed -ne [int]$entry.DelayedAutoStart)) {
         throw ('Не восстановлен параметр DelayedAutoStart службы Edge ' + $entry.Name + '.')
     }
 }
