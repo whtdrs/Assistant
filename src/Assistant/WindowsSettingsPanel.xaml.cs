@@ -1339,7 +1339,15 @@ public partial class WindowsSettingsPanel : UserControl
             if (PcHardwareInfoItems.ItemsSource is not IEnumerable<PcInfoEntry> source)
                 throw new InvalidOperationException("Сведения об оборудовании не загружены.");
             var entries = source.ToDictionary(entry => entry.Title, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
-            string Entry(string title) => entries.TryGetValue(title, out var value) ? value : string.Empty;
+            string Entry(string title)
+            {
+                if (entries.TryGetValue(title, out var exactValue))
+                    return exactValue;
+
+                return string.Join(Environment.NewLine, source
+                    .Where(entry => entry.Title.StartsWith(title + " · ", StringComparison.OrdinalIgnoreCase))
+                    .Select(entry => entry.Value));
+            }
             static double Number(string value, string pattern)
             {
                 var match = System.Text.RegularExpressions.Regex.Match(value, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
