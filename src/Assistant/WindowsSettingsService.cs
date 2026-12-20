@@ -2841,6 +2841,9 @@ try {
         if ($service.State -notin @('Running', 'Stopped')) {
             throw ('Очистка кэша отменена: служба ' + $name + ' находится в переходном или неподдерживаемом состоянии: ' + $service.State)
         }
+        if ($service.State -eq 'Running' -and $service.StartMode -eq 'Disabled') {
+            throw ('Очистка кэша отменена: служба ' + $name + ' работает при отключённом типе запуска. Assistant не сможет гарантировать восстановление её работы после остановки.')
+        }
         $serviceStates += [pscustomobject]@{
             Name = $name
             WasRunning = ($service.State -eq 'Running')
