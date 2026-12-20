@@ -543,7 +543,7 @@
           <Button x:Name="RestoreVbsConfigurationButton" Content="Восстановить исходные параметры" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" Margin="0,8,0,0" IsEnabled="False" Click="RestoreVbsConfiguration_Click"/>
           <Border x:Name="VbsConfirmationPanel" Visibility="Collapsed" Background="#171020" BorderBrush="#8B5CF6" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,0">
            <StackPanel>
-            <TextBlock Text="Отключение изменит шесть параметров реестра и hypervisorlaunchtype, включая Credential Guard, Memory Integrity и Kernel DMA Protection. Это снижает защиту Windows и может отключить WSL2, Hyper-V и Windows Sandbox. Исходные значения сохраняются для восстановления. Продолжить?" Foreground="#E9D5FF" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <TextBlock Text="Отключение изменит пять параметров реестра и hypervisorlaunchtype, включая Credential Guard и Memory Integrity. Это снижает защиту Windows и может отключить WSL2, Hyper-V и Windows Sandbox. Kernel DMA Protection не изменяется: это отдельная функция аппаратной платформы. Исходные значения сохраняются для восстановления. Продолжить?" Foreground="#E9D5FF" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
             <WrapPanel>
              <Button Content="Подтвердить отключение" Style="{StaticResource ProfileActionButtonStyle}" Click="ConfirmVbsDisable_Click" Margin="0,0,8,0"/>
              <Button Content="Отмена" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="CancelVbsDisable_Click"/>
