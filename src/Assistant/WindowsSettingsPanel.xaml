@@ -728,7 +728,6 @@
          <TextBlock Text="Assistant не запускает сторонние активаторы и не изменяет состояние лицензии автоматически." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
         </StackPanel>
        </Expander>
-      </StackPanel>
       <StackPanel Margin="0,18,0,0">
        <TextBlock Text="Очистка и обслуживание" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
        <TextBlock Text="Инструменты обслуживания из MakuTweaker. Перед удалением Assistant показывает размер кэша; системные и пользовательские данные вне указанных каталогов не затрагиваются." Foreground="#9D91A8" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,18"/>
@@ -783,6 +782,8 @@
        <TextBlock x:Name="MaintenanceStatusText" Foreground="#D8B4FE" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
         
       </StackPanel>
+      </StackPanel>
+      
       <StackPanel x:Name="PersonalizationPage" Visibility="Collapsed">
        <TextBlock Text="Персонализация" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
        <TextBlock Text="Внешний вид Windows: темы, цвета, панель задач и меню Пуск." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,18"/>
