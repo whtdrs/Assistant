@@ -2815,7 +2815,7 @@ public partial class WindowsSettingsPanel : UserControl
         var restartRequired = operationStatus.Contains("требуется перезагрузка", StringComparison.OrdinalIgnoreCase)
             || operationStatus.Contains("инициировала перезагрузку", StringComparison.OrdinalIgnoreCase);
 
-        if (completed && verify is not null)
+        if (completed && !restartRequired && verify is not null)
         {
             try
             {
