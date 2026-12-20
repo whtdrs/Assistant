@@ -2060,6 +2060,7 @@ $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue
         var previous = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         using (var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings", writable: false))
         {
+            previous["$AssistantOriginalKeyExists"] = (key is not null).ToString();
             foreach (var name in WindowsUpdatePauseBackupValueNames)
             {
                 var value = key?.GetValue(name);
@@ -2173,10 +2174,15 @@ New-ItemProperty -Path $path -Name ActiveHoursEnd -PropertyType DWord -Value 2 -
         var backup = JsonSerializer.Deserialize<Dictionary<string, string?>>(backupJson)
             ?? throw new InvalidOperationException("Резервная копия параметров Windows Update повреждена.");
 
-        var backupNames = backup.Count == WindowsUpdatePauseValueNames.Length
-            ? WindowsUpdatePauseValueNames
-            : WindowsUpdatePauseBackupValueNames;
-        if (backup.Count != backupNames.Length || backupNames.Any(name => !backup.ContainsKey(name)))
+        var hasOriginalKeyMetadata = backup.TryGetValue("$AssistantOriginalKeyExists", out var originalKeyExistsText);
+        var backupNames = hasOriginalKeyMetadata
+            ? WindowsUpdatePauseBackupValueNames
+            : backup.Count == WindowsUpdatePauseValueNames.Length
+                ? WindowsUpdatePauseValueNames
+                : WindowsUpdatePauseBackupValueNames;
+        var expectedBackupCount = backupNames.Length + (hasOriginalKeyMetadata ? 1 : 0);
+        if (backup.Count != expectedBackupCount || backupNames.Any(name => !backup.ContainsKey(name)) ||
+            (hasOriginalKeyMetadata && !bool.TryParse(originalKeyExistsText, out _)))
         {
             throw new InvalidOperationException(
                 "Резервная копия Windows Update имеет неполную или неизвестную структуру. Исходные параметры не изменены; файл резервной копии сохранён.");
@@ -2187,6 +2193,14 @@ New-ItemProperty -Path $path -Name ActiveHoursEnd -PropertyType DWord -Value 2 -
         var script = "$backupPath = '" + backupPath + @"'
 $path = 'HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
 $backup = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+$originalKeyExistsProperty = $backup.PSObject.Properties['$AssistantOriginalKeyExists']
+$originalKeyExists = $null -eq $originalKeyExistsProperty -or [bool]::Parse([string]$originalKeyExistsProperty.Value)
+$hasValuesToRestore = $false
+foreach ($name in @(" + names + @")) {
+    $entry = $backup.PSObject.Properties[$name]
+    if ($null -ne $entry -and $null -ne $entry.Value) { $hasValuesToRestore = $true; break }
+}
+if ($hasValuesToRestore) { New-Item -Path $path -Force -ErrorAction Stop | Out-Null }
 $dwordNames = @('ActiveHoursStart', 'ActiveHoursEnd')
 foreach ($name in @(" + names + @")) {
     $entry = $backup.PSObject.Properties[$name]
@@ -2203,10 +2217,18 @@ foreach ($name in @(" + names + @")) {
         New-ItemProperty -Path $path -Name $name -PropertyType String -Value ([string]$entry.Value) -Force -ErrorAction Stop | Out-Null
     }
 }
+if (-not $originalKeyExists -and (Test-Path -LiteralPath $path -ErrorAction Stop)) {
+    $remaining = Get-Item -LiteralPath $path -ErrorAction Stop
+    if ($remaining.ValueCount -eq 0 -and $remaining.SubKeyCount -eq 0) {
+        Remove-Item -LiteralPath $path -Force -ErrorAction Stop
+    }
+}
 ";
         await RunElevatedPowerShellAsync(script);
 
         using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings", writable: false);
+        if (hasOriginalKeyMetadata && !bool.Parse(originalKeyExistsText!) && key is not null)
+            throw new InvalidOperationException("Исходный раздел Windows Update отсутствовал, но после восстановления он не был удалён. Резервная копия сохранена.");
         foreach (var name in backupNames)
         {
             backup.TryGetValue(name, out var expected);
