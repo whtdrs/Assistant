@@ -3593,23 +3593,62 @@ catch {
     public Task SetNewObjectNameTemplateAsync(string? template)
     {
         const string subKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\NamingTemplates";
-        if (template is null)
+        const string valueName = "RenameNameTemplate";
+        if (template is not null)
         {
-            using var existingKey = Registry.CurrentUser.OpenSubKey(subKeyPath, writable: true);
-            existingKey?.DeleteValue("RenameNameTemplate", throwOnMissingValue: false);
-            return Task.CompletedTask;
+            if (string.IsNullOrWhiteSpace(template))
+                throw new ArgumentException("Шаблон имени не может быть пустым.", nameof(template));
+
+            if (template.IndexOfAny(['\\', '/', '?', ':', '*', '"', '>', '<', '|']) >= 0)
+                throw new ArgumentException("Шаблон содержит символы, запрещённые в именах файлов и папок.", nameof(template));
         }
-
-        if (string.IsNullOrWhiteSpace(template))
-            throw new ArgumentException("Шаблон имени не может быть пустым.", nameof(template));
-
-        if (template.IndexOfAny(['\\', '/', '?', ':', '*', '"', '>', '<', '|']) >= 0)
-            throw new ArgumentException("Шаблон содержит символы, запрещённые в именах файлов и папок.", nameof(template));
 
         using var key = Registry.CurrentUser.CreateSubKey(subKeyPath, writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть раздел шаблонов именования Проводника.");
-        key.SetValue("RenameNameTemplate", template, RegistryValueKind.String);
-        return Task.CompletedTask;
+        var existed = key.GetValueNames().Contains(valueName, StringComparer.OrdinalIgnoreCase);
+        var previousValue = existed
+            ? key.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames)
+            : null;
+        var previousKind = existed ? key.GetValueKind(valueName) : RegistryValueKind.String;
+
+        try
+        {
+            if (template is null)
+                key.DeleteValue(valueName, throwOnMissingValue: false);
+            else
+                key.SetValue(valueName, template, RegistryValueKind.String);
+
+            var actualExists = key.GetValueNames().Contains(valueName, StringComparer.OrdinalIgnoreCase);
+            var actual = actualExists ? key.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string : null;
+            if (actualExists != (template is not null) ||
+                (template is not null && !string.Equals(actual, template, StringComparison.Ordinal)))
+                throw new InvalidOperationException("Windows не подтвердила новый шаблон имени объектов.");
+
+            return Task.CompletedTask;
+        }
+        catch (Exception applyException)
+        {
+            try
+            {
+                if (existed)
+                    key.SetValue(valueName, previousValue!, previousKind);
+                else
+                    key.DeleteValue(valueName, throwOnMissingValue: false);
+
+                var restoredExists = key.GetValueNames().Contains(valueName, StringComparer.OrdinalIgnoreCase);
+                if (restoredExists != existed ||
+                    (existed && (key.GetValueKind(valueName) != previousKind ||
+                        !Equals(key.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames), previousValue))))
+                    throw new InvalidOperationException("Не подтверждено восстановление исходного шаблона имени.");
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException("Не удалось изменить шаблон имени и подтвердить восстановление исходного значения.",
+                    applyException, rollbackException);
+            }
+
+            throw;
+        }
     }
 
     private static void SetRegistryValuesTransactionally(
@@ -3728,7 +3767,13 @@ catch {
     {
         using var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\Desktop", writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть настройки рабочего стола Windows.");
-        key.SetValue("MenuShowDelay", removeDelay ? "50" : "400", RegistryValueKind.String);
+        var expected = removeDelay ? "50" : "400";
+        SetRegistryValuesTransactionally(key, new Dictionary<string, (object Value, RegistryValueKind Kind)>
+        {
+            ["MenuShowDelay"] = (expected, RegistryValueKind.String)
+        });
+        if (!string.Equals(key.GetValue("MenuShowDelay") as string, expected, StringComparison.Ordinal))
+            throw new InvalidOperationException("Windows не подтвердила задержку контекстного меню.");
         return Task.CompletedTask;
     }
 
@@ -3751,7 +3796,13 @@ catch {
         const string subKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings";
         using var key = Registry.CurrentUser.CreateSubKey(subKeyPath, writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть настройки панели задач Windows.");
-        key.SetValue("TaskbarEndTask", enabled ? 1 : 0, RegistryValueKind.DWord);
+        var expected = enabled ? 1 : 0;
+        SetRegistryValuesTransactionally(key, new Dictionary<string, (object Value, RegistryValueKind Kind)>
+        {
+            ["TaskbarEndTask"] = (expected, RegistryValueKind.DWord)
+        });
+        if (key.GetValue("TaskbarEndTask") is not int actual || actual != expected)
+            throw new InvalidOperationException("Windows не подтвердила состояние команды «Завершить задачу».");
         return Task.CompletedTask;
     }
 
@@ -3798,7 +3849,13 @@ if ($actual -ne {value}) {{ throw 'Windows не подтвердила сост�
         using var key = Registry.CurrentUser.CreateSubKey(
             @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть параметры визуальных эффектов Windows.");
-        key.SetValue("EnableTransparency", enabled ? 1 : 0, RegistryValueKind.DWord);
+        var expected = enabled ? 1 : 0;
+        SetRegistryValuesTransactionally(key, new Dictionary<string, (object Value, RegistryValueKind Kind)>
+        {
+            ["EnableTransparency"] = (expected, RegistryValueKind.DWord)
+        });
+        if (key.GetValue("EnableTransparency") is not int actual || actual != expected)
+            throw new InvalidOperationException("Windows не подтвердила состояние прозрачности.");
         NotifyPersonalizationChanged();
         return Task.CompletedTask;
     }
