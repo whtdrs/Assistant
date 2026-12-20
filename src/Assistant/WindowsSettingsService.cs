@@ -1760,7 +1760,17 @@ $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(WindowsUpdatePauseBackupPath)!);
-        await File.WriteAllTextAsync(WindowsUpdatePauseBackupPath, JsonSerializer.Serialize(previous));
+        var backupTempPath = WindowsUpdatePauseBackupPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            await File.WriteAllTextAsync(backupTempPath, JsonSerializer.Serialize(previous));
+            File.Move(backupTempPath, WindowsUpdatePauseBackupPath);
+        }
+        finally
+        {
+            if (File.Exists(backupTempPath))
+                File.Delete(backupTempPath);
+        }
 
         var now = DateTimeOffset.UtcNow;
         var start = now.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
@@ -1831,6 +1841,13 @@ foreach ($entry in $values.GetEnumerator()) {
         var backupJson = await File.ReadAllTextAsync(WindowsUpdatePauseBackupPath);
         var backup = JsonSerializer.Deserialize<Dictionary<string, string?>>(backupJson)
             ?? throw new InvalidOperationException("Резервная копия параметров Windows Update повреждена.");
+        if (backup.Count != WindowsUpdatePauseValueNames.Length ||
+            WindowsUpdatePauseValueNames.Any(name => !backup.ContainsKey(name)))
+        {
+            throw new InvalidOperationException(
+                "Резервная копия Windows Update имеет неполную или неизвестную структуру. Исходные параметры не изменены; файл резервной копии сохранён.");
+        }
+
         var backupPath = WindowsUpdatePauseBackupPath.Replace("'", "''");
         var names = string.Join(", ", WindowsUpdatePauseValueNames.Select(name => "'" + name + "'"));
         var script = "$backupPath = '" + backupPath + @"'
