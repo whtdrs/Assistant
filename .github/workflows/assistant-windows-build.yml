@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: feature/windows-settings-transfer
 
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
