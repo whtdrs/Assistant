@@ -16,7 +16,24 @@ public sealed record TaskManagerProcessView(int ProcessId, string Name, string C
 public sealed record DiskBenchmarkDriveOption(string DisplayName, string RootPath);
 
 public partial class WindowsSettingsPanel : UserControl
-{
+{ 
+    private static readonly string[] YandexBlockDomains =
+    {
+        "yandex.com", "passport.yandex.ru", "avatars.yandex.net", "yandex.ru",
+        "ya.ru", "yandex.net", "yastatic.net", "yandex.org", "yandex.com.ru",
+        "yandex.net.ru", "yandex.by", "yandex.kz", "yandex.uz", "yandex.md",
+        "yandex.fr", "yandex.az", "yandex.com.tr", "yandex.ro", "yandex.asia",
+        "yandex.mobi", "direct.yandex.ru", "metrika.yandex.ru", "market.yandex.ru",
+        "money.yandex.ru", "afisha.yandex.ru", "news.yandex.ru", "pogoda.yandex.ru",
+        "tv.yandex.ru", "translate.yandex.ru", "browser.yandex.ru", "dzen.ru",
+        "zen.yandex.ru", "kinopoisk.ru", "auto.ru", "rabota.ru", "cloud.yandex.ru",
+        "storage.yandexcloud.net", "balance.yandex.ru", "api.browser.yandex.ru",
+        "update.browser.yandex.net", "station.yandex", "metrica.yandex",
+        "docs.yandex", "rentaxi.yandex", "translate-image.yandex", "music.yandex.ru",
+        "disk.yandex.ru", "taxi.yandex.ru", "eda.yandex.ru", "maps.yandex.ru",
+        "mail.yandex.ru"
+    };
+
     private readonly WindowsSettingsService _service = new();
     private readonly ResourceMonitorService _resourceMonitor = new();
     private System.Windows.Threading.DispatcherTimer? _resourceMonitorTimer;
@@ -4189,26 +4206,36 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async void BlockDomain_Click(object sender, RoutedEventArgs e)
     {
-        var domain = BlockedDomainInput.Text.Trim();
+        var domains = BlockedDomainInput.Text;
+        var count = domains.Split(new[] { '\\r', '\\n', ',' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(value => value.Trim()).Where(value => value.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count();
         var changed = await RunOperationAsync(
-            "Добавляем домен в системный hosts-файл...",
-            () => _service.BlockDomainAsync(domain),
+            $"Добавляем {count} домен(ов) в системный hosts-файл...",
+            () => _service.BlockDomainsAsync(domains),
             false);
         DomainBlockStatusText.Text = changed
-            ? $"Домен {domain} добавлен в hosts. Может потребоваться очистка DNS-кэша."
-            : "Домен не заблокирован. Проверьте сообщение выше.";
+            ? $"В hosts добавлено {count} домен(ов). Может потребоваться очистка DNS-кэша."
+            : "Список заблокирован не полностью или не изменён. Проверьте сообщение выше.";
     }
 
     private async void UnblockDomain_Click(object sender, RoutedEventArgs e)
     {
-        var domain = BlockedDomainInput.Text.Trim();
+        var domains = BlockedDomainInput.Text;
+        var count = domains.Split(new[] { '\\r', '\\n', ',' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(value => value.Trim()).Where(value => value.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count();
         var changed = await RunOperationAsync(
-            "Удаляем блокировку домена Assistant...",
-            () => _service.UnblockDomainAsync(domain),
+            $"Снимаем блокировку с {count} домен(ов)...",
+            () => _service.UnblockDomainsAsync(domains),
             false);
         DomainBlockStatusText.Text = changed
-            ? $"Блокировка {domain} удалена из hosts."
-            : "Блокировка не изменена. Проверьте сообщение выше.";
+            ? $"Блокировка снята с {count} домен(ов)."
+            : "Список разблокирован не полностью или не изменён. Проверьте сообщение выше.";
+    }
+
+    private void LoadYandexDomains_Click(object sender, RoutedEventArgs e)
+    {
+        BlockedDomainInput.Text = string.Join(Environment.NewLine, YandexBlockDomains);
+        DomainBlockStatusText.Text = $"Загружен список из {YandexBlockDomains.Length} доменов. Нажмите «Заблокировать список» для применения.";
     }
 
     private async void RefreshUwpApps_Click(object sender, RoutedEventArgs e) =>
