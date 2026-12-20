@@ -2082,8 +2082,13 @@ public partial class WindowsSettingsPanel : UserControl
         try
         {
             var state = await _service.ReadSnapshotAsync();
-            HyperVStatusText.Text = state.HyperVEnabled ? "Состояние по данным WMI: включён" : "Состояние по данным WMI: отключён";
-            HyperVToggleButton.Content = state.HyperVEnabled ? "Выключить" : "Включить";
+            var hyperVAvailable = await _service.IsHyperVFeatureAvailableAsync();
+            HyperVStatusText.Text = !hyperVAvailable
+                ? "Компонент Hyper-V недоступен в этой редакции Windows."
+                : state.HyperVEnabled ? "Состояние по данным WMI: включён" : "Состояние по данным WMI: отключён";
+            HyperVToggleButton.Content = !hyperVAvailable
+                ? "Недоступно"
+                : state.HyperVEnabled ? "Выключить" : "Включить";
             VbsStatusText.Text = state.VbsEnabled
                 ? state.VbsRunning
                     ? "Конфигурация включена, VBS работает."
@@ -2105,7 +2110,7 @@ public partial class WindowsSettingsPanel : UserControl
                     : "Индексирование включено, служба сейчас остановлена.";
             IndexingToggleButton.Content = state.IndexingEnabled ? "Выключить" : "Включить";
             TtlStatusText.Text = $"IPv4 TTL: {state.Ipv4Ttl?.ToString() ?? "н/д"}   ·   IPv6 Hop Limit: {state.Ipv6HopLimit?.ToString() ?? "н/д"}";
-            HyperVToggleButton.IsEnabled = !_operationInProgress;
+            HyperVToggleButton.IsEnabled = !_operationInProgress && hyperVAvailable;
             VbsToggleButton.IsEnabled = !_operationInProgress && !hasVbsBackup;
             IndexingToggleButton.IsEnabled = !_operationInProgress;
         }
@@ -2347,7 +2352,8 @@ public partial class WindowsSettingsPanel : UserControl
                 !(await _service.GetMemoryIntegrityStateAsync()).Configured && !_service.HasVbsConfigurationBackup());
             var securitySnapshot = await _service.ReadSnapshotAsync();
             SetQuickVisibility(QuickVbsCheck, !securitySnapshot.VbsEnabled && !_service.HasVbsConfigurationBackup());
-            SetQuickVisibility(QuickHyperVCheck, !securitySnapshot.HyperVEnabled);
+            var hyperVAvailable = await _service.IsHyperVFeatureAvailableAsync();
+            SetQuickVisibility(QuickHyperVCheck, hyperVAvailable && !securitySnapshot.HyperVEnabled);
             SetQuickVisibility(QuickBitLockerAutoCheck, await _service.GetAutomaticDeviceEncryptionPreventedAsync());
             SetQuickVisibility(QuickTaskbarExtrasCheck, await _service.GetTaskViewAndWidgetsHiddenAsync());
             SetQuickVisibility(QuickSearchAdsCheck, await _service.GetSearchAdsDisabledAsync());
