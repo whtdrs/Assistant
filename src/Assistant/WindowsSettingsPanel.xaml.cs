@@ -3860,6 +3860,15 @@ public partial class WindowsSettingsPanel : UserControl
     private async void RefreshTaskManager_Click(object sender, RoutedEventArgs e) =>
         await RefreshTaskManagerProcessesAsync();
 
+    private async void TaskManagerPage_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.F5)
+            return;
+
+        e.Handled = true;
+        await RefreshTaskManagerProcessesAsync();
+    }
+
     private void LoadTaskManagerSettings()
     {
         _isLoadingTaskManagerSettings = true;
