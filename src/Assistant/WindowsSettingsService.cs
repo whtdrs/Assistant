@@ -5984,7 +5984,7 @@ if ($failures.Count -gt 0) {
         if ((rootAttributes & FileAttributes.Directory) == 0)
             throw new IOException("Ожидался каталог для подсчёта размера: " + directory);
         if ((rootAttributes & FileAttributes.ReparsePoint) != 0)
-            throw new IOException("Каталог является точкой повторной обработки; подсчёт размера заблокирован.");
+            return new DirectorySizeSnapshot(0, 1);
 
         long total = 0;
         var skippedEntries = 0;
