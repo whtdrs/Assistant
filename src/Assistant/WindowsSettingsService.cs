@@ -3075,15 +3075,9 @@ $items = @(
     @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat'; Name = 'DisableUAR'; Value = 1 }
 )
 foreach ($item in $items) {
-    if ($restricted) {
-        New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null
-        New-ItemProperty -Path $item.Path -Name $item.Name -PropertyType DWord -Value $item.Value -Force -ErrorAction Stop | Out-Null
-    } elseif (Test-Path -LiteralPath $item.Path -ErrorAction Stop) {
-        $key = Get-Item -LiteralPath $item.Path -ErrorAction Stop
-        if ($key.GetValueNames() -contains $item.Name) {
-            Remove-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop
-        }
-    }
+    New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null
+    $value = if ($restricted) { $item.Value } else { 1 - $item.Value }
+    New-ItemProperty -Path $item.Path -Name $item.Name -PropertyType DWord -Value $value -Force -ErrorAction Stop | Out-Null
 }
 ";
         await RunElevatedPowerShellAsync(script);
