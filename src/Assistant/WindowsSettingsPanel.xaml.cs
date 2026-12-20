@@ -4207,7 +4207,7 @@ public partial class WindowsSettingsPanel : UserControl
     private async void BlockDomain_Click(object sender, RoutedEventArgs e)
     {
         var domains = BlockedDomainInput.Text;
-        var count = domains.Split(new[] { '\\r', '\\n', ',' }, StringSplitOptions.RemoveEmptyEntries)
+        var count = domains.Split(new[] { '\r', '\n', ',' }, StringSplitOptions.RemoveEmptyEntries)
             .Select(value => value.Trim()).Where(value => value.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count();
         var changed = await RunOperationAsync(
             $"Добавляем {count} домен(ов) в системный hosts-файл...",
@@ -4221,7 +4221,7 @@ public partial class WindowsSettingsPanel : UserControl
     private async void UnblockDomain_Click(object sender, RoutedEventArgs e)
     {
         var domains = BlockedDomainInput.Text;
-        var count = domains.Split(new[] { '\\r', '\\n', ',' }, StringSplitOptions.RemoveEmptyEntries)
+        var count = domains.Split(new[] { '\r', '\n', ',' }, StringSplitOptions.RemoveEmptyEntries)
             .Select(value => value.Trim()).Where(value => value.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count();
         var changed = await RunOperationAsync(
             $"Снимаем блокировку с {count} домен(ов)...",
