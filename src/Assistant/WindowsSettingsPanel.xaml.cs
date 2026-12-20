@@ -2315,6 +2315,12 @@ public partial class WindowsSettingsPanel : UserControl
                     if (setting is "DisableUac" or "DisableMemoryIntegrity" or "DisableVbs" or "DisableHyperV" or "VerboseStatus")
                         restartPending.Add(displayName);
                 }
+                catch (OperationCanceledException)
+                {
+                    var displayName = check.Content?.ToString() ?? setting ?? "Настройка";
+                    check.IsChecked = false;
+                    skipped.Add(displayName + " (операция отменена)");
+                }
                 catch (WindowsRestartRequiredException)
                 {
                     var displayName = check.Content?.ToString() ?? setting ?? "Настройка";
