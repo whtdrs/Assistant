@@ -1638,13 +1638,12 @@ public partial class WindowsSettingsPanel : UserControl
             : _lastResourceNetworkAdapter is null
                 ? "Сетевые адаптеры не обнаружены."
                 : $"IPv4: {_lastResourceNetworkAdapter.Ipv4Address} · MAC: {_lastResourceNetworkAdapter.MacAddress}";
-        var canCopy = _resourceNetworkDetailsVisible && _lastResourceNetworkAdapter is not null;
+        var adapter = _lastResourceNetworkAdapter;
+        var canCopy = _resourceNetworkDetailsVisible && adapter is not null;
         CopyResourceNetworkIpv4Button.IsEnabled = canCopy &&
-            !string.IsNullOrWhiteSpace(_lastResourceNetworkAdapter?.Ipv4Address) &&
-            _lastResourceNetworkAdapter.Ipv4Address != "н/д";
+            !string.IsNullOrWhiteSpace(adapter?.Ipv4Address) && adapter!.Ipv4Address != "н/д";
         CopyResourceNetworkMacButton.IsEnabled = canCopy &&
-            !string.IsNullOrWhiteSpace(_lastResourceNetworkAdapter?.MacAddress) &&
-            _lastResourceNetworkAdapter.MacAddress != "н/д";
+            !string.IsNullOrWhiteSpace(adapter?.MacAddress) && adapter!.MacAddress != "н/д";
     }
 
     private void CopyResourceNetworkInfo_Click(object sender, RoutedEventArgs e)
