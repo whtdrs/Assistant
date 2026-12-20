@@ -676,30 +676,18 @@ public sealed class ResourceMonitorService : IDisposable
             long sent = 0;
             var hasStatistics = false;
 
-            // IPv4 and IPv6 counters are separate. Include both so IPv6-only traffic
-            // is not silently omitted from the adapter and aggregate totals.
+            // .NET exposes byte counters through IPv4InterfaceStatistics.
+            // Keep the adapter when counters are available even if optional metadata fails.
             try
             {
-                var ipv4 = adapter.GetIPv4Statistics();
-                received = AddNonNegativeCounters(received, ipv4.BytesReceived);
-                sent = AddNonNegativeCounters(sent, ipv4.BytesSent);
+                var statistics = adapter.GetIPv4Statistics();
+                received = Math.Max(0, statistics.BytesReceived);
+                sent = Math.Max(0, statistics.BytesSent);
                 hasStatistics = true;
             }
             catch
             {
-                // Some virtual or restricted adapters expose only one IP stack.
-            }
-
-            try
-            {
-                var ipv6 = adapter.GetIPv6Statistics();
-                received = AddNonNegativeCounters(received, ipv6.BytesReceived);
-                sent = AddNonNegativeCounters(sent, ipv6.BytesSent);
-                hasStatistics = true;
-            }
-            catch
-            {
-                // IPv6 may be disabled or unavailable for this adapter.
+                // Some virtual or restricted adapters cannot expose byte counters.
             }
 
             if (!hasStatistics)
