@@ -7873,9 +7873,9 @@ if ($failures.Count -gt 0) {
             return Directory.Exists(localRoot) &&
                 Directory.EnumerateFiles(localRoot, "OneDrive.exe", SearchOption.AllDirectories).Any();
         }
-        catch
+        catch (Exception exception)
         {
-            return false;
+            throw new InvalidOperationException("Не удалось полностью проверить расположение клиента OneDrive.", exception);
         }
     });
 
