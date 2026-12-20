@@ -2406,7 +2406,15 @@ foreach ($entry in $extraTasks) {
 }
 $hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
 $hostsMarker = '# BEGIN ASSISTANT WINDOWS UPDATE BLOCK'
-if (Test-Path -LiteralPath $hostsPath) {
+$hostsFileExisted = Test-Path -LiteralPath $hostsPath -ErrorAction Stop
+$hostsHadContent = $false
+$hostsHadTrailingNewline = $true
+if ($hostsFileExisted) {
+    $originalHostsBytes = [IO.File]::ReadAllBytes($hostsPath)
+    $hostsHadContent = $originalHostsBytes.Length -gt 0
+    if ($hostsHadContent) {
+        $hostsHadTrailingNewline = $originalHostsBytes[$originalHostsBytes.Length - 1] -eq 10
+    }
     $hostsText = [IO.File]::ReadAllText($hostsPath)
     if ($hostsText.Contains($hostsMarker)) { throw 'В hosts уже найден блок Assistant. Сначала восстановите предыдущую операцию.' }
 }
@@ -2424,6 +2432,9 @@ $document = [pscustomobject]@{
     Services = @($services)
     Tasks = @($taskMap.Values)
     HostsBlockManaged = $true
+    HostsFileExisted = $hostsFileExisted
+    HostsHadContent = $hostsHadContent
+    HostsHadTrailingNewline = $hostsHadTrailingNewline
 }
 New-Item -ItemType Directory -Path (Split-Path -Parent $backupPath) -Force -ErrorAction Stop | Out-Null
 ConvertTo-Json -InputObject $document -Depth 6 | Set-Content -LiteralPath $backupPath -Encoding UTF8 -ErrorAction Stop
@@ -2697,15 +2708,25 @@ if (Test-Path -LiteralPath $hostsPath) {
         $endIndex = Find-BytePattern -Bytes $hostsBytes -Pattern $endMarker -Offset ($startIndex + $startMarker.Length)
         if ($endIndex -lt 0) { throw 'Блок Assistant в hosts повреждён: отсутствует завершающий маркер.' }
         $removeEnd = $endIndex + $endMarker.Length
+        $removeStart = $startIndex
+        $hasHostsFormattingSnapshot = $null -ne $document.PSObject.Properties['HostsHadContent'] -and
+            $null -ne $document.PSObject.Properties['HostsHadTrailingNewline']
+        if ($hasHostsFormattingSnapshot -and [bool]$document.HostsHadContent -and -not [bool]$document.HostsHadTrailingNewline) {
+            if ($removeStart -ge 2 -and $hostsBytes[$removeStart - 2] -eq 13 -and $hostsBytes[$removeStart - 1] -eq 10) {
+                $removeStart -= 2
+            } elseif ($removeStart -ge 1 -and $hostsBytes[$removeStart - 1] -eq 10) {
+                $removeStart--
+            }
+        }
         if ($removeEnd + 1 -lt $hostsBytes.Length -and $hostsBytes[$removeEnd] -eq 13 -and $hostsBytes[$removeEnd + 1] -eq 10) {
             $removeEnd += 2
         } elseif ($removeEnd -lt $hostsBytes.Length -and $hostsBytes[$removeEnd] -eq 10) {
             $removeEnd++
         }
         $suffixLength = $hostsBytes.Length - $removeEnd
-        $cleanBytes = New-Object byte[] ($hostsBytes.Length - ($removeEnd - $startIndex))
-        [Array]::Copy($hostsBytes, 0, $cleanBytes, 0, $startIndex)
-        [Array]::Copy($hostsBytes, $removeEnd, $cleanBytes, $startIndex, $suffixLength)
+        $cleanBytes = New-Object byte[] ($hostsBytes.Length - ($removeEnd - $removeStart))
+        [Array]::Copy($hostsBytes, 0, $cleanBytes, 0, $removeStart)
+        [Array]::Copy($hostsBytes, $removeEnd, $cleanBytes, $removeStart, $suffixLength)
         [IO.File]::WriteAllBytes($hostsPath, $cleanBytes)
     }
     $verifyBytes = [IO.File]::ReadAllBytes($hostsPath)
