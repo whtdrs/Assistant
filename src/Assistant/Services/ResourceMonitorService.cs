@@ -30,7 +30,9 @@ public sealed record ResourceMonitorSnapshot(
     ulong? RamTotalBytes, ulong? RamUsedBytes, ulong? PageFileTotalBytes, ulong? PageFileUsedBytes,
     IReadOnlyList<ResourceGpuSnapshot> Gpus,
     IReadOnlyList<ResourceNetworkAdapter> NetworkAdapters,
-    IReadOnlyList<ResourceDiskSnapshot> Disks);
+    IReadOnlyList<ResourceDiskSnapshot> Disks,
+    int? ProcessCount,
+    TimeSpan SystemUptime);
 
 public sealed class ResourceMonitorService : IDisposable
 {
@@ -96,11 +98,13 @@ public sealed class ResourceMonitorService : IDisposable
             var gpus = ReadGpus();
             var networks = ReadNetworkAdapters();
             var disks = ReadDisks();
+            var processCount = ReadProcessCount();
+            var systemUptime = TimeSpan.FromMilliseconds(Math.Max(0, Environment.TickCount64));
 
             _cpuName ??= ReadCpuName();
             return new ResourceMonitorSnapshot(
                 _cpuName, ClampPercent(cpuLoad), Positive(cpuClock), Positive(cpuTemperature), Positive(cpuPower),
-                cpuThreads, ramTotal, ramUsed, pageTotal, pageUsed, gpus, networks, disks);
+                cpuThreads, ramTotal, ramUsed, pageTotal, pageUsed, gpus, networks, disks, processCount, systemUptime);
         }
     }
 
@@ -655,6 +659,20 @@ public sealed class ResourceMonitorService : IDisposable
         }
         catch { }
         return "Процессор";
+    }
+
+    private static int? ReadProcessCount()
+    {
+        Process[] processes;
+        try { processes = Process.GetProcesses(); }
+        catch { return null; }
+
+        try { return processes.Length; }
+        finally
+        {
+            foreach (var process in processes)
+                process.Dispose();
+        }
     }
 
     private static double? ClampPercent(double? value) =>
