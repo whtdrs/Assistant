@@ -6259,6 +6259,12 @@ catch {
         if ([bool]$restoredComputer.AutomaticManagedPagefile -ne [bool]$backup.AutomaticManagedPagefile -or $restoredSettings.Count -ne @($backup.Settings).Count) {
             throw 'Проверка отката не совпала с резервной копией.'
         }
+        foreach ($expected in @($backup.Settings)) {
+            $actual = @($restoredSettings | Where-Object { $_.Name -eq $expected.Name })
+            if ($actual.Count -ne 1 -or $actual[0].InitialSize -ne $expected.InitialSize -or $actual[0].MaximumSize -ne $expected.MaximumSize) {
+                throw ('Проверка отката не подтвердила исходный файл подкачки: ' + $expected.Name)
+            }
+        }
         Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
     }
     catch {
