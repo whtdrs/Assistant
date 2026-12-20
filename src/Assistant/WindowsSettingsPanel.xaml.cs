@@ -1359,9 +1359,13 @@ public partial class WindowsSettingsPanel : UserControl
             }
 
             var cpuInfo = Entry("Ядра и потоки");
-            var coreMatch = System.Text.RegularExpressions.Regex.Match(cpuInfo, @"(\d+)\s+ядер\s*/\s*(\d+)\s+логических", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-            var cores = coreMatch.Success && int.TryParse(coreMatch.Groups[1].Value, out var coreCount) ? coreCount : 0;
-            var threads = coreMatch.Success && int.TryParse(coreMatch.Groups[2].Value, out var threadCount) ? threadCount : 0;
+            var coreMatches = System.Text.RegularExpressions.Regex.Matches(
+                cpuInfo, @"(\d+)\s+ядер\s*/\s*(\d+)\s+логических",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase).Cast<System.Text.RegularExpressions.Match>().ToArray();
+            var cores = coreMatches.Sum(match =>
+                int.TryParse(match.Groups[1].Value, out var coreCount) ? coreCount : 0);
+            var threads = coreMatches.Sum(match =>
+                int.TryParse(match.Groups[2].Value, out var threadCount) ? threadCount : 0);
             var l3 = Number(Entry("Частота и кэш CPU"), @"([\d.,]+)\s*МБ\s+L3");
             var cpuScore = Math.Clamp(cores / 16d, 0, 1) +
                 Math.Clamp(threads / 32d, 0, 1) +
