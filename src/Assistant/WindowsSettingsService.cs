@@ -2907,11 +2907,16 @@ try {
     New-ItemProperty -LiteralPath $path -Name TargetReleaseVersion -PropertyType DWord -Value 1 -Force -ErrorAction Stop | Out-Null
     New-ItemProperty -LiteralPath $path -Name TargetReleaseVersionInfo -PropertyType String -Value $requestedVersion -Force -ErrorAction Stop | Out-Null
     $verify = Get-Item -LiteralPath $path -ErrorAction Stop
-    if ($verify.GetValue('ProductVersion') -ne $productVersion -or
+    if ($verify.GetValueKind('ProductVersion') -ne [Microsoft.Win32.RegistryValueKind]::String -or
+        $verify.GetValue('ProductVersion') -isnot [string] -or
+        $verify.GetValue('ProductVersion') -ne $productVersion -or
+        $verify.GetValueKind('TargetReleaseVersion') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
         $verify.GetValue('TargetReleaseVersion') -isnot [int] -or
         $verify.GetValue('TargetReleaseVersion') -ne 1 -or
+        $verify.GetValueKind('TargetReleaseVersionInfo') -ne [Microsoft.Win32.RegistryValueKind]::String -or
+        $verify.GetValue('TargetReleaseVersionInfo') -isnot [string] -or
         $verify.GetValue('TargetReleaseVersionInfo') -ne $requestedVersion) {
-        throw 'Windows не подтвердила политику целевого выпуска.'
+        throw 'Windows не подтвердила типы и значения политики целевого выпуска.'
     }
 }
 catch {
