@@ -2954,10 +2954,10 @@ public partial class WindowsSettingsPanel : UserControl
         try
         {
             var delay = await _service.GetContextMenuDelayAsync();
-            ContextMenuDelayToggle.IsChecked = delay == 0;
+            ContextMenuDelayToggle.IsChecked = delay == 50;
             ContextMenuDelayToggle.IsEnabled = !_operationInProgress;
-            ContextMenuDelayStatusText.Text = delay == 0
-                ? "Состояние: задержка отключена (0 мс)."
+            ContextMenuDelayStatusText.Text = delay == 50
+                ? "Состояние: задержка уменьшена до 50 мс."
                 : "Текущая задержка: " + delay.ToString(System.Globalization.CultureInfo.InvariantCulture) + " мс.";
         }
         catch (Exception exception)
@@ -2975,10 +2975,10 @@ public partial class WindowsSettingsPanel : UserControl
             ContextMenuDelayToggle,
             "Изменяем задержку контекстного меню...",
             () => _service.SetContextMenuDelayAsync(requestedState),
-            async () => await _service.GetContextMenuDelayAsync() == 0,
+            async () => await _service.GetContextMenuDelayAsync() == 50,
             requestedState,
             () => ContextMenuDelayStatusText.Text = requestedState
-                ? "Задержка установлена в 0 мс и проверена."
+                ? "Задержка установлена в 50 мс и проверена."
                 : "Стандартная задержка Windows (400 мс) восстановлена и проверена.",
             RefreshContextMenuDelayAsync);
     }
