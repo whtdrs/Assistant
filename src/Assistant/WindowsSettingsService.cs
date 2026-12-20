@@ -5875,7 +5875,7 @@ if ($verify -contains '" + begin + @"' -or $verify -contains '" + end + @"') {
             throw new ArgumentException("Введите хотя бы один домен.", nameof(domainsText));
 
         var domains = domainsText
-            .Split(new[] { '\\r', '\\n', ',' }, StringSplitOptions.RemoveEmptyEntries)
+            .Split(new[] { '\r', '\n', ',' }, StringSplitOptions.RemoveEmptyEntries)
             .Select(value => value.Trim())
             .Where(value => value.Length > 0)
             .Select(value =>
