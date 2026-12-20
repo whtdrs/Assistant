@@ -103,6 +103,63 @@ public sealed record WindowsInfoSnapshot(
 
 public sealed class WindowsSettingsService
 {
+    private const int EnumCurrentDisplaySettings = -1;
+    private const uint DisplayDeviceAttachedToDesktop = 0x1;
+    private const uint DisplayDevicePrimary = 0x4;
+    private const uint DisplayDeviceInterfaceName = 0x1;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct NativeDisplayDevice
+    {
+        public int cb;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string? DeviceName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string? DeviceString;
+        public uint StateFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string? DeviceID;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string? DeviceKey;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct NativeDisplayMode
+    {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string? dmDeviceName;
+        public short dmSpecVersion;
+        public short dmDriverVersion;
+        public short dmSize;
+        public short dmDriverExtra;
+        public int dmFields;
+        public int dmPositionX;
+        public int dmPositionY;
+        public int dmDisplayOrientation;
+        public int dmDisplayFixedOutput;
+        public short dmColor;
+        public short dmDuplex;
+        public short dmYResolution;
+        public short dmTTOption;
+        public short dmCollate;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string? dmFormName;
+        public short dmLogPixels;
+        public int dmBitsPerPel;
+        public int dmPelsWidth;
+        public int dmPelsHeight;
+        public int dmDisplayFlags;
+        public int dmDisplayFrequency;
+        public int dmICMMethod;
+        public int dmICMIntent;
+        public int dmMediaType;
+        public int dmDitherType;
+        public int dmReserved1;
+        public int dmReserved2;
+        public int dmPanningWidth;
+        public int dmPanningHeight;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool EnumDisplayDevices(string? lpDevice, uint iDevNum, ref NativeDisplayDevice lpDisplayDevice, uint dwFlags);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool EnumDisplaySettings(string lpszDeviceName, int iModeNum, ref NativeDisplayMode lpDevMode);
+
     private static readonly HashSet<string> TaskManagerHiddenByDefaultProcessNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "msedgewebview2", "startmenuexperiencehost", "taskmgr", "explorer", "ctfmon",
@@ -888,7 +945,7 @@ return entries;
                 "свободно " + free
             }.Where(value => !string.IsNullOrWhiteSpace(value)));
         }, separateItems: true);
-        Query("Разрешение и частота", "SELECT CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate FROM Win32_VideoController", item =>
+        Query("Режим видеоконтроллера", "SELECT CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate FROM Win32_VideoController", item =>
         {
             var width = V(item, "CurrentHorizontalResolution");
             var height = V(item, "CurrentVerticalResolution");
@@ -922,6 +979,123 @@ return entries;
                 "ID: " + V(item, "InstanceName")
             }.Where(value => !string.IsNullOrWhiteSpace(value)));
         }, @"root\wmi", separateItems: true);
+
+        void AddActiveDisplayEntries()
+        {
+            try
+            {
+                var monitorNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                try
+                {
+                    using var monitorSearcher = new ManagementObjectSearcher(
+                        @"root\wmi", "SELECT InstanceName, UserFriendlyName FROM WmiMonitorID");
+                    using var monitorResults = monitorSearcher.Get();
+                    foreach (ManagementObject monitorObject in monitorResults)
+                    {
+                        using (monitorObject)
+                        {
+                            var instance = V(monitorObject, "InstanceName");
+                            var chars = monitorObject["UserFriendlyName"] as ushort[];
+                            var name = chars is null
+                                ? string.Empty
+                                : new string(chars.Where(ch => ch != 0).Select(ch => (char)ch).ToArray()).Trim();
+                            if (!string.IsNullOrWhiteSpace(instance) && !string.IsNullOrWhiteSpace(name))
+                                monitorNames[instance] = name;
+                        }
+                    }
+                }
+                catch
+                {
+                    // Display enumeration still provides active modes if WMI monitor names are unavailable.
+                }
+
+                var activeDisplayCount = 0;
+                for (uint adapterIndex = 0; ; adapterIndex++)
+                {
+                    var adapter = new NativeDisplayDevice { cb = Marshal.SizeOf<NativeDisplayDevice>() };
+                    if (!EnumDisplayDevices(null, adapterIndex, ref adapter, 0))
+                        break;
+                    if ((adapter.StateFlags & DisplayDeviceAttachedToDesktop) == 0)
+                        continue;
+
+                    var adapterName = adapter.DeviceName ?? string.Empty;
+                    var mode = new NativeDisplayMode { dmSize = (short)Marshal.SizeOf<NativeDisplayMode>() };
+                    var hasMode = adapterName.Length > 0 &&
+                        EnumDisplaySettings(adapterName, EnumCurrentDisplaySettings, ref mode);
+                    var resolution = hasMode && mode.dmPelsWidth > 0 && mode.dmPelsHeight > 0
+                        ? mode.dmPelsWidth + " × " + mode.dmPelsHeight
+                        : "н/д";
+                    var refreshRate = hasMode && mode.dmDisplayFrequency > 1
+                        ? mode.dmDisplayFrequency + " Гц"
+                        : "н/д";
+                    var isPrimary = (adapter.StateFlags & DisplayDevicePrimary) != 0;
+                    var foundMonitor = false;
+
+                    for (uint monitorIndex = 0; ; monitorIndex++)
+                    {
+                        var monitor = new NativeDisplayDevice { cb = Marshal.SizeOf<NativeDisplayDevice>() };
+                        if (!EnumDisplayDevices(adapterName, monitorIndex, ref monitor, DisplayDeviceInterfaceName))
+                            break;
+
+                        foundMonitor = true;
+                        var monitorName = string.Empty;
+                        var deviceId = monitor.DeviceID ?? string.Empty;
+                        var idParts = deviceId.Split('\\', StringSplitOptions.RemoveEmptyEntries);
+                        if (idParts.Length >= 3)
+                        {
+                            foreach (var pair in monitorNames)
+                            {
+                                if (pair.Key.Contains(idParts[1], StringComparison.OrdinalIgnoreCase) &&
+                                    pair.Key.Contains(idParts[2], StringComparison.OrdinalIgnoreCase))
+                                {
+                                    monitorName = pair.Value;
+                                    break;
+                                }
+                            }
+                        }
+
+                        if (string.IsNullOrWhiteSpace(monitorName))
+                            monitorName = monitor.DeviceString ?? string.Empty;
+                        if (string.IsNullOrWhiteSpace(monitorName))
+                            monitorName = "Неизвестный монитор";
+
+                        entries.Add(new PcInfoEntry(
+                            "Активный дисплей · " + (++activeDisplayCount).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            string.Join(Environment.NewLine, new[]
+                            {
+                                monitorName,
+                                "Разрешение: " + resolution,
+                                "Частота обновления: " + refreshRate,
+                                "Основной дисплей: " + (isPrimary ? "да" : "нет"),
+                                string.IsNullOrWhiteSpace(adapter.DeviceString) ? null : "Видеоконтроллер: " + adapter.DeviceString,
+                                deviceId.Length == 0 ? null : "ID: " + deviceId
+                            }.Where(value => !string.IsNullOrWhiteSpace(value)))));
+                    }
+
+                    if (!foundMonitor)
+                    {
+                        entries.Add(new PcInfoEntry(
+                            "Активный дисплей · " + (++activeDisplayCount).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            string.Join(Environment.NewLine, new[]
+                            {
+                                adapter.DeviceString ?? "Неизвестный дисплей",
+                                "Разрешение: " + resolution,
+                                "Частота обновления: " + refreshRate,
+                                "Основной дисплей: " + (isPrimary ? "да" : "нет")
+                            })));
+                    }
+                }
+
+                if (activeDisplayCount == 0)
+                    entries.Add(new PcInfoEntry("Активные дисплеи", "Не обнаружено"));
+            }
+            catch (Exception exception)
+            {
+                entries.Add(new PcInfoEntry("Активные дисплеи", "Недоступно: " + exception.Message));
+            }
+        }
+
+        AddActiveDisplayEntries();
         return entries;
     });
 
