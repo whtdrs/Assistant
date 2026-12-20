@@ -2282,8 +2282,8 @@ $lsaKey = if (Test-Path -LiteralPath $lsaPath -ErrorAction Stop) { Get-Item -Lit
 $lsaValue = if ($null -ne $lsaKey -and $lsaKey.GetValueNames() -contains 'LsaCfgFlags') { $lsaKey.GetValue('LsaCfgFlags') } else { $null }
 $deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
 $credentialGuardRunning = @($deviceGuard.SecurityServicesRunning) -contains 1
-if ($credentialGuardRunning -and ($lsaValue -isnot [int] -or $lsaValue -ne 2)) {
-    throw 'Credential Guard сейчас работает, но конфигурация не подтверждает режим без UEFI Lock (LsaCfgFlags=2). Assistant не будет имитировать отключение: сначала проверьте и снимите UEFI Lock штатным способом Microsoft, затем повторите операцию.'
+if ($lsaValue -eq 1 -or ($credentialGuardRunning -and ($lsaValue -isnot [int] -or $lsaValue -ne 2))) {
+    throw 'Credential Guard защищён UEFI Lock либо его режим нельзя безопасно определить. Assistant не будет имитировать отключение: сначала проверьте и снимите UEFI Lock штатным способом Microsoft, затем повторите операцию.'
 }
 ";
         var backupScript = "$backupPath = '" + backupPath + @"'
@@ -2359,7 +2359,9 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
             ? "$platformValue = 1\n$deviceGuard = Get-CimInstance -Namespace 'root\\Microsoft\\Windows\\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop\nif (@($deviceGuard.AvailableSecurityProperties) -contains 3) { $platformValue = 3 }\n"
             : "$platformValue = 0\n";
         var signedBootValue = enabled ? 1 : 0;
-        var lsaValue = enabled ? 2 : 0; // Enable Credential Guard without a UEFI lock so the saved configuration remains reversible.
+        var lsaOperation = enabled
+            ? string.Empty
+            : "    @{ Path = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Lsa'; Name = 'LsaCfgFlags'; Value = 0 },\\n";
         var hvciValue = enabled ? 1 : 0;
         var hypervisor = enabled ? "auto" : "off";
         var applyScript = platformScript + "$values = @(\n" +
@@ -2367,7 +2369,7 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
             "    @{ Path = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard'; Name = 'RequirePlatformSecurityFeatures'; Value = $platformValue },\n" +
             "    @{ Path = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard'; Name = 'RequireMicrosoftSignedBootChain'; Value = " + signedBootValue + " },\n" +
 
-            "    @{ Path = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Lsa'; Name = 'LsaCfgFlags'; Value = " + lsaValue + " },\n" +
+            lsaOperation +
             "    @{ Path = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity'; Name = 'Enabled'; Value = " + hvciValue + " }\n" +
             ")\n" +
             "foreach ($item in $values) { New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null; New-ItemProperty -Path $item.Path -Name $item.Name -PropertyType DWord -Value $item.Value -Force -ErrorAction Stop | Out-Null }\n" +
