@@ -1031,12 +1031,28 @@ return entries;
         {
             var type = V(item, "SMBIOSMemoryType") switch { "18" => "DDR", "19" => "DDR2", "20" => "DDR2 FB-DIMM", "24" => "DDR3", "25" => "FBD2", "26" => "DDR4", "27" => "LPDDR", "28" => "LPDDR2", "29" => "LPDDR3", "30" => "LPDDR4", "31" => "Энергонезависимая память", "32" => "HBM", "33" => "HBM2", "34" => "DDR5", "35" => "LPDDR5", "36" => "HBM3", "37" => "MRDIMM", "38" => "LPDDR6", _ => V(item, "MemoryType") switch { "3" => "Синхронная DRAM", "4" => "Cache DRAM", "5" => "EDO", "6" => "EDRAM", "7" => "VRAM", "8" => "SRAM", "9" => "RAM", "10" => "ROM", "11" => "Flash", "12" => "EEPROM", "13" => "FEPROM", "14" => "EPROM", "15" => "CDRAM", "16" => "3DRAM", "17" => "SDRAM", "18" => "SGRAM", "19" => "RDRAM", "20" => "DDR", "21" => "DDR2", "22" => "DDR2 FB-DIMM", "24" => "DDR3", "25" => "FBD2", "26" => "DDR4", _ => "тип н/д" } };
             var size = ulong.TryParse(V(item, "Capacity"), out var value) ? Bytes(value) : "объём н/д";
-            var speed = uint.TryParse(V(item, "Speed"), out var speedValue) && speedValue > 0
-                ? "Частота SPD: " + speedValue.ToString(System.Globalization.CultureInfo.InvariantCulture) + " МГц"
+            var hasModuleSpeed = uint.TryParse(V(item, "Speed"), out var speedValue) && speedValue > 0;
+            var hasConfiguredSpeed = uint.TryParse(V(item, "ConfiguredClockSpeed"), out var configuredSpeedValue) && configuredSpeedValue > 0;
+            var speed = hasModuleSpeed
+                ? "Скорость модуля: " + speedValue.ToString(System.Globalization.CultureInfo.InvariantCulture) + " МГц"
                 : null;
-            var configuredSpeed = uint.TryParse(V(item, "ConfiguredClockSpeed"), out var configuredSpeedValue) && configuredSpeedValue > 0
+            var configuredSpeed = hasConfiguredSpeed
                 ? "Настроено: " + configuredSpeedValue.ToString(System.Globalization.CultureInfo.InvariantCulture) + " МГц"
                 : null;
+
+            // Some firmware does not expose a recognized SMBIOS/WMI memory type.
+            // Use the effective module speed as a conservative fallback, as the original
+            // MakuTweaker did, while preferring the configured clock when it is available.
+            if (type == "тип н/д")
+            {
+                var fallbackSpeed = hasConfiguredSpeed ? configuredSpeedValue : hasModuleSpeed ? speedValue : 0;
+                type = fallbackSpeed >= 4800 ? "DDR5"
+                    : fallbackSpeed >= 2133 ? "DDR4"
+                    : fallbackSpeed >= 800 ? "DDR3"
+                    : fallbackSpeed >= 400 ? "DDR2"
+                    : fallbackSpeed > 0 ? "DDR"
+                    : type;
+            }
             var formFactor = V(item, "FormFactor") switch { "7" => "SIMM", "8" => "DIMM", "11" => "RIMM", "12" => "SO-DIMM", "13" => "SRIMM", "21" => "BGA", "22" => "FPBGA", "23" => "LGA", _ => string.Empty };
             var dataWidth = V(item, "DataWidth");
             var totalWidth = V(item, "TotalWidth");
