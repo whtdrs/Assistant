@@ -2301,7 +2301,11 @@ $items = @(
 )
 $saved = @()
 foreach ($item in $items) {
-    $key = Get-Item -LiteralPath $item.Path -ErrorAction SilentlyContinue
+    $key = if (Test-Path -LiteralPath $item.Path -ErrorAction Stop) {
+        Get-Item -LiteralPath $item.Path -ErrorAction Stop
+    } else {
+        $null
+    }
     $exists = $null -ne $key -and $key.GetValueNames() -contains $item.Name
     $value = 0
     $kind = 'DWord'
