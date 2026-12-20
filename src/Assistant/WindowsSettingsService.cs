@@ -1735,6 +1735,18 @@ $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue
         "PauseQualityUpdatesEndTime"
     ];
 
+    private static readonly string[] WindowsUpdatePauseBackupValueNames =
+    [
+        "PauseUpdatesStartTime",
+        "PauseUpdatesExpiryTime",
+        "PauseFeatureUpdatesStartTime",
+        "PauseFeatureUpdatesEndTime",
+        "PauseQualityUpdatesStartTime",
+        "PauseQualityUpdatesEndTime",
+        "ActiveHoursStart",
+        "ActiveHoursEnd"
+    ];
+
     public Task<WindowsUpdatePauseState> ReadWindowsUpdatePauseStateAsync()
     {
         using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings", writable: false);
@@ -1755,7 +1767,7 @@ $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue
         var previous = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         using (var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings", writable: false))
         {
-            foreach (var name in WindowsUpdatePauseValueNames)
+            foreach (var name in WindowsUpdatePauseBackupValueNames)
                 previous[name] = Convert.ToString(key?.GetValue(name));
         }
 
@@ -1791,6 +1803,8 @@ $values = @{
 foreach ($entry in $values.GetEnumerator()) {
     New-ItemProperty -Path $path -Name $entry.Key -PropertyType String -Value $entry.Value -Force -ErrorAction Stop | Out-Null
 }
+New-ItemProperty -Path $path -Name ActiveHoursStart -PropertyType DWord -Value 9 -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -Path $path -Name ActiveHoursEnd -PropertyType DWord -Value 2 -Force -ErrorAction Stop | Out-Null
 ";
         try
         {
@@ -1799,12 +1813,20 @@ foreach ($entry in $values.GetEnumerator()) {
             if (!state.PauseUntil.HasValue || state.PauseUntil.Value < now.AddDays(34) || state.PauseUntil.Value > now.AddDays(36))
                 throw new InvalidOperationException("Windows не подтвердила приостановку обновлений на 35 дней.");
             using var verifyKey = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings", writable: false);
-            foreach (var name in WindowsUpdatePauseValueNames)
+            foreach (var name in WindowsUpdatePauseBackupValueNames)
             {
-                var expected = name.EndsWith("StartTime", StringComparison.OrdinalIgnoreCase) ? start : end;
+                var expected = name switch
+                {
+                    "ActiveHoursStart" => "9",
+                    "ActiveHoursEnd" => "2",
+                    _ => name.EndsWith("StartTime", StringComparison.OrdinalIgnoreCase) ? start : end
+                };
                 var actual = Convert.ToString(verifyKey?.GetValue(name));
                 if (!string.Equals(actual, expected, StringComparison.Ordinal))
                     throw new InvalidOperationException("Windows не подтвердила параметр " + name + ".");
+                if (name is "ActiveHoursStart" or "ActiveHoursEnd" &&
+                    verifyKey?.GetValueKind(name) != RegistryValueKind.DWord)
+                    throw new InvalidOperationException("Windows не подтвердила тип DWORD параметра " + name + ".");
             }
         }
         catch (OperationCanceledException cancellationException)
@@ -1841,18 +1863,22 @@ foreach ($entry in $values.GetEnumerator()) {
         var backupJson = await File.ReadAllTextAsync(WindowsUpdatePauseBackupPath);
         var backup = JsonSerializer.Deserialize<Dictionary<string, string?>>(backupJson)
             ?? throw new InvalidOperationException("Резервная копия параметров Windows Update повреждена.");
-        if (backup.Count != WindowsUpdatePauseValueNames.Length ||
-            WindowsUpdatePauseValueNames.Any(name => !backup.ContainsKey(name)))
+
+        var backupNames = backup.Count == WindowsUpdatePauseValueNames.Length
+            ? WindowsUpdatePauseValueNames
+            : WindowsUpdatePauseBackupValueNames;
+        if (backup.Count != backupNames.Length || backupNames.Any(name => !backup.ContainsKey(name)))
         {
             throw new InvalidOperationException(
                 "Резервная копия Windows Update имеет неполную или неизвестную структуру. Исходные параметры не изменены; файл резервной копии сохранён.");
         }
 
         var backupPath = WindowsUpdatePauseBackupPath.Replace("'", "''");
-        var names = string.Join(", ", WindowsUpdatePauseValueNames.Select(name => "'" + name + "'"));
+        var names = string.Join(", ", backupNames.Select(name => "'" + name + "'"));
         var script = "$backupPath = '" + backupPath + @"'
 $path = 'HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
 $backup = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+$dwordNames = @('ActiveHoursStart', 'ActiveHoursEnd')
 foreach ($name in @(" + names + @")) {
     $entry = $backup.PSObject.Properties[$name]
     if ($null -eq $entry -or $null -eq $entry.Value) {
@@ -1862,6 +1888,8 @@ foreach ($name in @(" + names + @")) {
                 Remove-ItemProperty -LiteralPath $path -Name $name -ErrorAction Stop
             }
         }
+    } elseif ($name -in $dwordNames) {
+        New-ItemProperty -Path $path -Name $name -PropertyType DWord -Value ([int]$entry.Value) -Force -ErrorAction Stop | Out-Null
     } else {
         New-ItemProperty -Path $path -Name $name -PropertyType String -Value ([string]$entry.Value) -Force -ErrorAction Stop | Out-Null
     }
@@ -1870,12 +1898,15 @@ foreach ($name in @(" + names + @")) {
         await RunElevatedPowerShellAsync(script);
 
         using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings", writable: false);
-        foreach (var name in WindowsUpdatePauseValueNames)
+        foreach (var name in backupNames)
         {
             backup.TryGetValue(name, out var expected);
             var actual = Convert.ToString(key?.GetValue(name));
             if (!string.Equals(actual, expected, StringComparison.Ordinal))
                 throw new InvalidOperationException("Windows не подтвердила восстановление параметра " + name + ". Резервная копия сохранена.");
+            if (expected is not null && name is "ActiveHoursStart" or "ActiveHoursEnd" &&
+                key?.GetValueKind(name) != RegistryValueKind.DWord)
+                throw new InvalidOperationException("Windows не подтвердила исходный тип параметра " + name + ". Резервная копия сохранена.");
         }
         File.Delete(WindowsUpdatePauseBackupPath);
     }
