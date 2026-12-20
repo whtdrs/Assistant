@@ -2172,7 +2172,7 @@ public partial class WindowsSettingsPanel : UserControl
         QuickVbsCheck, QuickHyperVCheck, QuickBitLockerAutoCheck,
         QuickTaskbarExtrasCheck, QuickSearchAdsCheck, QuickClipboardCheck,
         QuickContextDelayCheck, QuickChkdskCheck, QuickVerboseCheck, QuickEndTaskCheck,
-        QuickUacCheck
+        QuickUacCheck, QuickTelemetryCheck
     ];
 
     private async void ApplyPopularSettings_Click(object sender, RoutedEventArgs e)
@@ -2248,6 +2248,7 @@ public partial class WindowsSettingsPanel : UserControl
             SetQuickVisibility(QuickChkdskCheck, await _service.GetChkdskTimeoutIs60Async());
             SetQuickVisibility(QuickVerboseCheck, await _service.GetVerboseStatusEnabledAsync());
             SetQuickVisibility(QuickEndTaskCheck, await _service.GetTaskbarEndTaskEnabledAsync());
+            SetQuickVisibility(QuickTelemetryCheck, await _service.GetTelemetryRestrictedAsync());
 
             if (updateStatus)
             {
@@ -2480,6 +2481,10 @@ public partial class WindowsSettingsPanel : UserControl
                 if (!await _service.GetTaskbarEndTaskEnabledAsync())
                     await _service.SetTaskbarEndTaskEnabledAsync(true);
                 return await _service.GetTaskbarEndTaskEnabledAsync();
+            case "Telemetry":
+                if (!await _service.GetTelemetryRestrictedAsync())
+                    await _service.SetTelemetryRestrictedAsync(true);
+                return await _service.GetTelemetryRestrictedAsync();
             case "FixDuplicateDrives":
                 await _service.ApplyDuplicateDriveFixAsync();
                 return !await _service.GetDuplicateDriveFixNeededAsync();
