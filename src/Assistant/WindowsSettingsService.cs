@@ -4956,6 +4956,21 @@ catch {
         var backupPath = HyperVForceDisableBackupPath.Replace("'", "''");
         var script = "$backupPath = '" + backupPath + @"'
 if (Test-Path -LiteralPath $backupPath) { throw 'Резервная копия BCD уже существует.' }
+$deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
+if ($null -eq $deviceGuard) { throw 'Не удалось определить состояние VBS перед изменением BCD.' }
+$localGuardPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'
+$policyGuardPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard'
+$localGuard = if (Test-Path -LiteralPath $localGuardPath -ErrorAction Stop) { Get-Item -LiteralPath $localGuardPath -ErrorAction Stop } else { $null }
+$policyGuard = if (Test-Path -LiteralPath $policyGuardPath -ErrorAction Stop) { Get-Item -LiteralPath $policyGuardPath -ErrorAction Stop } else { $null }
+$vbsConfigured = ($null -ne $localGuard -and $localGuard.GetValueNames() -contains 'EnableVirtualizationBasedSecurity' -and $localGuard.GetValue('EnableVirtualizationBasedSecurity') -eq 1) -or
+    ($null -ne $policyGuard -and $policyGuard.GetValueNames() -contains 'EnableVirtualizationBasedSecurity' -and $policyGuard.GetValue('EnableVirtualizationBasedSecurity') -eq 1)
+$lsaPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa'
+$lsaKey = if (Test-Path -LiteralPath $lsaPath -ErrorAction Stop) { Get-Item -LiteralPath $lsaPath -ErrorAction Stop } else { $null }
+$lsaValue = if ($null -ne $lsaKey -and $lsaKey.GetValueNames() -contains 'LsaCfgFlags') { $lsaKey.GetValue('LsaCfgFlags') } else { 0 }
+$credentialGuardConfigured = $lsaValue -in @(1, 2) -or ($null -ne $policyGuard -and $policyGuard.GetValueNames() -contains 'LsaCfgFlags' -and $policyGuard.GetValue('LsaCfgFlags') -in @(1, 2))
+if ($vbsConfigured -or [int]$deviceGuard.VirtualizationBasedSecurityStatus -gt 0 -or $credentialGuardConfigured) {
+    throw 'Нельзя принудительно отключить запуск гипервизора, пока VBS или Credential Guard настроены/активны. Сначала используйте штатное управление VBS и восстановите его резервную копию.'
+}
 $bcdBeforeOutput = & bcdedit.exe /enum '{current}' 2>&1
 if ($LASTEXITCODE -ne 0) { throw ('Не удалось прочитать BCD до изменения: ' + ($bcdBeforeOutput -join ' ')) }
 $bcdBeforeText = $bcdBeforeOutput -join [Environment]::NewLine
