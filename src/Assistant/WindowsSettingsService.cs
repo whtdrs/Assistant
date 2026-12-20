@@ -5971,9 +5971,19 @@ if ($failures.Count -gt 0) {
 
     private static Task<DirectorySizeSnapshot> GetDirectorySizeAsync(string directory, string searchPattern = "*") => Task.Run(() =>
     {
-        if (!DirectoryExistsStrict(directory))
-            return new DirectorySizeSnapshot(0, 0);
-        if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+        FileAttributes rootAttributes;
+        try
+        {
+            rootAttributes = File.GetAttributes(directory);
+        }
+        catch (FileNotFoundException) { return new DirectorySizeSnapshot(0, 0); }
+        catch (DirectoryNotFoundException) { return new DirectorySizeSnapshot(0, 0); }
+        catch (UnauthorizedAccessException) { return new DirectorySizeSnapshot(0, 1); }
+        catch (IOException) { return new DirectorySizeSnapshot(0, 1); }
+
+        if ((rootAttributes & FileAttributes.Directory) == 0)
+            throw new IOException("Ожидался каталог для подсчёта размера: " + directory);
+        if ((rootAttributes & FileAttributes.ReparsePoint) != 0)
             throw new IOException("Каталог является точкой повторной обработки; подсчёт размера заблокирован.");
 
         long total = 0;
