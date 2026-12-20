@@ -4163,7 +4163,7 @@ $result
 ");
         var match = Regex.Match(output, @"(?im)^\s*bootlog\s+(Yes|No)\s*$");
         if (!match.Success)
-            return false;
+            throw new InvalidOperationException("BCDEdit не вернул явное значение bootlog. Состояние нельзя достоверно определить.");
         return string.Equals(match.Groups[1].Value, "Yes", StringComparison.OrdinalIgnoreCase);
     }
 
