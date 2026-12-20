@@ -71,9 +71,28 @@ public sealed record WindowsUpdateSnapshot(
 
 public sealed record TaskManagerProcessSnapshot(int ProcessId, string Name, long MemoryBytes, TimeSpan? CpuTime, bool CanTerminate, bool? IsResponding, bool IsHiddenByDefault);
 
-public sealed record UwpAppEntry(string Name, string PackageFullName, bool IsInstalled = true)
+public sealed record UwpAppEntry(
+    string Name,
+    string PackageFullName,
+    bool IsInstalled = true,
+    string? FriendlyName = null)
 {
-    public string DisplayName => IsInstalled ? Name : Name + " — уже удалено";
+    public string DisplayName => IsInstalled && !string.IsNullOrWhiteSpace(FriendlyName)
+        ? FriendlyName
+        : IsInstalled ? Name : Name + " — уже удалено";
+
+    public string IconLabel
+    {
+        get
+        {
+            var words = DisplayName.Split(new[] { ' ', '.', '_', '-' }, StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length >= 2)
+                return string.Concat(words.Take(2).Select(word => char.ToUpperInvariant(word[0])));
+            return DisplayName.Length >= 2
+                ? DisplayName[..2].ToUpperInvariant()
+                : DisplayName.ToUpperInvariant();
+        }
+    }
 }
 
 public sealed record ExplorerTweakState(
@@ -3198,7 +3217,30 @@ catch {
 
     public async Task<IReadOnlyList<UwpAppEntry>> GetUwpAppsAsync()
     {
-        const string script = "Get-AppxPackage | Select-Object Name, PackageFullName | Sort-Object Name -Unique | ConvertTo-Json -Compress";
+        const string script = @"
+$startApps = @(Get-StartApps -ErrorAction SilentlyContinue)
+$packages = @(Get-AppxPackage -ErrorAction Stop | Sort-Object Name -Unique)
+$packages | ForEach-Object {
+    $package = $_
+    $displayName = [string]$package.Name
+    $familyName = [string]$package.PackageFamilyName
+    if (-not [string]::IsNullOrWhiteSpace($familyName)) {
+        foreach ($startApp in $startApps) {
+            $appId = [string]$startApp.AppID
+            if ($appId.StartsWith($familyName + '!', [System.StringComparison]::OrdinalIgnoreCase) -and
+                -not [string]::IsNullOrWhiteSpace([string]$startApp.Name)) {
+                $displayName = [string]$startApp.Name
+                break
+            }
+        }
+    }
+    [pscustomobject]@{
+        Name = [string]$package.Name
+        PackageFullName = [string]$package.PackageFullName
+        DisplayName = $displayName
+    }
+} | ConvertTo-Json -Compress
+";
         var output = await RunPowerShellAsync(script);
         if (string.IsNullOrWhiteSpace(output))
             return Array.Empty<UwpAppEntry>();
@@ -3216,11 +3258,14 @@ catch {
         {
             var name = item.TryGetProperty("Name", out var nameElement) ? nameElement.GetString() : null;
             var fullName = item.TryGetProperty("PackageFullName", out var fullNameElement) ? fullNameElement.GetString() : null;
+            var displayName = item.TryGetProperty("DisplayName", out var displayNameElement)
+                ? displayNameElement.GetString()
+                : null;
             if (!string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(fullName))
-                entries.Add(new UwpAppEntry(name, fullName));
+                entries.Add(new UwpAppEntry(name, fullName, FriendlyName: displayName));
         }
 
-        return entries.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+        return entries.OrderBy(item => item.DisplayName, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
     public Task<bool> IsHyperVFeatureAvailableAsync()
