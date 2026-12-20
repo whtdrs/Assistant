@@ -2265,7 +2265,8 @@ public partial class WindowsSettingsPanel : UserControl
             SetQuickVisibility(QuickHibernationCheck, !await _service.GetHibernationEnabledAsync());
             SetQuickVisibility(QuickUacCheck, !await _service.GetUacEnabledAsync());
             SetQuickVisibility(QuickSmartScreenCheck, !await _service.GetSmartScreenEnabledAsync());
-            SetQuickVisibility(QuickMemoryIntegrityCheck, !(await _service.GetMemoryIntegrityStateAsync()).Configured);
+            SetQuickVisibility(QuickMemoryIntegrityCheck,
+                !(await _service.GetMemoryIntegrityStateAsync()).Configured && !_service.HasVbsConfigurationBackup());
             var securitySnapshot = await _service.ReadSnapshotAsync();
             SetQuickVisibility(QuickVbsCheck, !securitySnapshot.VbsEnabled && !_service.HasVbsConfigurationBackup());
             SetQuickVisibility(QuickHyperVCheck, !securitySnapshot.HyperVEnabled);
@@ -3547,7 +3548,10 @@ public partial class WindowsSettingsPanel : UserControl
             MemoryIntegrityStatusText.Text = memoryIntegrity.Running.HasValue && memoryIntegrity.Configured != memoryIntegrity.Running.Value
                 ? $"Настроено: {(memoryIntegrity.Configured ? "включено" : "отключено")} · Активно сейчас: {runningText}. Состояния различаются; проверьте необходимость перезагрузки."
                 : $"Настроено: {(memoryIntegrity.Configured ? "включено" : "отключено")} · Активно сейчас: {runningText}";
-            MemoryIntegrityToggle.IsEnabled = !_operationInProgress;
+            var hasVbsBackup = _service.HasVbsConfigurationBackup();
+            MemoryIntegrityToggle.IsEnabled = !_operationInProgress && !hasVbsBackup;
+            if (hasVbsBackup)
+                MemoryIntegrityStatusText.Text += " Сначала восстановите исходную конфигурацию VBS.";
 
             var autoEncryptionPrevented = await _service.GetAutomaticDeviceEncryptionPreventedAsync();
             BitLockerAutoToggle.IsChecked = autoEncryptionPrevented;
