@@ -3907,7 +3907,7 @@ public partial class WindowsSettingsPanel : UserControl
         try
         {
             TaskManagerProcessesList.ItemsSource = collectionView;
-            foreach (TaskManagerProcessView process in TaskManagerProcessesList.Items)
+            foreach (var process in filtered)
             {
                 if (selectedPids.Contains(process.ProcessId))
                     TaskManagerProcessesList.SelectedItems.Add(process);
