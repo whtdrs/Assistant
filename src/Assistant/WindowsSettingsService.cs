@@ -2306,17 +2306,18 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
 }
 ";
         var enableValue = enabled ? 1 : 0;
-        var platformValue = enabled ? 3 : 0;
+        var platformScript = enabled
+            ? "$platformValue = 1\n$deviceGuard = Get-CimInstance -Namespace 'root\\Microsoft\\Windows\\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop\nif (@($deviceGuard.AvailableSecurityProperties) -contains 3) { $platformValue = 3 }\n"
+            : "$platformValue = 0\n";
         var signedBootValue = enabled ? 1 : 0;
-        var dmaValue = enabled ? 1 : 0;
         var lsaValue = enabled ? 2 : 0; // Enable Credential Guard without a UEFI lock so the saved configuration remains reversible.
         var hvciValue = enabled ? 1 : 0;
         var hypervisor = enabled ? "auto" : "off";
-        var applyScript = "$values = @(\n" +
+        var applyScript = platformScript + "$values = @(\n" +
             "    @{ Path = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard'; Name = 'EnableVirtualizationBasedSecurity'; Value = " + enableValue + " },\n" +
-            "    @{ Path = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard'; Name = 'RequirePlatformSecurityFeatures'; Value = " + platformValue + " },\n" +
+            "    @{ Path = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard'; Name = 'RequirePlatformSecurityFeatures'; Value = $platformValue },\n" +
             "    @{ Path = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard'; Name = 'RequireMicrosoftSignedBootChain'; Value = " + signedBootValue + " },\n" +
-            "    @{ Path = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard'; Name = 'KernelDMAProtection'; Value = " + dmaValue + " },\n" +
+
             "    @{ Path = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Lsa'; Name = 'LsaCfgFlags'; Value = " + lsaValue + " },\n" +
             "    @{ Path = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity'; Name = 'Enabled'; Value = " + hvciValue + " }\n" +
             ")\n" +
