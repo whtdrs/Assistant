@@ -2810,7 +2810,7 @@ public partial class WindowsSettingsPanel : UserControl
         await RunComponentActionAsync("Регистрируем классический просмотрщик фотографий...", _service.EnablePhotoViewerAsync, PhotoViewerStatusText, "Windows Photo Viewer зарегистрирован. Назначение приложением по умолчанию выполняется в параметрах Windows.");
 
     private async void EnablePowerShellScripts_Click(object sender, RoutedEventArgs e) =>
-        await RunComponentActionAsync("Настраиваем ExecutionPolicy для текущего пользователя...", _service.EnablePowerShellScriptsAsync, PowerShellScriptsStatusText, "ExecutionPolicy RemoteSigned подтверждён для текущего пользователя.");
+        await RunComponentActionAsync("Настраиваем системную ExecutionPolicy...", _service.EnablePowerShellScriptsAsync, PowerShellScriptsStatusText, "ExecutionPolicy RemoteSigned подтверждён для всей системы.");
 
     private async void DisableXboxDvr_Click(object sender, RoutedEventArgs e) =>
         await RunComponentActionAsync("Отключаем Xbox Game DVR для текущего пользователя...", _service.DisableXboxDvrAsync, XboxDvrStatusText, "Параметры Game DVR отключены и проверены.");
@@ -2901,8 +2901,8 @@ public partial class WindowsSettingsPanel : UserControl
 
         try
         {
-            var policy = await _service.GetPowerShellCurrentUserExecutionPolicyAsync();
-            PowerShellScriptsStatusText.Text = "ExecutionPolicy (текущий пользователь): " + policy +
+            var policy = await _service.GetPowerShellMachineExecutionPolicyAsync();
+            PowerShellScriptsStatusText.Text = "ExecutionPolicy (LocalMachine): " + policy +
                 ". Политики MachinePolicy и UserPolicy могут иметь приоритет.";
         }
         catch (Exception exception)
