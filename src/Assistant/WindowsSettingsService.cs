@@ -790,6 +790,21 @@ return entries;
             var diskType = DetectDiskType(V(item, "Index"), V(item, "Model"), V(item, "MediaType"), V(item, "DeviceID"));
             return string.Join(" · ", new[] { V(item, "Model"), size, diskType.DisplayName }.Where(z => !string.IsNullOrWhiteSpace(z)));
         });
+        Query("Разделы и свободное место", "SELECT DeviceID, VolumeName, FileSystem, Size, FreeSpace FROM Win32_LogicalDisk WHERE DriveType = 3", item =>
+        {
+            var size = ulong.TryParse(V(item, "Size"), out var total) ? Bytes(total) : "общий объём н/д";
+            var free = ulong.TryParse(V(item, "FreeSpace"), out var available) ? Bytes(available) : "свободное место н/д";
+            var volume = V(item, "VolumeName");
+            var fileSystem = V(item, "FileSystem");
+            return string.Join(" · ", new[]
+            {
+                V(item, "DeviceID"),
+                string.IsNullOrWhiteSpace(volume) ? null : volume,
+                string.IsNullOrWhiteSpace(fileSystem) ? null : fileSystem,
+                size,
+                "свободно " + free
+            }.Where(value => !string.IsNullOrWhiteSpace(value)));
+        });
         Query("Разрешение и частота", "SELECT CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate FROM Win32_VideoController", item =>
         {
             var width = V(item, "CurrentHorizontalResolution");
