@@ -4194,7 +4194,7 @@ public partial class WindowsSettingsPanel : UserControl
             return;
 
         var removed = await RunOperationAsync(
-            $"Удаляем пакет {selected.Name} для всех пользователей...",
+            $"Удаляем пакет {selected.Name} для текущего пользователя...",
             () => _service.RemoveUwpAppAsync(selected.Name),
             false);
 
