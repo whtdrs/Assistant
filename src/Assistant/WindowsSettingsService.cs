@@ -2225,16 +2225,23 @@ foreach ($name in $serviceNames) {
     $serviceKey = ""HKLM:\SYSTEM\CurrentControlSet\Services\"" + $name
     $startValue = $null
     $delayedValue = $null
+    $startExists = $false
+    $delayedExists = $false
     if (Test-Path -LiteralPath $serviceKey) {
         $serviceRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
-        if ($serviceRegistry.GetValueNames() -contains 'Start') { $startValue = [int]$serviceRegistry.GetValue('Start') }
-        if ($serviceRegistry.GetValueNames() -contains 'DelayedAutoStart') { $delayedValue = [int]$serviceRegistry.GetValue('DelayedAutoStart') }
+        $serviceValueNames = $serviceRegistry.GetValueNames()
+        $startExists = $serviceValueNames -contains 'Start'
+        $delayedExists = $serviceValueNames -contains 'DelayedAutoStart'
+        if ($startExists) { $startValue = [int]$serviceRegistry.GetValue('Start') }
+        if ($delayedExists) { $delayedValue = [int]$serviceRegistry.GetValue('DelayedAutoStart') }
     }
     $services += [pscustomobject]@{
         Name = $name
         StartMode = [string]$current.StartMode
         State = [string]$current.State
+        StartExists = $startExists
         StartValue = $startValue
+        DelayedAutoStartExists = $delayedExists
         DelayedAutoStart = $delayedValue
     }
 }
@@ -2423,18 +2430,24 @@ foreach ($entry in $savedServices) {
         }
         Set-Service -Name $entry.Name -StartupType $startupType -ErrorAction Stop
     }
-    if ($null -ne $entry.StartValue -or $null -ne $entry.DelayedAutoStart) {
-        $serviceKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\' + $entry.Name
-        $serviceRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
-        if ($null -ne $entry.StartValue -and [int]$serviceRegistry.GetValue('Start', -1) -ne [int]$entry.StartValue) {
+    $serviceKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\' + $entry.Name
+    $serviceRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
+    $serviceValueNames = $serviceRegistry.GetValueNames()
+    $startExists = if ($null -ne $entry.PSObject.Properties['StartExists']) { [bool]$entry.StartExists } else { $null -ne $entry.StartValue }
+    $delayedExists = if ($null -ne $entry.PSObject.Properties['DelayedAutoStartExists']) { [bool]$entry.DelayedAutoStartExists } else { $null -ne $entry.DelayedAutoStart }
+    if ($startExists) {
+        if (-not ($serviceValueNames -contains 'Start') -or [int]$serviceRegistry.GetValue('Start', -1) -ne [int]$entry.StartValue) {
             New-ItemProperty -LiteralPath $serviceKey -Name Start -PropertyType DWord -Value ([int]$entry.StartValue) -Force -ErrorAction Stop | Out-Null
         }
-        $currentDelayed = if ($serviceRegistry.GetValueNames() -contains 'DelayedAutoStart') { [int]$serviceRegistry.GetValue('DelayedAutoStart') } else { $null }
-        if ($null -ne $entry.DelayedAutoStart -and $currentDelayed -ne [int]$entry.DelayedAutoStart) {
+    } elseif ($serviceValueNames -contains 'Start') {
+        Remove-ItemProperty -LiteralPath $serviceKey -Name Start -ErrorAction Stop
+    }
+    if ($delayedExists) {
+        if (-not ($serviceValueNames -contains 'DelayedAutoStart') -or [int]$serviceRegistry.GetValue('DelayedAutoStart', -1) -ne [int]$entry.DelayedAutoStart) {
             New-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -PropertyType DWord -Value ([int]$entry.DelayedAutoStart) -Force -ErrorAction Stop | Out-Null
-        } elseif ($null -eq $entry.DelayedAutoStart -and $null -ne $currentDelayed) {
-            Remove-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -ErrorAction Stop
         }
+    } elseif ($serviceValueNames -contains 'DelayedAutoStart') {
+        Remove-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -ErrorAction Stop
     }
 }
 foreach ($entry in $savedServices) {
@@ -7177,13 +7190,18 @@ foreach ($name in $serviceNames) {
     if ($null -eq $service) { continue }
     $serviceKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\' + $name
     $registry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
-    $startValue = if ($registry.GetValueNames() -contains 'Start') { [int]$registry.GetValue('Start') } else { $null }
-    $delayed = if ($registry.GetValueNames() -contains 'DelayedAutoStart') { [int]$registry.GetValue('DelayedAutoStart') } else { $null }
+    $serviceValueNames = $registry.GetValueNames()
+    $startExists = $serviceValueNames -contains 'Start'
+    $delayedExists = $serviceValueNames -contains 'DelayedAutoStart'
+    $startValue = if ($startExists) { [int]$registry.GetValue('Start') } else { $null }
+    $delayed = if ($delayedExists) { [int]$registry.GetValue('DelayedAutoStart') } else { $null }
     $services += [pscustomobject]@{
         Name = $name
         StartMode = [string]$service.StartMode
         State = [string]$service.State
+        StartExists = $startExists
         StartValue = $startValue
+        DelayedAutoStartExists = $delayedExists
         DelayedAutoStart = $delayed
     }
 }
@@ -7301,16 +7319,23 @@ foreach ($entry in $document.Services) {
         Set-Service -Name $entry.Name -StartupType $startupType -ErrorAction Stop
     }
     $serviceKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\' + $entry.Name
-    if ($null -ne $entry.StartValue) {
-        $currentRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
-        if ([int]$currentRegistry.GetValue('Start', -1) -ne [int]$entry.StartValue) {
+    $currentRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
+    $serviceValueNames = $currentRegistry.GetValueNames()
+    $startExists = if ($null -ne $entry.PSObject.Properties['StartExists']) { [bool]$entry.StartExists } else { $null -ne $entry.StartValue }
+    $delayedExists = if ($null -ne $entry.PSObject.Properties['DelayedAutoStartExists']) { [bool]$entry.DelayedAutoStartExists } else { $null -ne $entry.DelayedAutoStart }
+    if ($startExists) {
+        if (-not ($serviceValueNames -contains 'Start') -or [int]$currentRegistry.GetValue('Start', -1) -ne [int]$entry.StartValue) {
             New-ItemProperty -LiteralPath $serviceKey -Name Start -PropertyType DWord -Value ([int]$entry.StartValue) -Force -ErrorAction Stop | Out-Null
         }
+    } elseif ($serviceValueNames -contains 'Start') {
+        Remove-ItemProperty -LiteralPath $serviceKey -Name Start -ErrorAction Stop
     }
-    if ($null -ne $entry.DelayedAutoStart) {
-        New-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -PropertyType DWord -Value ([int]$entry.DelayedAutoStart) -Force -ErrorAction Stop | Out-Null
-    } else {
-        Remove-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -ErrorAction SilentlyContinue
+    if ($delayedExists) {
+        if (-not ($serviceValueNames -contains 'DelayedAutoStart') -or [int]$currentRegistry.GetValue('DelayedAutoStart', -1) -ne [int]$entry.DelayedAutoStart) {
+            New-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -PropertyType DWord -Value ([int]$entry.DelayedAutoStart) -Force -ErrorAction Stop | Out-Null
+        }
+    } elseif ($serviceValueNames -contains 'DelayedAutoStart') {
+        Remove-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -ErrorAction Stop
     }
 }
 foreach ($entry in $document.Services) {
