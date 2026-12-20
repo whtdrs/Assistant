@@ -279,7 +279,7 @@ public sealed class WindowsSettingsService
     }
 
 
-    private const string ExplorerPolicyPath = @"Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer";
+    private const string ExplorerPolicyPath = @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer";
 
     public Task<string> ReadHiddenDriveLettersAsync() => Task.Run(() =>
     {
