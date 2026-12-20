@@ -3896,11 +3896,21 @@ $tools = @(Get-ChildItem -LiteralPath $packageRoot -Filter 'Microsoft-Windows-Gr
 $packages = @($extensions + $tools)
 if ($packages.Count -eq 0) { throw 'В локальном хранилище Windows не найдены пакеты редактора групповой политики.' }
 $restartRequired = $false
+$installedPackages = @()
 foreach ($item in $packages) {
     & dism.exe /Online /Add-Package ('/PackagePath:' + $item.FullName) /NoRestart
     $code = $LASTEXITCODE
-    if ($code -eq 3010) { $restartRequired = $true }
-    elseif ($code -ne 0) { throw ('DISM не смог установить пакет ' + $item.Name + '. Код: ' + $code) }
+    if ($code -eq 0) {
+        $installedPackages += $item.Name
+    } elseif ($code -eq 3010) {
+        $installedPackages += $item.Name
+        $restartRequired = $true
+    } else {
+        $partial = if ($installedPackages.Count -gt 0) {
+            ' Уже установлены пакеты: ' + ($installedPackages -join ', ') + '. Система находится в частично изменённом состоянии; проверьте компоненты после перезагрузки.'
+        } else { '' }
+        throw ('DISM не смог установить пакет ' + $item.Name + '. Код: ' + $code + '.' + $partial)
+    }
 }
 if (-not (Test-Path -LiteralPath $gpedit -ErrorAction Stop) -and -not $restartRequired) { throw 'DISM завершился, но gpedit.msc не появился.' }
 if ($restartRequired) { exit 3010 }
