@@ -5911,7 +5911,16 @@ function Get-ValueSnapshot([string]$path, [string]$name) {
         Kind = [string]$key.GetValueKind($name)
     }
 }
-$keyPaths = @($targets.Path | Select-Object -Unique)
+$keyPaths = @()
+foreach ($targetPath in @($targets.Path | Select-Object -Unique)) {
+    $segments = $targetPath.Substring(6).Split('\\')
+    $currentPath = 'HKLM:'
+    foreach ($segment in $segments) {
+        $currentPath += '\\' + $segment
+        $keyPaths += $currentPath
+    }
+}
+$keyPaths = @($keyPaths | Select-Object -Unique)
 $keySnapshots = @($keyPaths | ForEach-Object { Get-KeySnapshot $_ })
 $valueSnapshots = @($targets | ForEach-Object { Get-ValueSnapshot $_.Path $_.Name })
 try {
