@@ -232,6 +232,24 @@ public sealed class ResourceMonitorService : IDisposable
 
     private static (double? CoreLoad, double? EncoderLoad, double? MemoryUsedBytes) ReadGpuWmiFallback()
     {
+        // The WMI performance counters below are aggregated and do not provide a reliable
+        // adapter identity. Only attribute them when Windows itself reports exactly one
+        // display adapter; LibreHardwareMonitor may expose fewer adapters than WMI.
+        try
+        {
+            using var adapterSearcher = new ManagementObjectSearcher(
+                "SELECT PNPDeviceID FROM Win32_VideoController");
+            using var adapters = adapterSearcher.Get();
+            var adapterCount = adapters.Cast<ManagementObject>().Count();
+            if (adapterCount != 1)
+                return (null, null, null);
+        }
+        catch
+        {
+            // If adapter count cannot be established, do not guess which GPU owns the counters.
+            return (null, null, null);
+        }
+
         double core = 0;
         double encoder = 0;
         var hasCore = false;
