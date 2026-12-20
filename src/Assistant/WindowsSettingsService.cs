@@ -935,8 +935,12 @@ return entries;
         {
             var type = V(item, "SMBIOSMemoryType") switch { "18" => "DDR", "19" => "DDR2", "20" => "DDR2 FB-DIMM", "24" => "DDR3", "25" => "FBD2", "26" => "DDR4", "27" => "LPDDR", "28" => "LPDDR2", "29" => "LPDDR3", "30" => "LPDDR4", "31" => "Энергонезависимая память", "32" => "HBM", "33" => "HBM2", "34" => "DDR5", "35" => "LPDDR5", "36" => "HBM3", "37" => "MRDIMM", "38" => "LPDDR6", _ => V(item, "MemoryType") switch { "3" => "Синхронная DRAM", "4" => "Cache DRAM", "5" => "EDO", "6" => "EDRAM", "7" => "VRAM", "8" => "SRAM", "9" => "RAM", "10" => "ROM", "11" => "Flash", "12" => "EEPROM", "13" => "FEPROM", "14" => "EPROM", "15" => "CDRAM", "16" => "3DRAM", "17" => "SDRAM", "18" => "SGRAM", "19" => "RDRAM", "20" => "DDR", "21" => "DDR2", "22" => "DDR2 FB-DIMM", "24" => "DDR3", "25" => "FBD2", "26" => "DDR4", _ => "тип н/д" } };
             var size = ulong.TryParse(V(item, "Capacity"), out var value) ? Bytes(value) : "объём н/д";
-            var speed = V(item, "Speed");
-            var configuredSpeed = V(item, "ConfiguredClockSpeed");
+            var speed = uint.TryParse(V(item, "Speed"), out var speedValue) && speedValue > 0
+                ? "SMBIOS Speed: " + speedValue.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                : null;
+            var configuredSpeed = uint.TryParse(V(item, "ConfiguredClockSpeed"), out var configuredSpeedValue) && configuredSpeedValue > 0
+                ? "Настроено: " + configuredSpeedValue.ToString(System.Globalization.CultureInfo.InvariantCulture) + " МГц"
+                : null;
             var formFactor = V(item, "FormFactor") switch { "7" => "SIMM", "8" => "DIMM", "11" => "RIMM", "12" => "SO-DIMM", "13" => "SRIMM", "21" => "BGA", "22" => "FPBGA", "23" => "LGA", _ => string.Empty };
             var dataWidth = V(item, "DataWidth");
             var totalWidth = V(item, "TotalWidth");
@@ -945,7 +949,7 @@ return entries;
             {
                 string.Join(" · ", new[] { V(item, "DeviceLocator"), V(item, "BankLabel"), V(item, "Manufacturer").Trim(), V(item, "PartNumber").Trim() }.Where(z => !string.IsNullOrWhiteSpace(z))),
                 "Ёмкость: " + size,
-                string.Join(" · ", new[] { speed.Length > 0 ? "SPD " + speed + " МГц" : null, configuredSpeed.Length > 0 ? "настроено " + configuredSpeed + " МГц" : null, type, formFactor }.Where(z => !string.IsNullOrWhiteSpace(z))),
+                string.Join(" · ", new[] { speed, configuredSpeed, type, formFactor }.Where(z => !string.IsNullOrWhiteSpace(z))),
                 dataWidth.Length > 0 || totalWidth.Length > 0 ? "Ширина данных: " + (dataWidth.Length > 0 ? dataWidth : "н/д") + " / " + (totalWidth.Length > 0 ? totalWidth : "н/д") + " бит" : null,
                 voltage.Length > 0 && voltage != "0" ? "Напряжение: " + (int.TryParse(voltage, out var mv) ? (mv / 1000d).ToString("0.###") + " В" : voltage) : null
             }.Where(z => !string.IsNullOrWhiteSpace(z)));
