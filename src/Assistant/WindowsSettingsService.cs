@@ -2763,12 +2763,63 @@ else { throw 'Windows вернула некорректное значение �
     public Task SetAutomaticDeviceEncryptionPreventedAsync(bool prevented)
     {
         const string path = "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\BitLocker";
-        var value = prevented ? 1 : 0;
         var script = $@"
-New-Item -Path '{path}' -Force -ErrorAction Stop | Out-Null
-New-ItemProperty -Path '{path}' -Name PreventDeviceEncryption -PropertyType DWord -Value {value} -Force -ErrorAction Stop | Out-Null
-$actual = (Get-ItemProperty -LiteralPath '{path}' -Name PreventDeviceEncryption -ErrorAction Stop).PreventDeviceEncryption
-if ($actual -ne {value}) {{ throw 'Windows не подтвердила состояние запрета автоматического шифрования.' }}
+$path = '{path}'
+$name = 'PreventDeviceEncryption'
+$pathExists = Test-Path -LiteralPath $path -ErrorAction Stop
+$key = if ($pathExists) {{ Get-Item -LiteralPath $path -ErrorAction Stop }} else {{ $null }}
+$exists = $null -ne $key -and $key.GetValueNames() -contains $name
+$previous = if ($exists) {{ $key.GetValue($name) }} else {{ $null }}
+$previousKind = if ($exists) {{ $key.GetValueKind($name) }} else {{ $null }}
+if ($exists -and ($previousKind -ne [Microsoft.Win32.RegistryValueKind]::DWord -or $previous -isnot [int] -or $previous -notin @(0, 1))) {{
+    throw 'Невозможно безопасно изменить политику автошифрования: исходное значение имеет неожиданный тип или значение.'
+}}
+try {{
+    if ({(prevented ? "$true" : "$false")}) {{
+        New-Item -Path $path -Force -ErrorAction Stop | Out-Null
+        New-ItemProperty -Path $path -Name $name -PropertyType DWord -Value 1 -Force -ErrorAction Stop | Out-Null
+    }} elseif ($exists) {{
+        Remove-ItemProperty -LiteralPath $path -Name $name -ErrorAction Stop
+    }}
+
+    $verifyPathExists = Test-Path -LiteralPath $path -ErrorAction Stop
+    $verifyKey = if ($verifyPathExists) {{ Get-Item -LiteralPath $path -ErrorAction Stop }} else {{ $null }}
+    $verifyExists = $null -ne $verifyKey -and $verifyKey.GetValueNames() -contains $name
+    if ({(prevented ? "$true" : "$false")}) {{
+        if (-not $verifyExists -or $verifyKey.GetValueKind($name) -ne [Microsoft.Win32.RegistryValueKind]::DWord -or $verifyKey.GetValue($name) -ne 1) {{
+            throw 'Windows не подтвердила запрет автоматического шифрования.'
+        }}
+    }} elseif ($verifyExists) {{
+        throw 'Windows не подтвердила снятие политики автоматического шифрования.'
+    }}
+}}
+catch {{
+    $applyError = $_
+    try {{
+        if ($exists) {{
+            New-Item -Path $path -Force -ErrorAction Stop | Out-Null
+            New-ItemProperty -Path $path -Name $name -PropertyType $previousKind -Value $previous -Force -ErrorAction Stop | Out-Null
+        }} elseif (Test-Path -LiteralPath $path -ErrorAction Stop) {{
+            $rollbackKey = Get-Item -LiteralPath $path -ErrorAction Stop
+            if ($rollbackKey.GetValueNames() -contains $name) {{
+                Remove-ItemProperty -LiteralPath $path -Name $name -ErrorAction Stop
+            }}
+        }}
+        $rollbackPathExists = Test-Path -LiteralPath $path -ErrorAction Stop
+        $rollbackKey = if ($rollbackPathExists) {{ Get-Item -LiteralPath $path -ErrorAction Stop }} else {{ $null }}
+        $rollbackExists = $null -ne $rollbackKey -and $rollbackKey.GetValueNames() -contains $name
+        if ($rollbackExists -ne $exists -or ($exists -and (
+            $rollbackKey.GetValueKind($name) -ne $previousKind -or $rollbackKey.GetValue($name) -ne $previous
+        ))) {{
+            throw 'Windows не подтвердила восстановление исходной политики автошифрования.'
+        }}
+    }}
+    catch {{
+        throw ('Не удалось изменить политику автошифрования: ' + $applyError.Exception.Message +
+            '. Откат не подтверждён: ' + $_.Exception.Message)
+    }}
+    throw $applyError
+}}
 ";
         return RunElevatedPowerShellAsync(script);
     }
