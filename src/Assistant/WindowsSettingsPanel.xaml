@@ -1557,6 +1557,29 @@
           <Button x:Name="TaskManagerExcludeButton" Content="В исключения" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerExcludeSelected_Click" IsEnabled="False" Margin="0,0,6,8"/>
           <Button x:Name="TaskManagerClearExclusionsButton" Content="Сбросить исключения" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerClearExclusions_Click" IsEnabled="False" Margin="0,0,0,8"/>
          </WrapPanel>
+         <Expander Header="Настройки отображения" IsExpanded="False" Margin="0,0,0,10" Foreground="#C4B5FD">
+          <Border Background="#100B16" BorderBrush="#352044" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,8,0,0">
+           <StackPanel>
+            <Grid Margin="0,0,0,10">
+             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="220"/></Grid.ColumnDefinitions>
+             <TextBlock Text="Формат имён процессов" Foreground="#BFB4C9" FontSize="11" VerticalAlignment="Center"/>
+             <ComboBox x:Name="TaskManagerDisplayNameCombo" Grid.Column="1" Height="30" SelectedIndex="1" SelectionChanged="TaskManagerSettings_Changed" Style="{StaticResource DarkComboBoxStyle}">
+              <ComboBoxItem Content="Дружелюбные имена"/>
+              <ComboBoxItem Content="Системные имена"/>
+              <ComboBoxItem Content="Оба варианта"/>
+             </ComboBox>
+            </Grid>
+            <CheckBox x:Name="TaskManagerOnlyMbCheck" Content="Показывать объём памяти только в МБ" Foreground="#BFB4C9" FontSize="11" Margin="0,0,0,12" Checked="TaskManagerSettings_Changed" Unchecked="TaskManagerSettings_Changed"/>
+            <Grid>
+             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+             <TextBlock Text="Интервал обновления графиков ресурсов" Foreground="#BFB4C9" FontSize="11" VerticalAlignment="Center"/>
+             <TextBlock x:Name="ResourceMonitorUpdateIntervalText" Grid.Column="1" Text="1000 мс" Foreground="#C4B5FD" FontSize="11" VerticalAlignment="Center"/>
+            </Grid>
+            <Slider x:Name="ResourceMonitorUpdateIntervalSlider" Minimum="500" Maximum="10000" Value="1000" TickFrequency="100" IsSnapToTickEnabled="True" TickPlacement="BottomRight" Margin="0,6,0,0" ValueChanged="ResourceMonitorUpdateInterval_ValueChanged"/>
+            <Grid Margin="0,0,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="500 мс" Foreground="#74687D" FontSize="10"/><TextBlock Grid.Column="1" Text="10000 мс" Foreground="#74687D" FontSize="10"/></Grid>
+           </StackPanel>
+          </Border>
+         </Expander>
          <Grid Margin="6,0,6,7">
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="78"/><ColumnDefinition Width="78"/><ColumnDefinition Width="100"/></Grid.ColumnDefinitions>
           <TextBlock Text="ПРОЦЕСС" Foreground="#74687D" FontSize="10" FontWeight="SemiBold"/>
@@ -1600,7 +1623,7 @@
            <DataTemplate>
             <Grid>
              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="78"/><ColumnDefinition Width="78"/><ColumnDefinition Width="100"/></Grid.ColumnDefinitions>
-             <TextBlock Text="{Binding Name}" Foreground="#F5EFFA" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+             <TextBlock Text="{Binding DisplayName}" Foreground="#F5EFFA" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
              <TextBlock Grid.Column="1" Text="{Binding ProcessId}" Foreground="#BFB4C9" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center"/>
              <TextBlock Grid.Column="2" Text="{Binding CpuText}" Foreground="#BFB4C9" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center"/>
              <TextBlock Grid.Column="3" Text="{Binding MemoryText}" Foreground="#BFB4C9" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center"/>
