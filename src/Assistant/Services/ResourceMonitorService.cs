@@ -484,10 +484,21 @@ public sealed class ResourceMonitorService : IDisposable
         return result;
     }
 
-    private static IReadOnlyList<ResourceCpuThreadSnapshot> ReadCpuPhysicalCoreLoads(IHardware? cpu)
+    private IReadOnlyList<ResourceCpuThreadSnapshot> ReadCpuPhysicalCoreLoads(IHardware? cpu)
     {
         if (cpu is null)
             return Array.Empty<ResourceCpuThreadSnapshot>();
+
+        try
+        {
+            // Do not display stale per-core values when this hardware update failed.
+            if (_hardwareUpdateFailures.Contains(cpu.Identifier.ToString()))
+                return Array.Empty<ResourceCpuThreadSnapshot>();
+        }
+        catch
+        {
+            return Array.Empty<ResourceCpuThreadSnapshot>();
+        }
 
         try
         {
