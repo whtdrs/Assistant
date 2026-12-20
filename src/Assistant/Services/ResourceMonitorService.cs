@@ -158,14 +158,16 @@ public sealed class ResourceMonitorService : IDisposable
         if (_computer is null)
             return;
 
-        try
+        foreach (var hardware in _computer.Hardware)
         {
-            foreach (var hardware in _computer.Hardware)
+            try
+            {
                 UpdateHardwareRecursive(hardware);
-        }
-        catch
-        {
-            // Hardware sensor access is optional; missing or blocked sensors remain unavailable.
+            }
+            catch
+            {
+                // Isolate a failing device so its driver cannot block updates from other hardware.
+            }
         }
     }
 
@@ -279,19 +281,27 @@ public sealed class ResourceMonitorService : IDisposable
         if (hardware is null)
             return null;
 
-        var sensors = GetSensorsRecursive(hardware)
-            .Where(sensor => sensor.SensorType == sensorType && sensor.Value.HasValue)
-            .ToList();
-
-        foreach (var preferred in preferredNames)
+        try
         {
-            var match = sensors.FirstOrDefault(sensor =>
-                sensor.Name.Contains(preferred, StringComparison.OrdinalIgnoreCase));
-            if (match?.Value is float value)
-                return value;
-        }
+            var sensors = GetSensorsRecursive(hardware)
+                .Where(sensor => sensor.SensorType == sensorType && sensor.Value.HasValue)
+                .ToList();
 
-        return sensors.FirstOrDefault()?.Value;
+            foreach (var preferred in preferredNames)
+            {
+                var match = sensors.FirstOrDefault(sensor =>
+                    sensor.Name.Contains(preferred, StringComparison.OrdinalIgnoreCase));
+                if (match?.Value is float value)
+                    return value;
+            }
+
+            return sensors.FirstOrDefault()?.Value;
+        }
+        catch
+        {
+            // Driver or sensor access failures mean unavailable data, not a failed monitor snapshot.
+            return null;
+        }
     }
 
     private static IEnumerable<ISensor> GetSensorsRecursive(IHardware hardware)
