@@ -2759,13 +2759,15 @@ $paths = @(
 [int]$skipped = 0
 foreach ($root in $paths) {
     try {
-        if (-not [System.IO.Directory]::Exists($root)) { continue }
         $rootAttributes = [System.IO.File]::GetAttributes($root)
+        if (($rootAttributes -band [System.IO.FileAttributes]::Directory) -eq 0) { continue }
         if (($rootAttributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
             $skipped++
             continue
         }
-    } catch [System.UnauthorizedAccessException] { $skipped++; continue }
+    } catch [System.IO.FileNotFoundException] { continue }
+      catch [System.IO.DirectoryNotFoundException] { continue }
+      catch [System.UnauthorizedAccessException] { $skipped++; continue }
       catch [System.IO.IOException] { $skipped++; continue }
 
     $pending = New-Object 'System.Collections.Generic.Stack[string]'
