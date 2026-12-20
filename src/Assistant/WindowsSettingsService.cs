@@ -2444,7 +2444,15 @@ $document = [pscustomobject]@{
     HostsHadTrailingNewline = $hostsHadTrailingNewline
 }
 New-Item -ItemType Directory -Path (Split-Path -Parent $backupPath) -Force -ErrorAction Stop | Out-Null
-ConvertTo-Json -InputObject $document -Depth 6 | Set-Content -LiteralPath $backupPath -Encoding UTF8 -ErrorAction Stop
+$temporaryBackupPath = $backupPath + '.tmp'
+try {
+    ConvertTo-Json -InputObject $document -Depth 6 -ErrorAction Stop |
+        Set-Content -LiteralPath $temporaryBackupPath -Encoding UTF8 -ErrorAction Stop
+    Move-Item -LiteralPath $temporaryBackupPath -Destination $backupPath -ErrorAction Stop
+} catch {
+    Remove-Item -LiteralPath $temporaryBackupPath -Force -ErrorAction SilentlyContinue
+    throw
+}
 
 $wuPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
 $auPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
@@ -8121,7 +8129,15 @@ $document = [pscustomobject]@{
     )
 }
 New-Item -ItemType Directory -Path (Split-Path -Parent $backupPath) -Force -ErrorAction Stop | Out-Null
-ConvertTo-Json -InputObject $document -Depth 6 | Set-Content -LiteralPath $backupPath -Encoding UTF8 -ErrorAction Stop
+$temporaryBackupPath = $backupPath + '.tmp'
+try {
+    ConvertTo-Json -InputObject $document -Depth 6 -ErrorAction Stop |
+        Set-Content -LiteralPath $temporaryBackupPath -Encoding UTF8 -ErrorAction Stop
+    Move-Item -LiteralPath $temporaryBackupPath -Destination $backupPath -ErrorAction Stop
+} catch {
+    Remove-Item -LiteralPath $temporaryBackupPath -Force -ErrorAction SilentlyContinue
+    throw
+}
 foreach ($target in $targets) {
     New-Item -Path $target.Path -Force -ErrorAction Stop | Out-Null
 }
