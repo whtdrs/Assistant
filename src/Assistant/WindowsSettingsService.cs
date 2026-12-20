@@ -4075,10 +4075,13 @@ catch {
 
         const string clsidPath = @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}";
         const string inprocPath = clsidPath + @"\InprocServer32";
+        bool clsidKeyExisted;
         bool keyExisted;
         bool hadDefaultValue;
         object? previousValue;
         RegistryValueKind previousKind;
+        using (var parent = Registry.CurrentUser.OpenSubKey(clsidPath, writable: false))
+            clsidKeyExisted = parent is not null;
         using (var existingKey = Registry.CurrentUser.OpenSubKey(inprocPath, writable: false))
         {
             keyExisted = existingKey is not null;
@@ -4091,37 +4094,32 @@ catch {
                 : RegistryValueKind.String;
         }
 
+        var markerAlreadyPresent = hadDefaultValue &&
+            previousKind == RegistryValueKind.String &&
+            string.Equals(previousValue as string, string.Empty, StringComparison.Ordinal);
+
+        // Never overwrite an unrelated default value. It may belong to another
+        // shell extension, and this toggle has no persistent backup for that value.
+        if (enabled && hadDefaultValue && !markerAlreadyPresent)
+            throw new InvalidOperationException(
+                "В разделе контекстного меню уже существует другое значение по умолчанию. Оно не было изменено.");
+
         try
         {
-            if (enabled)
+            if (enabled && !markerAlreadyPresent)
             {
                 using var key = Registry.CurrentUser.CreateSubKey(inprocPath, writable: true)
                     ?? throw new InvalidOperationException("Не удалось создать параметр классического контекстного меню.");
                 key.SetValue(string.Empty, string.Empty, RegistryValueKind.String);
             }
-            else if (keyExisted && hadDefaultValue &&
-                previousKind == RegistryValueKind.String &&
-                string.Equals(previousValue as string, string.Empty, StringComparison.Ordinal))
+            else if (!enabled && markerAlreadyPresent)
             {
-                using (var key = Registry.CurrentUser.OpenSubKey(inprocPath, writable: true)
-                    ?? throw new InvalidOperationException("Не удалось открыть параметр классического контекстного меню для отключения."))
-                {
-                    key.DeleteValue(string.Empty, throwOnMissingValue: false);
-                }
+                using var key = Registry.CurrentUser.OpenSubKey(inprocPath, writable: true)
+                    ?? throw new InvalidOperationException("Не удалось открыть параметр классического контекстного меню для отключения.");
+                key.DeleteValue(string.Empty, throwOnMissingValue: false);
 
-                // Remove only the marker and empty keys created for this tweak.
-                // Keep any unrelated values or subkeys under the same CLSID.
-                bool removeInprocKey;
-                using (var key = Registry.CurrentUser.OpenSubKey(inprocPath, writable: false))
-                    removeInprocKey = key is not null && key.ValueCount == 0 && key.SubKeyCount == 0;
-                if (removeInprocKey)
-                    Registry.CurrentUser.DeleteSubKey(inprocPath, throwOnMissingSubKey: false);
-
-                bool removeClsidKey;
-                using (var parent = Registry.CurrentUser.OpenSubKey(clsidPath, writable: false))
-                    removeClsidKey = parent is not null && parent.ValueCount == 0 && parent.SubKeyCount == 0;
-                if (removeClsidKey)
-                    Registry.CurrentUser.DeleteSubKey(clsidPath, throwOnMissingSubKey: false);
+                // Do not delete the now-empty registry keys: they may have existed
+                // before this toggle was enabled, and their provenance is not persisted.
             }
 
             var actualState = await GetClassicContextMenuEnabledAsync();
@@ -4151,11 +4149,14 @@ catch {
                     if (removeInprocKey)
                         Registry.CurrentUser.DeleteSubKey(inprocPath, throwOnMissingSubKey: false);
 
-                    bool removeClsidKey;
-                    using (var parent = Registry.CurrentUser.OpenSubKey(clsidPath, writable: false))
-                        removeClsidKey = parent is not null && parent.ValueCount == 0 && parent.SubKeyCount == 0;
-                    if (removeClsidKey)
-                        Registry.CurrentUser.DeleteSubKey(clsidPath, throwOnMissingSubKey: false);
+                    if (!clsidKeyExisted)
+                    {
+                        bool removeClsidKey;
+                        using (var parent = Registry.CurrentUser.OpenSubKey(clsidPath, writable: false))
+                            removeClsidKey = parent is not null && parent.ValueCount == 0 && parent.SubKeyCount == 0;
+                        if (removeClsidKey)
+                            Registry.CurrentUser.DeleteSubKey(clsidPath, throwOnMissingSubKey: false);
+                    }
                 }
 
                 using var restoredKey = Registry.CurrentUser.OpenSubKey(inprocPath, writable: false);
@@ -4168,9 +4169,12 @@ catch {
                      !Equals(restoredKey.GetValue(string.Empty, null, RegistryValueOptions.DoNotExpandEnvironmentNames), previousValue)))
                     throw new InvalidOperationException("Исходное значение контекстного меню не восстановлено.");
 
+                using var restoredParent = Registry.CurrentUser.OpenSubKey(clsidPath, writable: false);
+                if ((restoredParent is not null) != clsidKeyExisted)
+                    throw new InvalidOperationException("Не совпадает исходное наличие родительского раздела контекстного меню.");
+
                 var restoredState = await GetClassicContextMenuEnabledAsync();
-                if (restoredState != (hadDefaultValue && previousKind == RegistryValueKind.String &&
-                    string.Equals(previousValue as string, string.Empty, StringComparison.Ordinal)))
+                if (restoredState != markerAlreadyPresent)
                     throw new InvalidOperationException("Исходное состояние контекстного меню не подтверждено.");
             }
             catch (Exception rollbackException)
