@@ -2531,8 +2531,25 @@ if (Test-Path -LiteralPath $path -ErrorAction Stop) {
         return entries.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
-    public Task SetHyperVAsync(bool enabled)
+    public Task<bool> IsHyperVFeatureAvailableAsync()
     {
+        using var searcher = new ManagementObjectSearcher(
+            "SELECT Name FROM Win32_OptionalFeature WHERE Name='Microsoft-Hyper-V-All'");
+        using var features = searcher.Get();
+        foreach (ManagementObject feature in features)
+        {
+            using (feature)
+                return Task.FromResult(true);
+        }
+
+        return Task.FromResult(false);
+    }
+
+    public async Task SetHyperVAsync(bool enabled)
+    {
+        if (!await IsHyperVFeatureAvailableAsync())
+            throw new NotSupportedException("Компонент Hyper-V недоступен в этой редакции Windows.");
+
         var guardScript = enabled ? string.Empty : @"
 $deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
 if ($null -eq $deviceGuard) { throw 'Не удалось определить состояние VBS перед отключением компонента Hyper-V.' }
@@ -2550,7 +2567,7 @@ if ($vbsConfigured -or [int]$deviceGuard.VirtualizationBasedSecurityStatus -gt 0
     throw 'Нельзя отключить компонент Hyper-V, пока VBS или Credential Guard настроены/активны. Сначала отключите защиту штатным способом и восстановите её конфигурацию.'
 }
 ";
-        return RunElevatedPowerShellAsync(guardScript + @"
+        await RunElevatedPowerShellAsync(guardScript + @"
 $featureName = 'Microsoft-Hyper-V-All'
 if (" + (enabled ? "$true" : "$false") + @") {
     $result = Enable-WindowsOptionalFeature -Online -FeatureName $featureName -All -NoRestart -ErrorAction Stop
