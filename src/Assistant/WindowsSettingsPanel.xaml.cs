@@ -2175,6 +2175,31 @@ public partial class WindowsSettingsPanel : UserControl
         QuickUacCheck, QuickTelemetryCheck
     ];
 
+    private async void ApplyMakuOsPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (_operationInProgress)
+            return;
+
+        CheckBox[] preset =
+        [
+            QuickThisPcCheck,
+            QuickShowHiddenCheck,
+            QuickShowExtensionsCheck,
+            QuickThisPcIconCheck,
+            QuickSearchAdsCheck,
+            QuickBitLockerAutoCheck,
+            QuickStickyKeysCheck,
+            QuickContextDelayCheck,
+            QuickTelemetryCheck,
+            QuickTaskbarExtrasCheck
+        ];
+
+        foreach (var check in preset)
+            check.IsChecked = check.Visibility == Visibility.Visible;
+
+        await ApplyQuickSettingsAsync(preset, isPopular: false);
+    }
+
     private async void ApplyPopularSettings_Click(object sender, RoutedEventArgs e)
     {
         if (_operationInProgress)
