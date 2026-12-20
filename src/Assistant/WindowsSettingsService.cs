@@ -7105,9 +7105,6 @@ Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
             throw new InvalidOperationException("Резервная копия BCD не удалена после восстановления.");
     }
 
-    public Task CleanupWinSxsAsync() => RunElevatedPowerShellAsync(
-        "dism.exe /Online /Cleanup-Image /StartComponentCleanup");
-
     public Task CleanupWinSxsResetBaseAsync() => RunElevatedPowerShellAsync(
         "dism.exe /Online /Cleanup-Image /StartComponentCleanup /ResetBase");
 
