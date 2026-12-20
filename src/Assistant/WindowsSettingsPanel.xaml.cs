@@ -3927,6 +3927,9 @@ public partial class WindowsSettingsPanel : UserControl
         try
         {
             using var process = Process.GetProcessById(processId);
+            if (!string.Equals(process.ProcessName, processName, StringComparison.OrdinalIgnoreCase))
+                return processName;
+
             var description = process.MainModule?.FileVersionInfo?.FileDescription;
             if (!string.IsNullOrWhiteSpace(description) &&
                 !description.Equals(processName, StringComparison.OrdinalIgnoreCase))
