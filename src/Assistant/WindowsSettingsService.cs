@@ -3575,13 +3575,14 @@ if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить advance
         {
             try
             {
-                var saved = (await File.ReadAllTextAsync(AdvancedBootOptionsBackupPath)).Trim();
-                await ApplyAdvancedBootValueAsync(saved);
-                File.Delete(AdvancedBootOptionsBackupPath);
+                var rollbackValue = previous.Enabled switch { true => "Yes", false => "No", null => "Absent" };
+                await ApplyAdvancedBootValueAsync(rollbackValue);
+                if (!hadBackup && File.Exists(AdvancedBootOptionsBackupPath))
+                    File.Delete(AdvancedBootOptionsBackupPath);
             }
             catch (Exception rollbackException)
             {
-                throw new AggregateException("Не удалось изменить advancedoptions и подтвердить возврат исходного значения. Резервная копия сохранена.", applyException, rollbackException);
+                throw new AggregateException("Не удалось изменить advancedoptions и подтвердить возврат состояния до операции. Резервная копия сохранена.", applyException, rollbackException);
             }
             throw;
         }
