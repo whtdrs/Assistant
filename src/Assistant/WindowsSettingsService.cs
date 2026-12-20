@@ -2438,8 +2438,11 @@ if (-not $hostsText.Contains('# BEGIN ASSISTANT WINDOWS UPDATE BLOCK') -or -not 
     throw 'Windows не подтвердила добавление блока блокировки обновлений в hosts.'
 }
 foreach ($item in $items) {
-    $actual = (Get-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop).$($item.Name)
-    if ([int]$actual -ne 1) { throw ('Windows не подтвердила политику ' + $item.Name) }
+    $policyKey = Get-Item -LiteralPath $item.Path -ErrorAction Stop
+    if ($policyKey.GetValueKind($item.Name) -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+        [int]$policyKey.GetValue($item.Name) -ne 1) {
+        throw ('Windows не подтвердила DWORD-политику ' + $item.Name)
+    }
 }
 ";
         try
