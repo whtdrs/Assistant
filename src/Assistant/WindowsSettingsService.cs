@@ -2646,9 +2646,13 @@ else { throw ('Windows вернула неизвестное состояние 
     public Task<string> GetSelectionColorHexAsync()
     {
         using var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Colors", writable: false);
-        var raw = key?.GetValue("Hilight") as string;
-        if (string.IsNullOrWhiteSpace(raw))
-            raw = key?.GetValue("HightLight") as string;
+        var hilight = key?.GetValue("Hilight") as string;
+        var hightLight = key?.GetValue("HightLight") as string;
+        if (!string.IsNullOrWhiteSpace(hilight) && !string.IsNullOrWhiteSpace(hightLight) &&
+            !string.Equals(hilight, hightLight, StringComparison.Ordinal))
+            throw new InvalidOperationException("Параметры Hilight и HightLight содержат разные цвета; состояние выделения неоднозначно.");
+
+        var raw = !string.IsNullOrWhiteSpace(hilight) ? hilight : hightLight;
         if (string.IsNullOrWhiteSpace(raw))
             return Task.FromResult("#3399FF");
 
@@ -2680,9 +2684,62 @@ else { throw ('Windows вернула неизвестное состояние 
             "#B400B4" => "110 0 110",
             _ => highlight
         };
-        key.SetValue("Hilight", highlight, RegistryValueKind.String);
-        key.SetValue("HightLight", highlight, RegistryValueKind.String);
-        key.SetValue("HotTrackingColor", hotTracking, RegistryValueKind.String);
+        var names = new[] { "Hilight", "HightLight", "HotTrackingColor" };
+        var previous = names.ToDictionary(
+            name => name,
+            name =>
+            {
+                var exists = key.GetValueNames().Contains(name, StringComparer.OrdinalIgnoreCase);
+                return (Exists: exists,
+                    Value: exists ? key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) : null,
+                    Kind: exists ? key.GetValueKind(name) : RegistryValueKind.String);
+            });
+
+        try
+        {
+            key.SetValue("Hilight", highlight, RegistryValueKind.String);
+            key.SetValue("HightLight", highlight, RegistryValueKind.String);
+            key.SetValue("HotTrackingColor", hotTracking, RegistryValueKind.String);
+
+            foreach (var name in names)
+            {
+                if (!string.Equals(key.GetValue(name) as string,
+                    name == "HotTrackingColor" ? hotTracking : highlight, StringComparison.Ordinal))
+                    throw new InvalidOperationException("Windows не подтвердила запись параметра " + name + ".");
+            }
+        }
+        catch (Exception applyException)
+        {
+            try
+            {
+                foreach (var name in names)
+                {
+                    var saved = previous[name];
+                    if (saved.Exists)
+                        key.SetValue(name, saved.Value!, saved.Kind);
+                    else
+                        key.DeleteValue(name, throwOnMissingValue: false);
+                }
+
+                foreach (var name in names)
+                {
+                    var saved = previous[name];
+                    var exists = key.GetValueNames().Contains(name, StringComparer.OrdinalIgnoreCase);
+                    if (exists != saved.Exists ||
+                        (exists && (key.GetValueKind(name) != saved.Kind ||
+                            !Equals(key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames), saved.Value))))
+                        throw new InvalidOperationException("Не подтверждено восстановление параметра " + name + ".");
+                }
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException(
+                    "Не удалось изменить цвет выделения и подтвердить восстановление исходных параметров реестра.",
+                    applyException, rollbackException);
+            }
+
+            throw;
+        }
 
         _ = SendMessageTimeout(
             new IntPtr(0xFFFF),
