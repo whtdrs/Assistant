@@ -2590,7 +2590,7 @@ public partial class WindowsSettingsPanel : UserControl
         ComponentCleanupConfirmPanel.Visibility = Visibility.Collapsed;
         await RunComponentActionAsync(
             "Выполняем необратимую очистку WinSxS через DISM /ResetBase...",
-            _service.CleanupWinSxsAsync,
+            _service.CleanupWinSxsResetBaseAsync,
             ComponentCleanupStatusText,
             "Хранилище компонентов очищено. Удаление уже установленных обновлений через откат больше недоступно.");
         CleanupComponentsButton.IsEnabled = !_operationInProgress;
