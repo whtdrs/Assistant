@@ -990,6 +990,7 @@
           <TextBlock Text="СИСТЕМА" Foreground="#A78BFA" FontSize="10" FontWeight="Bold" Margin="0,8,0,3"/>
           <UniformGrid Columns="2" Rows="3" Margin="0,0,0,8">
            <CheckBox x:Name="QuickIndexingCheck" Content="Отключить индексирование Windows" Tag="Indexing" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
+           <CheckBox x:Name="QuickDirectPlayCheck" Content="Установить DirectPlay" Tag="DirectPlay" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
            <CheckBox x:Name="QuickStickyKeysCheck" Content="Отключить залипание клавиш" Tag="StickyKeys" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
            <CheckBox x:Name="QuickHibernationCheck" Content="Отключить гибернацию" Tag="Hibernation" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
            <CheckBox x:Name="QuickClipboardCheck" Content="Включить историю буфера обмена" Tag="ClipboardHistory" Style="{StaticResource QuickOptionCheckBoxStyle}"/>
