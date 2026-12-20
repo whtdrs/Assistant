@@ -2067,72 +2067,104 @@ Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
 
     private static Task<long> GetWindowsUpdateCacheSizeCoreAsync() => Task.Run(() =>
     {
-        var downloadPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),
-            "SoftwareDistribution", "Download");
-        try
+        var windowsDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        var cachePaths = new[]
         {
-            var attributes = File.GetAttributes(downloadPath);
-            if ((attributes & FileAttributes.Directory) == 0)
-                throw new IOException("Путь к кэшу Windows Update существует, но не является каталогом.");
-        }
-        catch (DirectoryNotFoundException)
-        {
-            return 0L;
-        }
-        catch (FileNotFoundException)
-        {
-            return 0L;
-        }
+            Path.Combine(windowsDirectory, "SoftwareDistribution", "Download"),
+            Path.Combine(windowsDirectory, "ServiceProfiles", "NetworkService", "AppData", "Local",
+                "Microsoft", "Windows", "DeliveryOptimization", "Cache")
+        };
 
         long totalBytes = 0;
-        var pending = new Stack<string>();
-        pending.Push(downloadPath);
-        while (pending.Count > 0)
+        foreach (var cachePath in cachePaths)
         {
-            var directory = pending.Pop();
-            foreach (var file in Directory.EnumerateFiles(directory))
-                totalBytes = checked(totalBytes + new FileInfo(file).Length);
+            FileAttributes attributes;
+            try
+            {
+                attributes = File.GetAttributes(cachePath);
+            }
+            catch (DirectoryNotFoundException)
+            {
+                continue;
+            }
+            catch (FileNotFoundException)
+            {
+                continue;
+            }
 
-            foreach (var child in Directory.EnumerateDirectories(directory))
-                pending.Push(child);
+            if ((attributes & FileAttributes.Directory) == 0)
+                throw new IOException("Путь к кэшу Windows Update существует, но не является каталогом: " + cachePath);
+
+            var pending = new Stack<string>();
+            pending.Push(cachePath);
+            while (pending.Count > 0)
+            {
+                var directory = pending.Pop();
+                foreach (var file in Directory.EnumerateFiles(directory))
+                    totalBytes = checked(totalBytes + new FileInfo(file).Length);
+
+                foreach (var child in Directory.EnumerateDirectories(directory))
+                {
+                    var childAttributes = File.GetAttributes(child);
+                    if ((childAttributes & FileAttributes.ReparsePoint) == 0)
+                        pending.Push(child);
+                }
+            }
         }
 
         return totalBytes;
     });
 
     public Task ClearWindowsUpdateCacheAsync() => RunElevatedPowerShellAsync(@"
-$service = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
-if ($null -eq $service) { throw 'Служба Windows Update не найдена.' }
-if ($service.State -notin @('Running', 'Stopped')) {
-    throw ('Очистка кэша отменена: служба Windows Update находится в переходном или неподдерживаемом состоянии: ' + $service.State)
-}
-$wasRunning = $service.State -eq 'Running'
+$serviceStates = @()
 $operationError = $null
-$restoreError = $null
+$restoreErrors = @()
 try {
-    if ($wasRunning) {
-        Stop-Service -Name wuauserv -Force -ErrorAction Stop
+    foreach ($name in @('wuauserv', 'DoSvc')) {
+        $service = Get-CimInstance Win32_Service -Filter (""Name='"" + $name + ""'"") -ErrorAction Stop
+        if ($null -eq $service) {
+            if ($name -eq 'wuauserv') { throw 'Служба Windows Update не найдена.' }
+            continue
+        }
+        if ($service.State -notin @('Running', 'Stopped')) {
+            throw ('Очистка кэша отменена: служба ' + $name + ' находится в переходном или неподдерживаемом состоянии: ' + $service.State)
+        }
+        $serviceStates += [pscustomobject]@{
+            Name = $name
+            WasRunning = ($service.State -eq 'Running')
+            StartMode = [string]$service.StartMode
+        }
+    }
+
+    foreach ($state in $serviceStates) {
+        if (-not $state.WasRunning) { continue }
+        Stop-Service -Name $state.Name -Force -ErrorAction Stop
         $deadline = (Get-Date).AddSeconds(30)
         do {
-            $current = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
+            $current = Get-CimInstance Win32_Service -Filter (""Name='"" + $state.Name + ""'"") -ErrorAction Stop
             if ($current.State -eq 'Stopped') { break }
             if ($current.State -notin @('Stop Pending', 'Running')) {
-                throw ('Неожиданное состояние Windows Update при остановке: ' + $current.State)
+                throw ('Неожиданное состояние службы ' + $state.Name + ' при остановке: ' + $current.State)
             }
             Start-Sleep -Milliseconds 500
         } while ((Get-Date) -lt $deadline)
         if ($current.State -ne 'Stopped') {
-            throw ('Не удалось остановить Windows Update. Состояние: ' + $current.State)
+            throw ('Не удалось остановить службу ' + $state.Name + '. Состояние: ' + $current.State)
         }
     }
 
-    $downloadPath = Join-Path $env:windir 'SoftwareDistribution\Download'
-    if (Test-Path -LiteralPath $downloadPath -PathType Container -ErrorAction Stop) {
-        Get-ChildItem -LiteralPath $downloadPath -Force -ErrorAction Stop |
-            Remove-Item -Recurse -Force -ErrorAction Stop
-        $remaining = @(Get-ChildItem -LiteralPath $downloadPath -Force -ErrorAction Stop)
-        if ($remaining.Count -gt 0) {
-            throw ('После очистки в кэше осталось объектов: ' + $remaining.Count)
+    $cachePaths = @(
+        (Join-Path $env:windir 'SoftwareDistribution\Download'),
+        (Join-Path $env:windir 'ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache')
+    )
+    foreach ($cachePath in $cachePaths) {
+        if (Test-Path -LiteralPath $cachePath -PathType Container -ErrorAction Stop) {
+            Get-ChildItem -LiteralPath $cachePath -Force -ErrorAction Stop |
+                Remove-Item -Recurse -Force -ErrorAction Stop
+            $remaining = @(Get-ChildItem -LiteralPath $cachePath -Force -ErrorAction Stop)
+            if ($remaining.Count -gt 0) {
+                throw ('После очистки в кэше ' + $cachePath + ' осталось объектов: ' + $remaining.Count)
+            }
         }
     }
 }
@@ -2140,43 +2172,45 @@ catch {
     $operationError = $_
 }
 finally {
-    if ($wasRunning) {
+    foreach ($state in $serviceStates) {
+        if (-not $state.WasRunning) { continue }
         try {
-            $current = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
+            $current = Get-CimInstance Win32_Service -Filter (""Name='"" + $state.Name + ""'"") -ErrorAction Stop
             if ($current.StartMode -eq 'Disabled') {
-                throw 'Служба Windows Update переведена в Disabled извне; Assistant не будет принудительно менять этот режим.'
+                throw ('Служба ' + $state.Name + ' переведена в Disabled извне; Assistant не будет принудительно менять этот режим.')
             }
             if ($current.State -ne 'Running') {
-                Start-Service -Name wuauserv -ErrorAction Stop
+                Start-Service -Name $state.Name -ErrorAction Stop
             }
             $deadline = (Get-Date).AddSeconds(30)
             do {
-                $restored = Get-CimInstance Win32_Service -Filter ""Name='wuauserv'"" -ErrorAction Stop
+                $restored = Get-CimInstance Win32_Service -Filter (""Name='"" + $state.Name + ""'"") -ErrorAction Stop
                 if ($restored.State -eq 'Running') { break }
                 if ($restored.State -notin @('Start Pending', 'Stopped')) {
-                    throw ('Неожиданное состояние Windows Update при восстановлении: ' + $restored.State)
+                    throw ('Неожиданное состояние службы ' + $state.Name + ' при восстановлении: ' + $restored.State)
                 }
                 Start-Sleep -Milliseconds 500
             } while ((Get-Date) -lt $deadline)
             if ($restored.State -ne 'Running') {
-                throw ('Не удалось восстановить работу Windows Update. Состояние: ' + $restored.State)
+                throw ('Не удалось восстановить работу службы ' + $state.Name + '. Состояние: ' + $restored.State)
             }
         }
         catch {
-            $restoreError = $_
+            $restoreErrors += ($state.Name + ': ' + $_.Exception.Message)
         }
     }
 }
-if ($null -ne $operationError -and $null -ne $restoreError) {
+if ($null -ne $operationError -and $restoreErrors.Count -gt 0) {
     throw ('Очистка кэша не выполнена: ' + $operationError.Exception.Message +
-        '. Кроме того, не удалось восстановить службу Windows Update: ' + $restoreError.Exception.Message)
+        '. Кроме того, не удалось восстановить службы: ' + ($restoreErrors -join '; '))
 }
-if ($null -ne $restoreError) {
-    throw ('Не удалось восстановить службу Windows Update после очистки кэша: ' + $restoreError.Exception.Message)
+if ($restoreErrors.Count -gt 0) {
+    throw ('Не удалось восстановить службы после очистки кэша: ' + ($restoreErrors -join '; '))
 }
 if ($null -ne $operationError) {
     throw ('Очистка кэша не выполнена: ' + $operationError.Exception.Message)
-}");
+}
+");
 
     public Task SetDriverUpdatesDisabledAsync(bool disabled) => RunElevatedPowerShellAsync(@"
 $path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
