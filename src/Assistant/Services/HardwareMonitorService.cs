@@ -267,10 +267,11 @@ public sealed class HardwareMonitorService
         try
         {
             using var searcher = new ManagementObjectSearcher(
-                "SELECT SMBIOSMemoryType, MemoryType, Speed FROM Win32_PhysicalMemory");
+                "SELECT SMBIOSMemoryType, MemoryType, ConfiguredClockSpeed, Speed FROM Win32_PhysicalMemory");
             var smbiosTypes = new HashSet<ushort>();
             var legacyTypes = new HashSet<ushort>();
-            var speeds = new List<uint>();
+            var configuredSpeeds = new List<uint>();
+            var ratedSpeeds = new List<uint>();
 
             foreach (ManagementObject item in searcher.Get())
             {
@@ -284,9 +285,13 @@ public sealed class HardwareMonitorService
                         NumberStyles.Integer, CultureInfo.InvariantCulture, out var legacyType) && legacyType > 0)
                         legacyTypes.Add(legacyType);
 
+                    if (uint.TryParse(Convert.ToString(item["ConfiguredClockSpeed"], CultureInfo.InvariantCulture),
+                        NumberStyles.Integer, CultureInfo.InvariantCulture, out var configuredSpeed) && configuredSpeed > 0)
+                        configuredSpeeds.Add(configuredSpeed);
+
                     if (uint.TryParse(Convert.ToString(item["Speed"], CultureInfo.InvariantCulture),
-                        NumberStyles.Integer, CultureInfo.InvariantCulture, out var speed) && speed > 0)
-                        speeds.Add(speed);
+                        NumberStyles.Integer, CultureInfo.InvariantCulture, out var ratedSpeed) && ratedSpeed > 0)
+                        ratedSpeeds.Add(ratedSpeed);
                 }
             }
 
@@ -326,6 +331,7 @@ public sealed class HardwareMonitorService
                 22 => "DDR2 FB-DIMM",
                 24 => "DDR3",
                 25 => "FBD2",
+                26 => "DDR4",
                 _ => null
             };
 
@@ -336,9 +342,10 @@ public sealed class HardwareMonitorService
             if (detectedLegacy.Length > 0)
                 return string.Join(" / ", detectedLegacy!);
 
-            if (speeds.Count > 0)
+            var fallbackSpeeds = configuredSpeeds.Count > 0 ? configuredSpeeds : ratedSpeeds;
+            if (fallbackSpeeds.Count > 0)
             {
-                var averageSpeed = speeds.Average(speed => (double)speed);
+                var averageSpeed = fallbackSpeeds.Average(speed => (double)speed);
                 if (averageSpeed >= 4800) return "DDR5 (по частоте)";
                 if (averageSpeed >= 2133) return "DDR4 (по частоте)";
                 if (averageSpeed >= 800) return "DDR3 (по частоте)";
