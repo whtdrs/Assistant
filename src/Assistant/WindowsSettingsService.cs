@@ -3992,16 +3992,33 @@ if ($effectivePolicy -notin @('RemoteSigned', 'Unrestricted', 'Bypass')) {
 
     public async Task DisableXboxDvrAsync()
     {
-        await RunElevatedPowerShellAsync(@"
-$gameDvrPolicy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR'
-New-Item -Path $gameDvrPolicy -Force -ErrorAction Stop | Out-Null
-New-ItemProperty -LiteralPath $gameDvrPolicy -Name 'AllowGameDVR' -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
-$actual = (Get-ItemProperty -LiteralPath $gameDvrPolicy -Name 'AllowGameDVR' -ErrorAction Stop).AllowGameDVR
-if ($actual -ne 0) { throw 'Windows не подтвердила отключение Game DVR в системной политике.' }
-");
+        static (bool Exists, object? Value, RegistryValueKind Kind) ReadUserValue(string subKeyPath, string valueName)
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(subKeyPath, writable: false);
+            if (key is null || !key.GetValueNames().Contains(valueName, StringComparer.OrdinalIgnoreCase))
+                return (false, null, RegistryValueKind.DWord);
+            return (true, key.GetValue(valueName), key.GetValueKind(valueName));
+        }
 
-        // Keep per-user settings in the interactive user's registry hive, even if UAC uses another administrator account.
-        await RunPowerShellAsync(@"
+        static void RestoreUserValue(string subKeyPath, string valueName, (bool Exists, object? Value, RegistryValueKind Kind) previous)
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(subKeyPath, writable: true)
+                ?? throw new InvalidOperationException("Не удалось открыть пользовательский раздел реестра для отката.");
+            if (previous.Exists)
+                key.SetValue(valueName, previous.Value!, previous.Kind);
+            else
+                key.DeleteValue(valueName, throwOnMissingValue: false);
+        }
+
+        const string gameConfigPath = @"System\GameConfigStore";
+        const string gameDvrPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\GameDVR";
+        var previousGameDvrEnabled = ReadUserValue(gameConfigPath, "GameDVR_Enabled");
+        var previousAppCaptureEnabled = ReadUserValue(gameDvrPath, "AppCaptureEnabled");
+
+        try
+        {
+            // Apply per-user settings in the interactive user's hive before requesting elevation.
+            await RunPowerShellAsync(@"
 $gameConfig = 'HKCU:\System\GameConfigStore'
 $gameDvr = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\GameDVR'
 New-Item -Path $gameConfig -Force -ErrorAction Stop | Out-Null
@@ -4012,6 +4029,32 @@ $a = (Get-ItemProperty -LiteralPath $gameConfig -Name 'GameDVR_Enabled' -ErrorAc
 $b = (Get-ItemProperty -LiteralPath $gameDvr -Name 'AppCaptureEnabled' -ErrorAction Stop).AppCaptureEnabled
 if ($a -ne 0 -or $b -ne 0) { throw 'Windows не подтвердила отключение Game DVR для текущего пользователя.' }
 ");
+
+            await RunElevatedPowerShellAsync(@"
+$gameDvrPolicy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR'
+New-Item -Path $gameDvrPolicy -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -LiteralPath $gameDvrPolicy -Name 'AllowGameDVR' -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
+$actual = (Get-ItemProperty -LiteralPath $gameDvrPolicy -Name 'AllowGameDVR' -ErrorAction Stop).AllowGameDVR
+if ($actual -ne 0) { throw 'Windows не подтвердила отключение Game DVR в системной политике.' }
+");
+        }
+        catch (Exception applyException)
+        {
+            try
+            {
+                RestoreUserValue(gameConfigPath, "GameDVR_Enabled", previousGameDvrEnabled);
+                RestoreUserValue(gameDvrPath, "AppCaptureEnabled", previousAppCaptureEnabled);
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException(
+                    "Отключение Game DVR завершилось ошибкой; пользовательские параметры не удалось полностью вернуть. Проверьте GameDVR_Enabled и AppCaptureEnabled в HKCU.",
+                    applyException,
+                    rollbackException);
+            }
+
+            throw;
+        }
     }
 
     private static string HyperVForceDisableBackupPath => Path.Combine(
