@@ -2092,9 +2092,9 @@ $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue
                 File.Delete(backupTempPath);
         }
 
-        var now = DateTimeOffset.UtcNow;
-        var start = now.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
-        var end = now.AddDays(35).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+        // Preserve the original MakuTweaker pause semantics: the pause expires on 2077-01-01.
+        const string start = "2015-01-01T00:00:00Z";
+        const string end = "2077-01-01T00:00:00Z";
         const string registryPath = @"HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings";
         var script = "$path = '" + registryPath + @"'
 New-Item -Path $path -Force -ErrorAction Stop | Out-Null
@@ -2118,8 +2118,9 @@ New-ItemProperty -Path $path -Name ActiveHoursEnd -PropertyType DWord -Value 2 -
         {
             await RunElevatedPowerShellAsync(script);
             var state = await ReadWindowsUpdatePauseStateAsync();
-            if (!state.PauseUntil.HasValue || state.PauseUntil.Value < now.AddDays(34) || state.PauseUntil.Value > now.AddDays(36))
-                throw new InvalidOperationException("Windows не подтвердила приостановку обновлений на 35 дней.");
+            if (!state.PauseUntil.HasValue ||
+                state.PauseUntil.Value != DateTimeOffset.Parse(end, System.Globalization.CultureInfo.InvariantCulture))
+                throw new InvalidOperationException("Windows не подтвердила срок приостановки обновлений до 01.01.2077.");
             using var verifyKey = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings", writable: false);
             foreach (var name in WindowsUpdatePauseBackupValueNames)
             {
