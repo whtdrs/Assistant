@@ -107,6 +107,7 @@ public partial class WindowsSettingsPanel : UserControl
             await RefreshDarkThemeAsync();
             await RefreshVerboseStatusAsync();
             await RefreshSmallTaskbarAsync();
+            await RefreshCompactWindowTitleBarsAsync();
             RefreshExplorerTweakState();
             await RefreshWindowsInfoAsync();
             await RefreshOneDriveStatusAsync();
@@ -2803,7 +2804,30 @@ public partial class WindowsSettingsPanel : UserControl
             VerboseStatusToggle.IsChecked = null;
             VerboseStatusText.Text = "Не удалось достоверно прочитать состояние: " + exception.Message;
         }
-    }    private async Task RefreshSmallTaskbarAsync()
+    }    private async Task RefreshCompactWindowTitleBarsAsync()
+    {
+        CompactWindowTitleBarsToggle.IsEnabled = false;
+        CompactWindowTitleBarsToggle.IsChecked = null;
+        try
+        {
+            var enabled = await _service.ReadCompactWindowTitleBarsAsync();
+            CompactWindowTitleBarsToggle.IsChecked = enabled;
+            CompactWindowTitleBarsToggle.IsEnabled = !_operationInProgress;
+            CompactWindowTitleBarsStatusText.Text = enabled switch
+            {
+                true => "Компактные заголовки включены.",
+                false => "Используются стандартные размеры заголовков.",
+                _ => "Значения отличаются от известных пресетов; состояние не определено."
+            };
+        }
+        catch (Exception exception)
+        {
+            CompactWindowTitleBarsToggle.IsChecked = null;
+            CompactWindowTitleBarsStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+        }
+    }
+
+    private async Task RefreshSmallTaskbarAsync()
     {
         SmallTaskbarToggle.IsEnabled = false;
         SmallTaskbarToggle.IsChecked = null;
@@ -3016,6 +3040,20 @@ public partial class WindowsSettingsPanel : UserControl
                 ? "Подробные системные сообщения включены."
                 : "Подробные системные сообщения отключены.",
             RefreshVerboseStatusAsync);
+    }
+
+    private async void CompactWindowTitleBarsToggle_Click(object sender, RoutedEventArgs e)
+    {
+        var enabled = CompactWindowTitleBarsToggle.IsChecked == true;
+        var changed = await RunOperationAsync(
+            enabled ? "Уменьшаем заголовки окон..." : "Возвращаем стандартные размеры заголовков...",
+            () => _service.SetCompactWindowTitleBarsAsync(enabled),
+            false);
+        await RefreshCompactWindowTitleBarsAsync();
+        if (changed)
+            CompactWindowTitleBarsStatusText.Text = enabled
+                ? "Компактные заголовки заданы. Windows может применить изменение после выхода из системы."
+                : "Стандартные размеры заголовков восстановлены.";
     }
 
     private async void SmallTaskbarToggle_Click(object sender, RoutedEventArgs e)
