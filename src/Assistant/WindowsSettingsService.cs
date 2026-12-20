@@ -4383,13 +4383,13 @@ else { throw 'Windows вернула некорректное значение H
     public Task RunDismRestoreHealthAsync() => RunElevatedPowerShellAsync(
         "dism.exe /Online /Cleanup-Image /RestoreHealth");
 
-    public Task CleanupUserTempAsync() => Task.Run(() =>
+    private static void CleanTempDirectorySafely(string root)
     {
-        var root = Path.GetFullPath(Path.GetTempPath());
+        root = Path.GetFullPath(root);
         if (!Directory.Exists(root))
-            throw new DirectoryNotFoundException("Папка TEMP недоступна.");
+            return;
         if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
-            throw new IOException("Папка TEMP является точкой повторной обработки; очистка заблокирована.");
+            throw new IOException("Каталог TEMP является точкой повторной обработки; очистка заблокирована: " + root);
 
         var pending = new Stack<string>();
         var directories = new List<string>();
@@ -4442,8 +4442,50 @@ else { throw 'Windows вернула некорректное значение H
         }
 
         if (failures.Count > 0)
-            throw new IOException("Не удалось очистить часть TEMP: " + string.Join("; ", failures.Take(5)));
-    });
+            throw new IOException("Не удалось очистить часть каталога TEMP: " + string.Join("; ", failures.Take(5)));
+    }
+
+    public async Task CleanupUserTempAsync()
+    {
+        await Task.Run(() => CleanTempDirectorySafely(Path.GetTempPath()));
+
+        // Windows\Temp is shared by the operating system and normally requires elevation.
+        await RunElevatedPowerShellAsync(@"
+$root = Join-Path $env:SystemRoot 'Temp'
+if (-not (Test-Path -LiteralPath $root -PathType Container -ErrorAction Stop)) { return }
+$rootItem = Get-Item -LiteralPath $root -Force -ErrorAction Stop
+if (($rootItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+    throw 'Каталог Windows Temp является точкой повторной обработки; очистка заблокирована.'
+}
+$pending = [System.Collections.Generic.Stack[string]]::new()
+$directories = [System.Collections.Generic.List[string]]::new()
+$failures = [System.Collections.Generic.List[string]]::new()
+$pending.Push($root)
+while ($pending.Count -gt 0) {
+    $current = $pending.Pop()
+    try { $items = @(Get-ChildItem -LiteralPath $current -Force -ErrorAction Stop) }
+    catch { $failures.Add(($current + ': ' + $_.Exception.Message)); continue }
+    foreach ($item in $items) {
+        if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
+        if ($item.PSIsContainer) {
+            $directories.Add($item.FullName)
+            $pending.Push($item.FullName)
+        } else {
+            try { Remove-Item -LiteralPath $item.FullName -Force -ErrorAction Stop }
+            catch { $failures.Add(($item.FullName + ': ' + $_.Exception.Message)) }
+        }
+    }
+}
+foreach ($directory in @($directories | Sort-Object { $_.Length } -Descending)) {
+    try { [System.IO.Directory]::Delete($directory, $false) }
+    catch { $failures.Add(($directory + ': ' + $_.Exception.Message)) }
+}
+if ($failures.Count -gt 0) {
+    $details = ($failures | Select-Object -First 5) -join '; '
+    throw ('Не удалось очистить часть Windows Temp. Ошибок: ' + $failures.Count + '. ' + $details)
+}
+");
+    }
 
 
     private static string PipCacheDirectory => Path.Combine(
@@ -4607,28 +4649,36 @@ else { throw 'Windows вернула некорректное значение H
 
     public Task<long> GetUserTempSizeAsync() => Task.Run(() =>
     {
-        var tempPath = Path.GetFullPath(Path.GetTempPath());
-        if (!Directory.Exists(tempPath))
-            throw new DirectoryNotFoundException("Папка TEMP не найдена или недоступна.");
-        if ((File.GetAttributes(tempPath) & FileAttributes.ReparsePoint) != 0)
-            throw new IOException("Папка TEMP является точкой повторной обработки; подсчёт размера заблокирован.");
+        var roots = new[]
+        {
+            Path.GetFullPath(Path.GetTempPath()),
+            Path.GetFullPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp"))
+        }.Distinct(StringComparer.OrdinalIgnoreCase);
 
         long totalBytes = 0;
-        var pending = new Stack<string>();
-        pending.Push(tempPath);
-        while (pending.Count > 0)
+        foreach (var root in roots)
         {
-            var directory = pending.Pop();
-            foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly))
-            {
-                if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) == 0)
-                    totalBytes = checked(totalBytes + new FileInfo(file).Length);
-            }
+            if (!Directory.Exists(root))
+                continue;
+            if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("Каталог TEMP является точкой повторной обработки; подсчёт размера заблокирован: " + root);
 
-            foreach (var child in Directory.EnumerateDirectories(directory, "*", SearchOption.TopDirectoryOnly))
+            var pending = new Stack<string>();
+            pending.Push(root);
+            while (pending.Count > 0)
             {
-                if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0)
-                    pending.Push(child);
+                var directory = pending.Pop();
+                foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly))
+                {
+                    if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) == 0)
+                        totalBytes = checked(totalBytes + new FileInfo(file).Length);
+                }
+
+                foreach (var child in Directory.EnumerateDirectories(directory, "*", SearchOption.TopDirectoryOnly))
+                {
+                    if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0)
+                        pending.Push(child);
+                }
             }
         }
 
