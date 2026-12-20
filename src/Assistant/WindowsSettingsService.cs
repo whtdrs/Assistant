@@ -3021,7 +3021,7 @@ if ($enabled) { 'True' } else { 'False' }
         var script = BuildBootBcdTransactionScript(disabled,
             ("{globalsettings}", "custom:16000069",
                 new[] { "custom:16000069", "nobootuxprogress", "quietboot" }),
-            ("{current}", "quietboot", new[] { "quietboot" }));
+            ("{current}", "", new[] { "quietboot" }));
         var actual = await RunElevatedPowerShellWithOutputAsync(script);
         return ParseBooleanOutput(actual, "проверка параметра загрузки Windows");
     }
@@ -7165,8 +7165,10 @@ catch {
 try {
     foreach ($target in $targets) {
         if (__DISABLED__) {
-            $result = & bcdedit.exe /set $target.Id $target.Primary true 2>&1
-            if ($LASTEXITCODE -ne 0) { throw ('Не удалось установить ' + $target.Primary + ': ' + ($result -join ' ')) }
+            if (-not [string]::IsNullOrWhiteSpace($target.Primary)) {
+                $result = & bcdedit.exe /set $target.Id $target.Primary true 2>&1
+                if ($LASTEXITCODE -ne 0) { throw ('Не удалось установить ' + $target.Primary + ': ' + ($result -join ' ')) }
+            }
         }
         else {
             foreach ($element in $target.Elements) {
