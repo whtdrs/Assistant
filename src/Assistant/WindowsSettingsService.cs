@@ -4686,7 +4686,9 @@ $remaining = @(Get-AppxPackage -Name '{packageName}' -ErrorAction Stop |
 if ($remaining.Count -gt 0) {{
     throw ('Пакет не удалён для текущего пользователя. Осталось экземпляров: ' + $remaining.Count)
 }}";
-        return RunElevatedPowerShellAsync(script);
+        // Run in the interactive user's context: an elevated UAC credential prompt can switch HKCU
+        // and the AppX package registration to a different administrator account.
+        return RunPowerShellAsync(script);
     }
 
     public Task<bool> IsOneDriveClientInstalledAsync() => Task.Run(() =>
