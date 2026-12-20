@@ -5528,7 +5528,7 @@ catch {
         var script = @"
 $path = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
 $originalBytes = [IO.File]::ReadAllBytes($path)
-$originalHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($originalBytes))
+$originalHash = [BitConverter]::ToString(([Security.Cryptography.SHA256]::Create()).ComputeHash($originalBytes)).Replace('-', '')
 $lines = [System.Collections.Generic.List[string]]::new()
 [IO.File]::ReadAllLines($path) | ForEach-Object { $lines.Add($_) }
 $begin = '" + begin + @"'
@@ -5541,7 +5541,7 @@ $lines.Add($end)
 $tempPath = Join-Path ([IO.Path]::GetDirectoryName($path)) ([IO.Path]::GetRandomFileName())
 try {
     [IO.File]::WriteAllLines($tempPath, $lines, [Text.UTF8Encoding]::new($false))
-    $currentHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($path)))
+    $currentHash = [BitConverter]::ToString(([Security.Cryptography.SHA256]::Create()).ComputeHash([IO.File]::ReadAllBytes($path))).Replace('-', '')
     if ($currentHash -cne $originalHash) { throw 'Файл hosts изменился параллельно. Изменения отменены.' }
     [IO.File]::Replace($tempPath, $path, $null)
 }
