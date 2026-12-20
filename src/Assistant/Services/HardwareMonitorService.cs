@@ -235,24 +235,85 @@ public sealed class HardwareMonitorService
         try
         {
             using var searcher = new ManagementObjectSearcher(
-                "SELECT SMBIOSMemoryType FROM Win32_PhysicalMemory");
-            var types = new HashSet<ushort>();
+                "SELECT SMBIOSMemoryType, MemoryType, Speed FROM Win32_PhysicalMemory");
+            var smbiosTypes = new HashSet<ushort>();
+            var legacyTypes = new HashSet<ushort>();
+            var speeds = new List<uint>();
+
             foreach (ManagementObject item in searcher.Get())
             {
                 using (item)
                 {
-                    if (item["SMBIOSMemoryType"] != null &&
-                        ushort.TryParse(Convert.ToString(item["SMBIOSMemoryType"], CultureInfo.InvariantCulture), out var type) &&
-                        type != 0)
-                        types.Add(type);
+                    if (ushort.TryParse(Convert.ToString(item["SMBIOSMemoryType"], CultureInfo.InvariantCulture),
+                        NumberStyles.Integer, CultureInfo.InvariantCulture, out var smbiosType) && smbiosType > 0)
+                        smbiosTypes.Add(smbiosType);
+
+                    if (ushort.TryParse(Convert.ToString(item["MemoryType"], CultureInfo.InvariantCulture),
+                        NumberStyles.Integer, CultureInfo.InvariantCulture, out var legacyType) && legacyType > 0)
+                        legacyTypes.Add(legacyType);
+
+                    if (uint.TryParse(Convert.ToString(item["Speed"], CultureInfo.InvariantCulture),
+                        NumberStyles.Integer, CultureInfo.InvariantCulture, out var speed) && speed > 0)
+                        speeds.Add(speed);
                 }
             }
 
-            if (types.Contains(34)) return "DDR5";
-            if (types.Contains(26)) return "DDR4";
-            if (types.Contains(24)) return "DDR3";
-            if (types.Contains(35)) return "LPDDR5";
-            if (types.Contains(30)) return "LPDDR4";
+            static string? MapSmbiosType(ushort type) => type switch
+            {
+                18 => "DDR",
+                19 => "DDR2",
+                20 => "DDR2 FB-DIMM",
+                24 => "DDR3",
+                25 => "FBD2",
+                26 => "DDR4",
+                27 => "LPDDR",
+                28 => "LPDDR2",
+                29 => "LPDDR3",
+                30 => "LPDDR4",
+                32 => "HBM",
+                33 => "HBM2",
+                34 => "DDR5",
+                35 => "LPDDR5",
+                36 => "HBM3",
+                37 => "MRDIMM",
+                38 => "LPDDR6",
+                _ => null
+            };
+
+            var detectedSmbios = smbiosTypes.Select(MapSmbiosType)
+                .Where(type => type is not null)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            if (detectedSmbios.Length > 0)
+                return string.Join(" / ", detectedSmbios!);
+
+            static string? MapLegacyType(ushort type) => type switch
+            {
+                20 => "DDR",
+                21 => "DDR2",
+                22 => "DDR2 FB-DIMM",
+                24 => "DDR3",
+                25 => "FBD2",
+                _ => null
+            };
+
+            var detectedLegacy = legacyTypes.Select(MapLegacyType)
+                .Where(type => type is not null)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            if (detectedLegacy.Length > 0)
+                return string.Join(" / ", detectedLegacy!);
+
+            if (speeds.Count > 0)
+            {
+                var averageSpeed = speeds.Average();
+                if (averageSpeed >= 4800) return "DDR5 (по частоте)";
+                if (averageSpeed >= 2133) return "DDR4 (по частоте)";
+                if (averageSpeed >= 800) return "DDR3 (по частоте)";
+                if (averageSpeed >= 400) return "DDR2 (по частоте)";
+                return "DDR (по частоте)";
+            }
+
             return "тип не определён";
         }
         catch { return "тип не определён"; }
