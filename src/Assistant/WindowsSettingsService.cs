@@ -5655,10 +5655,21 @@ else { throw 'Windows вернула некорректное значение H
 
     public async Task CleanupUserTempAsync()
     {
-        await Task.Run(() => CleanTempDirectorySafely(Path.GetTempPath()));
+        Exception? userTempError = null;
+        try
+        {
+            await Task.Run(() => CleanTempDirectorySafely(Path.GetTempPath()));
+        }
+        catch (Exception exception)
+        {
+            userTempError = exception;
+        }
 
         // Windows\Temp is shared by the operating system and normally requires elevation.
-        await RunElevatedPowerShellAsync(@"
+        Exception? windowsTempError = null;
+        try
+        {
+            await RunElevatedPowerShellAsync(@"
 $root = Join-Path $env:SystemRoot 'Temp'
 if (-not (Test-Path -LiteralPath $root -PathType Container -ErrorAction Stop)) { return }
 $rootItem = Get-Item -LiteralPath $root -Force -ErrorAction Stop
@@ -5693,6 +5704,23 @@ if ($failures.Count -gt 0) {
     throw ('Не удалось очистить часть Windows Temp. Ошибок: ' + $failures.Count + '. ' + $details)
 }
 ");
+        }
+        catch (Exception exception)
+        {
+            windowsTempError = exception;
+        }
+
+        if (userTempError is not null && windowsTempError is not null)
+        {
+            throw new InvalidOperationException(
+                "Очистка TEMP завершилась с ошибками в пользовательском каталоге и Windows Temp. " +
+                "Пользовательский TEMP: " + userTempError.Message + " Windows Temp: " + windowsTempError.Message,
+                new AggregateException(userTempError, windowsTempError));
+        }
+        if (userTempError is not null)
+            throw new InvalidOperationException("Не удалось полностью очистить пользовательский TEMP: " + userTempError.Message, userTempError);
+        if (windowsTempError is not null)
+            throw new InvalidOperationException("Не удалось полностью очистить Windows Temp: " + windowsTempError.Message, windowsTempError);
     }
 
 
