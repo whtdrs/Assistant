@@ -2844,9 +2844,6 @@ public partial class WindowsSettingsPanel : UserControl
             : "Не подтверждено. " + operationStatus;
     }
 
-    private async void CleanupWinSxs_Click(object sender, RoutedEventArgs e) =>
-        await RunOperationAsync("Выполняется очистка хранилища компонентов DISM...", _service.CleanupWinSxsAsync, false);
-
     private void RestartExplorer_Click(object sender, RoutedEventArgs e)
     {
         if (!_operationInProgress)
