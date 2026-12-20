@@ -71,6 +71,8 @@ public sealed record WindowsUpdateSnapshot(
 
 public sealed record TaskManagerProcessSnapshot(int ProcessId, string Name, long MemoryBytes, TimeSpan? CpuTime, bool CanTerminate, bool? IsResponding, bool IsHiddenByDefault);
 
+public sealed record DirectorySizeSnapshot(long Bytes, int SkippedEntries);
+
 public sealed record UwpAppEntry(
     string Name,
     string PackageFullName,
@@ -5699,14 +5701,15 @@ if ($failures.Count -gt 0) {
         catch (DirectoryNotFoundException) { return false; }
     }
 
-    private static Task<long> GetDirectorySizeAsync(string directory, string searchPattern = "*") => Task.Run(() =>
+    private static Task<DirectorySizeSnapshot> GetDirectorySizeAsync(string directory, string searchPattern = "*") => Task.Run(() =>
     {
         if (!DirectoryExistsStrict(directory))
-            return 0L;
+            return new DirectorySizeSnapshot(0, 0);
         if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
-            throw new IOException("Каталог кэша является точкой повторной обработки; подсчёт размера заблокирован.");
+            throw new IOException("Каталог является точкой повторной обработки; подсчёт размера заблокирован.");
 
         long total = 0;
+        var skippedEntries = 0;
         var pending = new Stack<string>();
         pending.Push(directory);
         while (pending.Count > 0)
@@ -5724,9 +5727,13 @@ if ($failures.Count -gt 0) {
                     }
                     catch (FileNotFoundException) { }
                     catch (DirectoryNotFoundException) { }
+                    catch (UnauthorizedAccessException) { skippedEntries++; }
+                    catch (IOException) { skippedEntries++; }
                 }
             }
             catch (DirectoryNotFoundException) { }
+            catch (UnauthorizedAccessException) { skippedEntries++; }
+            catch (IOException) { skippedEntries++; }
 
             try
             {
@@ -5739,17 +5746,21 @@ if ($failures.Count -gt 0) {
                     }
                     catch (FileNotFoundException) { }
                     catch (DirectoryNotFoundException) { }
+                    catch (UnauthorizedAccessException) { skippedEntries++; }
+                    catch (IOException) { skippedEntries++; }
                 }
             }
             catch (DirectoryNotFoundException) { }
+            catch (UnauthorizedAccessException) { skippedEntries++; }
+            catch (IOException) { skippedEntries++; }
         }
 
-        return total;
+        return new DirectorySizeSnapshot(total, skippedEntries);
     });
 
-    public Task<long> GetPipCacheSizeAsync() => GetDirectorySizeAsync(PipCacheDirectory);
+    public Task<DirectorySizeSnapshot> GetPipCacheSizeAsync() => GetDirectorySizeAsync(PipCacheDirectory);
 
-    public Task<long> GetThumbnailCacheSizeAsync() => GetDirectorySizeAsync(ThumbnailCacheDirectory, "thumbcache*.db");
+    public Task<DirectorySizeSnapshot> GetThumbnailCacheSizeAsync() => GetDirectorySizeAsync(ThumbnailCacheDirectory);
 
     private static Task CleanDirectoryContentsAsync(string directory, string searchPattern = "*") => Task.Run(() =>
     {
@@ -5879,56 +5890,8 @@ if ($failures.Count -gt 0) {
         return reportPath;
     }
 
-    public Task<long> GetUserTempSizeAsync() => Task.Run(() =>
-    {
-        // The UI reports the current user's %TEMP% folder. Do not mix in Windows\\Temp:
-        // it has different permissions and can make an otherwise valid user-folder scan fail.
-        var root = Path.GetFullPath(Path.GetTempPath());
-        if (!DirectoryExistsStrict(root))
-            return 0L;
-        if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
-            throw new IOException("Папка пользовательского TEMP является точкой повторной обработки; подсчёт размера заблокирован.");
-
-        long totalBytes = 0;
-        var pending = new Stack<string>();
-        pending.Push(root);
-        while (pending.Count > 0)
-        {
-            var directory = pending.Pop();
-            try
-            {
-                foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly))
-                {
-                    try
-                    {
-                        if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)
-                            continue;
-                        totalBytes = checked(totalBytes + new FileInfo(file).Length);
-                    }
-                    catch (FileNotFoundException) { }
-                    catch (DirectoryNotFoundException) { }
-                }
-            }
-            catch (DirectoryNotFoundException) { }
-
-            try
-            {
-                foreach (var child in Directory.EnumerateDirectories(directory, "*", SearchOption.TopDirectoryOnly))
-                {
-                    try
-                    {
-                        if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0)
-                            pending.Push(child);
-                    }
-                    catch (FileNotFoundException) { }
-                    catch (DirectoryNotFoundException) { }
-                }
-            }
-            catch (DirectoryNotFoundException) { }
-        }
-
-        return totalBytes;
-    });
+    public Task<DirectorySizeSnapshot> GetUserTempSizeAsync() =>
+        GetDirectorySizeAsync(Path.GetFullPath(Path.GetTempPath()));
 
 
     private static async Task<string> RunPowerCfgAsync(params string[] arguments)
