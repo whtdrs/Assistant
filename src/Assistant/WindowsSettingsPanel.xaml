@@ -790,8 +790,8 @@
          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
          <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
           <TextBlock Text="КОНТЕКСТНОЕ МЕНЮ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-          <TextBlock Text="Убрать задержку контекстного меню" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6"/>
-          <TextBlock Text="Устанавливает задержку показа меню Windows в 0 мс. При отключении возвращается стандартное значение 400 мс." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
+          <TextBlock Text="Уменьшить задержку контекстного меню" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6"/>
+          <TextBlock Text="Устанавливает задержку показа меню Windows в 50 мс. При отключении возвращается стандартное значение 400 мс." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
           <TextBlock x:Name="ContextMenuDelayStatusText" Text="Загрузка текущего состояния..." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
          </StackPanel>
          <ToggleButton x:Name="ContextMenuDelayToggle" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource ExplorerSwitchStyle}" Click="ContextMenuDelayToggle_Click"/>
