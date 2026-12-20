@@ -2008,12 +2008,17 @@ $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue
             foreach (var name in WindowsUpdatePauseBackupValueNames)
             {
                 var value = key?.GetValue(name);
-                if ((name is "ActiveHoursStart" or "ActiveHoursEnd") && value is not null &&
-                    (key?.GetValueKind(name) != RegistryValueKind.DWord ||
-                     value is not int activeHour || activeHour is < 0 or > 23))
+                if (value is not null)
                 {
-                    throw new InvalidOperationException(
-                        "Исходное значение " + name + " имеет неизвестный тип или диапазон. Приостановка обновлений отменена без изменения настроек.");
+                    var valueKind = key!.GetValueKind(name);
+                    var validTypeAndValue = name is "ActiveHoursStart" or "ActiveHoursEnd"
+                        ? valueKind == RegistryValueKind.DWord && value is int activeHour && activeHour is >= 0 and <= 23
+                        : valueKind == RegistryValueKind.String && value is string;
+                    if (!validTypeAndValue)
+                    {
+                        throw new InvalidOperationException(
+                            "Исходное значение " + name + " имеет неизвестный тип или формат. Приостановка обновлений отменена без изменения настроек.");
+                    }
                 }
                 previous[name] = Convert.ToString(value);
             }
@@ -2152,9 +2157,14 @@ foreach ($name in @(" + names + @")) {
             var actual = Convert.ToString(key?.GetValue(name));
             if (!string.Equals(actual, expected, StringComparison.Ordinal))
                 throw new InvalidOperationException("Windows не подтвердила восстановление параметра " + name + ". Резервная копия сохранена.");
-            if (expected is not null && (name is "ActiveHoursStart" or "ActiveHoursEnd") &&
-                key?.GetValueKind(name) != RegistryValueKind.DWord)
-                throw new InvalidOperationException("Windows не подтвердила исходный тип параметра " + name + ". Резервная копия сохранена.");
+            if (expected is not null)
+            {
+                var expectedKind = name is "ActiveHoursStart" or "ActiveHoursEnd"
+                    ? RegistryValueKind.DWord
+                    : RegistryValueKind.String;
+                if (key?.GetValueKind(name) != expectedKind)
+                    throw new InvalidOperationException("Windows не подтвердила исходный тип параметра " + name + ". Резервная копия сохранена.");
+            }
         }
         File.Delete(WindowsUpdatePauseBackupPath);
     }
@@ -5861,14 +5871,53 @@ if ($missing.Count -gt 0) { throw ('Не удалось зарегистриро
 ");
 
     public Task EnablePowerShellScriptsAsync() => RunElevatedPowerShellAsync(@"
-Set-ExecutionPolicy -Scope LocalMachine -ExecutionPolicy RemoteSigned -Force
-$machinePolicy = Get-ExecutionPolicy -Scope LocalMachine
-$effectivePolicy = Get-ExecutionPolicy
-if ($machinePolicy -ne 'RemoteSigned') {
-    throw ('Не удалось установить машинную ExecutionPolicy. Текущее значение: ' + $machinePolicy)
+$path = 'HKLM:\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell'
+$keyExisted = Test-Path -LiteralPath $path -ErrorAction Stop
+$key = if ($keyExisted) { Get-Item -LiteralPath $path -ErrorAction Stop } else { $null }
+$exists = $null -ne $key -and $key.GetValueNames() -contains 'ExecutionPolicy'
+$previousValue = $null
+$previousKind = $null
+if ($exists) {
+    $previousValue = $key.GetValue('ExecutionPolicy', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $previousKind = $key.GetValueKind('ExecutionPolicy')
 }
-if ($effectivePolicy -notin @('RemoteSigned', 'Unrestricted', 'Bypass')) {
-    throw ('Политика MachinePolicy/UserPolicy более высокого приоритета блокирует запуск сценариев. Эффективная политика: ' + $effectivePolicy)
+try {
+    Set-ExecutionPolicy -Scope LocalMachine -ExecutionPolicy RemoteSigned -Force -ErrorAction Stop
+    $machinePolicy = Get-ExecutionPolicy -Scope LocalMachine
+    $effectivePolicy = Get-ExecutionPolicy
+    if ($machinePolicy -ne 'RemoteSigned') {
+        throw ('Не удалось установить машинную ExecutionPolicy. Текущее значение: ' + $machinePolicy)
+    }
+    if ($effectivePolicy -notin @('RemoteSigned', 'Unrestricted', 'Bypass')) {
+        throw ('Политика MachinePolicy/UserPolicy более высокого приоритета блокирует запуск сценариев. Эффективная политика: ' + $effectivePolicy)
+    }
+}
+catch {
+    $applyError = $_.Exception.Message
+    try {
+        $restoreKey = if (Test-Path -LiteralPath $path -ErrorAction Stop) { Get-Item -LiteralPath $path -ErrorAction Stop } else { $null }
+        if ($exists) {
+            New-Item -Path $path -Force -ErrorAction Stop | Out-Null
+            $restoreKey = Get-Item -LiteralPath $path -ErrorAction Stop
+            $restoreKey.SetValue('ExecutionPolicy', $previousValue, $previousKind)
+        } elseif ($null -ne $restoreKey -and $restoreKey.GetValueNames() -contains 'ExecutionPolicy') {
+            Remove-ItemProperty -LiteralPath $path -Name 'ExecutionPolicy' -ErrorAction Stop
+        }
+        $verifyKey = if (Test-Path -LiteralPath $path -ErrorAction Stop) { Get-Item -LiteralPath $path -ErrorAction Stop } else { $null }
+        $verifyExists = $null -ne $verifyKey -and $verifyKey.GetValueNames() -contains 'ExecutionPolicy'
+        if ($verifyExists -ne [bool]$exists) { throw 'Не совпадает наличие исходного ExecutionPolicy.' }
+        if ($exists -and ($verifyKey.GetValueKind('ExecutionPolicy') -ne $previousKind -or
+            $verifyKey.GetValue('ExecutionPolicy', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -ne $previousValue)) {
+            throw 'Исходный ExecutionPolicy не восстановлен точно.'
+        }
+        if (-not $keyExisted -and $null -ne $verifyKey -and $verifyKey.ValueCount -eq 0 -and $verifyKey.SubKeyCount -eq 0) {
+            Remove-Item -LiteralPath $path -Force -ErrorAction Stop
+        }
+    }
+    catch {
+        throw ($applyError + ' Откат машинной ExecutionPolicy не подтверждён: ' + $_.Exception.Message)
+    }
+    throw ('ExecutionPolicy не изменена: исходное состояние восстановлено. Причина: ' + $applyError)
 }
 ");
 
