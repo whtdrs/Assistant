@@ -73,7 +73,7 @@ public partial class WindowsSettingsPanel : UserControl
     {
         ["Explorer"] = null!, ["Update"] = null!, ["System"] = null!, ["Personalization"] = null!,
         ["Uwp"] = null!, ["Quick"] = null!, ["Advanced"] = null!, ["Components"] = null!,
-        ["Performance"] = null!, ["Shutdown"] = null!, ["TaskManager"] = null!, ["WindowsInfo"] = null!, ["Maintenance"] = null!
+        ["Performance"] = null!, ["Shutdown"] = null!, ["TaskManager"] = null!, ["WindowsInfo"] = null!
     };
     private readonly HashSet<string> _removedUwpPackages = new(StringComparer.OrdinalIgnoreCase);
     private string RemovedPackagesFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant", "removed-uwp-packages.txt");
@@ -107,7 +107,6 @@ public partial class WindowsSettingsPanel : UserControl
         _categoryPages["Shutdown"] = ShutdownPage;
         _categoryPages["TaskManager"] = TaskManagerPage;
         _categoryPages["WindowsInfo"] = WindowsInfoPage;
-        _categoryPages["Maintenance"] = MaintenancePage;
         ShowCategory("System");
         Loaded += (_, _) =>
         {
@@ -936,7 +935,7 @@ public partial class WindowsSettingsPanel : UserControl
         {
             ExplorerCategoryButton, UpdateCategoryButton, SystemCategoryButton, PersonalizationCategoryButton,
             UwpCategoryButton, QuickCategoryButton, AdvancedCategoryButton, ComponentsCategoryButton,
-            PerformanceCategoryButton, ShutdownCategoryButton, TaskManagerCategoryButton, WindowsInfoCategoryButton, MaintenanceCategoryButton
+            PerformanceCategoryButton, ShutdownCategoryButton, TaskManagerCategoryButton, WindowsInfoCategoryButton
         };
         foreach (var button in navigationButtons)
         {
@@ -967,6 +966,7 @@ public partial class WindowsSettingsPanel : UserControl
             _ = RefreshAccessibilityAndPowerStateAsync();
             _ = RefreshBingAndChkdskStateAsync();
             _ = RefreshSecuritySwitchesAsync();
+            _ = RefreshMaintenanceSizesAsync();
         }
 
         if (category == "Personalization")
@@ -1035,8 +1035,6 @@ public partial class WindowsSettingsPanel : UserControl
         if (category == "WindowsInfo")
             _ = RefreshWindowsInfoAsync();
 
-        if (category == "Maintenance")
-            _ = RefreshMaintenanceSizesAsync();
 
         if (category == "Uwp")
         {
