@@ -1566,7 +1566,7 @@
           <Button x:Name="TaskManagerExcludeButton" Content="В исключения" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerExcludeSelected_Click" IsEnabled="False" Margin="0,0,6,8"/>
           <Button x:Name="TaskManagerClearExclusionsButton" Content="Сбросить исключения" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerClearExclusions_Click" IsEnabled="False" Margin="0,0,0,8"/>
          </WrapPanel>
-         <Expander Header="Настройки отображения" IsExpanded="False" Margin="0,0,0,10" Foreground="#C4B5FD">
+         <Expander Header="Настройки отображения" Style="{StaticResource QuickSectionExpanderStyle}" IsExpanded="False" Margin="0,0,0,10" Foreground="#C4B5FD">
           <Border Background="#100B16" BorderBrush="#352044" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,8,0,0">
            <StackPanel>
             <Grid Margin="0,0,0,10">
