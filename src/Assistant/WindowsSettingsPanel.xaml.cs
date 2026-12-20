@@ -2338,16 +2338,6 @@ public partial class WindowsSettingsPanel : UserControl
             SetQuickVisibility(QuickDarkThemeCheck, await _service.GetDarkThemeEnabledAsync());
             SetQuickVisibility(QuickTransparencyCheck, !await _service.GetTransparencyEnabledAsync());
             SetQuickVisibility(QuickClassicMenuCheck, await _service.GetClassicContextMenuEnabledAsync());
-            var windows11OrLater = await _service.IsWindows11OrLaterAsync();
-            if (!windows11OrLater)
-            {
-                QuickClassicMenuCheck.Visibility = Visibility.Collapsed;
-                QuickEndTaskCheck.Visibility = Visibility.Collapsed;
-                QuickClassicMenuCheck.IsChecked = false;
-                QuickEndTaskCheck.IsChecked = false;
-                QuickClassicMenuCheck.IsEnabled = false;
-                QuickEndTaskCheck.IsEnabled = false;
-            }
             SetQuickVisibility(QuickBingSearchCheck, await _service.GetBingSearchDisabledAsync());
             SetQuickVisibility(QuickDirectPlayCheck, !await _service.GetDirectPlayEnabledAsync());
             SetQuickVisibility(QuickStickyKeysCheck, !await _service.GetStickyKeysEnabledAsync());
@@ -2367,6 +2357,16 @@ public partial class WindowsSettingsPanel : UserControl
             SetQuickVisibility(QuickChkdskCheck, await _service.GetChkdskTimeoutIs60Async());
             SetQuickVisibility(QuickVerboseCheck, await _service.GetVerboseStatusEnabledAsync());
             SetQuickVisibility(QuickEndTaskCheck, await _service.GetTaskbarEndTaskEnabledAsync());
+            var windows11OrLater = await _service.IsWindows11OrLaterAsync();
+            if (!windows11OrLater)
+            {
+                QuickClassicMenuCheck.Visibility = Visibility.Collapsed;
+                QuickEndTaskCheck.Visibility = Visibility.Collapsed;
+                QuickClassicMenuCheck.IsChecked = false;
+                QuickEndTaskCheck.IsChecked = false;
+                QuickClassicMenuCheck.IsEnabled = false;
+                QuickEndTaskCheck.IsEnabled = false;
+            }
             SetQuickVisibility(QuickTelemetryCheck, await _service.GetTelemetryRestrictedAsync());
             var updatePauseState = await _service.ReadWindowsUpdatePauseStateAsync();
             var updatesAlreadyPaused = updatePauseState.PauseUntil.HasValue &&
@@ -3073,7 +3073,9 @@ public partial class WindowsSettingsPanel : UserControl
             SmallTaskbarToggle.IsChecked = null;
             SmallTaskbarStatusText.Text = "Не удалось достоверно прочитать состояние: " + exception.Message;
         }
-    }    private async Task RefreshBootLogoAsync()
+    }
+
+    private async Task RefreshBootLogoAsync()
     {
         BootLogoToggle.IsEnabled = false;
         BootLogoToggle.IsChecked = null;
@@ -3139,7 +3141,9 @@ public partial class WindowsSettingsPanel : UserControl
             TaskbarEndTaskToggle.IsChecked = null;
             TaskbarEndTaskStatusText.Text = "Не удалось достоверно прочитать состояние: " + exception.Message;
         }
-    }    private async Task RefreshClassicContextMenuAsync()
+    }
+
+    private async Task RefreshClassicContextMenuAsync()
     {
         ClassicContextMenuToggle.IsEnabled = false;
         ClassicContextMenuToggle.IsChecked = null;
