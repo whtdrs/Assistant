@@ -2276,6 +2276,16 @@ if (" + (enabled ? "$true" : "$false") + @") {
             throw new InvalidOperationException("Для VBS уже сохранена исходная конфигурация. Сначала восстановите её отдельной кнопкой; повторное изменение поверх резервной копии запрещено.");
 
         var backupPath = VbsConfigurationBackupPath.Replace("'", "''");
+        var credentialGuardPreflight = enabled ? string.Empty : @"
+$lsaPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa'
+$lsaKey = if (Test-Path -LiteralPath $lsaPath -ErrorAction Stop) { Get-Item -LiteralPath $lsaPath -ErrorAction Stop } else { $null }
+$lsaValue = if ($null -ne $lsaKey -and $lsaKey.GetValueNames() -contains 'LsaCfgFlags') { $lsaKey.GetValue('LsaCfgFlags') } else { $null }
+$deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
+$credentialGuardRunning = @($deviceGuard.SecurityServicesRunning) -contains 1
+if ($credentialGuardRunning -and ($lsaValue -isnot [int] -or $lsaValue -ne 2)) {
+    throw 'Credential Guard сейчас работает, но конфигурация не подтверждает режим без UEFI Lock (LsaCfgFlags=2). Assistant не будет имитировать отключение: сначала проверьте и снимите UEFI Lock штатным способом Microsoft, затем повторите операцию.'
+}
+";
         var backupScript = "$backupPath = '" + backupPath + @"'
 $managedPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard'
 $managedNames = @('EnableVirtualizationBasedSecurity', 'RequirePlatformSecurityFeatures', 'RequireMicrosoftSignedBootChain', 'LsaCfgFlags', 'HypervisorEnforcedCodeIntegrity', 'HVCIMATRequired')
@@ -2307,6 +2317,17 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
             $rawValue = $key.GetValue($item.Name)
             if ($rawValue -isnot [int]) {
                 throw ('Некорректный тип значения VBS ' + $item.Name + '.')
+            }
+            $validValues = switch ($item.Name) {
+                'EnableVirtualizationBasedSecurity' { @(0, 1) }
+                'RequirePlatformSecurityFeatures' { @(0, 1, 3) }
+                'RequireMicrosoftSignedBootChain' { @(0, 1) }
+                'LsaCfgFlags' { @(0, 1, 2) }
+                'Enabled' { @(0, 1, 2) }
+                default { @() }
+            }
+            if ($rawValue -notin $validValues) {
+                throw ('Невозможно безопасно сохранить неизвестное значение VBS ' + $item.Name + ': ' + $rawValue)
             }
             $value = $rawValue
         }
@@ -2357,7 +2378,7 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
             "foreach ($item in $values) { $actual = (Get-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop).$($item.Name); if ([int]$actual -ne $item.Value) { throw ('Windows не подтвердила ' + $item.Name) } }\n";
         try
         {
-            await RunElevatedPowerShellAsync(backupScript + Environment.NewLine + applyScript);
+            await RunElevatedPowerShellAsync(credentialGuardPreflight + backupScript + Environment.NewLine + applyScript);
         }
         catch (OperationCanceledException cancellationException)
         {
