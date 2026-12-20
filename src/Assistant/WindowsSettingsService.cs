@@ -945,7 +945,6 @@ return entries;
                             detectedDisks[key] = DetectDiskType(
                                 index,
                                 Convert.ToString(drive["Model"]) ?? string.Empty,
-                                Convert.ToString(drive["MediaType"]) ?? string.Empty,
                                 deviceId);
                         }
                     }
