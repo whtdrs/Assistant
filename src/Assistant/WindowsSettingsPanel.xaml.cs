@@ -209,7 +209,6 @@ public partial class WindowsSettingsPanel : UserControl
         catch (Exception exception)
         {
             UpdateVersionStatusText.Text = "Не удалось достоверно прочитать параметры Windows Update: " + exception.Message;
-            UpdateCacheSizeText.Text = "Размер кэша: недоступен";
             DisableWindowsUpdateToggle.IsChecked = null;
             DisableDriverUpdatesToggle.IsChecked = null;
             DisableReservedStorageToggle.IsChecked = null;
