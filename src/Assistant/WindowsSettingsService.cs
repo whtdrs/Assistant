@@ -962,6 +962,7 @@ return entries;
                 if (adapters is null)
                     return null;
 
+                var matchingValues = new List<ulong>();
                 foreach (var subKeyName in adapters.GetSubKeyNames())
                 {
                     if (subKeyName.Length != 4 || !subKeyName.All(char.IsAsciiHexDigit))
@@ -972,35 +973,29 @@ return entries;
                         continue;
 
                     var description = Convert.ToString(adapter.GetValue("DriverDesc")) ?? string.Empty;
-                    if (string.IsNullOrWhiteSpace(description) ||
-                        (!string.Equals(description, adapterName, StringComparison.OrdinalIgnoreCase) &&
-                         !adapterName.Contains(description, StringComparison.OrdinalIgnoreCase) &&
-                         !description.Contains(adapterName, StringComparison.OrdinalIgnoreCase)))
+                    if (!string.Equals(description, adapterName, StringComparison.OrdinalIgnoreCase))
                         continue;
 
                     var raw = adapter.GetValue("HardwareInformation.qwMemorySize");
                     if (raw is null)
                         continue;
 
-                    try
+                    var bytes = raw switch
                     {
-                        var bytes = raw switch
-                        {
-                            ulong unsignedValue => unsignedValue,
-                            long signedValue when signedValue > 0 => (ulong)signedValue,
-                            byte[] binaryValue when binaryValue.Length >= sizeof(ulong) => BitConverter.ToUInt64(binaryValue, 0),
-                            string text when ulong.TryParse(text, System.Globalization.NumberStyles.Integer,
-                                System.Globalization.CultureInfo.InvariantCulture, out var parsedValue) => parsedValue,
-                            _ => 0UL
-                        };
-                        if (bytes > 0)
-                            return bytes;
-                    }
-                    catch (Exception exception) when (exception is FormatException or InvalidCastException or OverflowException or ArgumentException)
-                    {
-                        // Ignore malformed driver metadata and fall back to WMI below.
-                    }
+                        ulong unsignedValue => unsignedValue,
+                        long signedValue when signedValue > 0 => (ulong)signedValue,
+                        byte[] binaryValue when binaryValue.Length >= sizeof(ulong) => BitConverter.ToUInt64(binaryValue, 0),
+                        string text when ulong.TryParse(text, System.Globalization.NumberStyles.Integer,
+                            System.Globalization.CultureInfo.InvariantCulture, out var parsedValue) => parsedValue,
+                        _ => 0UL
+                    };
+                    if (bytes > 0)
+                        matchingValues.Add(bytes);
                 }
+
+                // DriverDesc can be duplicated by stale or identical adapter instances.
+                // Do not attribute a VRAM value unless the registry match is unambiguous.
+                return matchingValues.Count == 1 ? matchingValues[0] : null;
             }
             catch (Exception exception) when (exception is UnauthorizedAccessException or System.Security.SecurityException or IOException)
             {
