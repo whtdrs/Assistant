@@ -2702,28 +2702,79 @@ if ($null -ne $operationError) {
 
     public Task SetDriverUpdatesDisabledAsync(bool disabled) => RunElevatedPowerShellAsync(@"
 $path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
-New-Item -Path $path -Force -ErrorAction Stop | Out-Null
-if (" + (disabled ? "$true" : "$false") + @") {
-    New-ItemProperty -Path $path -Name ExcludeWUDriversInQualityUpdate -PropertyType DWord -Value 1 -Force -ErrorAction Stop | Out-Null
-    $actual = (Get-Item -LiteralPath $path -ErrorAction Stop).GetValue('ExcludeWUDriversInQualityUpdate')
-    if ($actual -isnot [int] -or $actual -ne 1) { throw 'Политика отключения обновлений драйверов не подтверждена.' }
-} else {
-    $key = Get-Item -LiteralPath $path -ErrorAction Stop
-    if ($key.GetValueNames() -contains 'ExcludeWUDriversInQualityUpdate') {
-        Remove-ItemProperty -LiteralPath $path -Name ExcludeWUDriversInQualityUpdate -ErrorAction Stop
-    }
+$name = 'ExcludeWUDriversInQualityUpdate'
+$keyExisted = Test-Path -LiteralPath $path -ErrorAction Stop
+$key = if ($keyExisted) { Get-Item -LiteralPath $path -ErrorAction Stop } else { $null }
+$hadValue = $null -ne $key -and $key.GetValueNames() -contains $name
+$previousValue = if ($hadValue) { $key.GetValue($name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) } else { $null }
+$previousKind = if ($hadValue) { $key.GetValueKind($name) } else { [Microsoft.Win32.RegistryValueKind]::DWord }
+try {
+    New-Item -Path $path -Force -ErrorAction Stop | Out-Null
+    $requestedValue = if (" + (disabled ? "$true" : "$false") + @") { 1 } else { 0 }
+    New-ItemProperty -LiteralPath $path -Name $name -PropertyType DWord -Value $requestedValue -Force -ErrorAction Stop | Out-Null
     $verify = Get-Item -LiteralPath $path -ErrorAction Stop
-    if ($verify.GetValueNames() -contains 'ExcludeWUDriversInQualityUpdate') {
-        throw 'Политика отключения обновлений драйверов не была удалена.'
+    if ($verify.GetValueKind($name) -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+        $verify.GetValue($name) -isnot [int] -or $verify.GetValue($name) -ne $requestedValue) {
+        throw 'Windows не подтвердила политику обновления драйверов.'
     }
+}
+catch {
+    $applyError = $_.Exception.Message
+    try {
+        $restoreKey = if (Test-Path -LiteralPath $path -ErrorAction Stop) { Get-Item -LiteralPath $path -ErrorAction Stop } else { $null }
+        if ($hadValue) {
+            if ($null -eq $restoreKey) { New-Item -Path $path -Force -ErrorAction Stop | Out-Null; $restoreKey = Get-Item -LiteralPath $path -ErrorAction Stop }
+            $restoreKey.SetValue($name, $previousValue, $previousKind)
+        } elseif ($null -ne $restoreKey -and $restoreKey.GetValueNames() -contains $name) {
+            $restoreKey.DeleteValue($name, $false)
+        }
+        $verifyRestore = if (Test-Path -LiteralPath $path -ErrorAction Stop) { Get-Item -LiteralPath $path -ErrorAction Stop } else { $null }
+        $existsAfter = $null -ne $verifyRestore -and $verifyRestore.GetValueNames() -contains $name
+        if ($existsAfter -ne [bool]$hadValue) { throw 'Исходное наличие политики обновления драйверов не восстановлено.' }
+        if ($hadValue -and ($verifyRestore.GetValueKind($name) -ne $previousKind -or
+            $verifyRestore.GetValue($name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -ne $previousValue)) {
+            throw 'Исходное значение политики обновления драйверов не восстановлено.'
+        }
+        if (-not $keyExisted -and $null -ne $verifyRestore -and $verifyRestore.ValueCount -eq 0 -and $verifyRestore.SubKeyCount -eq 0) {
+            Remove-Item -LiteralPath $path -Force -ErrorAction Stop
+        }
+    }
+    catch {
+        throw ($applyError + ' Откат политики обновления драйверов не подтверждён: ' + $_.Exception.Message)
+    }
+    throw ('Политика обновления драйверов не изменена; исходное значение восстановлено. Причина: ' + $applyError)
 }");
 
     public Task SetReservedStorageDisabledAsync(bool disabled) => RunElevatedPowerShellAsync(@"
 $requestedState = '" + (disabled ? "Disabled" : "Enabled") + @"'
-Set-WindowsReservedStorageState -State $requestedState -Online -ErrorAction Stop | Out-Null
-$actualState = [string](Get-WindowsReservedStorageState -ErrorAction Stop).ReservedStorageState
-if ($actualState -ne $requestedState) {
-    throw ('Windows не подтвердила состояние Reserved Storage. Запрошено: ' + $requestedState + '; фактически: ' + $actualState)
+$before = Get-WindowsReservedStorageState -ErrorAction Stop
+if ($null -eq $before -or [string]$before.ReservedStorageState -notin @('Enabled', 'Disabled')) {
+    throw 'Не удалось надёжно определить исходное состояние Reserved Storage.'
+}
+$previousState = [string]$before.ReservedStorageState
+try {
+    Set-WindowsReservedStorageState -State $requestedState -Online -ErrorAction Stop | Out-Null
+    $actualState = [string](Get-WindowsReservedStorageState -ErrorAction Stop).ReservedStorageState
+    if ($actualState -ne $requestedState) {
+        throw ('Windows не подтвердила состояние Reserved Storage. Запрошено: ' + $requestedState + '; фактически: ' + $actualState)
+    }
+}
+catch {
+    $applyError = $_.Exception.Message
+    try {
+        $current = Get-WindowsReservedStorageState -ErrorAction Stop
+        if ([string]$current.ReservedStorageState -ne $previousState) {
+            Set-WindowsReservedStorageState -State $previousState -Online -ErrorAction Stop | Out-Null
+        }
+        $verifyRestore = [string](Get-WindowsReservedStorageState -ErrorAction Stop).ReservedStorageState
+        if ($verifyRestore -ne $previousState) {
+            throw ('Исходное состояние Reserved Storage не восстановлено: ' + $verifyRestore)
+        }
+    }
+    catch {
+        throw ($applyError + ' Откат Reserved Storage не подтверждён: ' + $_.Exception.Message)
+    }
+    throw ('Reserved Storage не изменено; исходное состояние восстановлено. Причина: ' + $applyError)
 }
 ");
 
