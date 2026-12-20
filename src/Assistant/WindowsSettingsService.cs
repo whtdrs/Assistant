@@ -2702,8 +2702,18 @@ if ($null -ne $document.Tasks) {
 $hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
 if (Test-Path -LiteralPath $hostsPath) {
     $hostsBytes = [IO.File]::ReadAllBytes($hostsPath)
-    $startMarker = [Text.Encoding]::ASCII.GetBytes('# BEGIN ASSISTANT WINDOWS UPDATE BLOCK')
-    $endMarker = [Text.Encoding]::ASCII.GetBytes('# END ASSISTANT WINDOWS UPDATE BLOCK')
+    $markerEncoding = [Text.Encoding]::ASCII
+    if ($hostsBytes.Length -ge 4 -and $hostsBytes[0] -eq 0 -and $hostsBytes[1] -eq 0 -and $hostsBytes[2] -eq 254 -and $hostsBytes[3] -eq 255) {
+        $markerEncoding = [Text.Encoding]::GetEncoding(12001)
+    } elseif ($hostsBytes.Length -ge 4 -and $hostsBytes[0] -eq 255 -and $hostsBytes[1] -eq 254 -and $hostsBytes[2] -eq 0 -and $hostsBytes[3] -eq 0) {
+        $markerEncoding = [Text.Encoding]::UTF32
+    } elseif ($hostsBytes.Length -ge 2 -and $hostsBytes[0] -eq 254 -and $hostsBytes[1] -eq 255) {
+        $markerEncoding = [Text.Encoding]::BigEndianUnicode
+    } elseif ($hostsBytes.Length -ge 2 -and $hostsBytes[0] -eq 255 -and $hostsBytes[1] -eq 254) {
+        $markerEncoding = [Text.Encoding]::Unicode
+    }
+    $startMarker = $markerEncoding.GetBytes('# BEGIN ASSISTANT WINDOWS UPDATE BLOCK')
+    $endMarker = $markerEncoding.GetBytes('# END ASSISTANT WINDOWS UPDATE BLOCK')
     function Find-BytePattern {
         param([byte[]]$Bytes, [byte[]]$Pattern, [int]$Offset)
         for ($i = $Offset; $i -le $Bytes.Length - $Pattern.Length; $i++) {
@@ -2715,6 +2725,7 @@ if (Test-Path -LiteralPath $hostsPath) {
         }
         return -1
     }
+    $newlineBytes = $markerEncoding.GetBytes([Environment]::NewLine)
     $startIndex = Find-BytePattern -Bytes $hostsBytes -Pattern $startMarker -Offset 0
     if ($startIndex -ge 0) {
         $endIndex = Find-BytePattern -Bytes $hostsBytes -Pattern $endMarker -Offset ($startIndex + $startMarker.Length)
@@ -2723,17 +2734,16 @@ if (Test-Path -LiteralPath $hostsPath) {
         $removeStart = $startIndex
         $hasHostsFormattingSnapshot = $null -ne $document.PSObject.Properties['HostsHadContent'] -and
             $null -ne $document.PSObject.Properties['HostsHadTrailingNewline']
-        if ($hasHostsFormattingSnapshot -and [bool]$document.HostsHadContent -and -not [bool]$document.HostsHadTrailingNewline) {
-            if ($removeStart -ge 2 -and $hostsBytes[$removeStart - 2] -eq 13 -and $hostsBytes[$removeStart - 1] -eq 10) {
-                $removeStart -= 2
-            } elseif ($removeStart -ge 1 -and $hostsBytes[$removeStart - 1] -eq 10) {
-                $removeStart--
+        if ($hasHostsFormattingSnapshot -and [bool]$document.HostsHadContent -and -not [bool]$document.HostsHadTrailingNewline -and
+            $removeStart -ge $newlineBytes.Length) {
+            $previousNewline = $removeStart - $newlineBytes.Length
+            if ((Find-BytePattern -Bytes $hostsBytes -Pattern $newlineBytes -Offset $previousNewline) -eq $previousNewline) {
+                $removeStart -= $newlineBytes.Length
             }
         }
-        if ($removeEnd + 1 -lt $hostsBytes.Length -and $hostsBytes[$removeEnd] -eq 13 -and $hostsBytes[$removeEnd + 1] -eq 10) {
-            $removeEnd += 2
-        } elseif ($removeEnd -lt $hostsBytes.Length -and $hostsBytes[$removeEnd] -eq 10) {
-            $removeEnd++
+        if ($removeEnd + $newlineBytes.Length -le $hostsBytes.Length -and
+            (Find-BytePattern -Bytes $hostsBytes -Pattern $newlineBytes -Offset $removeEnd) -eq $removeEnd) {
+            $removeEnd += $newlineBytes.Length
         }
         $suffixLength = $hostsBytes.Length - $removeEnd
         $cleanBytes = New-Object byte[] ($hostsBytes.Length - ($removeEnd - $removeStart))
