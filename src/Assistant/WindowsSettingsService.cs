@@ -796,40 +796,49 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
 return entries;
     });
 
-    private static SystemDiskTypeInfo ClassifyDiskType(int busType, int mediaType, string name, string mediaText, string deviceId)
+    private static SystemDiskTypeInfo ClassifyDiskType(int busType, int mediaType, string name, string deviceId)
     {
+        static string WithMedia(string bus, string medium) =>
+            string.IsNullOrWhiteSpace(medium) || bus.Contains(medium, StringComparison.OrdinalIgnoreCase)
+                ? bus
+                : bus + " " + medium;
+
+        var medium = mediaType switch
+        {
+            3 => "HDD",
+            4 => "SSD",
+            5 => "SCM",
+            _ => string.Empty
+        };
         var label = busType switch
         {
-            1 => "SCSI",
-            2 => mediaType switch { 4 => "ATAPI SSD", 3 => "ATAPI HDD", _ => "ATAPI" },
-            3 => mediaType switch { 4 => "ATA SSD", 3 => "ATA HDD", _ => "ATA" },
-            4 => "IEEE 1394",
-            5 => "SSA",
-            6 => "Fibre Channel",
-            7 => "USB",
-            8 => "RAID",
-            9 => "iSCSI",
-            10 => "SAS",
-            11 => mediaType switch { 4 => "SATA SSD", 3 => "SATA HDD", _ => "SATA" },
-            12 => "SD",
-            13 => "MMC",
-            15 => "File-Backed Virtual",
-            16 => "Storage Spaces",
-            17 => "NVMe SSD",
+            1 => WithMedia("SCSI", medium),
+            2 => WithMedia("ATAPI", medium),
+            3 => WithMedia("ATA", medium),
+            4 => WithMedia("IEEE 1394", medium),
+            5 => WithMedia("SSA", medium),
+            6 => WithMedia("Fibre Channel", medium),
+            7 => WithMedia("USB", medium),
+            8 => WithMedia("RAID", medium),
+            9 => WithMedia("iSCSI", medium),
+            10 => WithMedia("SAS", medium),
+            11 => WithMedia("SATA", medium),
+            12 => WithMedia("SD", medium),
+            13 => WithMedia("MMC", medium),
+            14 => WithMedia("Virtual", medium),
+            15 => WithMedia("File-Backed Virtual", medium),
+            16 => WithMedia("Storage Spaces", medium),
+            17 => WithMedia("NVMe", medium),
             18 => "SCM",
-            19 => "UFS",
-            _ => mediaType switch
-            {
-                5 => "SCM",
-                4 => "SSD",
-                3 => "HDD",
-                _ => string.Empty
-            }
+            19 => WithMedia("UFS", medium),
+            _ => medium
         };
 
         if (string.IsNullOrWhiteSpace(label))
         {
-            var fallback = (name + " " + mediaText + " " + deviceId).ToLowerInvariant();
+            // Win32_DiskDrive.MediaType describes fixed/removable media, not HDD versus SSD.
+            // Use model/transport identifiers only as hints when MSFT_PhysicalDisk is unavailable.
+            var fallback = (name + " " + deviceId).ToLowerInvariant();
             if (new[] { "raid", "adaptec", "aacraid", "megaraid", "smart array", "perc", "lsi", "broadcom", "areca", "3ware" }.Any(part => fallback.Contains(part, StringComparison.Ordinal)))
                 label = "RAID";
             else if (fallback.Contains("nvme", StringComparison.Ordinal))
@@ -860,8 +869,7 @@ return entries;
                 label = "USB";
             else if (fallback.Contains("ssd", StringComparison.Ordinal) || fallback.Contains("solid", StringComparison.Ordinal))
                 label = "SSD";
-            else if (fallback.Contains("hdd", StringComparison.Ordinal) || fallback.Contains("hard disk", StringComparison.Ordinal) ||
-                mediaText.Contains("Fixed hard disk", StringComparison.OrdinalIgnoreCase))
+            else if (fallback.Contains("hdd", StringComparison.Ordinal) || fallback.Contains("hard disk", StringComparison.Ordinal))
                 label = "HDD";
         }
 
@@ -872,7 +880,7 @@ return entries;
         return new SystemDiskTypeInfo(bonus, string.IsNullOrWhiteSpace(label) ? "Тип не определён" : label);
     }
 
-    private static SystemDiskTypeInfo DetectDiskType(string index, string model, string mediaText, string deviceId)
+    private static SystemDiskTypeInfo DetectDiskType(string index, string model, string deviceId)
     {
         if (!string.IsNullOrWhiteSpace(index))
         {
@@ -888,7 +896,7 @@ return entries;
                     {
                         var busType = Convert.ToInt32(physicalDisk["BusType"] ?? 0);
                         var mediaType = Convert.ToInt32(physicalDisk["MediaType"] ?? 0);
-                        var result = ClassifyDiskType(busType, mediaType, model, mediaText, deviceId);
+                        var result = ClassifyDiskType(busType, mediaType, model, deviceId);
                         if (result.DisplayName != "Тип не определён")
                             return result;
                     }
@@ -899,7 +907,7 @@ return entries;
             }
         }
 
-        return ClassifyDiskType(0, 0, model, mediaText, deviceId);
+        return ClassifyDiskType(0, 0, model, deviceId);
     }
 
     public Task<SystemDiskTypeInfo> ReadSystemDiskTypeInfoAsync() => Task.Run(() =>
@@ -1238,7 +1246,7 @@ return entries;
         Query("Накопители", "SELECT Model, Size, MediaType, DeviceID, Index, InterfaceType, FirmwareRevision, SerialNumber, Partitions, Status FROM Win32_DiskDrive", item =>
         {
             var size = ulong.TryParse(V(item, "Size"), out var value) ? Bytes(value) : "объём н/д";
-            var diskType = DetectDiskType(V(item, "Index"), V(item, "Model"), V(item, "MediaType"), V(item, "DeviceID"));
+            var diskType = DetectDiskType(V(item, "Index"), V(item, "Model"), V(item, "DeviceID"));
             var mediaType = V(item, "MediaType");
             var serial = V(item, "SerialNumber").Trim();
             if (serial.Length == 0 || serial.All(ch => ch == '0')) serial = string.Empty;
