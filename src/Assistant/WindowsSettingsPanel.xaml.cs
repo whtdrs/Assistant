@@ -2172,7 +2172,7 @@ public partial class WindowsSettingsPanel : UserControl
         QuickVbsCheck, QuickHyperVCheck, QuickBitLockerAutoCheck,
         QuickTaskbarExtrasCheck, QuickSearchAdsCheck, QuickClipboardCheck,
         QuickContextDelayCheck, QuickChkdskCheck, QuickVerboseCheck, QuickEndTaskCheck,
-        QuickUacCheck, QuickTelemetryCheck
+        QuickUacCheck, QuickTelemetryCheck, QuickPauseWindowsUpdateCheck
     ];
 
     private async void ApplyMakuOsPreset_Click(object sender, RoutedEventArgs e)
@@ -2275,6 +2275,10 @@ public partial class WindowsSettingsPanel : UserControl
             SetQuickVisibility(QuickVerboseCheck, await _service.GetVerboseStatusEnabledAsync());
             SetQuickVisibility(QuickEndTaskCheck, await _service.GetTaskbarEndTaskEnabledAsync());
             SetQuickVisibility(QuickTelemetryCheck, await _service.GetTelemetryRestrictedAsync());
+            var updatePauseState = await _service.ReadWindowsUpdatePauseStateAsync();
+            var updatesAlreadyPaused = updatePauseState.PauseUntil.HasValue &&
+                updatePauseState.PauseUntil.Value > DateTimeOffset.UtcNow;
+            SetQuickVisibility(QuickPauseWindowsUpdateCheck, updatesAlreadyPaused || updatePauseState.HasBackup);
 
             if (updateStatus)
             {
@@ -2515,6 +2519,18 @@ public partial class WindowsSettingsPanel : UserControl
                 if (!await _service.GetTelemetryRestrictedAsync())
                     await _service.SetTelemetryRestrictedAsync(true);
                 return await _service.GetTelemetryRestrictedAsync();
+            case "PauseWindowsUpdate":
+            {
+                var before = await _service.ReadWindowsUpdatePauseStateAsync();
+                if (before.HasBackup)
+                    throw new InvalidOperationException("Сначала восстановите предыдущие параметры Windows Update в соответствующем разделе.");
+                if (!before.PauseUntil.HasValue || before.PauseUntil.Value <= DateTimeOffset.UtcNow)
+                    await _service.PauseWindowsUpdateAsync();
+
+                var after = await _service.ReadWindowsUpdatePauseStateAsync();
+                return after.HasBackup && after.PauseUntil.HasValue &&
+                    after.PauseUntil.Value >= DateTimeOffset.UtcNow.AddDays(34);
+            }
             case "FixDuplicateDrives":
                 await _service.ApplyDuplicateDriveFixAsync();
                 return !await _service.GetDuplicateDriveFixNeededAsync();
