@@ -3628,6 +3628,8 @@ public partial class WindowsSettingsPanel : UserControl
         SmartScreenToggle.IsEnabled = false;
         MemoryIntegrityToggle.IsEnabled = false;
         BitLockerAutoToggle.IsEnabled = false;
+        TelemetryToggle.IsEnabled = false;
+        TelemetryToggle.IsChecked = null;
         try
         {
             var uacEnabled = await _service.GetUacEnabledAsync();
@@ -3666,6 +3668,13 @@ public partial class WindowsSettingsPanel : UserControl
                 ? "Политика запрещает автоматическое шифрование; уже зашифрованные диски не затрагиваются"
                 : "Политика запрета автоматического шифрования не установлена";
             BitLockerAutoToggle.IsEnabled = !_operationInProgress;
+
+            var telemetryRestricted = await _service.GetTelemetryRestrictedAsync();
+            TelemetryToggle.IsChecked = telemetryRestricted;
+            TelemetryStatusText.Text = telemetryRestricted
+                ? "Политики ограничения телеметрии заданы и проверены."
+                : "Полный набор политик ограничения телеметрии не подтверждён.";
+            TelemetryToggle.IsEnabled = !_operationInProgress;
         }
         catch (Exception exception)
         {
@@ -3673,16 +3682,35 @@ public partial class WindowsSettingsPanel : UserControl
             SmartScreenToggle.IsChecked = null;
             MemoryIntegrityToggle.IsChecked = null;
             BitLockerAutoToggle.IsChecked = null;
+            TelemetryToggle.IsChecked = null;
             UacToggle.IsEnabled = false;
             SmartScreenToggle.IsEnabled = false;
             MemoryIntegrityToggle.IsEnabled = false;
             BitLockerAutoToggle.IsEnabled = false;
+            TelemetryToggle.IsEnabled = false;
             var message = "Не удалось достоверно прочитать состояние: " + exception.Message;
             UacStatusText.Text = message;
             SmartScreenStatusText.Text = message;
             MemoryIntegrityStatusText.Text = message;
             BitLockerAutoStatusText.Text = message;
+            TelemetryStatusText.Text = message;
         }
+    }
+
+    private async void TelemetryToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool restricted)
+            return;
+
+        await ApplyAndVerifyToggleAsync(
+            toggle, "Изменяем политики системной телеметрии...",
+            () => _service.SetTelemetryRestrictedAsync(restricted),
+            () => _service.GetTelemetryRestrictedAsync(),
+            restricted,
+            () => TelemetryStatusText.Text = restricted
+                ? "Политики ограничения телеметрии заданы и проверены."
+                : "Политики ограничения телеметрии сняты и проверены.",
+            RefreshSecuritySwitchesAsync);
     }
 
     private async void UacToggle_Changed(object sender, RoutedEventArgs e)
