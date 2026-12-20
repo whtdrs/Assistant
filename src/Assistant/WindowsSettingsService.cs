@@ -2913,11 +2913,17 @@ catch {{
     public async Task<bool> GetUacEnabledAsync()
     {
         const string script = @"
-$key = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -ErrorAction Stop
-$value = $key.EnableLUA
-if ($null -eq $value) { 'True' }
-elseif ($value -is [int] -and $value -in @(0, 1)) { $value -eq 1 }
-else { throw 'Windows вернула некорректное значение EnableLUA.' }
+$path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+$key = if (Test-Path -LiteralPath $path -ErrorAction Stop) { Get-Item -LiteralPath $path -ErrorAction Stop } else { $null }
+if ($null -eq $key -or $key.GetValueNames() -notcontains 'EnableLUA') {
+    'True'
+} else {
+    $value = $key.GetValue('EnableLUA')
+    if ($key.GetValueKind('EnableLUA') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or $value -isnot [int] -or $value -notin @(0, 1)) {
+        throw 'Windows вернула некорректное значение EnableLUA.'
+    }
+    $value -eq 1
+}
 ";
         return ParseBooleanOutput(await RunPowerShellAsync(script), "состояние UAC");
     }
