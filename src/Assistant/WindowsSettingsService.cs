@@ -5462,6 +5462,7 @@ if ($restartRequired) { exit 3010 }
         using var commandKey = Registry.LocalMachine.OpenSubKey(
             @"SOFTWARE\Classes\Applications\photoviewer.dll\shell\open\command", writable: false);
         if (commandKey is null ||
+            !commandKey.GetValueNames().Contains(string.Empty) ||
             commandKey.GetValueKind(string.Empty) != RegistryValueKind.ExpandString ||
             !string.Equals(
                 commandKey.GetValue(string.Empty, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string,
