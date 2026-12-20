@@ -1627,7 +1627,6 @@
         </Grid>
        </Border>
        <Button Content="Обновить сведения" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" Margin="0,14,0,0" Click="RefreshWindowsInfo_Click"/>
-      </StackPanel>
        <TextBlock Text="Регион и безопасность Windows" Foreground="#F5EFFA" FontSize="18" FontWeight="SemiBold" Margin="0,22,0,10"/>
        <ItemsControl x:Name="WindowsEnvironmentInfoItems">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -1665,6 +1664,7 @@
         <Button Content="Сохранить отчёт" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="SavePcInformation_Click"/>
        </WrapPanel>
       <TextBlock x:Name="WindowsSettingsStatusText" Foreground="#D8B4FE" FontSize="12" TextWrapping="Wrap" Margin="0,22,0,4" VerticalAlignment="Bottom"/>
+      </StackPanel>
      </Grid>
     </ScrollViewer>
    </Border>
