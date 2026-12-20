@@ -1770,7 +1770,7 @@ $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue
             foreach (var name in WindowsUpdatePauseBackupValueNames)
             {
                 var value = key?.GetValue(name);
-                if (name is "ActiveHoursStart" or "ActiveHoursEnd" && value is not null &&
+                if ((name is "ActiveHoursStart" or "ActiveHoursEnd") && value is not null &&
                     (key?.GetValueKind(name) != RegistryValueKind.DWord ||
                      value is not int activeHour || activeHour is < 0 or > 23))
                 {
