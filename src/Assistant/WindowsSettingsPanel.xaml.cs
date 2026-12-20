@@ -1570,16 +1570,16 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
-    private (double DownloadMbps, double UploadMbps) ReadResourceNetworkRates(ResourceNetworkAdapter? adapter)
+    private (double? DownloadMbps, double? UploadMbps) ReadResourceNetworkRates(ResourceNetworkAdapter? adapter)
     {
         if (adapter is null)
-            return (0, 0);
+            return (null, null);
 
         var now = DateTimeOffset.UtcNow;
         if (!_resourceNetworkSamples.TryGetValue(adapter.Id, out var previous))
         {
             _resourceNetworkSamples[adapter.Id] = (adapter.BytesReceived, adapter.BytesSent, now);
-            return (0, 0);
+            return (null, null);
         }
 
         var seconds = (now - previous.SampledAt).TotalSeconds;
@@ -1587,7 +1587,7 @@ public partial class WindowsSettingsPanel : UserControl
         var sentDelta = Math.Max(0, adapter.BytesSent - previous.Sent);
         _resourceNetworkSamples[adapter.Id] = (adapter.BytesReceived, adapter.BytesSent, now);
         return seconds <= 0
-            ? (0, 0)
+            ? (null, null)
             : (receivedDelta * 8d / seconds / 1_000_000d, sentDelta * 8d / seconds / 1_000_000d);
     }
 
@@ -1707,10 +1707,12 @@ public partial class WindowsSettingsPanel : UserControl
         return $"{value:0.##} {units[index]}";
     }
 
-    private static string FormatResourceNetworkRate(double megabitsPerSecond) =>
-        megabitsPerSecond >= 1000
-            ? $"{megabitsPerSecond / 1000d:0.00} Гбит/с"
-            : $"{megabitsPerSecond:0.0} Мбит/с";
+    private static string FormatResourceNetworkRate(double? megabitsPerSecond) =>
+        megabitsPerSecond is not double value || !double.IsFinite(value)
+            ? "н/д"
+            : value >= 1000
+                ? $"{value / 1000d:0.00} Гбит/с"
+                : $"{value:0.0} Мбит/с";
 
     private static string FormatResourceSpeed(double bytesPerSecond)
     {
