@@ -2443,7 +2443,7 @@ foreach ($item in $document.Registry) {
     }
     $seenRegistry += $identity
     if ($item.Exists) {
-        if ($item.Value -isnot [int]) { throw ('Некорректное значение в резервной копии VBS: ' + $item.Name) }
+        if ($item.Value -isnot [int] -and $item.Value -isnot [long]) { throw ('Некорректное значение в резервной копии VBS: ' + $item.Name) }
         $allowed = switch ($item.Name) {
             'EnableVirtualizationBasedSecurity' { @(0, 1) }
             'RequirePlatformSecurityFeatures' { @(0, 1, 3) }
