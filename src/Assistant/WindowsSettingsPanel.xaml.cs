@@ -594,10 +594,12 @@ public partial class WindowsSettingsPanel : UserControl
     {
         PipCacheSizeText.Text = "Размер кэша: рассчитывается...";
         ThumbnailCacheSizeText.Text = "Размер кэша: рассчитывается...";
+        RecycleBinSizeText.Text = "Занятое место: рассчитывается...";
 
-        // Start both scans together so one large cache does not delay the other.
+        // Start independent size queries together so one slow source does not block the others.
         var pipSizeTask = _service.GetPipCacheSizeAsync();
         var thumbnailSizeTask = _service.GetThumbnailCacheSizeAsync();
+        var recycleBinSizeTask = _service.GetRecycleBinSizeAsync();
 
         try
         {
@@ -615,6 +617,15 @@ public partial class WindowsSettingsPanel : UserControl
         catch (Exception exception)
         {
             ThumbnailCacheSizeText.Text = "Размер кэша: недоступен — " + exception.Message;
+        }
+
+        try
+        {
+            RecycleBinSizeText.Text = "Занятое место: " + FormatBytes(await recycleBinSizeTask);
+        }
+        catch (Exception exception)
+        {
+            RecycleBinSizeText.Text = "Занятое место: недоступно — " + exception.Message;
         }
     }
 
@@ -657,6 +668,7 @@ public partial class WindowsSettingsPanel : UserControl
         var completed = await RunOperationAsync("Очищаем корзину Windows...", _service.EmptyRecycleBinAsync, false);
         MaintenanceStatusText.Text = completed ? "Корзина Windows очищена." : "Очистка корзины не подтверждена.";
         ShowRecycleBinConfirmButton.IsEnabled = true;
+        await RefreshMaintenanceSizesAsync();
     }
 
     private async void CreateBatteryReport_Click(object sender, RoutedEventArgs e)
