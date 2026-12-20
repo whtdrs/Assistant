@@ -2469,10 +2469,22 @@ $hostsBlock = @(
     ''
 ) -join [Environment]::NewLine
 $existingHosts = [IO.File]::ReadAllText($hostsPath)
-if ($existingHosts.Length -gt 0 -and -not $existingHosts.EndsWith(""`n"")) {
-    [IO.File]::AppendAllText($hostsPath, [Environment]::NewLine, [Text.Encoding]::ASCII)
+$hostsEncoding = [Text.Encoding]::ASCII
+$hostsPrefix = [IO.File]::ReadAllBytes($hostsPath)
+if ($hostsPrefix.Length -ge 4 -and $hostsPrefix[0] -eq 0 -and $hostsPrefix[1] -eq 0 -and $hostsPrefix[2] -eq 254 -and $hostsPrefix[3] -eq 255) {
+    $hostsEncoding = [Text.Encoding]::BigEndianUnicode
+    $hostsEncoding = [Text.Encoding]::GetEncoding(12001)
+} elseif ($hostsPrefix.Length -ge 4 -and $hostsPrefix[0] -eq 255 -and $hostsPrefix[1] -eq 254 -and $hostsPrefix[2] -eq 0 -and $hostsPrefix[3] -eq 0) {
+    $hostsEncoding = [Text.Encoding]::UTF32
+} elseif ($hostsPrefix.Length -ge 2 -and $hostsPrefix[0] -eq 254 -and $hostsPrefix[1] -eq 255) {
+    $hostsEncoding = [Text.Encoding]::BigEndianUnicode
+} elseif ($hostsPrefix.Length -ge 2 -and $hostsPrefix[0] -eq 255 -and $hostsPrefix[1] -eq 254) {
+    $hostsEncoding = [Text.Encoding]::Unicode
 }
-[IO.File]::AppendAllText($hostsPath, $hostsBlock, [Text.Encoding]::ASCII)
+if ($existingHosts.Length -gt 0 -and -not $existingHosts.EndsWith(""`n"")) {
+    [IO.File]::AppendAllText($hostsPath, [Environment]::NewLine, $hostsEncoding)
+}
+[IO.File]::AppendAllText($hostsPath, $hostsBlock, $hostsEncoding)
 foreach ($entry in $document.Services) {
     $current = Get-CimInstance Win32_Service -Filter (""Name='"" + $entry.Name + ""'"") -ErrorAction Stop
     if ($current.State -ne 'Stopped' -or $current.StartMode -ne 'Disabled') {
