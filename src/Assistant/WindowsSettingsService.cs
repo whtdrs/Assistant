@@ -2693,21 +2693,77 @@ if ($actualState -ne $requestedState) {
 
     public Task SetTargetReleaseVersionAsync(string version)
     {
-        if (!Regex.IsMatch(version, @"^\d{2}H[12]$"))
+        string[] supportedVersions =
+        [
+            "1607", "1709", "1809", "1909", "2004",
+            "20H2", "21H2", "22H2", "23H2", "24H2", "25H2", "26H2"
+        ];
+        if (!supportedVersions.Contains(version, StringComparer.OrdinalIgnoreCase))
             throw new ArgumentException("Выберите поддерживаемую версию Windows.", nameof(version));
 
-        var script = @"
+        var script = "$requestedVersion = '" + version + @"'
 $path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+$osPath = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+$os = Get-ItemProperty -LiteralPath $osPath -Name CurrentBuildNumber -ErrorAction Stop
+$build = 0
+if (-not [int]::TryParse([string]$os.CurrentBuildNumber, [ref]$build)) {
+    throw 'Не удалось определить номер сборки Windows для выбора ProductVersion.'
+}
+$productVersion = if ($build -ge 22000) { 'Windows 11' } else { 'Windows 10' }
+$keyExisted = Test-Path -LiteralPath $path -ErrorAction Stop
 New-Item -Path $path -Force -ErrorAction Stop | Out-Null
-New-ItemProperty -Path $path -Name ProductVersion -PropertyType String -Value 'Windows 11' -Force -ErrorAction Stop | Out-Null
-New-ItemProperty -Path $path -Name TargetReleaseVersion -PropertyType DWord -Value 1 -Force -ErrorAction Stop | Out-Null
-New-ItemProperty -Path $path -Name TargetReleaseVersionInfo -PropertyType String -Value '" + version + @"' -Force -ErrorAction Stop | Out-Null
 $key = Get-Item -LiteralPath $path -ErrorAction Stop
-if ($key.GetValue('ProductVersion') -ne 'Windows 11' -or
-    $key.GetValue('TargetReleaseVersion') -isnot [int] -or
-    $key.GetValue('TargetReleaseVersion') -ne 1 -or
-    $key.GetValue('TargetReleaseVersionInfo') -ne '" + version + @"') {
-    throw 'Windows не подтвердила политику целевого выпуска.'
+$names = @('ProductVersion', 'TargetReleaseVersion', 'TargetReleaseVersionInfo')
+$saved = foreach ($name in $names) {
+    $exists = $key.GetValueNames() -contains $name
+    [pscustomobject]@{
+        Name = $name
+        Exists = $exists
+        Kind = if ($exists) { $key.GetValueKind($name).ToString() } else { $null }
+        Value = if ($exists) { $key.GetValue($name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) } else { $null }
+    }
+}
+try {
+    New-ItemProperty -LiteralPath $path -Name ProductVersion -PropertyType String -Value $productVersion -Force -ErrorAction Stop | Out-Null
+    New-ItemProperty -LiteralPath $path -Name TargetReleaseVersion -PropertyType DWord -Value 1 -Force -ErrorAction Stop | Out-Null
+    New-ItemProperty -LiteralPath $path -Name TargetReleaseVersionInfo -PropertyType String -Value $requestedVersion -Force -ErrorAction Stop | Out-Null
+    $verify = Get-Item -LiteralPath $path -ErrorAction Stop
+    if ($verify.GetValue('ProductVersion') -ne $productVersion -or
+        $verify.GetValue('TargetReleaseVersion') -isnot [int] -or
+        $verify.GetValue('TargetReleaseVersion') -ne 1 -or
+        $verify.GetValue('TargetReleaseVersionInfo') -ne $requestedVersion) {
+        throw 'Windows не подтвердила политику целевого выпуска.'
+    }
+}
+catch {
+    $applyError = $_.Exception.Message
+    try {
+        $restore = Get-Item -LiteralPath $path -ErrorAction Stop
+        foreach ($item in $saved) {
+            if ($item.Exists) {
+                $kind = [Microsoft.Win32.RegistryValueKind]::$($item.Kind)
+                $restore.SetValue($item.Name, $item.Value, $kind)
+            } elseif ($restore.GetValueNames() -contains $item.Name) {
+                $restore.DeleteValue($item.Name, $false)
+            }
+        }
+        $verifyRestore = Get-Item -LiteralPath $path -ErrorAction Stop
+        foreach ($item in $saved) {
+            $existsNow = $verifyRestore.GetValueNames() -contains $item.Name
+            if ($existsNow -ne [bool]$item.Exists) { throw ('Не удалось откатить значение ' + $item.Name) }
+            if ($item.Exists -and ($verifyRestore.GetValueKind($item.Name).ToString() -ne $item.Kind -or
+                $verifyRestore.GetValue($item.Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -ne $item.Value)) {
+                throw ('Откат значения ' + $item.Name + ' не подтверждён.')
+            }
+        }
+        if (-not $keyExisted -and $verifyRestore.ValueCount -eq 0 -and $verifyRestore.SubKeyCount -eq 0) {
+            Remove-Item -LiteralPath $path -Force -ErrorAction Stop
+        }
+    }
+    catch {
+        throw ($applyError + ' Откат политики целевого выпуска не завершился: ' + $_.Exception.Message)
+    }
+    throw ('Политика целевого выпуска не применена; исходные значения восстановлены. Причина: ' + $applyError)
 }";
         return RunElevatedPowerShellAsync(script);
     }
