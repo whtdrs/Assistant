@@ -3032,17 +3032,17 @@ else { throw 'Некорректное значение VerboseStatus.' }
     {
         var requirements = new (string Path, string Name, int Value)[]
         {
-            (@"SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection", "AllowTelemetry", 0),
-            (@"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection", "AllowTelemetry", 0),
-            (@"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection", "MaxTelemetryAllowed", 0),
-            (@"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection", "DoNotShowFeedbackNotifications", 1),
-            (@"SOFTWARE\\Policies\\Microsoft\\Windows NT\\CurrentVersion\\Software Protection Platform", "NoGenTicket", 1),
-            (@"SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat", "AITEnable", 0),
-            (@"SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat", "AllowTelemetry", 0),
-            (@"SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat", "DisableEngine", 1),
-            (@"SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat", "DisableInventory", 1),
-            (@"SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat", "DisablePCA", 1),
-            (@"SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat", "DisableUAR", 1)
+            (@"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Policies\DataCollection", "AllowTelemetry", 0),
+            (@"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection", "AllowTelemetry", 0),
+            (@"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection", "MaxTelemetryAllowed", 0),
+            (@"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection", "DoNotShowFeedbackNotifications", 1),
+            (@"SOFTWARE\Policies\Microsoft\Windows NT\CurrentVersion\Software Protection Platform", "NoGenTicket", 1),
+            (@"SOFTWARE\Policies\Microsoft\Windows\AppCompat", "AITEnable", 0),
+            (@"SOFTWARE\Policies\Microsoft\Windows\AppCompat", "AllowTelemetry", 0),
+            (@"SOFTWARE\Policies\Microsoft\Windows\AppCompat", "DisableEngine", 1),
+            (@"SOFTWARE\Policies\Microsoft\Windows\AppCompat", "DisableInventory", 1),
+            (@"SOFTWARE\Policies\Microsoft\Windows\AppCompat", "DisablePCA", 1),
+            (@"SOFTWARE\Policies\Microsoft\Windows\AppCompat", "DisableUAR", 1)
         };
 
         foreach (var requirement in requirements)
@@ -3064,17 +3064,17 @@ else { throw 'Некорректное значение VerboseStatus.' }
     {
         var script = "$restricted = " + (restricted ? "$true" : "$false") + @"
 $items = @(
-    @{ Path = 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection'; Name = 'AllowTelemetry'; Value = 0 },
-    @{ Path = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection'; Name = 'AllowTelemetry'; Value = 0 },
-    @{ Path = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection'; Name = 'MaxTelemetryAllowed'; Value = 0 },
-    @{ Path = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection'; Name = 'DoNotShowFeedbackNotifications'; Value = 1 },
-    @{ Path = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\CurrentVersion\\Software Protection Platform'; Name = 'NoGenTicket'; Value = 1 },
-    @{ Path = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat'; Name = 'AITEnable'; Value = 0 },
-    @{ Path = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat'; Name = 'AllowTelemetry'; Value = 0 },
-    @{ Path = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat'; Name = 'DisableEngine'; Value = 1 },
-    @{ Path = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat'; Name = 'DisableInventory'; Value = 1 },
-    @{ Path = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat'; Name = 'DisablePCA'; Value = 1 },
-    @{ Path = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat'; Name = 'DisableUAR'; Value = 1 }
+    @{ Path = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Policies\DataCollection'; Name = 'AllowTelemetry'; Value = 0 },
+    @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection'; Name = 'AllowTelemetry'; Value = 0 },
+    @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection'; Name = 'MaxTelemetryAllowed'; Value = 0 },
+    @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection'; Name = 'DoNotShowFeedbackNotifications'; Value = 1 },
+    @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\CurrentVersion\Software Protection Platform'; Name = 'NoGenTicket'; Value = 1 },
+    @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat'; Name = 'AITEnable'; Value = 0 },
+    @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat'; Name = 'AllowTelemetry'; Value = 0 },
+    @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat'; Name = 'DisableEngine'; Value = 1 },
+    @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat'; Name = 'DisableInventory'; Value = 1 },
+    @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat'; Name = 'DisablePCA'; Value = 1 },
+    @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat'; Name = 'DisableUAR'; Value = 1 }
 )
 foreach ($item in $items) {
     if ($restricted) {
