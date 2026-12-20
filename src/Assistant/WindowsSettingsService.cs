@@ -7262,10 +7262,32 @@ foreach ($entry in $document.Tasks) {
         Disable-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop | Out-Null
     }
 }
+$deadline = (Get-Date).AddSeconds(45)
+do {
+    $allServicesRestored = $true
+    foreach ($entry in $document.Services) {
+        $service = Get-CimInstance Win32_Service -Filter (""Name='"" + $entry.Name + ""'"") -ErrorAction Stop
+        if ([string]$service.State -ne [string]$entry.State -or [string]$service.StartMode -ne [string]$entry.StartMode) {
+            $allServicesRestored = $false
+            break
+        }
+    }
+    if ($allServicesRestored) { break }
+    Start-Sleep -Milliseconds 500
+} while ((Get-Date) -lt $deadline)
+if (-not $allServicesRestored) { throw 'Windows не подтвердила восстановление исходного состояния служб Edge.' }
+
 foreach ($entry in $document.Services) {
-    $service = Get-CimInstance Win32_Service -Filter (""Name='"" + $entry.Name + ""'"") -ErrorAction Stop
-    if ([string]$service.State -ne [string]$entry.State -or [string]$service.StartMode -ne [string]$entry.StartMode) {
-        throw ('Windows не подтвердила восстановление службы Edge ' + $entry.Name + '.')
+    $serviceKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\' + $entry.Name
+    $serviceRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
+    $actualStart = if ($serviceRegistry.GetValueNames() -contains 'Start') { [int]$serviceRegistry.GetValue('Start') } else { $null }
+    $actualDelayed = if ($serviceRegistry.GetValueNames() -contains 'DelayedAutoStart') { [int]$serviceRegistry.GetValue('DelayedAutoStart') } else { $null }
+    if ($null -ne $entry.StartValue -and $actualStart -ne [int]$entry.StartValue) {
+        throw ('Не восстановлен параметр Start службы Edge ' + $entry.Name + '.')
+    }
+    if (($null -eq $entry.DelayedAutoStart) -ne ($null -eq $actualDelayed) -or
+        ($null -ne $entry.DelayedAutoStart -and $actualDelayed -ne [int]$entry.DelayedAutoStart)) {
+        throw ('Не восстановлен параметр DelayedAutoStart службы Edge ' + $entry.Name + '.')
     }
 }
 foreach ($entry in $document.Tasks) {
