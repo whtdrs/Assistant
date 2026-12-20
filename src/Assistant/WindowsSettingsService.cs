@@ -5409,6 +5409,79 @@ if (-not (Test-Path -LiteralPath $gpedit -ErrorAction Stop) -and -not $restartRe
 if ($restartRequired) { exit 3010 }
 ");
 
+    public Task<bool> GetNetFx3EnabledAsync()
+    {
+        using var searcher = new ManagementObjectSearcher(
+            "SELECT InstallState FROM Win32_OptionalFeature WHERE Name='NetFx3'");
+        using var features = searcher.Get();
+        foreach (ManagementObject feature in features)
+        {
+            using (feature)
+                return Task.FromResult(Convert.ToInt32(feature["InstallState"] ?? 0) == 1);
+        }
+
+        return Task.FromResult(false);
+    }
+
+    public Task<bool> IsGroupPolicyEditorInstalledAsync()
+    {
+        var path = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+            "System32", "gpedit.msc");
+        return Task.FromResult(File.Exists(path));
+    }
+
+    public Task<string> GetPowerShellCurrentUserExecutionPolicyAsync()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(
+            @"Software\\Microsoft\\PowerShell\\1\\ShellIds\\Microsoft.PowerShell", writable: false);
+        var policy = key?.GetValue("ExecutionPolicy")?.ToString();
+        return Task.FromResult(string.IsNullOrWhiteSpace(policy) ? "Не задана" : policy);
+    }
+
+    public Task<bool> GetXboxDvrDisabledAsync()
+    {
+        static bool IsDwordZero(RegistryKey? key, string name) =>
+            key?.GetValue(name) is int value && value == 0 &&
+            key.GetValueKind(name) == RegistryValueKind.DWord;
+
+        using var gameConfig = Registry.CurrentUser.OpenSubKey(@"System\\GameConfigStore", writable: false);
+        using var gameDvr = Registry.CurrentUser.OpenSubKey(
+            @"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\GameDVR", writable: false);
+        using var policy = Registry.LocalMachine.OpenSubKey(
+            @"SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR", writable: false);
+        return Task.FromResult(
+            IsDwordZero(gameConfig, "GameDVR_Enabled") &&
+            IsDwordZero(gameDvr, "AppCaptureEnabled") &&
+            IsDwordZero(policy, "AllowGameDVR"));
+    }
+
+    public Task<bool> IsPhotoViewerRegisteredAsync()
+    {
+        const string expectedCommand = @"%SystemRoot%\\System32\\rundll32.exe """"%ProgramFiles%\\Windows Photo Viewer\\PhotoViewer.dll"""", ImageView_Fullscreen %1";
+        using var commandKey = Registry.LocalMachine.OpenSubKey(
+            @"SOFTWARE\\Classes\\Applications\\photoviewer.dll\\shell\\open\\command", writable: false);
+        if (commandKey is null ||
+            commandKey.GetValueKind(string.Empty) != RegistryValueKind.ExpandString ||
+            !string.Equals(
+                commandKey.GetValue(string.Empty, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string,
+                expectedCommand,
+                StringComparison.Ordinal))
+        {
+            return Task.FromResult(false);
+        }
+
+        using var associations = Registry.LocalMachine.OpenSubKey(
+            @"SOFTWARE\\Microsoft\\Windows Photo Viewer\\Capabilities\\FileAssociations", writable: false);
+        if (associations is null)
+            return Task.FromResult(false);
+
+        var extensions = new[] { ".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tif", ".tiff" };
+        var registered = extensions.All(extension =>
+            string.Equals(associations.GetValue(extension) as string, "PhotoViewer.FileAssoc.Tiff", StringComparison.Ordinal));
+        return Task.FromResult(registered);
+    }
+
     public Task<bool> GetDirectPlayEnabledAsync()
     {
         using var searcher = new ManagementObjectSearcher(
