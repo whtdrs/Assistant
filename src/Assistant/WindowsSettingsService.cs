@@ -2738,9 +2738,22 @@ $policyKey = if (Test-Path -LiteralPath $policyPath -ErrorAction Stop) {
 $policy = if ($null -ne $policyKey -and $policyKey.GetValueNames() -contains 'EnableSmartScreen') {
     $policyKey.GetValue('EnableSmartScreen')
 } else { $null }
+$legacyPath = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+$legacyKey = if (Test-Path -LiteralPath $legacyPath -ErrorAction Stop) {
+    Get-Item -LiteralPath $legacyPath -ErrorAction Stop
+} else { $null }
+$legacy = if ($null -ne $legacyKey -and $legacyKey.GetValueNames() -contains 'EnableSmartScreen') {
+    $legacyKey.GetValue('EnableSmartScreen')
+} else { $null }
+if ($null -ne $legacy -and ($legacy -isnot [int] -or $legacy -notin @(0, 1))) {
+    throw 'Windows вернула некорректное значение устаревшей политики SmartScreen.'
+}
 if ($null -ne $policy) {
     if ($policy -isnot [int] -or $policy -notin @(0, 1)) {
         throw 'Windows вернула некорректное значение политики SmartScreen.'
+    }
+    if ($null -ne $legacy -and $legacy -ne $policy) {
+        throw 'Современная и устаревшая политики SmartScreen противоречат друг другу.'
     }
     $shellLevel = if ($null -ne $policyKey -and $policyKey.GetValueNames() -contains 'ShellSmartScreenLevel') {
         [string]$policyKey.GetValue('ShellSmartScreenLevel')
@@ -2758,12 +2771,24 @@ if ($null -ne $policy) {
     $policy -eq 1
     return
 }
-$explorerKey = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' -ErrorAction Stop
-$explorer = [string]$explorerKey.SmartScreenEnabled
-if ([string]::IsNullOrWhiteSpace($explorer)) { 'True' }
-elseif ($explorer -in @('Warn', 'Block', 'RequireAdmin', 'On')) { 'True' }
-elseif ($explorer -eq 'Off') { 'False' }
+$explorerPath = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer'
+$explorerKey = if (Test-Path -LiteralPath $explorerPath -ErrorAction Stop) {
+    Get-Item -LiteralPath $explorerPath -ErrorAction Stop
+} else { $null }
+$explorer = if ($null -ne $explorerKey -and $explorerKey.GetValueNames() -contains 'SmartScreenEnabled') {
+    [string]$explorerKey.GetValue('SmartScreenEnabled')
+} else { $null }
+$explorerState = if ([string]::IsNullOrWhiteSpace($explorer)) { $null }
+elseif ($explorer -in @('Warn', 'Block', 'RequireAdmin', 'On')) { $true }
+elseif ($explorer -eq 'Off') { $false }
 else { throw ('Windows вернула неизвестное состояние SmartScreen: ' + $explorer) }
+$legacyState = if ($null -ne $legacy) { $legacy -eq 1 } else { $null }
+if ($null -ne $legacyState -and $null -ne $explorerState -and $legacyState -ne $explorerState) {
+    throw 'Устаревшая политика и пользовательское состояние SmartScreen противоречат друг другу.'
+}
+if ($null -ne $legacyState) { $legacyState }
+elseif ($null -ne $explorerState) { $explorerState }
+else { 'True' }
 ";
         return ParseBooleanOutput(await RunPowerShellAsync(script), "параметр Windows");
     }
@@ -2774,6 +2799,7 @@ else { throw ('Windows вернула неизвестное состояние 
 $items = @(
     @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'; Name = 'EnableSmartScreen'; Kind = 'DWord'; On = 1; Off = 0 },
     @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'; Name = 'ShellSmartScreenLevel'; Kind = 'String'; On = 'Warn'; Off = 'Off' },
+    @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'; Name = 'EnableSmartScreen'; Kind = 'DWord'; On = 1; Off = 0 },
     @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer'; Name = 'SmartScreenEnabled'; Kind = 'String'; On = 'Warn'; Off = 'Off' }
 )
 $before = @{}
