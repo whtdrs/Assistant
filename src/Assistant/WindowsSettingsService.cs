@@ -3094,6 +3094,9 @@ if (Test-Path -LiteralPath $backupPath -ErrorAction Stop) {
             throw ('Резервная копия параметра ' + $item.Name + ' имеет неизвестный формат. Изменение заблокировано.')
         }
     }
+    if (-not $existingBackup.KeyExisted -and @($existingBackup.Values | Where-Object { $_.Exists }).Count -gt 0) {
+        throw 'Резервная копия целевого выпуска противоречива: значения указаны для отсутствовавшего раздела.'
+    }
 } else {
     $backupDirectory = Split-Path -Parent $backupPath
     New-Item -ItemType Directory -Path $backupDirectory -Force -ErrorAction Stop | Out-Null
@@ -3211,6 +3214,9 @@ if ($hasBackup) {
             ($item.Exists -and [string]$item.Kind -notin @('String', 'ExpandString', 'DWord', 'QWord'))) {
             throw ('Резервная копия параметра ' + $item.Name + ' имеет неизвестный формат. Реестр не изменён.')
         }
+    }
+    if (-not $backup.KeyExisted -and @($backup.Values | Where-Object { $_.Exists }).Count -gt 0) {
+        throw 'Резервная копия целевого выпуска противоречива: значения указаны для отсутствовавшего раздела.'
     }
     $originalKeyExisted = [bool]$backup.KeyExisted
     $originalValues = @($backup.Values)
