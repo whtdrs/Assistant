@@ -5811,6 +5811,28 @@ if ($failures.Count -gt 0) {
 
     public Task CleanThumbnailCacheAsync() => CleanDirectoryContentsAsync(ThumbnailCacheDirectory, "thumbcache*.db");
 
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct SHQUERYRBINFO
+    {
+        public int cbSize;
+        public long i64Size;
+        public long i64NumItems;
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHQueryRecycleBin(string? rootPath, ref SHQUERYRBINFO info);
+
+    public Task<long> GetRecycleBinSizeAsync() => Task.Run(() =>
+    {
+        var info = new SHQUERYRBINFO { cbSize = Marshal.SizeOf<SHQUERYRBINFO>() };
+        var result = SHQueryRecycleBin(null, ref info);
+        if (result < 0)
+            Marshal.ThrowExceptionForHR(result);
+        if (info.i64Size < 0)
+            throw new InvalidOperationException("Windows вернула отрицательный размер корзины.");
+        return info.i64Size;
+    });
+
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern int SHEmptyRecycleBin(IntPtr hwnd, string? rootPath, uint flags);
 
