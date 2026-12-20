@@ -2778,7 +2778,7 @@ else { throw 'Некорректное значение VerboseStatus.' }
         var script = disabled
             ? $"& reg.exe add '{keyPath}' /v DisableSearchBoxSuggestions /t REG_DWORD /d 1 /f; if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }}"
             : $"& reg.exe query '{keyPath}' /v DisableSearchBoxSuggestions *> $null; if ($LASTEXITCODE -eq 0) {{ & reg.exe delete '{keyPath}' /v DisableSearchBoxSuggestions /f; if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }} }}";
-        return RunElevatedPowerShellAsync(script);
+        return RunPowerShellAsync(script);
     }
 
     public async Task<bool> GetChkdskTimeoutIs60Async()
