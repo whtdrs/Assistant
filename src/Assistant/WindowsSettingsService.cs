@@ -2883,18 +2883,56 @@ catch {
 
     public Task ClearTargetReleaseVersionAsync() => RunElevatedPowerShellAsync(@"
 $path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
-if (Test-Path -LiteralPath $path -ErrorAction Stop) {
-    $key = Get-Item -LiteralPath $path -ErrorAction Stop
-    foreach ($name in @('ProductVersion', 'TargetReleaseVersion', 'TargetReleaseVersionInfo')) {
+$names = @('ProductVersion', 'TargetReleaseVersion', 'TargetReleaseVersionInfo')
+if (-not (Test-Path -LiteralPath $path -ErrorAction Stop)) { return }
+$key = Get-Item -LiteralPath $path -ErrorAction Stop
+$saved = foreach ($name in $names) {
+    $exists = $key.GetValueNames() -contains $name
+    [pscustomobject]@{
+        Name = $name
+        Exists = $exists
+        Kind = if ($exists) { $key.GetValueKind($name).ToString() } else { $null }
+        Value = if ($exists) { $key.GetValue($name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) } else { $null }
+    }
+}
+try {
+    foreach ($name in $names) {
         if ($key.GetValueNames() -contains $name) {
             Remove-ItemProperty -LiteralPath $path -Name $name -ErrorAction Stop
         }
     }
     $verify = Get-Item -LiteralPath $path -ErrorAction Stop
-    $remaining = @($verify.GetValueNames() | Where-Object { $_ -in @('ProductVersion', 'TargetReleaseVersion', 'TargetReleaseVersionInfo') })
+    $remaining = @($verify.GetValueNames() | Where-Object { $_ -in $names })
     if ($remaining.Count -gt 0) {
         throw ('Не удалось снять политику целевого выпуска: ' + ($remaining -join ', '))
     }
+}
+catch {
+    $applyError = $_.Exception.Message
+    try {
+        $restore = Get-Item -LiteralPath $path -ErrorAction Stop
+        foreach ($item in $saved) {
+            if ($item.Exists) {
+                $kind = [Enum]::Parse([Microsoft.Win32.RegistryValueKind], [string]$item.Kind)
+                $restore.SetValue($item.Name, $item.Value, $kind)
+            } elseif ($restore.GetValueNames() -contains $item.Name) {
+                $restore.DeleteValue($item.Name, $false)
+            }
+        }
+        $verifyRestore = Get-Item -LiteralPath $path -ErrorAction Stop
+        foreach ($item in $saved) {
+            $existsNow = $verifyRestore.GetValueNames() -contains $item.Name
+            if ($existsNow -ne [bool]$item.Exists) { throw ('Наличие исходного значения ' + $item.Name + ' не восстановлено.') }
+            if ($item.Exists -and ($verifyRestore.GetValueKind($item.Name).ToString() -ne $item.Kind -or
+                $verifyRestore.GetValue($item.Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -ne $item.Value)) {
+                throw ('Исходное значение ' + $item.Name + ' не восстановлено.')
+            }
+        }
+    }
+    catch {
+        throw ($applyError + ' Откат политики целевого выпуска не подтверждён: ' + $_.Exception.Message)
+    }
+    throw ('Политика целевого выпуска не снята; исходные значения восстановлены. Причина: ' + $applyError)
 }");
 
     public async Task<IReadOnlyList<UwpAppEntry>> GetUwpAppsAsync()
