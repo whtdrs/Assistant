@@ -3493,9 +3493,13 @@ New-Item -Path $applicationKey -Force -ErrorAction Stop | Out-Null
 New-ItemProperty -LiteralPath $applicationKey -Name 'MuiVerb' -Value '@photoviewer.dll,-3043' -PropertyType String -Force -ErrorAction Stop | Out-Null
 New-Item -Path $commandKey -Force -ErrorAction Stop | Out-Null
 $command = '%SystemRoot%\System32\rundll32.exe "%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll", ImageView_Fullscreen %1'
-Set-Item -LiteralPath $commandKey -Value $command -Force -ErrorAction Stop
-$actualCommand = (Get-Item -LiteralPath $commandKey -ErrorAction Stop).GetValue('')
-if ($actualCommand -ne $command) { throw 'Не удалось зарегистрировать команду запуска Windows Photo Viewer.' }
+$commandRegistryKey = Get-Item -LiteralPath $commandKey -ErrorAction Stop
+$commandRegistryKey.SetValue('', $command, [Microsoft.Win32.RegistryValueKind]::ExpandString)
+$actualCommand = $commandRegistryKey.GetValue('')
+$actualKind = $commandRegistryKey.GetValueKind('')
+if ($actualCommand -ne $command -or $actualKind -ne [Microsoft.Win32.RegistryValueKind]::ExpandString) {
+  throw 'Не удалось зарегистрировать команду запуска Windows Photo Viewer.'
+}
 
 $base = 'HKLM:\SOFTWARE\Microsoft\Windows Photo Viewer\Capabilities\FileAssociations'
 New-Item -Path $base -Force -ErrorAction Stop | Out-Null
