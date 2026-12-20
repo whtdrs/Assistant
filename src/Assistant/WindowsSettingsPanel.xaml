@@ -1467,32 +1467,6 @@
         </StackPanel>
        </Border>
       <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,12">
-       <StackPanel>
-        <TextBlock Text="ТЕСТ ПРОЦЕССОРА" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-        <TextBlock Text="Однопоточная и многопоточная производительность" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,4"/>
-        <TextBlock Text="Каждый тест длится 10 секунд и выполняет одинаковую вычислительную нагрузку. Во время теста процессор будет загружен; закройте тяжёлые фоновые задачи и обеспечьте охлаждение." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
-        <WrapPanel>
-         <Button x:Name="CpuBenchmarkSingleButton" Content="Однопоточный тест" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="CpuBenchmarkSingle_Click" Margin="0,0,8,8"/>
-         <Button x:Name="CpuBenchmarkMultiButton" Content="Многопоточный тест" Style="{StaticResource ProfileActionButtonStyle}" Click="CpuBenchmarkMulti_Click" Margin="0,0,0,8"/>
-        </WrapPanel>
-        <TextBlock x:Name="CpuBenchmarkResultText" Text="Тест ещё не запускался." Foreground="#E9D5FF" FontSize="14" FontWeight="SemiBold" Margin="0,3,0,0"/>
-        <TextBlock x:Name="CpuBenchmarkStatusText" Text="Результаты являются внутренним сравнительным показателем Assistant, а не универсальным рейтингом процессоров." Foreground="#74687D" FontSize="10" TextWrapping="Wrap" Margin="0,6,0,0"/>
-       </StackPanel>
-      </Border>
-            <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,12">
-       <StackPanel>
-        <TextBlock Text="ТЕСТ СИСТЕМНОГО НАКОПИТЕЛЯ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-        <TextBlock Text="Последовательная скорость чтения и записи" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,4"/>
-        <TextBlock Text="Создаёт временный файл 128 МБ на выбранном диске или USB-накопителе, измеряет последовательную запись и чтение, затем удаляет файл. Требуется не менее 256 МБ свободного места." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
-        <Grid Margin="0,0,0,10">
-         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-         <ComboBox x:Name="DiskBenchmarkDriveCombo" Grid.Column="0" Height="36" DisplayMemberPath="DisplayName" SelectedValuePath="RootPath" Style="{StaticResource DarkComboBoxStyle}"/>
-         <Button x:Name="DiskBenchmarkDriveRefreshButton" Grid.Column="2" Content="Обновить" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" Click="RefreshDiskBenchmarkDrives_Click"/>
-         <Button x:Name="SystemDiskBenchmarkButton" Grid.Column="4" Content="Проверить диск" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" Click="SystemDiskBenchmark_Click"/>
-         <Button x:Name="StopDiskBenchmarkButton" Grid.Column="6" Content="Остановить" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" Visibility="Collapsed" IsEnabled="False" Click="StopDiskBenchmark_Click"/>
-        </Grid>
-        <TextBlock x:Name="SystemDiskBenchmarkStatusText" Text="Тест ещё не запускался." Foreground="#C4B5FD" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
- <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,12">
          <StackPanel>
           <TextBlock Text="СХЕМА МАКСИМАЛЬНОЙ ПРОИЗВОДИТЕЛЬНОСТИ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
           <TextBlock Text="Включает встроенный план Ultimate Performance, если он доступен в Windows. Assistant сохраняет GUID предыдущей активной схемы и возвращает именно её, а не навязывает Balanced." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,12"/>
@@ -1503,8 +1477,6 @@
           <TextBlock x:Name="UltimatePerformanceStatusText" Text="Состояние схемы ещё не загружено." Foreground="#C4B5FD" FontSize="11" TextWrapping="Wrap"/>
          </StackPanel>
         </Border>
-      </StackPanel>
-      </Border>
 </StackPanel>
       <StackPanel x:Name="ShutdownPage" Visibility="Collapsed">
        <TextBlock Text="Таймер выключения" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
