@@ -2292,7 +2292,7 @@ New-ItemProperty -Path $auPath -Name 'NoAutoUpdate' -PropertyType DWord -Value 1
 foreach ($entry in $document.Services) {
     $current = Get-CimInstance Win32_Service -Filter ("Name='" + $entry.Name + "'") -ErrorAction Stop
     if ($null -eq $current) { throw ('Служба ' + $entry.Name + ' исчезла во время отключения.') }
-    if ($current.State -ne 'Stopped') { Stop-Service -Name $entry.Name -Force -ErrorAction Stop }
+    if ($current.State -ne 'Stopped') { Stop-Service -Name $entry.Name -ErrorAction Stop }
     Set-Service -Name $entry.Name -StartupType Disabled -ErrorAction Stop
 }
 foreach ($entry in $document.Tasks) {
@@ -2310,6 +2310,10 @@ $hostsBlock = @(
     '# END ASSISTANT WINDOWS UPDATE BLOCK',
     ''
 ) -join [Environment]::NewLine
+$existingHosts = [IO.File]::ReadAllText($hostsPath)
+if ($existingHosts.Length -gt 0 -and -not $existingHosts.EndsWith("`n")) {
+    [IO.File]::AppendAllText($hostsPath, [Environment]::NewLine, [Text.Encoding]::ASCII)
+}
 [IO.File]::AppendAllText($hostsPath, $hostsBlock, [Text.Encoding]::ASCII)
 foreach ($entry in $document.Services) {
     $current = Get-CimInstance Win32_Service -Filter ("Name='" + $entry.Name + "'") -ErrorAction Stop
@@ -2426,7 +2430,7 @@ foreach ($entry in $savedServices) {
     if ($entry.State -eq 'Running' -and $current.State -ne 'Running') {
         Start-Service -Name $entry.Name -ErrorAction Stop
     } elseif ($entry.State -eq 'Stopped' -and $current.State -ne 'Stopped') {
-        Stop-Service -Name $entry.Name -Force -ErrorAction Stop
+        Stop-Service -Name $entry.Name -ErrorAction Stop
     }
 }
 $deadline = (Get-Date).AddSeconds(45)
