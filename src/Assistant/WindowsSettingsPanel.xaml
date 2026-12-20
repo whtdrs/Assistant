@@ -1273,6 +1273,7 @@
             <StackPanel><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Энергопотребление" Foreground="#A99EAF" FontSize="11"/><TextBlock x:Name="ResourceCpuPowerValue" Grid.Column="1" Text="н/д" Foreground="#F5EFFA" FontSize="17" FontWeight="SemiBold"/></Grid><Canvas x:Name="ResourceCpuPowerCanvas" Height="88" Background="#050407" ClipToBounds="True"><Polyline x:Name="ResourceCpuPowerLine" Stroke="#A78BFA" StrokeThickness="2"/></Canvas></StackPanel>
            </Border>
           </UniformGrid>
+          <TextBlock x:Name="ResourceCpuSystemInfoText" Text="Процессов: н/д · Время работы: н/д" Foreground="#74687D" FontSize="10" Margin="0,8,0,0"/>
          </StackPanel>
 
          <StackPanel x:Name="ResourceGpuPanel" Visibility="Collapsed">
