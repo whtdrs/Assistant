@@ -266,6 +266,12 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
+    private static string FormatDirectorySize(DirectorySizeSnapshot snapshot) =>
+        snapshot.SkippedEntries > 0
+            ? "≈" + FormatBytes(snapshot.Bytes) + " (частичный подсчёт; пропущено недоступных объектов: " +
+              snapshot.SkippedEntries.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")"
+            : FormatBytes(snapshot.Bytes);
+
     private static string FormatBytes(long bytes)
     {
         string[] units = ["Б", "КБ", "МБ", "ГБ"];
@@ -604,7 +610,7 @@ public partial class WindowsSettingsPanel : UserControl
 
         try
         {
-            PipCacheSizeText.Text = "Размер кэша: " + FormatBytes(await pipSizeTask);
+            PipCacheSizeText.Text = "Размер кэша: " + FormatDirectorySize(await pipSizeTask);
         }
         catch (Exception exception)
         {
@@ -613,7 +619,7 @@ public partial class WindowsSettingsPanel : UserControl
 
         try
         {
-            ThumbnailCacheSizeText.Text = "Размер кэша: " + FormatBytes(await thumbnailSizeTask);
+            ThumbnailCacheSizeText.Text = "Размер кэша: " + FormatDirectorySize(await thumbnailSizeTask);
         }
         catch (Exception exception)
         {
@@ -3808,7 +3814,7 @@ public partial class WindowsSettingsPanel : UserControl
         try
         {
             var bytes = await _service.GetUserTempSizeAsync();
-            TempOccupiedSizeText.Text = "Занятое место: " + FormatBytes(bytes);
+            TempOccupiedSizeText.Text = "Занятое место: " + FormatDirectorySize(bytes);
         }
         catch (Exception exception)
         {
