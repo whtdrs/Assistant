@@ -2793,6 +2793,66 @@ else { throw ('Windows вернула неизвестное состояние 
         return Task.CompletedTask;
     }
 
+    private static void SetRegistryValuesTransactionally(
+        RegistryKey key,
+        IReadOnlyDictionary<string, (object Value, RegistryValueKind Kind)> desiredValues)
+    {
+        var previous = desiredValues.Keys.ToDictionary(
+            name => name,
+            name =>
+            {
+                var exists = key.GetValueNames().Contains(name, StringComparer.OrdinalIgnoreCase);
+                return (Exists: exists,
+                    Value: exists ? key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) : null,
+                    Kind: exists ? key.GetValueKind(name) : RegistryValueKind.String);
+            },
+            StringComparer.OrdinalIgnoreCase);
+
+        try
+        {
+            foreach (var item in desiredValues)
+                key.SetValue(item.Key, item.Value.Value, item.Value.Kind);
+
+            foreach (var item in desiredValues)
+            {
+                if (!key.GetValueNames().Contains(item.Key, StringComparer.OrdinalIgnoreCase) ||
+                    key.GetValueKind(item.Key) != item.Value.Kind ||
+                    !Equals(key.GetValue(item.Key, null, RegistryValueOptions.DoNotExpandEnvironmentNames), item.Value.Value))
+                    throw new InvalidOperationException("Windows не подтвердила запись параметра " + item.Key + ".");
+            }
+        }
+        catch (Exception applyException)
+        {
+            try
+            {
+                foreach (var item in previous)
+                {
+                    if (item.Value.Exists)
+                        key.SetValue(item.Key, item.Value.Value!, item.Value.Kind);
+                    else
+                        key.DeleteValue(item.Key, throwOnMissingValue: false);
+                }
+
+                foreach (var item in previous)
+                {
+                    var exists = key.GetValueNames().Contains(item.Key, StringComparer.OrdinalIgnoreCase);
+                    if (exists != item.Value.Exists ||
+                        (exists && (key.GetValueKind(item.Key) != item.Value.Kind ||
+                            !Equals(key.GetValue(item.Key, null, RegistryValueOptions.DoNotExpandEnvironmentNames), item.Value.Value))))
+                        throw new InvalidOperationException("Не подтверждено восстановление параметра " + item.Key + ".");
+                }
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException(
+                    "Не удалось применить настройки Windows и подтвердить восстановление исходных параметров реестра.",
+                    applyException, rollbackException);
+            }
+
+            throw;
+        }
+    }
+
     public Task<bool> GetClassicContextMenuEnabledAsync()
     {
         const string keyPath = @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32";
@@ -2893,9 +2953,13 @@ else { throw ('Windows вернула неизвестное состояние 
     {
         const string keyPath = @"HKLM:\SOFTWARE\Policies\Microsoft\Windows\System";
         const string valueName = "DisableAcrylicBackgroundOnLogon";
-        var script = disabled
-            ? $"New-Item -Path '{keyPath}' -Force | Out-Null; New-ItemProperty -Path '{keyPath}' -Name '{valueName}' -PropertyType DWord -Value 1 -Force | Out-Null"
-            : $"if (Test-Path -LiteralPath '{keyPath}' -ErrorAction Stop) {{ $key = Get-Item -LiteralPath '{keyPath}' -ErrorAction Stop; if ($key.GetValueNames() -contains '{valueName}') {{ Remove-ItemProperty -LiteralPath '{keyPath}' -Name '{valueName}' -ErrorAction Stop }} }}";
+        var value = disabled ? 1 : 0;
+        var script = $@"
+New-Item -Path '{keyPath}' -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -Path '{keyPath}' -Name '{valueName}' -PropertyType DWord -Value {value} -Force -ErrorAction Stop | Out-Null
+$actual = (Get-ItemProperty -LiteralPath '{keyPath}' -Name '{valueName}' -ErrorAction Stop).'{valueName}'
+if ($actual -ne {value}) {{ throw 'Windows не подтвердила состояние размытия экрана входа.' }}
+";
         return RunElevatedPowerShellAsync(script);
     }
 
@@ -2943,8 +3007,11 @@ else { throw ('Windows вернула неизвестное состояние 
             @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть параметры темы Windows.");
         var value = enabled ? 0 : 1;
-        key.SetValue("AppsUseLightTheme", value, RegistryValueKind.DWord);
-        key.SetValue("SystemUsesLightTheme", value, RegistryValueKind.DWord);
+        SetRegistryValuesTransactionally(key, new Dictionary<string, (object Value, RegistryValueKind Kind)>
+        {
+            ["AppsUseLightTheme"] = (value, RegistryValueKind.DWord),
+            ["SystemUsesLightTheme"] = (value, RegistryValueKind.DWord)
+        });
         NotifyPersonalizationChanged();
         return Task.CompletedTask;
     }
@@ -2976,12 +3043,11 @@ else { throw ('Windows вернула неизвестное состояние 
         using var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\Desktop\WindowMetrics", writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть параметры размеров окон.");
         var value = compact ? "-270" : "-330";
-        key.SetValue("CaptionHeight", value, RegistryValueKind.String);
-        key.SetValue("CaptionWidth", value, RegistryValueKind.String);
-        var actualHeight = Convert.ToString(key.GetValue("CaptionHeight"));
-        var actualWidth = Convert.ToString(key.GetValue("CaptionWidth"));
-        if (actualHeight != value || actualWidth != value)
-            throw new InvalidOperationException("Windows не подтвердила новые размеры заголовков окон.");
+        SetRegistryValuesTransactionally(key, new Dictionary<string, (object Value, RegistryValueKind Kind)>
+        {
+            ["CaptionHeight"] = (value, RegistryValueKind.String),
+            ["CaptionWidth"] = (value, RegistryValueKind.String)
+        });
         return Task.CompletedTask;
     }
 
@@ -3310,9 +3376,12 @@ foreach ($item in $items) {
         using var key = Registry.CurrentUser.CreateSubKey(path, writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть настройки панели задач.");
         var value = hidden ? 0 : 1;
-        key.SetValue("ShowTaskViewButton", value, RegistryValueKind.DWord);
-        key.SetValue("TaskbarDa", value, RegistryValueKind.DWord);
-        key.SetValue("TaskbarMn", value, RegistryValueKind.DWord);
+        SetRegistryValuesTransactionally(key, new Dictionary<string, (object Value, RegistryValueKind Kind)>
+        {
+            ["ShowTaskViewButton"] = (value, RegistryValueKind.DWord),
+            ["TaskbarDa"] = (value, RegistryValueKind.DWord),
+            ["TaskbarMn"] = (value, RegistryValueKind.DWord)
+        });
         return Task.CompletedTask;
     }
 
