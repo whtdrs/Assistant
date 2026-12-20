@@ -3218,13 +3218,21 @@ catch {
     public async Task<IReadOnlyList<UwpAppEntry>> GetUwpAppsAsync()
     {
         const string script = @"
+$startApps = @(Get-StartApps -ErrorAction SilentlyContinue)
 Get-AppxPackage | ForEach-Object {
     $package = $_
     $displayName = $null
-    try {
-        $manifest = Get-AppxPackageManifest -Package $package -ErrorAction Stop
-        $displayName = [string]$manifest.Package.Properties.DisplayName
-    } catch { }
+    $familyPrefix = [string]$package.PackageFamilyName + '!'
+    $startEntry = $startApps | Where-Object { ([string]$_.AppID).StartsWith($familyPrefix, [StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1
+    if ($null -ne $startEntry -and -not [string]::IsNullOrWhiteSpace([string]$startEntry.Name)) {
+        $displayName = [string]$startEntry.Name
+    }
+    if ([string]::IsNullOrWhiteSpace($displayName)) {
+        try {
+            $manifest = Get-AppxPackageManifest -Package $package -ErrorAction Stop
+            $displayName = [string]$manifest.Package.Properties.DisplayName
+        } catch { }
+    }
     [pscustomobject]@{
         Name = $package.Name
         PackageFullName = $package.PackageFullName
