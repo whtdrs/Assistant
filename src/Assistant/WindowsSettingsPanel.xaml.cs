@@ -3474,25 +3474,35 @@ public partial class WindowsSettingsPanel : UserControl
         HibernationToggle.IsEnabled = false;
         StickyKeysToggle.IsChecked = null;
         HibernationToggle.IsChecked = null;
+
         try
         {
             var stickyEnabled = await _service.GetStickyKeysEnabledAsync();
-            var hibernationEnabled = await _service.GetHibernationEnabledAsync();
             StickyKeysToggle.IsChecked = !stickyEnabled;
             StickyKeysStatusText.Text = stickyEnabled
                 ? "Залипание клавиш включено."
                 : "Залипание клавиш отключено.";
-            HibernationToggle.IsChecked = hibernationEnabled;
-            HibernationStatusText.Text = hibernationEnabled ? "Состояние: включена" : "Состояние: отключена";
             StickyKeysToggle.IsEnabled = !_operationInProgress;
-            HibernationToggle.IsEnabled = !_operationInProgress;
         }
         catch (Exception exception)
         {
             StickyKeysToggle.IsChecked = null;
+            StickyKeysStatusText.Text = "Не удалось прочитать состояние Sticky Keys: " + exception.Message;
+        }
+
+        try
+        {
+            var hibernationEnabled = await _service.GetHibernationEnabledAsync();
+            HibernationToggle.IsChecked = hibernationEnabled;
+            HibernationStatusText.Text = hibernationEnabled
+                ? "Состояние: включена"
+                : "Состояние: отключена";
+            HibernationToggle.IsEnabled = !_operationInProgress;
+        }
+        catch (Exception exception)
+        {
             HibernationToggle.IsChecked = null;
-            StickyKeysStatusText.Text = "Не удалось достоверно прочитать состояние: " + exception.Message;
-            HibernationStatusText.Text = "Не удалось достоверно прочитать состояние: " + exception.Message;
+            HibernationStatusText.Text = "Не удалось прочитать состояние гибернации: " + exception.Message;
         }
     }
 
