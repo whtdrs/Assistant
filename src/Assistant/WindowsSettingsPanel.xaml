@@ -946,6 +946,7 @@
       <StackPanel x:Name="QuickPage" Visibility="Collapsed">
        <TextBlock Text="Быстрая настройка Windows" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
        <TextBlock Text="Выберите параметры и примените их одним действием. Каждое изменение проверяется по фактическому состоянию Windows." Foreground="#9D91A8" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,18"/>
+       <Button Content="Применить пресет MakuOS" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" Margin="0,0,0,14" Click="ApplyMakuOsPreset_Click"/>
        <Expander Header="Популярные настройки" Style="{StaticResource QuickSectionExpanderStyle}" IsExpanded="True" Margin="0,0,0,14">
         <StackPanel>
          <TextBlock Text="Повседневные настройки Проводника и рабочего стола" Foreground="#9D91A8" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
