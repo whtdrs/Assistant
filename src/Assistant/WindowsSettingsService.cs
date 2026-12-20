@@ -5913,10 +5913,10 @@ function Get-ValueSnapshot([string]$path, [string]$name) {
 }
 $keyPaths = @()
 foreach ($targetPath in @($targets.Path | Select-Object -Unique)) {
-    $segments = $targetPath.Substring(6).Split('\\')
+    $segments = $targetPath.Substring(6).Split('\')
     $currentPath = 'HKLM:'
     foreach ($segment in $segments) {
-        $currentPath += '\\' + $segment
+        $currentPath += '\' + $segment
         $keyPaths += $currentPath
     }
 }
