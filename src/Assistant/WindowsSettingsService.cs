@@ -227,6 +227,32 @@ public sealed class WindowsSettingsService
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Assistant", "WindowsSettings", "vbs-configuration-backup.json");
 
+    private static void EnsureVbsBackupDoesNotConflict(string operation)
+    {
+        if (File.Exists(VbsConfigurationBackupPath))
+            throw new InvalidOperationException(
+                $"Нельзя {operation}, пока существует резервная копия VBS. Сначала восстановите исходную конфигурацию VBS.");
+    }
+
+    private static void EnsureBackupRestoreOrder(
+        string currentBackupPath,
+        string otherBackupPath,
+        string currentName,
+        string otherName)
+    {
+        if (!File.Exists(currentBackupPath) || !File.Exists(otherBackupPath))
+            return;
+
+        var currentTime = File.GetLastWriteTimeUtc(currentBackupPath);
+        var otherTime = File.GetLastWriteTimeUtc(otherBackupPath);
+        if (otherTime >= currentTime)
+        {
+            throw new InvalidOperationException(
+                $"Сначала восстановите резервную копию «{otherName}», созданную позже или одновременно. " +
+                $"После этого можно восстановить «{currentName}». Это необходимо, чтобы не перезаписать исходное значение BCD.");
+        }
+    }
+
     private static bool ParseBooleanOutput(string output, string settingName)
     {
         if (!bool.TryParse(output.Trim(), out var value))
@@ -2202,6 +2228,10 @@ if (" + (enabled ? "$true" : "$false") + @") {
 
     public async Task SetVbsAsync(bool enabled)
     {
+        if (File.Exists(HyperVForceDisableBackupPath))
+            throw new InvalidOperationException(
+                "Нельзя менять VBS, пока существует резервная копия принудительного изменения BCD. Сначала восстановите исходное состояние запуска гипервизора.");
+
         if (File.Exists(VbsConfigurationBackupPath))
             throw new InvalidOperationException("Для VBS уже сохранена исходная конфигурация. Сначала восстановите её отдельной кнопкой; повторное изменение поверх резервной копии запрещено.");
 
@@ -2312,6 +2342,12 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
 
     public async Task RestoreVbsConfigurationAsync()
     {
+        EnsureBackupRestoreOrder(
+            VbsConfigurationBackupPath,
+            HyperVForceDisableBackupPath,
+            "VBS",
+            "принудительного изменения BCD");
+
         if (!File.Exists(VbsConfigurationBackupPath))
             throw new InvalidOperationException("Резервная копия конфигурации VBS не найдена.");
         var backupPath = VbsConfigurationBackupPath.Replace("'", "''");
@@ -2582,6 +2618,8 @@ $running = @($deviceGuard.SecurityServicesRunning) -contains 2
 
     public Task SetMemoryIntegrityEnabledAsync(bool enabled)
     {
+        EnsureVbsBackupDoesNotConflict("изменить целостность памяти");
+
         const string path = "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity";
         var value = enabled ? 1 : 0;
         var script = $@"
@@ -4735,6 +4773,8 @@ catch {
 
     public async Task ForceDisableHyperVAsync()
     {
+        EnsureVbsBackupDoesNotConflict("изменить hypervisorlaunchtype через отдельную операцию Hyper-V");
+
         if (File.Exists(HyperVForceDisableBackupPath))
             throw new InvalidOperationException("Исходное значение BCD уже сохранено. Сначала восстановите его.");
 
@@ -4803,8 +4843,15 @@ catch {
 
     public async Task RestoreHyperVStartupAsync()
     {
+        EnsureBackupRestoreOrder(
+            HyperVForceDisableBackupPath,
+            VbsConfigurationBackupPath,
+            "принудительного изменения BCD",
+            "VBS");
+
         if (!File.Exists(HyperVForceDisableBackupPath))
         {
+            EnsureVbsBackupDoesNotConflict("сбросить hypervisorlaunchtype");
             await RunElevatedPowerShellAsync(@"
 $output = & bcdedit.exe /enum '{current}' 2>&1
 if ($LASTEXITCODE -ne 0) { throw ('Не удалось прочитать BCD перед восстановлением: ' + ($output -join ' ')) }
