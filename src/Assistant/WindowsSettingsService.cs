@@ -2813,6 +2813,10 @@ else { 'True' }
         return ParseBooleanOutput(await RunPowerShellAsync(script), "параметр Windows");
     }
 
+    // SmartScreen is configured through the system policy and Explorer values below.
+    // MakuTweaker additionally sets HKCU SaveZoneInformation=1 when disabling SmartScreen;
+    // that disables Mark-of-the-Web for downloaded attachments, so this unrelated security
+    // downgrade is intentionally not coupled to the SmartScreen toggle.
     public Task SetSmartScreenEnabledAsync(bool enabled)
     {
         var script = "$enabled = " + (enabled ? "$true" : "$false") + @"
