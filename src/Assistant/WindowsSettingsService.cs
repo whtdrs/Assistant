@@ -5251,7 +5251,17 @@ $backup = [pscustomobject]@{
         [pscustomobject]@{ Name = [string]$_.Name; InitialSize = [uint32]$_.InitialSize; MaximumSize = [uint32]$_.MaximumSize }
     })
 }
-$backup | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $backupPath -Encoding UTF8 -ErrorAction Stop
+$backupJson = $backup | ConvertTo-Json -Depth 5 -ErrorAction Stop
+$tempBackupPath = $backupPath + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+try {
+    [IO.File]::WriteAllText($tempBackupPath, $backupJson, [Text.UTF8Encoding]::new($false))
+    Move-Item -LiteralPath $tempBackupPath -Destination $backupPath -ErrorAction Stop
+}
+finally {
+    if (Test-Path -LiteralPath $tempBackupPath) {
+        Remove-Item -LiteralPath $tempBackupPath -Force -ErrorAction SilentlyContinue
+    }
+}
 try {
     Set-CimInstance -InputObject $computer -Property @{ AutomaticManagedPagefile = $false } -ErrorAction Stop | Out-Null
     $currentSettings = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop)
@@ -5305,6 +5315,1503 @@ if (-not (Test-Path -LiteralPath $backupPath -ErrorAction Stop)) {
     throw 'Резервная копия файла подкачки не найдена. Нечего восстанавливать.'
 }
 $backup = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+$backupProperties = @($backup.PSObject.Properties.Name | Sort-Object)
+if ($backupProperties.Count -ne 2 -or $backupProperties[0] -ne 'AutomaticManagedPagefile' -or $backupProperties[1] -ne 'Settings' -or
+    $backup.AutomaticManagedPagefile -isnot [bool] -or $null -eq $backup.Settings) {
+    throw 'Резервная копия файла подкачки имеет недопустимую структуру. Системные настройки не изменены.'
+}
+$validatedSettings = @()
+$seenPageFiles = @{}
+foreach ($item in @($backup.Settings)) {
+    $itemProperties = @($item.PSObject.Properties.Name | Sort-Object)
+    if ($itemProperties.Count -ne 3 -or $itemProperties[0] -ne 'InitialSize' -or $itemProperties[1] -ne 'MaximumSize' -or $itemProperties[2] -ne 'Name' -or
+        [string]::IsNullOrWhiteSpace([string]$item.Name) -or
+        [string]$item.InitialSize -notmatch '^\d+
+$currentSettings = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop)
+$currentSnapshot = [pscustomobject]@{
+    AutomaticManagedPagefile = [bool]$computer.AutomaticManagedPagefile
+    Settings = @($currentSettings | ForEach-Object {
+        [pscustomobject]@{ Name = [string]$_.Name; InitialSize = [uint32]$_.InitialSize; MaximumSize = [uint32]$_.MaximumSize }
+    })
+}
+try {
+    foreach ($item in $currentSettings) { Remove-CimInstance -InputObject $item -ErrorAction Stop }
+    if ([bool]$backup.AutomaticManagedPagefile) {
+        Set-CimInstance -InputObject $computer -Property @{ AutomaticManagedPagefile = $true } -ErrorAction Stop | Out-Null
+    }
+    else {
+        Set-CimInstance -InputObject $computer -Property @{ AutomaticManagedPagefile = $false } -ErrorAction Stop | Out-Null
+        foreach ($item in @($backup.Settings)) {
+            New-CimInstance -ClassName Win32_PageFileSetting -Namespace root/cimv2 -Property @{
+                Name = [string]$item.Name; InitialSize = [uint32]$item.InitialSize; MaximumSize = [uint32]$item.MaximumSize
+            } -ErrorAction Stop | Out-Null
+        }
+    }
+    $verifyComputer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+    $verifySettings = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop)
+    if ([bool]$verifyComputer.AutomaticManagedPagefile -ne [bool]$backup.AutomaticManagedPagefile) {
+        throw 'Windows не подтвердила исходный режим управления файлом подкачки.'
+    }
+    if ($verifySettings.Count -ne @($backup.Settings).Count) {
+        throw 'Количество восстановленных файлов подкачки не совпадает с резервной копией.'
+    }
+    foreach ($expected in @($backup.Settings)) {
+        $actual = @($verifySettings | Where-Object { $_.Name -eq $expected.Name })
+        if ($actual.Count -ne 1 -or $actual[0].InitialSize -ne $expected.InitialSize -or $actual[0].MaximumSize -ne $expected.MaximumSize) {
+            throw ('Не удалось подтвердить восстановление файла подкачки: ' + $expected.Name)
+        }
+    }
+    Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
+}
+catch {
+    $restoreError = $_.Exception.Message
+    try {
+        $rollbackComputer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+        $rollbackSettings = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop)
+        foreach ($item in $rollbackSettings) { Remove-CimInstance -InputObject $item -ErrorAction Stop }
+        if ([bool]$currentSnapshot.AutomaticManagedPagefile) {
+            Set-CimInstance -InputObject $rollbackComputer -Property @{ AutomaticManagedPagefile = $true } -ErrorAction Stop | Out-Null
+        }
+        else {
+            Set-CimInstance -InputObject $rollbackComputer -Property @{ AutomaticManagedPagefile = $false } -ErrorAction Stop | Out-Null
+            foreach ($item in @($currentSnapshot.Settings)) {
+                New-CimInstance -ClassName Win32_PageFileSetting -Namespace root/cimv2 -Property @{
+                    Name = [string]$item.Name; InitialSize = [uint32]$item.InitialSize; MaximumSize = [uint32]$item.MaximumSize
+                } -ErrorAction Stop | Out-Null
+            }
+        }
+        $rollbackVerify = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+        $rollbackVerifySettings = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop)
+        if ([bool]$rollbackVerify.AutomaticManagedPagefile -ne [bool]$currentSnapshot.AutomaticManagedPagefile -or $rollbackVerifySettings.Count -ne @($currentSnapshot.Settings).Count) {
+            throw 'Проверка отката не совпала с исходным состоянием.'
+        }
+        foreach ($expected in @($currentSnapshot.Settings)) {
+            $actual = @($rollbackVerifySettings | Where-Object { $_.Name -eq $expected.Name })
+            if ($actual.Count -ne 1 -or $actual[0].InitialSize -ne $expected.InitialSize -or $actual[0].MaximumSize -ne $expected.MaximumSize) {
+                throw ('Проверка отката не подтвердила исходный файл подкачки: ' + $expected.Name)
+            }
+        }
+    }
+    catch {
+        throw ($restoreError + ' Откат не завершился: ' + $_.Exception.Message + '. Резервная копия сохранена: ' + $backupPath)
+    }
+    throw ('Восстановление отменено; предыдущее состояние сохранено. Причина: ' + $restoreError)
+}
+exit 3010
+";
+        return RunElevatedPowerShellAsync(script);
+    }
+
+    public async Task<bool> ReadBootLogEnabledAsync()
+    {
+        var output = await RunElevatedPowerShellWithOutputAsync(@"
+$result = & bcdedit.exe /enum '{current}' 2>&1
+if ($LASTEXITCODE -ne 0) { throw ('Не удалось прочитать BCD: ' + ($result -join ' ')) }
+$result
+");
+        var match = Regex.Match(output, @"(?im)^\s*bootlog\s+(Yes|No)\s*$");
+        if (!match.Success)
+            throw new InvalidOperationException("BCDEdit не вернул явное значение bootlog. Состояние нельзя достоверно определить.");
+        return string.Equals(match.Groups[1].Value, "Yes", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public Task SetBootLogEnabledAsync(bool enabled)
+    {
+        var desired = enabled ? "Yes" : "No";
+        var script = "$desired = '" + desired + "';" + Environment.NewLine + @"
+$current = & bcdedit.exe /enum '{current}' 2>&1
+if ($LASTEXITCODE -ne 0) { throw ('Не удалось прочитать BCD: ' + ($current -join ' ')) }
+$currentText = $current -join [Environment]::NewLine
+$match = [regex]::Match($currentText, '(?im)^\s*bootlog\s+(\S+)')
+$hadValue = $match.Success
+$previous = if ($hadValue) { $match.Groups[1].Value } else { $null }
+try {
+    & bcdedit.exe /set '{current}' bootlog $desired
+    if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не применил bootlog.' }
+    $verify = & bcdedit.exe /enum '{current}' 2>&1
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось повторно прочитать BCD.' }
+    $verifyMatch = [regex]::Match(($verify -join [Environment]::NewLine), '(?im)^\s*bootlog\s+(\S+)')
+    if (-not $verifyMatch.Success -or $verifyMatch.Groups[1].Value -ne $desired) {
+        throw 'Новое значение bootlog не подтверждено.'
+    }
+}
+catch {
+    $applyError = $_.Exception.Message
+    if ($hadValue) {
+        & bcdedit.exe /set '{current}' bootlog $previous
+        if ($LASTEXITCODE -ne 0) { throw ($applyError + ' Откат прежнего bootlog завершился ошибкой.') }
+    }
+    else {
+        & bcdedit.exe /deletevalue '{current}' bootlog
+        if ($LASTEXITCODE -notin @(0, 1)) { throw ($applyError + ' Не удалось удалить bootlog при откате.') }
+    }
+    $restored = & bcdedit.exe /enum '{current}' 2>&1
+    if ($LASTEXITCODE -ne 0) { throw ($applyError + ' Не удалось проверить откат BCD.') }
+    $restoredMatch = [regex]::Match(($restored -join [Environment]::NewLine), '(?im)^\s*bootlog\s+(\S+)')
+    if ($hadValue -and (-not $restoredMatch.Success -or $restoredMatch.Groups[1].Value -ne $previous)) {
+        throw ($applyError + ' Прежнее значение bootlog не восстановлено.')
+    }
+    if (-not $hadValue -and $restoredMatch.Success) {
+        throw ($applyError + ' Параметр bootlog остался после отката.')
+    }
+    throw ('Изменение отменено; исходное значение восстановлено. Причина: ' + $applyError)
+}
+";
+        return RunElevatedPowerShellAsync(script);
+    }
+    private static void ValidateDomainName(string domain)
+    {
+        if (string.IsNullOrWhiteSpace(domain) || domain.Length > 253 ||
+            !Regex.IsMatch(domain, @"^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)(?:\.(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?))*$"))
+            throw new ArgumentException("Введите корректное доменное имя без протокола и пути.", nameof(domain));
+    }
+
+    public Task BlockDomainAsync(string domain)
+    {
+        ValidateDomainName(domain);
+        domain = domain.ToLowerInvariant();
+        var begin = "# Assistant BEGIN " + domain;
+        var end = "# Assistant END " + domain;
+        var script = @"
+$path = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+$lines = [System.Collections.Generic.List[string]]::new()
+[IO.File]::ReadAllLines($path) | ForEach-Object { $lines.Add($_) }
+$begin = '" + begin + @"'
+$end = '" + end + @"'
+if ($lines.Contains($begin) -or $lines.Contains($end)) { throw 'Этот домен уже имеет блокировку Assistant.' }
+$lines.Add($begin)
+$lines.Add('0.0.0.0 " + domain + @"')
+$lines.Add('::1 " + domain + @"')
+$lines.Add($end)
+[IO.File]::WriteAllLines($path, $lines, [Text.UTF8Encoding]::new($false))
+$verify = [IO.File]::ReadAllLines($path)
+if ($verify -notcontains $begin -or $verify -notcontains $end -or
+    $verify -notcontains '0.0.0.0 " + domain + @"' -or $verify -notcontains '::1 " + domain + @"') {
+    throw 'Блокировка домена не прошла проверку hosts-файла.'
+}
+";
+        return RunElevatedPowerShellAsync(script);
+    }
+
+    public Task UnblockDomainAsync(string domain)
+    {
+        ValidateDomainName(domain);
+        domain = domain.ToLowerInvariant();
+        var begin = "# Assistant BEGIN " + domain;
+        var end = "# Assistant END " + domain;
+        var script = @"
+$path = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+$lines = [System.Collections.Generic.List[string]]::new()
+[IO.File]::ReadAllLines($path) | ForEach-Object { $lines.Add($_) }
+$start = $lines.IndexOf('" + begin + @"')
+$finish = $lines.IndexOf('" + end + @"')
+if ($start -lt 0 -or $finish -le $start) { throw 'Управляемая Assistant блокировка этого домена не найдена.' }
+if ($lines.LastIndexOf('" + begin + @"') -ne $start -or $lines.LastIndexOf('" + end + @"') -ne $finish) {
+    throw 'Найдены неоднозначные маркеры. Файл hosts не изменён.'
+}
+$lines.RemoveRange($start, $finish - $start + 1)
+[IO.File]::WriteAllLines($path, $lines, [Text.UTF8Encoding]::new($false))
+$verify = [IO.File]::ReadAllLines($path)
+if ($verify -contains '" + begin + @"' -or $verify -contains '" + end + @"') {
+    throw 'Удаление блокировки не прошло проверку hosts-файла.'
+}
+";
+        return RunElevatedPowerShellAsync(script);
+    }
+
+
+    private const string DisallowRunPolicyPath = @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer";
+    private const string DisallowRunSubKeyName = "DisallowRun";
+    private const string AssistantDisallowRunMarker = "AssistantDisallowRunCreated";
+    private const string AssistantDisallowRunPrefix = "Assistant_";
+
+    private static readonly HashSet<string> ProtectedBlockedProcessNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "assistant.exe", "explorer.exe", "system", "system idle process", "idle", "dwm.exe",
+        "csrss.exe", "wininit.exe", "services.exe", "lsass.exe", "winlogon.exe", "smss.exe",
+        "svchost.exe", "taskmgr.exe", "cmd.exe", "powershell.exe", "pwsh.exe", "regedit.exe",
+        "mmc.exe", "conhost.exe", "userinit.exe", "logonui.exe", "sihost.exe",
+        "startmenuexperiencehost.exe", "shellexperiencehost.exe", "runtimebroker.exe",
+        "searchhost.exe", "applicationframehost.exe", "fontdrvhost.exe", "spoolsv.exe"
+    };
+
+    public Task<IReadOnlyList<string>> ReadAssistantBlockedProcessesAsync() => Task.Run<IReadOnlyList<string>>(() =>
+    {
+        using var parent = Registry.CurrentUser.OpenSubKey(DisallowRunPolicyPath, writable: false);
+        using var rules = parent?.OpenSubKey(DisallowRunSubKeyName, writable: false);
+        if (rules is null)
+            return Array.Empty<string>();
+
+        var result = new List<string>();
+        foreach (var valueName in rules.GetValueNames().Where(name => name.StartsWith(AssistantDisallowRunPrefix, StringComparison.OrdinalIgnoreCase)))
+        {
+            if (rules.GetValueKind(valueName) != RegistryValueKind.String ||
+                rules.GetValue(valueName) is not string processName ||
+                !Regex.IsMatch(processName, @"^[A-Za-z0-9][A-Za-z0-9._-]{0,126}\.exe$", RegexOptions.IgnoreCase))
+                throw new InvalidOperationException("Одна из записей блокировки Assistant имеет неизвестный формат.");
+            result.Add(processName.ToLowerInvariant());
+        }
+
+        return result.OrderBy(name => name, StringComparer.Ordinal).ToArray();
+    });
+
+    public async Task SetAssistantBlockedProcessesAsync(string input)
+    {
+        var requested = Regex.Split(input ?? string.Empty, @"[,;\s]+")
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Select(value => value.Trim().ToLowerInvariant())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(value => value, StringComparer.Ordinal)
+            .ToArray();
+
+        foreach (var processName in requested)
+        {
+            if (!Regex.IsMatch(processName, @"^[a-z0-9][a-z0-9._-]{0,126}\.exe$", RegexOptions.IgnoreCase))
+                throw new ArgumentException("Указывайте только имена файлов вида application.exe без пути.", nameof(input));
+            if (ProtectedBlockedProcessNames.Contains(processName))
+                throw new ArgumentException("Запрещено блокировать системный процесс или компонент Assistant: " + processName, nameof(input));
+        }
+
+        await Task.Run(() =>
+        {
+            using var parent = Registry.CurrentUser.CreateSubKey(DisallowRunPolicyPath, writable: true)
+                ?? throw new InvalidOperationException("Не удалось открыть пользовательскую политику Проводника.");
+            var policyValue = parent.GetValue(DisallowRunSubKeyName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            var markerValue = parent.GetValue(AssistantDisallowRunMarker, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            var createdPolicy = markerValue is int marker && marker == 1;
+
+            if (requested.Length > 0)
+            {
+                if (policyValue is null)
+                {
+                    parent.SetValue(DisallowRunSubKeyName, 1, RegistryValueKind.DWord);
+                    parent.SetValue(AssistantDisallowRunMarker, 1, RegistryValueKind.DWord);
+                    createdPolicy = true;
+                }
+                else if (parent.GetValueKind(DisallowRunSubKeyName) != RegistryValueKind.DWord ||
+                         policyValue is not int enabled || enabled != 1)
+                {
+                    throw new InvalidOperationException("В Windows уже задана другая политика DisallowRun. Assistant не будет перезаписывать её.");
+                }
+            }
+
+            using var rules = parent.CreateSubKey(DisallowRunSubKeyName, writable: true);
+            if (rules is null)
+                throw new InvalidOperationException("Не удалось открыть список DisallowRun.");
+
+            var previous = rules.GetValueNames()
+                .Where(name => name.StartsWith(AssistantDisallowRunPrefix, StringComparison.OrdinalIgnoreCase))
+                .ToDictionary(name => name, name => Convert.ToString(rules.GetValue(name)) ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+
+            try
+            {
+                foreach (var name in previous.Keys)
+                    rules.DeleteValue(name, throwOnMissingValue: false);
+
+                for (var index = 0; index < requested.Length; index++)
+                    rules.SetValue(AssistantDisallowRunPrefix + (index + 1).ToString("D3"), requested[index], RegistryValueKind.String);
+            }
+            catch
+            {
+                foreach (var name in rules.GetValueNames()
+                    .Where(name => name.StartsWith(AssistantDisallowRunPrefix, StringComparison.OrdinalIgnoreCase)).ToArray())
+                    rules.DeleteValue(name, throwOnMissingValue: false);
+                foreach (var entry in previous)
+                    rules.SetValue(entry.Key, entry.Value, RegistryValueKind.String);
+                throw;
+            }
+
+            if (requested.Length == 0)
+            {
+                var remaining = rules.GetValueNames().Length;
+                if (remaining == 0 && createdPolicy)
+                {
+                    parent.DeleteValue(DisallowRunSubKeyName, throwOnMissingValue: false);
+                    parent.DeleteValue(AssistantDisallowRunMarker, throwOnMissingValue: false);
+                }
+            }
+        });
+
+        var actual = await ReadAssistantBlockedProcessesAsync();
+        if (!actual.OrderBy(value => value, StringComparer.Ordinal).SequenceEqual(requested, StringComparer.Ordinal))
+            throw new InvalidOperationException("Список блокировки не совпадает с фактическими записями реестра.");
+    }
+
+    public Task<IReadOnlyList<TaskManagerProcessSnapshot>> ReadTaskManagerProcessesAsync()
+    {
+        return Task.Run<IReadOnlyList<TaskManagerProcessSnapshot>>(() =>
+        {
+            var result = new List<TaskManagerProcessSnapshot>();
+
+            foreach (var process in Process.GetProcesses())
+            {
+                try
+                {
+                    var processId = process.Id;
+                    var name = process.ProcessName;
+                    long memoryBytes = 0;
+                    TimeSpan? cpuTime = null;
+                    bool? isResponding = null;
+                    var sessionId = -1;
+
+                    try { memoryBytes = process.WorkingSet64; }
+                    catch (Win32Exception) { }
+                    catch (InvalidOperationException) { }
+
+                    try { cpuTime = process.TotalProcessorTime; }
+                    catch (Win32Exception) { }
+                    catch (InvalidOperationException) { }
+
+                    try { sessionId = process.SessionId; }
+                    catch (Win32Exception) { }
+                    catch (InvalidOperationException) { }
+
+                    try
+                    {
+                        isResponding = process.MainWindowHandle == IntPtr.Zero || process.Responding;
+                    }
+                    catch (Win32Exception) { }
+                    catch (InvalidOperationException) { }
+
+                    var canTerminate = processId > 4 &&
+                        processId != Environment.ProcessId &&
+                        !TaskManagerProtectedProcessNames.Contains(name);
+
+                    result.Add(new TaskManagerProcessSnapshot(
+                        processId, name, memoryBytes, cpuTime, canTerminate, isResponding,
+                        sessionId == 0 || TaskManagerHiddenByDefaultProcessNames.Contains(name)));
+                }
+                catch (InvalidOperationException)
+                {
+                    // A process can exit while the snapshot is being collected.
+                }
+                catch (Win32Exception)
+                {
+                    // Some protected processes intentionally deny inspection.
+                }
+                finally
+                {
+                    process.Dispose();
+                }
+            }
+
+            return result
+                .OrderByDescending(process => process.MemoryBytes)
+                .ThenBy(process => process.Name, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        });
+    }
+
+    public async Task TerminateTaskManagerProcessAsync(int processId, string expectedProcessName)
+    {
+        if (processId <= 4 || processId == Environment.ProcessId)
+            throw new InvalidOperationException("Завершение системного процесса или самого Assistant запрещено.");
+        if (string.IsNullOrWhiteSpace(expectedProcessName))
+            throw new ArgumentException("Не задано ожидаемое имя процесса.", nameof(expectedProcessName));
+
+        using var process = Process.GetProcessById(processId);
+        if (process.HasExited)
+            return;
+
+        var currentProcessName = process.ProcessName;
+        if (!string.Equals(currentProcessName, expectedProcessName, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Процесс с выбранным PID уже изменился. Обновите список и повторите действие.");
+
+        if (TaskManagerProtectedProcessNames.Contains(currentProcessName))
+            throw new InvalidOperationException("Этот системный или оболочечный процесс защищён от завершения.");
+
+        process.Kill(entireProcessTree: false);
+        await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(8));
+
+        if (!process.HasExited)
+            throw new InvalidOperationException("Windows не подтвердила завершение процесса.");
+    }
+
+    public Task RemoveUwpAppAsync(string packageName)
+    {
+        if (!Regex.IsMatch(packageName, "^[A-Za-z0-9._-]+$"))
+            throw new ArgumentException("Некорректное имя UWP-пакета.", nameof(packageName));
+
+        var script = $@"
+$packages = @(Get-AppxPackage -Name '{packageName}' -ErrorAction Stop |
+    Where-Object {{ $_.Name -eq '{packageName}' }})
+if ($packages.Count -eq 0) {{
+    throw 'Установленный пакет не найден для текущего пользователя.'
+}}
+foreach ($package in $packages) {{
+    Remove-AppxPackage -Package $package.PackageFullName -ErrorAction Stop
+}}
+$remaining = @(Get-AppxPackage -Name '{packageName}' -ErrorAction Stop |
+    Where-Object {{ $_.Name -eq '{packageName}' }})
+if ($remaining.Count -gt 0) {{
+    throw ('Пакет не удалён для текущего пользователя. Осталось экземпляров: ' + $remaining.Count)
+}}";
+        // Run in the interactive user's context: an elevated UAC credential prompt can switch HKCU
+        // and the AppX package registration to a different administrator account.
+        return RunPowerShellAsync(script);
+    }
+
+    public Task<bool> IsOneDriveClientInstalledAsync() => Task.Run(() =>
+    {
+        var localRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "OneDrive");
+        var paths = new[]
+        {
+            Path.Combine(localRoot, "OneDrive.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft OneDrive", "OneDrive.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft OneDrive", "OneDrive.exe")
+        };
+        if (paths.Any(File.Exists))
+            return true;
+        try
+        {
+            return Directory.Exists(localRoot) &&
+                Directory.EnumerateFiles(localRoot, "OneDrive.exe", SearchOption.AllDirectories).Any();
+        }
+        catch
+        {
+            return false;
+        }
+    });
+
+    public async Task UninstallOneDriveAsync()
+    {
+        await RunElevatedPowerShellAsync(@"
+$setupCandidates = @(
+    (Join-Path $env:SystemRoot 'SysWOW64\OneDriveSetup.exe'),
+    (Join-Path $env:SystemRoot 'System32\OneDriveSetup.exe'),
+    (Join-Path $env:LocalAppData 'Microsoft\OneDrive\Update\OneDriveSetup.exe')
+)
+$setup = $setupCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if (-not $setup) {
+    throw 'Не найден OneDriveSetup.exe. Клиент OneDrive не удалён.'
+}
+Stop-Process -Name OneDrive -Force -ErrorAction SilentlyContinue
+$process = Start-Process -FilePath $setup -ArgumentList '/uninstall' -Wait -PassThru -ErrorAction Stop
+if ($process.ExitCode -ne 0) {
+    throw ('Удаление OneDrive завершилось с кодом ' + $process.ExitCode)
+}
+Start-Sleep -Seconds 2
+if (Get-Process -Name OneDrive -ErrorAction SilentlyContinue) {
+    throw 'Процесс OneDrive всё ещё работает после удаления.'
+}
+");
+        if (await IsOneDriveClientInstalledAsync())
+            throw new InvalidOperationException("OneDriveSetup завершился, но исполняемый файл OneDrive.exe остался. Папка синхронизации не удалялась.");
+    }
+
+
+    public Task ScheduleShutdownAsync(int seconds, bool restart)
+    {
+        if (seconds < 60 || seconds > 7 * 24 * 60 * 60)
+            throw new ArgumentOutOfRangeException(nameof(seconds), "Таймер должен быть в диапазоне от 1 минуты до 7 дней.");
+
+        return RunShutdownCommandAsync(false, restart ? "/r" : "/s", "/t", seconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "/c", "Запланированное действие Assistant");
+    }
+
+    public Task CancelScheduledShutdownAsync() => RunShutdownCommandAsync(true, "/a");
+
+    private static async Task RunShutdownCommandAsync(bool ignoreNoPendingShutdown, params string[] arguments)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "shutdown.exe",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+
+        foreach (var argument in arguments)
+            startInfo.ArgumentList.Add(argument);
+
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("Не удалось запустить системную команду shutdown.exe.");
+
+        var outputTask = process.StandardOutput.ReadToEndAsync();
+        var errorTask = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        var output = await outputTask;
+        var error = await errorTask;
+
+        if (process.ExitCode == 1116 && ignoreNoPendingShutdown)
+            return;
+
+        if (process.ExitCode != 0)
+        {
+            var details = string.Join(" ", new[] { error, output }.Where(value => !string.IsNullOrWhiteSpace(value))).Trim();
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(details)
+                ? $"Команда Windows завершилась с кодом {process.ExitCode}."
+                : details);
+        }
+    }
+
+    private static async Task<string> RunPowerShellAsync(string script)
+    {
+        script = "$ErrorActionPreference = 'Stop'; " + script;
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}",
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("Не удалось запустить PowerShell.");
+        var outputTask = process.StandardOutput.ReadToEndAsync();
+        var errorTask = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        var output = await outputTask;
+        var error = await errorTask;
+
+        if (process.ExitCode != 0)
+        {
+            var cleanError = error;
+            var clixmlError = Regex.Match(
+                cleanError,
+                @"<S S=""Error"">(?<message>.*?)</S>",
+                RegexOptions.IgnoreCase | RegexOptions.Singleline);
+
+            if (clixmlError.Success)
+            {
+                cleanError = System.Net.WebUtility.HtmlDecode(clixmlError.Groups["message"].Value);
+            }
+            else
+            {
+                var clixmlStart = cleanError.IndexOf("#< CLIXML", StringComparison.OrdinalIgnoreCase);
+                if (clixmlStart >= 0)
+                    cleanError = cleanError[..clixmlStart];
+
+                cleanError = cleanError.Trim();
+            }
+
+            var firstLine = cleanError.Split(new[] { "\r", "\n" }, StringSplitOptions.RemoveEmptyEntries)
+                .FirstOrDefault(line => !string.IsNullOrWhiteSpace(line));
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(firstLine)
+                ? "Команда PowerShell не выполнена. Проверьте права администратора и доступность компонента Windows."
+                : firstLine.Trim());
+        }
+
+        return output;
+    }
+
+    private static async Task RunElevatedPowerShellAsync(string script)
+    {
+        script = "$ErrorActionPreference = 'Stop'; " + script +
+            "; if ($LASTEXITCODE -ne $null -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }";
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            Arguments = $"-NoProfile -ExecutionPolicy Bypass -EncodedCommand {encoded}",
+            UseShellExecute = true,
+            Verb = "runas",
+            WindowStyle = ProcessWindowStyle.Hidden
+        };
+
+        try
+        {
+            using var process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("Не удалось запустить процесс с правами администратора.");
+            await process.WaitForExitAsync();
+            if (process.ExitCode is 3010 or 1641)
+                throw new WindowsRestartRequiredException(process.ExitCode);
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException($"Операция завершилась с кодом {process.ExitCode}.");
+        }
+        catch (Win32Exception exception) when (exception.NativeErrorCode == 1223)
+        {
+            throw new OperationCanceledException("Запрос прав администратора был отменён.");
+        }
+    }
+    private static async Task<string> RunElevatedPowerShellWithOutputAsync(string script)
+    {
+        var outputPath = Path.Combine(Path.GetTempPath(), $"assistant-bcd-{Guid.NewGuid():N}.txt");
+        var escapedOutputPath = outputPath.Replace("'", "''");
+        script = "$ErrorActionPreference = 'Stop'; $captured = & { " + script +
+            " }; $captured | Out-File -LiteralPath '" + escapedOutputPath + "' -Encoding Unicode -Force";
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            Arguments = $"-NoProfile -ExecutionPolicy Bypass -EncodedCommand {encoded}",
+            UseShellExecute = true,
+            Verb = "runas",
+            WindowStyle = ProcessWindowStyle.Hidden
+        };
+
+        try
+        {
+            using var process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("Не удалось запустить процесс с правами администратора.");
+            await process.WaitForExitAsync();
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException($"Операция завершилась с кодом {process.ExitCode}.");
+            if (!File.Exists(outputPath))
+                throw new InvalidOperationException("Не удалось получить подтверждение от BCDEdit.");
+
+            return await File.ReadAllTextAsync(outputPath, Encoding.Unicode);
+        }
+        catch (Win32Exception exception) when (exception.NativeErrorCode == 1223)
+        {
+            throw new OperationCanceledException("Запрос прав администратора был отменён.");
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(outputPath))
+                    File.Delete(outputPath);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    public Task UninstallMicrosoftEdgeAsync()
+    {
+        var script = @"
+$programFilesX86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+$roots = @()
+if ($programFilesX86) { $roots += Join-Path $programFilesX86 'Microsoft\Edge\Application' }
+if ($env:ProgramFiles) { $roots += Join-Path $env:ProgramFiles 'Microsoft\Edge\Application' }
+if ($env:LOCALAPPDATA) { $roots += Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\Application' }
+$roots = @($roots | Where-Object { Test-Path -LiteralPath $_ -ErrorAction Stop } | Select-Object -Unique)
+$installations = @()
+foreach ($root in $roots) {
+    $versions = @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction Stop |
+        Sort-Object { try { [version]$_.Name } catch { [version]'0.0' } } -Descending)
+    foreach ($version in $versions) {
+        $setup = Join-Path $version.FullName 'Installer\setup.exe'
+        if (Test-Path -LiteralPath $setup -ErrorAction Stop) {
+            $systemLevel = $root -like (Join-Path $env:ProgramFiles '*') -or
+                ($programFilesX86 -and $root -like (Join-Path $programFilesX86 '*'))
+            $installations += [pscustomobject]@{ Root = $root; Setup = $setup; SystemLevel = [bool]$systemLevel }
+            break
+        }
+    }
+}
+if ($installations.Count -eq 0) { throw 'Не найден штатный установщик Microsoft Edge. Удаление невозможно.' }
+foreach ($install in $installations) {
+    $arguments = @('--uninstall', '--msedge', '--force-uninstall', '--verbose-logging')
+    if ($install.SystemLevel) { $arguments += '--system-level' } else { $arguments += '--user-level' }
+    $process = Start-Process -FilePath $install.Setup -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
+    if ($process.ExitCode -ne 0) { throw ('Деинсталлятор Edge завершился с кодом ' + $process.ExitCode) }
+}
+Start-Sleep -Seconds 2
+$remaining = @()
+foreach ($root in $roots) {
+    $versionDirectories = @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction Stop)
+    foreach ($versionDirectory in $versionDirectories) {
+        $browser = Join-Path $versionDirectory.FullName 'msedge.exe'
+        if (Test-Path -LiteralPath $browser -ErrorAction Stop) { $remaining += $browser }
+    }
+}
+if ($remaining.Count -gt 0) { throw ('Браузер Edge всё ещё присутствует: ' + ($remaining -join '; ') + '. Возможно, удаление запрещено версией Windows или политикой организации.') }
+";
+        return RunElevatedPowerShellAsync(script);
+    }
+
+    public Task SetLegacyBootMenuAsync(bool enabled)
+    {
+        var desired = enabled ? "Legacy" : "Standard";
+        var script = "$desired = '" + desired + "';\n" + @"
+$current = & bcdedit.exe /enum '{current}' 2>&1
+if ($LASTEXITCODE -ne 0) { throw ('Не удалось прочитать BCD: ' + ($current -join ' ')) }
+$currentText = $current -join [Environment]::NewLine
+$match = [regex]::Match($currentText, '(?im)^\s*bootmenupolicy\s+(\S+)')
+$hadValue = $match.Success
+$previous = if ($hadValue) { $match.Groups[1].Value } else { $null }
+try {
+    & bcdedit.exe /set '{current}' bootmenupolicy $desired
+    if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не применил bootmenupolicy.' }
+    $verify = & bcdedit.exe /enum '{current}' 2>&1
+    if ($LASTEXITCODE -ne 0) { throw ('Не удалось проверить BCD: ' + ($verify -join ' ')) }
+    $verifyText = $verify -join [Environment]::NewLine
+    if ($verifyText -notmatch ('(?im)^\s*bootmenupolicy\s+' + [regex]::Escape($desired) + '\s*$')) {
+        throw 'Новое значение bootmenupolicy не подтверждено.'
+    }
+}
+catch {
+    $applyError = $_.Exception.Message
+    if ($hadValue) {
+        & bcdedit.exe /set '{current}' bootmenupolicy $previous
+        if ($LASTEXITCODE -ne 0) { throw ($applyError + ' Откат прежнего bootmenupolicy также завершился ошибкой.') }
+    } else {
+        & bcdedit.exe /deletevalue '{current}' bootmenupolicy
+        if ($LASTEXITCODE -notin @(0, 1)) { throw ($applyError + ' Не удалось удалить параметр при откате.') }
+    }
+    $restored = & bcdedit.exe /enum '{current}' 2>&1
+    if ($LASTEXITCODE -ne 0) { throw ($applyError + ' Не удалось проверить откат BCD.') }
+    $restoredText = $restored -join [Environment]::NewLine
+    $restoredMatch = [regex]::Match($restoredText, '(?im)^\s*bootmenupolicy\s+(\S+)')
+    if ($hadValue -and (-not $restoredMatch.Success -or $restoredMatch.Groups[1].Value -ne $previous)) {
+        throw ($applyError + ' Прежнее значение BCD не восстановлено.')
+    }
+    if (-not $hadValue -and $restoredMatch.Success) {
+        throw ($applyError + ' Параметр BCD остался после отката.')
+    }
+    throw ('Операция отменена; прежнее состояние BCD восстановлено. Причина: ' + $applyError)
+}
+";
+        return RunElevatedPowerShellAsync(script);
+    }
+
+
+} -or [string]$item.MaximumSize -notmatch '^\d+
+$currentSettings = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop)
+$currentSnapshot = [pscustomobject]@{
+    AutomaticManagedPagefile = [bool]$computer.AutomaticManagedPagefile
+    Settings = @($currentSettings | ForEach-Object {
+        [pscustomobject]@{ Name = [string]$_.Name; InitialSize = [uint32]$_.InitialSize; MaximumSize = [uint32]$_.MaximumSize }
+    })
+}
+try {
+    foreach ($item in $currentSettings) { Remove-CimInstance -InputObject $item -ErrorAction Stop }
+    if ([bool]$backup.AutomaticManagedPagefile) {
+        Set-CimInstance -InputObject $computer -Property @{ AutomaticManagedPagefile = $true } -ErrorAction Stop | Out-Null
+    }
+    else {
+        Set-CimInstance -InputObject $computer -Property @{ AutomaticManagedPagefile = $false } -ErrorAction Stop | Out-Null
+        foreach ($item in @($backup.Settings)) {
+            New-CimInstance -ClassName Win32_PageFileSetting -Namespace root/cimv2 -Property @{
+                Name = [string]$item.Name; InitialSize = [uint32]$item.InitialSize; MaximumSize = [uint32]$item.MaximumSize
+            } -ErrorAction Stop | Out-Null
+        }
+    }
+    $verifyComputer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+    $verifySettings = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop)
+    if ([bool]$verifyComputer.AutomaticManagedPagefile -ne [bool]$backup.AutomaticManagedPagefile) {
+        throw 'Windows не подтвердила исходный режим управления файлом подкачки.'
+    }
+    if ($verifySettings.Count -ne @($backup.Settings).Count) {
+        throw 'Количество восстановленных файлов подкачки не совпадает с резервной копией.'
+    }
+    foreach ($expected in @($backup.Settings)) {
+        $actual = @($verifySettings | Where-Object { $_.Name -eq $expected.Name })
+        if ($actual.Count -ne 1 -or $actual[0].InitialSize -ne $expected.InitialSize -or $actual[0].MaximumSize -ne $expected.MaximumSize) {
+            throw ('Не удалось подтвердить восстановление файла подкачки: ' + $expected.Name)
+        }
+    }
+    Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
+}
+catch {
+    $restoreError = $_.Exception.Message
+    try {
+        $rollbackComputer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+        $rollbackSettings = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop)
+        foreach ($item in $rollbackSettings) { Remove-CimInstance -InputObject $item -ErrorAction Stop }
+        if ([bool]$currentSnapshot.AutomaticManagedPagefile) {
+            Set-CimInstance -InputObject $rollbackComputer -Property @{ AutomaticManagedPagefile = $true } -ErrorAction Stop | Out-Null
+        }
+        else {
+            Set-CimInstance -InputObject $rollbackComputer -Property @{ AutomaticManagedPagefile = $false } -ErrorAction Stop | Out-Null
+            foreach ($item in @($currentSnapshot.Settings)) {
+                New-CimInstance -ClassName Win32_PageFileSetting -Namespace root/cimv2 -Property @{
+                    Name = [string]$item.Name; InitialSize = [uint32]$item.InitialSize; MaximumSize = [uint32]$item.MaximumSize
+                } -ErrorAction Stop | Out-Null
+            }
+        }
+        $rollbackVerify = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+        $rollbackVerifySettings = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop)
+        if ([bool]$rollbackVerify.AutomaticManagedPagefile -ne [bool]$currentSnapshot.AutomaticManagedPagefile -or $rollbackVerifySettings.Count -ne @($currentSnapshot.Settings).Count) {
+            throw 'Проверка отката не совпала с исходным состоянием.'
+        }
+    }
+    catch {
+        throw ($restoreError + ' Откат не завершился: ' + $_.Exception.Message + '. Резервная копия сохранена: ' + $backupPath)
+    }
+    throw ('Восстановление отменено; предыдущее состояние сохранено. Причина: ' + $restoreError)
+}
+exit 3010
+";
+        return RunElevatedPowerShellAsync(script);
+    }
+
+    public async Task<bool> ReadBootLogEnabledAsync()
+    {
+        var output = await RunElevatedPowerShellWithOutputAsync(@"
+$result = & bcdedit.exe /enum '{current}' 2>&1
+if ($LASTEXITCODE -ne 0) { throw ('Не удалось прочитать BCD: ' + ($result -join ' ')) }
+$result
+");
+        var match = Regex.Match(output, @"(?im)^\s*bootlog\s+(Yes|No)\s*$");
+        if (!match.Success)
+            throw new InvalidOperationException("BCDEdit не вернул явное значение bootlog. Состояние нельзя достоверно определить.");
+        return string.Equals(match.Groups[1].Value, "Yes", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public Task SetBootLogEnabledAsync(bool enabled)
+    {
+        var desired = enabled ? "Yes" : "No";
+        var script = "$desired = '" + desired + "';" + Environment.NewLine + @"
+$current = & bcdedit.exe /enum '{current}' 2>&1
+if ($LASTEXITCODE -ne 0) { throw ('Не удалось прочитать BCD: ' + ($current -join ' ')) }
+$currentText = $current -join [Environment]::NewLine
+$match = [regex]::Match($currentText, '(?im)^\s*bootlog\s+(\S+)')
+$hadValue = $match.Success
+$previous = if ($hadValue) { $match.Groups[1].Value } else { $null }
+try {
+    & bcdedit.exe /set '{current}' bootlog $desired
+    if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не применил bootlog.' }
+    $verify = & bcdedit.exe /enum '{current}' 2>&1
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось повторно прочитать BCD.' }
+    $verifyMatch = [regex]::Match(($verify -join [Environment]::NewLine), '(?im)^\s*bootlog\s+(\S+)')
+    if (-not $verifyMatch.Success -or $verifyMatch.Groups[1].Value -ne $desired) {
+        throw 'Новое значение bootlog не подтверждено.'
+    }
+}
+catch {
+    $applyError = $_.Exception.Message
+    if ($hadValue) {
+        & bcdedit.exe /set '{current}' bootlog $previous
+        if ($LASTEXITCODE -ne 0) { throw ($applyError + ' Откат прежнего bootlog завершился ошибкой.') }
+    }
+    else {
+        & bcdedit.exe /deletevalue '{current}' bootlog
+        if ($LASTEXITCODE -notin @(0, 1)) { throw ($applyError + ' Не удалось удалить bootlog при откате.') }
+    }
+    $restored = & bcdedit.exe /enum '{current}' 2>&1
+    if ($LASTEXITCODE -ne 0) { throw ($applyError + ' Не удалось проверить откат BCD.') }
+    $restoredMatch = [regex]::Match(($restored -join [Environment]::NewLine), '(?im)^\s*bootlog\s+(\S+)')
+    if ($hadValue -and (-not $restoredMatch.Success -or $restoredMatch.Groups[1].Value -ne $previous)) {
+        throw ($applyError + ' Прежнее значение bootlog не восстановлено.')
+    }
+    if (-not $hadValue -and $restoredMatch.Success) {
+        throw ($applyError + ' Параметр bootlog остался после отката.')
+    }
+    throw ('Изменение отменено; исходное значение восстановлено. Причина: ' + $applyError)
+}
+";
+        return RunElevatedPowerShellAsync(script);
+    }
+    private static void ValidateDomainName(string domain)
+    {
+        if (string.IsNullOrWhiteSpace(domain) || domain.Length > 253 ||
+            !Regex.IsMatch(domain, @"^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)(?:\.(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?))*$"))
+            throw new ArgumentException("Введите корректное доменное имя без протокола и пути.", nameof(domain));
+    }
+
+    public Task BlockDomainAsync(string domain)
+    {
+        ValidateDomainName(domain);
+        domain = domain.ToLowerInvariant();
+        var begin = "# Assistant BEGIN " + domain;
+        var end = "# Assistant END " + domain;
+        var script = @"
+$path = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+$lines = [System.Collections.Generic.List[string]]::new()
+[IO.File]::ReadAllLines($path) | ForEach-Object { $lines.Add($_) }
+$begin = '" + begin + @"'
+$end = '" + end + @"'
+if ($lines.Contains($begin) -or $lines.Contains($end)) { throw 'Этот домен уже имеет блокировку Assistant.' }
+$lines.Add($begin)
+$lines.Add('0.0.0.0 " + domain + @"')
+$lines.Add('::1 " + domain + @"')
+$lines.Add($end)
+[IO.File]::WriteAllLines($path, $lines, [Text.UTF8Encoding]::new($false))
+$verify = [IO.File]::ReadAllLines($path)
+if ($verify -notcontains $begin -or $verify -notcontains $end -or
+    $verify -notcontains '0.0.0.0 " + domain + @"' -or $verify -notcontains '::1 " + domain + @"') {
+    throw 'Блокировка домена не прошла проверку hosts-файла.'
+}
+";
+        return RunElevatedPowerShellAsync(script);
+    }
+
+    public Task UnblockDomainAsync(string domain)
+    {
+        ValidateDomainName(domain);
+        domain = domain.ToLowerInvariant();
+        var begin = "# Assistant BEGIN " + domain;
+        var end = "# Assistant END " + domain;
+        var script = @"
+$path = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+$lines = [System.Collections.Generic.List[string]]::new()
+[IO.File]::ReadAllLines($path) | ForEach-Object { $lines.Add($_) }
+$start = $lines.IndexOf('" + begin + @"')
+$finish = $lines.IndexOf('" + end + @"')
+if ($start -lt 0 -or $finish -le $start) { throw 'Управляемая Assistant блокировка этого домена не найдена.' }
+if ($lines.LastIndexOf('" + begin + @"') -ne $start -or $lines.LastIndexOf('" + end + @"') -ne $finish) {
+    throw 'Найдены неоднозначные маркеры. Файл hosts не изменён.'
+}
+$lines.RemoveRange($start, $finish - $start + 1)
+[IO.File]::WriteAllLines($path, $lines, [Text.UTF8Encoding]::new($false))
+$verify = [IO.File]::ReadAllLines($path)
+if ($verify -contains '" + begin + @"' -or $verify -contains '" + end + @"') {
+    throw 'Удаление блокировки не прошло проверку hosts-файла.'
+}
+";
+        return RunElevatedPowerShellAsync(script);
+    }
+
+
+    private const string DisallowRunPolicyPath = @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer";
+    private const string DisallowRunSubKeyName = "DisallowRun";
+    private const string AssistantDisallowRunMarker = "AssistantDisallowRunCreated";
+    private const string AssistantDisallowRunPrefix = "Assistant_";
+
+    private static readonly HashSet<string> ProtectedBlockedProcessNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "assistant.exe", "explorer.exe", "system", "system idle process", "idle", "dwm.exe",
+        "csrss.exe", "wininit.exe", "services.exe", "lsass.exe", "winlogon.exe", "smss.exe",
+        "svchost.exe", "taskmgr.exe", "cmd.exe", "powershell.exe", "pwsh.exe", "regedit.exe",
+        "mmc.exe", "conhost.exe", "userinit.exe", "logonui.exe", "sihost.exe",
+        "startmenuexperiencehost.exe", "shellexperiencehost.exe", "runtimebroker.exe",
+        "searchhost.exe", "applicationframehost.exe", "fontdrvhost.exe", "spoolsv.exe"
+    };
+
+    public Task<IReadOnlyList<string>> ReadAssistantBlockedProcessesAsync() => Task.Run<IReadOnlyList<string>>(() =>
+    {
+        using var parent = Registry.CurrentUser.OpenSubKey(DisallowRunPolicyPath, writable: false);
+        using var rules = parent?.OpenSubKey(DisallowRunSubKeyName, writable: false);
+        if (rules is null)
+            return Array.Empty<string>();
+
+        var result = new List<string>();
+        foreach (var valueName in rules.GetValueNames().Where(name => name.StartsWith(AssistantDisallowRunPrefix, StringComparison.OrdinalIgnoreCase)))
+        {
+            if (rules.GetValueKind(valueName) != RegistryValueKind.String ||
+                rules.GetValue(valueName) is not string processName ||
+                !Regex.IsMatch(processName, @"^[A-Za-z0-9][A-Za-z0-9._-]{0,126}\.exe$", RegexOptions.IgnoreCase))
+                throw new InvalidOperationException("Одна из записей блокировки Assistant имеет неизвестный формат.");
+            result.Add(processName.ToLowerInvariant());
+        }
+
+        return result.OrderBy(name => name, StringComparer.Ordinal).ToArray();
+    });
+
+    public async Task SetAssistantBlockedProcessesAsync(string input)
+    {
+        var requested = Regex.Split(input ?? string.Empty, @"[,;\s]+")
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Select(value => value.Trim().ToLowerInvariant())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(value => value, StringComparer.Ordinal)
+            .ToArray();
+
+        foreach (var processName in requested)
+        {
+            if (!Regex.IsMatch(processName, @"^[a-z0-9][a-z0-9._-]{0,126}\.exe$", RegexOptions.IgnoreCase))
+                throw new ArgumentException("Указывайте только имена файлов вида application.exe без пути.", nameof(input));
+            if (ProtectedBlockedProcessNames.Contains(processName))
+                throw new ArgumentException("Запрещено блокировать системный процесс или компонент Assistant: " + processName, nameof(input));
+        }
+
+        await Task.Run(() =>
+        {
+            using var parent = Registry.CurrentUser.CreateSubKey(DisallowRunPolicyPath, writable: true)
+                ?? throw new InvalidOperationException("Не удалось открыть пользовательскую политику Проводника.");
+            var policyValue = parent.GetValue(DisallowRunSubKeyName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            var markerValue = parent.GetValue(AssistantDisallowRunMarker, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            var createdPolicy = markerValue is int marker && marker == 1;
+
+            if (requested.Length > 0)
+            {
+                if (policyValue is null)
+                {
+                    parent.SetValue(DisallowRunSubKeyName, 1, RegistryValueKind.DWord);
+                    parent.SetValue(AssistantDisallowRunMarker, 1, RegistryValueKind.DWord);
+                    createdPolicy = true;
+                }
+                else if (parent.GetValueKind(DisallowRunSubKeyName) != RegistryValueKind.DWord ||
+                         policyValue is not int enabled || enabled != 1)
+                {
+                    throw new InvalidOperationException("В Windows уже задана другая политика DisallowRun. Assistant не будет перезаписывать её.");
+                }
+            }
+
+            using var rules = parent.CreateSubKey(DisallowRunSubKeyName, writable: true);
+            if (rules is null)
+                throw new InvalidOperationException("Не удалось открыть список DisallowRun.");
+
+            var previous = rules.GetValueNames()
+                .Where(name => name.StartsWith(AssistantDisallowRunPrefix, StringComparison.OrdinalIgnoreCase))
+                .ToDictionary(name => name, name => Convert.ToString(rules.GetValue(name)) ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+
+            try
+            {
+                foreach (var name in previous.Keys)
+                    rules.DeleteValue(name, throwOnMissingValue: false);
+
+                for (var index = 0; index < requested.Length; index++)
+                    rules.SetValue(AssistantDisallowRunPrefix + (index + 1).ToString("D3"), requested[index], RegistryValueKind.String);
+            }
+            catch
+            {
+                foreach (var name in rules.GetValueNames()
+                    .Where(name => name.StartsWith(AssistantDisallowRunPrefix, StringComparison.OrdinalIgnoreCase)).ToArray())
+                    rules.DeleteValue(name, throwOnMissingValue: false);
+                foreach (var entry in previous)
+                    rules.SetValue(entry.Key, entry.Value, RegistryValueKind.String);
+                throw;
+            }
+
+            if (requested.Length == 0)
+            {
+                var remaining = rules.GetValueNames().Length;
+                if (remaining == 0 && createdPolicy)
+                {
+                    parent.DeleteValue(DisallowRunSubKeyName, throwOnMissingValue: false);
+                    parent.DeleteValue(AssistantDisallowRunMarker, throwOnMissingValue: false);
+                }
+            }
+        });
+
+        var actual = await ReadAssistantBlockedProcessesAsync();
+        if (!actual.OrderBy(value => value, StringComparer.Ordinal).SequenceEqual(requested, StringComparer.Ordinal))
+            throw new InvalidOperationException("Список блокировки не совпадает с фактическими записями реестра.");
+    }
+
+    public Task<IReadOnlyList<TaskManagerProcessSnapshot>> ReadTaskManagerProcessesAsync()
+    {
+        return Task.Run<IReadOnlyList<TaskManagerProcessSnapshot>>(() =>
+        {
+            var result = new List<TaskManagerProcessSnapshot>();
+
+            foreach (var process in Process.GetProcesses())
+            {
+                try
+                {
+                    var processId = process.Id;
+                    var name = process.ProcessName;
+                    long memoryBytes = 0;
+                    TimeSpan? cpuTime = null;
+                    bool? isResponding = null;
+                    var sessionId = -1;
+
+                    try { memoryBytes = process.WorkingSet64; }
+                    catch (Win32Exception) { }
+                    catch (InvalidOperationException) { }
+
+                    try { cpuTime = process.TotalProcessorTime; }
+                    catch (Win32Exception) { }
+                    catch (InvalidOperationException) { }
+
+                    try { sessionId = process.SessionId; }
+                    catch (Win32Exception) { }
+                    catch (InvalidOperationException) { }
+
+                    try
+                    {
+                        isResponding = process.MainWindowHandle == IntPtr.Zero || process.Responding;
+                    }
+                    catch (Win32Exception) { }
+                    catch (InvalidOperationException) { }
+
+                    var canTerminate = processId > 4 &&
+                        processId != Environment.ProcessId &&
+                        !TaskManagerProtectedProcessNames.Contains(name);
+
+                    result.Add(new TaskManagerProcessSnapshot(
+                        processId, name, memoryBytes, cpuTime, canTerminate, isResponding,
+                        sessionId == 0 || TaskManagerHiddenByDefaultProcessNames.Contains(name)));
+                }
+                catch (InvalidOperationException)
+                {
+                    // A process can exit while the snapshot is being collected.
+                }
+                catch (Win32Exception)
+                {
+                    // Some protected processes intentionally deny inspection.
+                }
+                finally
+                {
+                    process.Dispose();
+                }
+            }
+
+            return result
+                .OrderByDescending(process => process.MemoryBytes)
+                .ThenBy(process => process.Name, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        });
+    }
+
+    public async Task TerminateTaskManagerProcessAsync(int processId, string expectedProcessName)
+    {
+        if (processId <= 4 || processId == Environment.ProcessId)
+            throw new InvalidOperationException("Завершение системного процесса или самого Assistant запрещено.");
+        if (string.IsNullOrWhiteSpace(expectedProcessName))
+            throw new ArgumentException("Не задано ожидаемое имя процесса.", nameof(expectedProcessName));
+
+        using var process = Process.GetProcessById(processId);
+        if (process.HasExited)
+            return;
+
+        var currentProcessName = process.ProcessName;
+        if (!string.Equals(currentProcessName, expectedProcessName, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Процесс с выбранным PID уже изменился. Обновите список и повторите действие.");
+
+        if (TaskManagerProtectedProcessNames.Contains(currentProcessName))
+            throw new InvalidOperationException("Этот системный или оболочечный процесс защищён от завершения.");
+
+        process.Kill(entireProcessTree: false);
+        await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(8));
+
+        if (!process.HasExited)
+            throw new InvalidOperationException("Windows не подтвердила завершение процесса.");
+    }
+
+    public Task RemoveUwpAppAsync(string packageName)
+    {
+        if (!Regex.IsMatch(packageName, "^[A-Za-z0-9._-]+$"))
+            throw new ArgumentException("Некорректное имя UWP-пакета.", nameof(packageName));
+
+        var script = $@"
+$packages = @(Get-AppxPackage -Name '{packageName}' -ErrorAction Stop |
+    Where-Object {{ $_.Name -eq '{packageName}' }})
+if ($packages.Count -eq 0) {{
+    throw 'Установленный пакет не найден для текущего пользователя.'
+}}
+foreach ($package in $packages) {{
+    Remove-AppxPackage -Package $package.PackageFullName -ErrorAction Stop
+}}
+$remaining = @(Get-AppxPackage -Name '{packageName}' -ErrorAction Stop |
+    Where-Object {{ $_.Name -eq '{packageName}' }})
+if ($remaining.Count -gt 0) {{
+    throw ('Пакет не удалён для текущего пользователя. Осталось экземпляров: ' + $remaining.Count)
+}}";
+        // Run in the interactive user's context: an elevated UAC credential prompt can switch HKCU
+        // and the AppX package registration to a different administrator account.
+        return RunPowerShellAsync(script);
+    }
+
+    public Task<bool> IsOneDriveClientInstalledAsync() => Task.Run(() =>
+    {
+        var localRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "OneDrive");
+        var paths = new[]
+        {
+            Path.Combine(localRoot, "OneDrive.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft OneDrive", "OneDrive.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft OneDrive", "OneDrive.exe")
+        };
+        if (paths.Any(File.Exists))
+            return true;
+        try
+        {
+            return Directory.Exists(localRoot) &&
+                Directory.EnumerateFiles(localRoot, "OneDrive.exe", SearchOption.AllDirectories).Any();
+        }
+        catch
+        {
+            return false;
+        }
+    });
+
+    public async Task UninstallOneDriveAsync()
+    {
+        await RunElevatedPowerShellAsync(@"
+$setupCandidates = @(
+    (Join-Path $env:SystemRoot 'SysWOW64\OneDriveSetup.exe'),
+    (Join-Path $env:SystemRoot 'System32\OneDriveSetup.exe'),
+    (Join-Path $env:LocalAppData 'Microsoft\OneDrive\Update\OneDriveSetup.exe')
+)
+$setup = $setupCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if (-not $setup) {
+    throw 'Не найден OneDriveSetup.exe. Клиент OneDrive не удалён.'
+}
+Stop-Process -Name OneDrive -Force -ErrorAction SilentlyContinue
+$process = Start-Process -FilePath $setup -ArgumentList '/uninstall' -Wait -PassThru -ErrorAction Stop
+if ($process.ExitCode -ne 0) {
+    throw ('Удаление OneDrive завершилось с кодом ' + $process.ExitCode)
+}
+Start-Sleep -Seconds 2
+if (Get-Process -Name OneDrive -ErrorAction SilentlyContinue) {
+    throw 'Процесс OneDrive всё ещё работает после удаления.'
+}
+");
+        if (await IsOneDriveClientInstalledAsync())
+            throw new InvalidOperationException("OneDriveSetup завершился, но исполняемый файл OneDrive.exe остался. Папка синхронизации не удалялась.");
+    }
+
+
+    public Task ScheduleShutdownAsync(int seconds, bool restart)
+    {
+        if (seconds < 60 || seconds > 7 * 24 * 60 * 60)
+            throw new ArgumentOutOfRangeException(nameof(seconds), "Таймер должен быть в диапазоне от 1 минуты до 7 дней.");
+
+        return RunShutdownCommandAsync(false, restart ? "/r" : "/s", "/t", seconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "/c", "Запланированное действие Assistant");
+    }
+
+    public Task CancelScheduledShutdownAsync() => RunShutdownCommandAsync(true, "/a");
+
+    private static async Task RunShutdownCommandAsync(bool ignoreNoPendingShutdown, params string[] arguments)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "shutdown.exe",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+
+        foreach (var argument in arguments)
+            startInfo.ArgumentList.Add(argument);
+
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("Не удалось запустить системную команду shutdown.exe.");
+
+        var outputTask = process.StandardOutput.ReadToEndAsync();
+        var errorTask = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        var output = await outputTask;
+        var error = await errorTask;
+
+        if (process.ExitCode == 1116 && ignoreNoPendingShutdown)
+            return;
+
+        if (process.ExitCode != 0)
+        {
+            var details = string.Join(" ", new[] { error, output }.Where(value => !string.IsNullOrWhiteSpace(value))).Trim();
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(details)
+                ? $"Команда Windows завершилась с кодом {process.ExitCode}."
+                : details);
+        }
+    }
+
+    private static async Task<string> RunPowerShellAsync(string script)
+    {
+        script = "$ErrorActionPreference = 'Stop'; " + script;
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}",
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("Не удалось запустить PowerShell.");
+        var outputTask = process.StandardOutput.ReadToEndAsync();
+        var errorTask = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        var output = await outputTask;
+        var error = await errorTask;
+
+        if (process.ExitCode != 0)
+        {
+            var cleanError = error;
+            var clixmlError = Regex.Match(
+                cleanError,
+                @"<S S=""Error"">(?<message>.*?)</S>",
+                RegexOptions.IgnoreCase | RegexOptions.Singleline);
+
+            if (clixmlError.Success)
+            {
+                cleanError = System.Net.WebUtility.HtmlDecode(clixmlError.Groups["message"].Value);
+            }
+            else
+            {
+                var clixmlStart = cleanError.IndexOf("#< CLIXML", StringComparison.OrdinalIgnoreCase);
+                if (clixmlStart >= 0)
+                    cleanError = cleanError[..clixmlStart];
+
+                cleanError = cleanError.Trim();
+            }
+
+            var firstLine = cleanError.Split(new[] { "\r", "\n" }, StringSplitOptions.RemoveEmptyEntries)
+                .FirstOrDefault(line => !string.IsNullOrWhiteSpace(line));
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(firstLine)
+                ? "Команда PowerShell не выполнена. Проверьте права администратора и доступность компонента Windows."
+                : firstLine.Trim());
+        }
+
+        return output;
+    }
+
+    private static async Task RunElevatedPowerShellAsync(string script)
+    {
+        script = "$ErrorActionPreference = 'Stop'; " + script +
+            "; if ($LASTEXITCODE -ne $null -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }";
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            Arguments = $"-NoProfile -ExecutionPolicy Bypass -EncodedCommand {encoded}",
+            UseShellExecute = true,
+            Verb = "runas",
+            WindowStyle = ProcessWindowStyle.Hidden
+        };
+
+        try
+        {
+            using var process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("Не удалось запустить процесс с правами администратора.");
+            await process.WaitForExitAsync();
+            if (process.ExitCode is 3010 or 1641)
+                throw new WindowsRestartRequiredException(process.ExitCode);
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException($"Операция завершилась с кодом {process.ExitCode}.");
+        }
+        catch (Win32Exception exception) when (exception.NativeErrorCode == 1223)
+        {
+            throw new OperationCanceledException("Запрос прав администратора был отменён.");
+        }
+    }
+    private static async Task<string> RunElevatedPowerShellWithOutputAsync(string script)
+    {
+        var outputPath = Path.Combine(Path.GetTempPath(), $"assistant-bcd-{Guid.NewGuid():N}.txt");
+        var escapedOutputPath = outputPath.Replace("'", "''");
+        script = "$ErrorActionPreference = 'Stop'; $captured = & { " + script +
+            " }; $captured | Out-File -LiteralPath '" + escapedOutputPath + "' -Encoding Unicode -Force";
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            Arguments = $"-NoProfile -ExecutionPolicy Bypass -EncodedCommand {encoded}",
+            UseShellExecute = true,
+            Verb = "runas",
+            WindowStyle = ProcessWindowStyle.Hidden
+        };
+
+        try
+        {
+            using var process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("Не удалось запустить процесс с правами администратора.");
+            await process.WaitForExitAsync();
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException($"Операция завершилась с кодом {process.ExitCode}.");
+            if (!File.Exists(outputPath))
+                throw new InvalidOperationException("Не удалось получить подтверждение от BCDEdit.");
+
+            return await File.ReadAllTextAsync(outputPath, Encoding.Unicode);
+        }
+        catch (Win32Exception exception) when (exception.NativeErrorCode == 1223)
+        {
+            throw new OperationCanceledException("Запрос прав администратора был отменён.");
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(outputPath))
+                    File.Delete(outputPath);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    public Task UninstallMicrosoftEdgeAsync()
+    {
+        var script = @"
+$programFilesX86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+$roots = @()
+if ($programFilesX86) { $roots += Join-Path $programFilesX86 'Microsoft\Edge\Application' }
+if ($env:ProgramFiles) { $roots += Join-Path $env:ProgramFiles 'Microsoft\Edge\Application' }
+if ($env:LOCALAPPDATA) { $roots += Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\Application' }
+$roots = @($roots | Where-Object { Test-Path -LiteralPath $_ -ErrorAction Stop } | Select-Object -Unique)
+$installations = @()
+foreach ($root in $roots) {
+    $versions = @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction Stop |
+        Sort-Object { try { [version]$_.Name } catch { [version]'0.0' } } -Descending)
+    foreach ($version in $versions) {
+        $setup = Join-Path $version.FullName 'Installer\setup.exe'
+        if (Test-Path -LiteralPath $setup -ErrorAction Stop) {
+            $systemLevel = $root -like (Join-Path $env:ProgramFiles '*') -or
+                ($programFilesX86 -and $root -like (Join-Path $programFilesX86 '*'))
+            $installations += [pscustomobject]@{ Root = $root; Setup = $setup; SystemLevel = [bool]$systemLevel }
+            break
+        }
+    }
+}
+if ($installations.Count -eq 0) { throw 'Не найден штатный установщик Microsoft Edge. Удаление невозможно.' }
+foreach ($install in $installations) {
+    $arguments = @('--uninstall', '--msedge', '--force-uninstall', '--verbose-logging')
+    if ($install.SystemLevel) { $arguments += '--system-level' } else { $arguments += '--user-level' }
+    $process = Start-Process -FilePath $install.Setup -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
+    if ($process.ExitCode -ne 0) { throw ('Деинсталлятор Edge завершился с кодом ' + $process.ExitCode) }
+}
+Start-Sleep -Seconds 2
+$remaining = @()
+foreach ($root in $roots) {
+    $versionDirectories = @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction Stop)
+    foreach ($versionDirectory in $versionDirectories) {
+        $browser = Join-Path $versionDirectory.FullName 'msedge.exe'
+        if (Test-Path -LiteralPath $browser -ErrorAction Stop) { $remaining += $browser }
+    }
+}
+if ($remaining.Count -gt 0) { throw ('Браузер Edge всё ещё присутствует: ' + ($remaining -join '; ') + '. Возможно, удаление запрещено версией Windows или политикой организации.') }
+";
+        return RunElevatedPowerShellAsync(script);
+    }
+
+    public Task SetLegacyBootMenuAsync(bool enabled)
+    {
+        var desired = enabled ? "Legacy" : "Standard";
+        var script = "$desired = '" + desired + "';\n" + @"
+$current = & bcdedit.exe /enum '{current}' 2>&1
+if ($LASTEXITCODE -ne 0) { throw ('Не удалось прочитать BCD: ' + ($current -join ' ')) }
+$currentText = $current -join [Environment]::NewLine
+$match = [regex]::Match($currentText, '(?im)^\s*bootmenupolicy\s+(\S+)')
+$hadValue = $match.Success
+$previous = if ($hadValue) { $match.Groups[1].Value } else { $null }
+try {
+    & bcdedit.exe /set '{current}' bootmenupolicy $desired
+    if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не применил bootmenupolicy.' }
+    $verify = & bcdedit.exe /enum '{current}' 2>&1
+    if ($LASTEXITCODE -ne 0) { throw ('Не удалось проверить BCD: ' + ($verify -join ' ')) }
+    $verifyText = $verify -join [Environment]::NewLine
+    if ($verifyText -notmatch ('(?im)^\s*bootmenupolicy\s+' + [regex]::Escape($desired) + '\s*$')) {
+        throw 'Новое значение bootmenupolicy не подтверждено.'
+    }
+}
+catch {
+    $applyError = $_.Exception.Message
+    if ($hadValue) {
+        & bcdedit.exe /set '{current}' bootmenupolicy $previous
+        if ($LASTEXITCODE -ne 0) { throw ($applyError + ' Откат прежнего bootmenupolicy также завершился ошибкой.') }
+    } else {
+        & bcdedit.exe /deletevalue '{current}' bootmenupolicy
+        if ($LASTEXITCODE -notin @(0, 1)) { throw ($applyError + ' Не удалось удалить параметр при откате.') }
+    }
+    $restored = & bcdedit.exe /enum '{current}' 2>&1
+    if ($LASTEXITCODE -ne 0) { throw ($applyError + ' Не удалось проверить откат BCD.') }
+    $restoredText = $restored -join [Environment]::NewLine
+    $restoredMatch = [regex]::Match($restoredText, '(?im)^\s*bootmenupolicy\s+(\S+)')
+    if ($hadValue -and (-not $restoredMatch.Success -or $restoredMatch.Groups[1].Value -ne $previous)) {
+        throw ($applyError + ' Прежнее значение BCD не восстановлено.')
+    }
+    if (-not $hadValue -and $restoredMatch.Success) {
+        throw ($applyError + ' Параметр BCD остался после отката.')
+    }
+    throw ('Операция отменена; прежнее состояние BCD восстановлено. Причина: ' + $applyError)
+}
+";
+        return RunElevatedPowerShellAsync(script);
+    }
+
+
+}) {
+        throw 'Резервная копия содержит некорректную запись файла подкачки. Системные настройки не изменены.'
+    }
+    $initialSize = [uint64]$item.InitialSize
+    $maximumSize = [uint64]$item.MaximumSize
+    if ($initialSize -gt [uint32]::MaxValue -or $maximumSize -gt [uint32]::MaxValue -or $maximumSize -lt $initialSize) {
+        throw 'Размеры файла подкачки в резервной копии выходят за допустимые пределы.'
+    }
+    $pageFileName = [string]$item.Name
+    if ($seenPageFiles.ContainsKey($pageFileName)) {
+        throw 'Резервная копия содержит повторяющиеся пути файлов подкачки.'
+    }
+    $seenPageFiles[$pageFileName] = $true
+    $validatedSettings += [pscustomobject]@{
+        Name = $pageFileName
+        InitialSize = [uint32]$initialSize
+        MaximumSize = [uint32]$maximumSize
+    }
+}
+$backup.Settings = @($validatedSettings)
 $computer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
 $currentSettings = @(Get-CimInstance -ClassName Win32_PageFileSetting -ErrorAction Stop)
 $currentSnapshot = [pscustomobject]@{
