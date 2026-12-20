@@ -3388,9 +3388,13 @@ else { throw 'Некорректное значение VerboseStatus.' }
     public Task SetVerboseStatusEnabledAsync(bool enabled)
     {
         const string path = @"HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System";
-        var script = enabled
-            ? $"New-Item -Path '{path}' -Force | Out-Null; New-ItemProperty -Path '{path}' -Name VerboseStatus -PropertyType DWord -Value 1 -Force | Out-Null"
-            : $"if (Test-Path -LiteralPath '{path}' -ErrorAction Stop) {{ $key = Get-Item -LiteralPath '{path}' -ErrorAction Stop; if ($key.GetValueNames() -contains 'VerboseStatus') {{ Remove-ItemProperty -LiteralPath '{path}' -Name VerboseStatus -ErrorAction Stop }} }}";
+        var value = enabled ? 1 : 0;
+        var script = $@"
+New-Item -Path '{path}' -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -Path '{path}' -Name VerboseStatus -PropertyType DWord -Value {value} -Force -ErrorAction Stop | Out-Null
+$actual = (Get-ItemProperty -LiteralPath '{path}' -Name VerboseStatus -ErrorAction Stop).VerboseStatus
+if ($actual -ne {value}) {{ throw 'Windows не подтвердила состояние подробных системных сообщений.' }}
+";
         return RunElevatedPowerShellAsync(script);
     }
 
@@ -3607,9 +3611,13 @@ catch {
     public Task SetBingSearchDisabledAsync(bool disabled)
     {
         const string keyPath = @"HKCU\Software\Policies\Microsoft\Windows\Explorer";
-        var script = disabled
-            ? $"& reg.exe add '{keyPath}' /v DisableSearchBoxSuggestions /t REG_DWORD /d 1 /f; if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }}"
-            : $"& reg.exe query '{keyPath}' /v DisableSearchBoxSuggestions *> $null; if ($LASTEXITCODE -eq 0) {{ & reg.exe delete '{keyPath}' /v DisableSearchBoxSuggestions /f; if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }} }}";
+        var value = disabled ? 1 : 0;
+        var script = $@"
+New-Item -Path 'Registry::{keyPath}' -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -Path 'Registry::{keyPath}' -Name DisableSearchBoxSuggestions -PropertyType DWord -Value {value} -Force -ErrorAction Stop | Out-Null
+$actual = (Get-ItemProperty -LiteralPath 'Registry::{keyPath}' -Name DisableSearchBoxSuggestions -ErrorAction Stop).DisableSearchBoxSuggestions
+if ($actual -ne {value}) {{ throw 'Windows не подтвердила состояние Bing Search.' }}
+";
         return RunPowerShellAsync(script);
     }
 
