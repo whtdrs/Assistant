@@ -6445,52 +6445,7 @@ if ($remaining.Count -gt 0) { throw ('Браузер Edge всё ещё прис
 $current = & bcdedit.exe /enum '{current}' 2>&1
 if ($LASTEXITCODE -ne 0) { throw ('Не удалось прочитать BCD: ' + ($current -join ' ')) }
 $text = $current -join [Environment]::NewLine
-$match = [regex]::Match($text, '(?im)^\\s*bootmenupolicy\\s+(\\S+)\\s*    {
-        var desired = enabled ? "Legacy" : "Standard";
-        var script = "$desired = '" + desired + "';\n" + @"
-$current = & bcdedit.exe /enum '{current}' 2>&1
-if ($LASTEXITCODE -ne 0) { throw ('Не удалось прочитать BCD: ' + ($current -join ' ')) }
-$currentText = $current -join [Environment]::NewLine
-$match = [regex]::Match($currentText, '(?im)^\s*bootmenupolicy\s+(\S+)')
-$hadValue = $match.Success
-$previous = if ($hadValue) { $match.Groups[1].Value } else { $null }
-try {
-    & bcdedit.exe /set '{current}' bootmenupolicy $desired
-    if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не применил bootmenupolicy.' }
-    $verify = & bcdedit.exe /enum '{current}' 2>&1
-    if ($LASTEXITCODE -ne 0) { throw ('Не удалось проверить BCD: ' + ($verify -join ' ')) }
-    $verifyText = $verify -join [Environment]::NewLine
-    if ($verifyText -notmatch ('(?im)^\s*bootmenupolicy\s+' + [regex]::Escape($desired) + '\s*$')) {
-        throw 'Новое значение bootmenupolicy не подтверждено.'
-    }
-}
-catch {
-    $applyError = $_.Exception.Message
-    if ($hadValue) {
-        & bcdedit.exe /set '{current}' bootmenupolicy $previous
-        if ($LASTEXITCODE -ne 0) { throw ($applyError + ' Откат прежнего bootmenupolicy также завершился ошибкой.') }
-    } else {
-        & bcdedit.exe /deletevalue '{current}' bootmenupolicy
-        if ($LASTEXITCODE -notin @(0, 1)) { throw ($applyError + ' Не удалось удалить параметр при откате.') }
-    }
-    $restored = & bcdedit.exe /enum '{current}' 2>&1
-    if ($LASTEXITCODE -ne 0) { throw ($applyError + ' Не удалось проверить откат BCD.') }
-    $restoredText = $restored -join [Environment]::NewLine
-    $restoredMatch = [regex]::Match($restoredText, '(?im)^\s*bootmenupolicy\s+(\S+)')
-    if ($hadValue -and (-not $restoredMatch.Success -or $restoredMatch.Groups[1].Value -ne $previous)) {
-        throw ($applyError + ' Прежнее значение BCD не восстановлено.')
-    }
-    if (-not $hadValue -and $restoredMatch.Success) {
-        throw ($applyError + ' Параметр BCD остался после отката.')
-    }
-    throw ('Операция отменена; прежнее состояние BCD восстановлено. Причина: ' + $applyError)
-}
-";
-        return RunElevatedPowerShellAsync(script);
-    }
-
-
-})
+$match = [regex]::Match($text, '(?im)^\s*bootmenupolicy\s+(\S+)\s*$')
 if (-not $match.Success) { 'NotSet' } else { $match.Groups[1].Value }
 ";
         var value = (await RunPowerShellAsync(script)).Trim();
