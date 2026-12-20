@@ -13,7 +13,6 @@ using Assistant.Services;
 namespace Assistant;
 
 public sealed record TaskManagerProcessView(int ProcessId, string Name, string CpuText, string MemoryText, long MemoryBytes, bool CanTerminate, bool? IsResponding, bool IsHiddenByDefault);
-public sealed record DiskBenchmarkDriveOption(string DisplayName, string RootPath);
 
 public partial class WindowsSettingsPanel : UserControl
 { 
@@ -39,11 +38,8 @@ public partial class WindowsSettingsPanel : UserControl
     private System.Windows.Threading.DispatcherTimer? _resourceMonitorTimer;
     private bool _resourceMonitorRefreshInProgress;
     private bool _resourceMonitorPaused;
-    private bool _cpuBenchmarkRunning;
     private bool? _pendingHideNonRemovableFoldersState;
     private bool _pendingWindowsUpdateDisableConfirmation;
-    private CancellationTokenSource? _diskBenchmarkCancellation;
-    private double? _lastSingleCpuBenchmarkScore;
     private bool _resourceSelectorsUpdating;
     private bool _resourceNetworkDetailsVisible;
     private ResourceNetworkAdapter? _lastResourceNetworkAdapter;
@@ -113,7 +109,6 @@ public partial class WindowsSettingsPanel : UserControl
             // Keep startup limited to local, inexpensive state restoration.
             // Each category loads its own Windows state when the user opens it.
             LoadRemovedUwpPackages();
-            LoadDiskBenchmarkDrives();
             LoadTaskManagerProcessExclusions();
             RestoreShutdownScheduleState();
         };
@@ -1144,187 +1139,6 @@ public partial class WindowsSettingsPanel : UserControl
         if (sender is Button button && button.Tag is string section)
             SetResourceMonitorSection(section);
     }
-
-    private void RefreshDiskBenchmarkDrives_Click(object sender, RoutedEventArgs e)
-    {
-        if (_cpuBenchmarkRunning || _operationInProgress)
-            return;
-        LoadDiskBenchmarkDrives();
-    }
-
-    private void LoadDiskBenchmarkDrives()
-    {
-        try
-        {
-            var drives = DriveInfo.GetDrives()
-                .Where(drive => drive.IsReady && (drive.DriveType is DriveType.Fixed or DriveType.Removable))
-                .Select(drive => new DiskBenchmarkDriveOption(
-                    string.IsNullOrWhiteSpace(drive.VolumeLabel) ? drive.Name : $"{drive.Name} — {drive.VolumeLabel}",
-                    drive.RootDirectory.FullName))
-                .ToArray();
-            DiskBenchmarkDriveCombo.ItemsSource = drives;
-            DiskBenchmarkDriveCombo.SelectedIndex = drives.Length > 0 ? 0 : -1;
-            SystemDiskBenchmarkButton.IsEnabled = drives.Length > 0 && !_cpuBenchmarkRunning;
-            DiskBenchmarkDriveRefreshButton.IsEnabled = !_cpuBenchmarkRunning && !_operationInProgress;
-            SystemDiskBenchmarkStatusText.Text = drives.Length > 0
-                ? "Выберите диск или USB-накопитель для теста."
-                : "Не найдено доступных локальных дисков или USB-накопителей.";
-        }
-        catch (Exception exception)
-        {
-            SystemDiskBenchmarkButton.IsEnabled = false;
-            DiskBenchmarkDriveRefreshButton.IsEnabled = !_cpuBenchmarkRunning && !_operationInProgress;
-            SystemDiskBenchmarkStatusText.Text = "Не удалось получить список дисков: " + exception.Message;
-        }
-    }
-
-    private void StopDiskBenchmark_Click(object sender, RoutedEventArgs e)
-    {
-        if (_diskBenchmarkCancellation is null)
-            return;
-        StopDiskBenchmarkButton.IsEnabled = false;
-        SystemDiskBenchmarkStatusText.Text = "Останавливаем тест и удаляем временный файл...";
-        _diskBenchmarkCancellation.Cancel();
-    }
-
-    private async void SystemDiskBenchmark_Click(object sender, RoutedEventArgs e)
-    {
-        if (_cpuBenchmarkRunning)
-            return;
-        if (DiskBenchmarkDriveCombo.SelectedValue is not string driveRoot)
-        {
-            SystemDiskBenchmarkStatusText.Text = "Сначала выберите диск для тестирования.";
-            return;
-        }
-
-        _cpuBenchmarkRunning = true;
-        _diskBenchmarkCancellation?.Dispose();
-        _diskBenchmarkCancellation = new CancellationTokenSource();
-        StopDiskBenchmarkButton.Visibility = Visibility.Visible;
-        StopDiskBenchmarkButton.IsEnabled = true;
-        CpuBenchmarkSingleButton.IsEnabled = false;
-        CpuBenchmarkMultiButton.IsEnabled = false;
-        SystemDiskBenchmarkButton.IsEnabled = false;
-        DiskBenchmarkDriveRefreshButton.IsEnabled = false;
-                SystemDiskBenchmarkStatusText.Text = "Тестирует выбранный диск: запись и чтение временного файла 128 МБ...";
-        try
-        {
-            var result = await _service.MeasureDriveSpeedAsync(driveRoot, _diskBenchmarkCancellation.Token);
-            SystemDiskBenchmarkStatusText.Text =
-                $"{result.Drive} · запись {result.WriteMegabytesPerSecond:N1} МБ/с · чтение {result.ReadMegabytesPerSecond:N1} МБ/с. Временный файл удалён.";
-        }
-        catch (OperationCanceledException)
-        {
-            SystemDiskBenchmarkStatusText.Text = "Тест остановлен. Временный файл удалён.";
-        }
-        catch (Exception exception)
-        {
-            SystemDiskBenchmarkStatusText.Text = "Тест диска не завершён: " + exception.Message;
-        }
-        finally
-        {
-            _diskBenchmarkCancellation?.Dispose();
-            _diskBenchmarkCancellation = null;
-            StopDiskBenchmarkButton.Visibility = Visibility.Collapsed;
-            StopDiskBenchmarkButton.IsEnabled = false;
-            _cpuBenchmarkRunning = false;
-            CpuBenchmarkSingleButton.IsEnabled = !_operationInProgress;
-            CpuBenchmarkMultiButton.IsEnabled = !_operationInProgress;
-            SystemDiskBenchmarkButton.IsEnabled = DiskBenchmarkDriveCombo.Items.Count > 0;
-            DiskBenchmarkDriveRefreshButton.IsEnabled = !_operationInProgress;
-        }
-    }
-
-    private async Task RunCpuBenchmarkAsync(bool multithreaded)
-    {
-        if (_cpuBenchmarkRunning) return;
-        _cpuBenchmarkRunning = true;
-        CpuBenchmarkSingleButton.IsEnabled = false;
-        CpuBenchmarkMultiButton.IsEnabled = false;
-        SystemDiskBenchmarkButton.IsEnabled = false;
-        DiskBenchmarkDriveRefreshButton.IsEnabled = false;
-                CpuBenchmarkResultText.Text = "Выполняется тест...";
-        CpuBenchmarkStatusText.Text = "Измерение длится 10 секунд. Во время теста загрузка процессора будет высокой.";
-        try
-        {
-            var result = await Task.Run(() =>
-            {
-                const int durationSeconds = 10;
-                var stopwatch = Stopwatch.StartNew();
-                long totalOperations = 0;
-                if (multithreaded)
-                {
-                    var threadCount = Math.Max(1, Environment.ProcessorCount);
-                    Parallel.For(0, threadCount, new ParallelOptions { MaxDegreeOfParallelism = threadCount }, worker =>
-                    {
-                        double a = 1.000001 + worker * 0.00001, b = 1.000002 + worker * 0.00002;
-                        long state = 1234567 + worker, operations = 0;
-                        while (stopwatch.Elapsed.TotalSeconds < durationSeconds)
-                        {
-                            for (var i = 0; i < 50_000; i++)
-                            {
-                                a = Math.Sin(a) * Math.Cos(b) + Math.Sqrt(Math.Abs(a + b));
-                                b = a * 0.999999 + b * 0.000001;
-                                state = unchecked(state * 1664525 + 1013904223);
-                                operations += 3;
-                            }
-                        }
-                        System.Threading.Interlocked.Add(ref totalOperations, operations);
-                        GC.KeepAlive(a + b + state);
-                    });
-                }
-                else
-                {
-                    double a = 1.000001, b = 1.000002;
-                    long state = 1234567;
-                    while (stopwatch.Elapsed.TotalSeconds < durationSeconds)
-                    {
-                        for (var i = 0; i < 50_000; i++)
-                        {
-                            a = Math.Sin(a) * Math.Cos(b) + Math.Sqrt(Math.Abs(a + b));
-                            b = a * 0.999999 + b * 0.000001;
-                            state = unchecked(state * 1664525 + 1013904223);
-                            totalOperations += 3;
-                        }
-                    }
-                    GC.KeepAlive(a + b + state);
-                }
-                stopwatch.Stop();
-                var score = totalOperations / Math.Max(stopwatch.Elapsed.TotalSeconds, 0.001) / 100_000d;
-                return (score, stopwatch.Elapsed);
-            });
-            if (!multithreaded)
-                _lastSingleCpuBenchmarkScore = result.score;
-            CpuBenchmarkResultText.Text = (multithreaded ? "Многопоточный" : "Однопоточный") + $": {result.score:N0} условных единиц";
-            CpuBenchmarkStatusText.Text = $"Завершено за {result.Elapsed.TotalSeconds:N1} с. Результат зависит от температуры, энергоплана, фоновой нагрузки и питания; сравнивайте тесты в одинаковых условиях.";
-        }
-        catch (Exception exception)
-        {
-            CpuBenchmarkResultText.Text = "Тест не завершён.";
-            CpuBenchmarkStatusText.Text = "Ошибка бенчмарка: " + exception.Message;
-        }
-        finally
-        {
-            _cpuBenchmarkRunning = false;
-            CpuBenchmarkSingleButton.IsEnabled = !_operationInProgress;
-            CpuBenchmarkMultiButton.IsEnabled = !_operationInProgress;
-            SystemDiskBenchmarkButton.IsEnabled = DiskBenchmarkDriveCombo.Items.Count > 0;
-            DiskBenchmarkDriveRefreshButton.IsEnabled = !_operationInProgress;
-        }
-    }
-
-    private async void CpuBenchmarkSingle_Click(object sender, RoutedEventArgs e)
-    {
-        if (!_operationInProgress)
-            await RunCpuBenchmarkAsync(multithreaded: false);
-    }
-
-    private async void CpuBenchmarkMulti_Click(object sender, RoutedEventArgs e)
-    {
-        if (!_operationInProgress)
-            await RunCpuBenchmarkAsync(multithreaded: true);
-    }
-
 
     private async Task RefreshResourceMonitorAsync()
     {
