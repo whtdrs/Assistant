@@ -1254,6 +1254,57 @@ return entries;
                 serial.Length > 0 ? "Серийный номер: " + serial : null
             }.Where(z => !string.IsNullOrWhiteSpace(z)));
         }, separateItems: true);
+        Query("Здоровье физических накопителей", "SELECT DeviceId, FriendlyName, HealthStatus, OperationalStatus, MediaType, BusType FROM MSFT_PhysicalDisk", item =>
+        {
+            var health = Convert.ToInt32(item["HealthStatus"] ?? 0) switch
+            {
+                0 => "Неизвестно",
+                1 => "Исправен",
+                2 => "Предупреждение",
+                3 => "Неисправен",
+                _ => "Неизвестное состояние"
+            };
+            var operational = item["OperationalStatus"] as ushort[] ?? Array.Empty<ushort>();
+            var operationalText = operational.Length == 0
+                ? "Не указано"
+                : string.Join(", ", operational.Select(status => status switch
+                {
+                    2 => "Работает",
+                    3 => "Деградация",
+                    4 => "Перегружен",
+                    5 => "Предупреждение о сбое",
+                    6 => "Ошибка",
+                    7 => "Неисправимая ошибка",
+                    8 => "Запуск",
+                    9 => "Остановка",
+                    10 => "Остановлен",
+                    11 => "На обслуживании",
+                    12 => "Нет контакта",
+                    13 => "Связь потеряна",
+                    14 => "Прервано",
+                    15 => "Ожидание",
+                    16 => "Ошибка связанного устройства",
+                    17 => "Завершено",
+                    18 => "Режим питания",
+                    19 => "Перемещение",
+                    _ => "Код " + status.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                }));
+            var media = Convert.ToInt32(item["MediaType"] ?? 0) switch
+            {
+                1 => "HDD",
+                2 => "SSD",
+                3 => "SCM",
+                _ => "Не определён"
+            };
+            return string.Join(Environment.NewLine, new[]
+            {
+                Convert.ToString(item["FriendlyName"]) ?? "Физический накопитель",
+                "Здоровье: " + health,
+                "Рабочее состояние: " + operationalText,
+                "Тип носителя: " + media,
+                "Шина: " + Convert.ToString(item["BusType"] ?? "Не определена")
+            });
+        }, @"root\\Microsoft\\Windows\\Storage", separateItems: true);
         Query("Разделы и свободное место", "SELECT DeviceID, VolumeName, FileSystem, Size, FreeSpace FROM Win32_LogicalDisk WHERE DriveType = 3", item =>
         {
             var size = ulong.TryParse(V(item, "Size"), out var total) ? Bytes(total) : "общий объём н/д";
