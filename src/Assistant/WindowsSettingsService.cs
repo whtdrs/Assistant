@@ -703,21 +703,44 @@ return entries;
         Query("Процессор", "SELECT Name FROM Win32_Processor", item => V(item, "Name"));
         Query("Ядра и потоки", "SELECT NumberOfCores, NumberOfLogicalProcessors FROM Win32_Processor",
             item => $"{V(item, "NumberOfCores")} ядер / {V(item, "NumberOfLogicalProcessors")} логических потоков");
-        Query("Частота и кэш CPU", "SELECT MaxClockSpeed, L3CacheSize FROM Win32_Processor", item =>
+        Query("Частота и кэш CPU", "SELECT MaxClockSpeed, CurrentClockSpeed, L2CacheSize, L3CacheSize, SocketDesignation, VirtualizationFirmwareEnabled, VMMonitorModeExtensions, ProcessorId FROM Win32_Processor", item =>
         {
-            var mhz = ulong.TryParse(V(item, "MaxClockSpeed"), out var speed) ? speed : 0;
-            var kb = ulong.TryParse(V(item, "L3CacheSize"), out var cache) ? cache : 0;
-            return (mhz > 0 ? (mhz / 1000d).ToString("0.##") + " ГГц" : "частота н/д") + " · " +
-                   (kb > 0 ? (kb / 1024d).ToString("0.##") + " МБ L3" : "кэш L3 н/д");
+            static string Cache(string raw) => ulong.TryParse(raw, out var kb) && kb > 0 ? (kb / 1024d).ToString("0.##") + " МБ" : "н/д";
+            var maxMhz = ulong.TryParse(V(item, "MaxClockSpeed"), out var maxSpeed) ? maxSpeed : 0;
+            var currentMhz = ulong.TryParse(V(item, "CurrentClockSpeed"), out var currentSpeed) ? currentSpeed : 0;
+            var virtualization = V(item, "VirtualizationFirmwareEnabled");
+            var extensions = V(item, "VMMonitorModeExtensions");
+            return string.Join(Environment.NewLine, new[]
+            {
+                "Максимальная частота: " + (maxMhz > 0 ? (maxMhz / 1000d).ToString("0.##") + " ГГц" : "н/д"),
+                "Текущая частота: " + (currentMhz > 0 ? (currentMhz / 1000d).ToString("0.##") + " ГГц" : "н/д"),
+                "Кэш L2: " + Cache(V(item, "L2CacheSize")) + " · L3: " + Cache(V(item, "L3CacheSize")),
+                string.IsNullOrWhiteSpace(V(item, "SocketDesignation")) ? null : "Сокет: " + V(item, "SocketDesignation"),
+                "Виртуализация в BIOS: " + (virtualization == "True" ? "включена" : virtualization == "False" ? "отключена" : "н/д"),
+                "SLAT/VM extensions: " + (extensions == "True" ? "поддерживаются" : extensions == "False" ? "не поддерживаются" : "н/д"),
+                string.IsNullOrWhiteSpace(V(item, "ProcessorId")) ? null : "ID: " + V(item, "ProcessorId")
+            }.Where(z => !string.IsNullOrWhiteSpace(z)));
         });
         Query("Объём ОЗУ", "SELECT TotalPhysicalMemory FROM Win32_ComputerSystem",
             item => ulong.TryParse(V(item, "TotalPhysicalMemory"), out var value) ? Bytes(value) : "Недоступно");
-        Query("Модули ОЗУ", "SELECT Manufacturer, PartNumber, Capacity, Speed, SMBIOSMemoryType FROM Win32_PhysicalMemory", item =>
+        Query("Модули ОЗУ", "SELECT DeviceLocator, BankLabel, Manufacturer, PartNumber, Capacity, Speed, ConfiguredClockSpeed, SMBIOSMemoryType, FormFactor, DataWidth, TotalWidth, ConfiguredVoltage FROM Win32_PhysicalMemory", item =>
         {
             var type = V(item, "SMBIOSMemoryType") switch { "20" => "DDR", "21" => "DDR2", "24" => "DDR3", "26" => "DDR4", "34" => "DDR5", _ => "тип н/д" };
             var size = ulong.TryParse(V(item, "Capacity"), out var value) ? Bytes(value) : "объём н/д";
             var speed = V(item, "Speed");
-            return string.Join(" · ", new[] { V(item, "Manufacturer").Trim(), V(item, "PartNumber").Trim(), size, speed.Length > 0 ? speed + " МГц" : null, type }.Where(z => !string.IsNullOrWhiteSpace(z)));
+            var configuredSpeed = V(item, "ConfiguredClockSpeed");
+            var formFactor = V(item, "FormFactor") switch { "8" => "DIMM", "12" => "SO-DIMM", "21" => "BGA", _ => string.Empty };
+            var dataWidth = V(item, "DataWidth");
+            var totalWidth = V(item, "TotalWidth");
+            var voltage = V(item, "ConfiguredVoltage");
+            return string.Join(Environment.NewLine, new[]
+            {
+                string.Join(" · ", new[] { V(item, "DeviceLocator"), V(item, "BankLabel"), V(item, "Manufacturer").Trim(), V(item, "PartNumber").Trim() }.Where(z => !string.IsNullOrWhiteSpace(z))),
+                "Ёмкость: " + size,
+                string.Join(" · ", new[] { speed.Length > 0 ? "SPD " + speed + " МГц" : null, configuredSpeed.Length > 0 ? "настроено " + configuredSpeed + " МГц" : null, type, formFactor }.Where(z => !string.IsNullOrWhiteSpace(z))),
+                dataWidth.Length > 0 || totalWidth.Length > 0 ? "Ширина данных: " + (dataWidth.Length > 0 ? dataWidth : "н/д") + " / " + (totalWidth.Length > 0 ? totalWidth : "н/д") + " бит" : null,
+                voltage.Length > 0 && voltage != "0" ? "Напряжение: " + (int.TryParse(voltage, out var mv) ? (mv / 1000d).ToString("0.###") + " В" : voltage) : null
+            }.Where(z => !string.IsNullOrWhiteSpace(z)));
         });
         static ulong? ReadDriverReportedVram(string adapterName)
         {
@@ -776,13 +799,25 @@ return entries;
             if (driverDate.Length >= 8) { try { driverDate = ManagementDateTimeConverter.ToDateTime(driverDate).ToString("dd.MM.yyyy"); } catch { } }
             return string.Join(" · ", new[] { name, driver.Length > 0 ? "драйвер " + driver : null, driverDate.Length > 0 ? "дата " + driverDate : null, ram }.Where(z => !string.IsNullOrWhiteSpace(z)));
         });
-        Query("Материнская плата", "SELECT Manufacturer, Product FROM Win32_BaseBoard",
-            item => string.Join(" · ", new[] { V(item, "Manufacturer"), V(item, "Product") }.Where(z => !string.IsNullOrWhiteSpace(z))));
-        Query("BIOS", "SELECT SMBIOSBIOSVersion, ReleaseDate FROM Win32_BIOS", item =>
+        Query("Материнская плата", "SELECT Manufacturer, Product, Version, SerialNumber, HostingBoard FROM Win32_BaseBoard",
+            item => string.Join(Environment.NewLine, new[]
+            {
+                string.Join(" · ", new[] { V(item, "Manufacturer"), V(item, "Product"), V(item, "Version") }.Where(value => !string.IsNullOrWhiteSpace(value))),
+                string.IsNullOrWhiteSpace(V(item, "SerialNumber")) || V(item, "SerialNumber") == "To be filled by O.E.M." ? null : "Серийный номер: " + V(item, "SerialNumber"),
+                "Системная плата: " + (V(item, "HostingBoard") == "True" ? "да" : V(item, "HostingBoard") == "False" ? "нет" : "н/д")
+            }.Where(value => !string.IsNullOrWhiteSpace(value))));
+        Query("BIOS", "SELECT Manufacturer, Name, SMBIOSBIOSVersion, Version, ReleaseDate, BIOSVersion, SMBIOSMajorVersion, SMBIOSMinorVersion FROM Win32_BIOS", item =>
         {
             var date = V(item, "ReleaseDate");
             if (date.Length >= 8) { try { date = ManagementDateTimeConverter.ToDateTime(date).ToString("dd.MM.yyyy"); } catch { } }
-            return string.Join(" · ", new[] { V(item, "SMBIOSBIOSVersion"), date }.Where(z => !string.IsNullOrWhiteSpace(z)));
+            var versions = item["BIOSVersion"] as string[];
+            return string.Join(Environment.NewLine, new[]
+            {
+                string.Join(" · ", new[] { V(item, "Manufacturer"), V(item, "Name"), V(item, "SMBIOSBIOSVersion"), V(item, "Version") }.Where(z => !string.IsNullOrWhiteSpace(z))),
+                date.Length > 0 ? "Дата выпуска: " + date : null,
+                versions is { Length: > 0 } ? "Версии: " + string.Join(", ", versions.Where(value => !string.IsNullOrWhiteSpace(value))) : null,
+                "SMBIOS: " + V(item, "SMBIOSMajorVersion") + "." + V(item, "SMBIOSMinorVersion")
+            }.Where(z => !string.IsNullOrWhiteSpace(z)));
         });
         Query("Накопители", "SELECT Model, Size, MediaType, DeviceID, Index FROM Win32_DiskDrive", item =>
         {
