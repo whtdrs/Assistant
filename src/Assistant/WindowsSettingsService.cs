@@ -5836,7 +5836,10 @@ else { throw 'Windows вернула некорректное значение H
                     try
                     {
                         if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) != 0)
+                        {
+                            failures.Add(Path.GetFileName(child) + ": точка повторной обработки пропущена");
                             continue;
+                        }
                         directories.Add(child);
                         pending.Push(child);
                     }
@@ -6045,6 +6048,8 @@ if ($failures.Count -gt 0) {
                     {
                         if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) == 0)
                             files.Add(file);
+                        else
+                            failures.Add(Path.GetFileName(file) + ": точка повторной обработки пропущена");
                     }
                     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                     {
