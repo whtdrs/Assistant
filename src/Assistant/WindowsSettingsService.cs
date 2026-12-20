@@ -898,6 +898,38 @@ return entries;
                 string.IsNullOrWhiteSpace(V(item, "PNPDeviceID")) ? null : "Устройство: " + V(item, "PNPDeviceID")
             }.Where(z => !string.IsNullOrWhiteSpace(z)));
         }, separateItems: true);
+        Query("PCI-устройства", "SELECT Name, Manufacturer, PNPDeviceID, PNPClass, Service, Status, ConfigManagerErrorCode FROM Win32_PnPEntity WHERE PNPDeviceID LIKE 'PCI%'", item =>
+        {
+            var name = V(item, "Name");
+            var deviceId = V(item, "PNPDeviceID");
+            var errorCode = V(item, "ConfigManagerErrorCode");
+            var deviceState = errorCode switch
+            {
+                "0" => "Работает без ошибок по данным Plug and Play",
+                "1" => "Устройство настроено некорректно",
+                "10" => "Устройство не запускается",
+                "12" => "Недостаточно ресурсов",
+                "14" => "Требуется перезагрузка",
+                "22" => "Устройство отключено",
+                "28" => "Не установлен драйвер",
+                "31" => "Windows не удалось загрузить драйвер",
+                "37" => "Не удалось инициализировать драйвер",
+                "39" => "Драйвер отсутствует или повреждён",
+                "43" => "Windows остановила устройство после сообщения об ошибке",
+                " из" => "Состояние не определено",
+                _ => string.IsNullOrWhiteSpace(errorCode) ? "Код состояния не предоставлен" : "Код состояния: " + errorCode
+            };
+            return string.Join(Environment.NewLine, new[]
+            {
+                name,
+                string.IsNullOrWhiteSpace(V(item, "Manufacturer")) ? null : "Производитель: " + V(item, "Manufacturer"),
+                string.IsNullOrWhiteSpace(V(item, "PNPClass")) ? null : "Класс: " + V(item, "PNPClass"),
+                string.IsNullOrWhiteSpace(V(item, "Service")) ? null : "Служба драйвера: " + V(item, "Service"),
+                "Состояние: " + deviceState,
+                string.IsNullOrWhiteSpace(V(item, "Status")) ? null : "Статус PnP: " + V(item, "Status"),
+                string.IsNullOrWhiteSpace(deviceId) ? null : "ID: " + deviceId
+            }.Where(value => !string.IsNullOrWhiteSpace(value)));
+        }, separateItems: true);
         Query("Материнская плата", "SELECT Manufacturer, Product, Version, SerialNumber, HostingBoard FROM Win32_BaseBoard",
             item => string.Join(Environment.NewLine, new[]
             {
