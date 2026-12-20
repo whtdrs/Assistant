@@ -2555,12 +2555,12 @@ $featureName = 'Microsoft-Hyper-V-All'
 if (" + (enabled ? "$true" : "$false") + @") {
     $result = Enable-WindowsOptionalFeature -Online -FeatureName $featureName -All -NoRestart -ErrorAction Stop
     $state = [string](Get-WindowsOptionalFeature -Online -FeatureName $featureName -ErrorAction Stop).State
-    if ($state -eq 'EnablePending') { exit 3010 }
+    if ($result.RestartNeeded -eq $true -or $state -eq 'EnablePending') { exit 3010 }
     if ($state -ne 'Enabled') { throw ('Hyper-V не включён. Состояние: ' + $state) }
 } else {
     $result = Disable-WindowsOptionalFeature -Online -FeatureName $featureName -NoRestart -ErrorAction Stop
     $state = [string](Get-WindowsOptionalFeature -Online -FeatureName $featureName -ErrorAction Stop).State
-    if ($state -eq 'DisablePending') { exit 3010 }
+    if ($result.RestartNeeded -eq $true -or $state -eq 'DisablePending') { exit 3010 }
     if ($state -notin @('Disabled', 'DisabledWithPayloadRemoved')) { throw ('Hyper-V не отключён. Состояние: ' + $state) }
 }
 ");
