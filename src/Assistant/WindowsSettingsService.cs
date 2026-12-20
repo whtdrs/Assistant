@@ -1254,7 +1254,7 @@ return entries;
                 V(item, "Model"),
                 "Ёмкость: " + size + " · Тип: " + diskType.DisplayName,
                 string.IsNullOrWhiteSpace(V(item, "InterfaceType")) ? null : "Интерфейс: " + V(item, "InterfaceType"),
-                string.IsNullOrWhiteSpace(mediaType) ? null : "Носитель: " + mediaType,
+                string.IsNullOrWhiteSpace(mediaType) ? null : "Категория WMI: " + mediaType,
                 string.IsNullOrWhiteSpace(V(item, "FirmwareRevision")) ? null : "Прошивка: " + V(item, "FirmwareRevision"),
                 string.IsNullOrWhiteSpace(V(item, "Partitions")) ? null : "Разделов: " + V(item, "Partitions"),
                 string.IsNullOrWhiteSpace(V(item, "Status")) ? null : "Состояние: " + V(item, "Status"),
