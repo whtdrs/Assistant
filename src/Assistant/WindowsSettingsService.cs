@@ -2748,7 +2748,7 @@ Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
 
 
 
-    public async Task<long> GetWindowsUpdateCacheSizeAsync()
+    public async Task<DirectorySizeSnapshot> GetWindowsUpdateCacheSizeAsync()
     {
         const string script = @"
 $paths = @(
@@ -2756,8 +2756,18 @@ $paths = @(
     (Join-Path $env:windir 'ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache')
 )
 [long]$total = 0
+[int]$skipped = 0
 foreach ($root in $paths) {
-    if (-not (Test-Path -LiteralPath $root -PathType Container)) { continue }
+    try {
+        if (-not [System.IO.Directory]::Exists($root)) { continue }
+        $rootAttributes = [System.IO.File]::GetAttributes($root)
+        if (($rootAttributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            $skipped++
+            continue
+        }
+    } catch [System.UnauthorizedAccessException] { $skipped++; continue }
+      catch [System.IO.IOException] { $skipped++; continue }
+
     $pending = New-Object 'System.Collections.Generic.Stack[string]'
     $pending.Push($root)
     while ($pending.Count -gt 0) {
@@ -2765,14 +2775,21 @@ foreach ($root in $paths) {
         try {
             foreach ($file in [System.IO.Directory]::EnumerateFiles($directory)) {
                 try {
+                    $attributes = [System.IO.File]::GetAttributes($file)
+                    if (($attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
                     $length = ([System.IO.FileInfo]::new($file)).Length
                     $total = [long]($total + $length)
                 }
                 catch [System.IO.FileNotFoundException] { }
                 catch [System.IO.DirectoryNotFoundException] { }
+                catch [System.UnauthorizedAccessException] { $skipped++ }
+                catch [System.IO.IOException] { $skipped++ }
             }
         }
         catch [System.IO.DirectoryNotFoundException] { }
+        catch [System.UnauthorizedAccessException] { $skipped++ }
+        catch [System.IO.IOException] { $skipped++ }
+
         try {
             foreach ($child in [System.IO.Directory]::EnumerateDirectories($directory)) {
                 try {
@@ -2783,17 +2800,27 @@ foreach ($root in $paths) {
                 }
                 catch [System.IO.FileNotFoundException] { }
                 catch [System.IO.DirectoryNotFoundException] { }
+                catch [System.UnauthorizedAccessException] { $skipped++ }
+                catch [System.IO.IOException] { $skipped++ }
             }
         }
         catch [System.IO.DirectoryNotFoundException] { }
+        catch [System.UnauthorizedAccessException] { $skipped++ }
+        catch [System.IO.IOException] { $skipped++ }
     }
 }
-Write-Output $total
+Write-Output ($total.ToString([Globalization.CultureInfo]::InvariantCulture) + '|' +
+    $skipped.ToString([Globalization.CultureInfo]::InvariantCulture))
 ";
         var output = (await RunElevatedPowerShellWithOutputAsync(script)).Trim();
-        if (!long.TryParse(output, out var totalBytes) || totalBytes < 0)
+        var values = output.Split('|');
+        if (values.Length != 2 ||
+            !long.TryParse(values[0], System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture, out var totalBytes) || totalBytes < 0 ||
+            !int.TryParse(values[1], System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture, out var skippedEntries) || skippedEntries < 0)
             throw new InvalidOperationException("Windows вернула некорректный размер кэша обновлений.");
-        return totalBytes;
+        return new DirectorySizeSnapshot(totalBytes, skippedEntries);
     }
 
     public Task ClearWindowsUpdateCacheAsync() => RunElevatedPowerShellAsync(@"
