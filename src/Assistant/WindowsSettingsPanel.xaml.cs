@@ -3291,7 +3291,7 @@ public partial class WindowsSettingsPanel : UserControl
             _service.SetBootLogoDisabledAsync,
             _service.GetBootLogoDisabledAsync,
             RefreshBootLogoAsync,
-            "bootuxdisabled",
+            "custom:16000067",
             "Графика загрузки отключена в конфигурации. Изменение вступит в силу после перезагрузки.");
 
     private async void BootAnimationToggle_Click(object sender, RoutedEventArgs e) =>
@@ -3301,7 +3301,7 @@ public partial class WindowsSettingsPanel : UserControl
             _service.SetBootAnimationDisabledAsync,
             _service.GetBootAnimationDisabledAsync,
             RefreshBootAnimationAsync,
-            "quietboot",
+            "custom:16000069",
             "Анимация загрузки отключена в конфигурации. Изменение вступит в силу после перезагрузки.");
 
     private async Task ApplyBootToggleAsync(
