@@ -2012,10 +2012,13 @@ public partial class WindowsSettingsPanel : UserControl
                 : state.VbsRunning
                     ? "Конфигурация отключена; VBS остаётся активной до перезагрузки."
                     : "Конфигурация отключена, VBS не работает.";
-            VbsToggleButton.Content = state.VbsEnabled ? "Выключить" : "Включить";
-            RestoreVbsConfigurationButton.IsEnabled = !_operationInProgress && _service.HasVbsConfigurationBackup();
-            if (_service.HasVbsConfigurationBackup())
-                VbsStatusText.Text += " Исходная конфигурация сохранена; доступно восстановление.";
+            var hasVbsBackup = _service.HasVbsConfigurationBackup();
+            VbsToggleButton.Content = hasVbsBackup
+                ? "Сначала восстановите исходную конфигурацию"
+                : state.VbsEnabled ? "Выключить" : "Включить";
+            RestoreVbsConfigurationButton.IsEnabled = !_operationInProgress && hasVbsBackup;
+            if (hasVbsBackup)
+                VbsStatusText.Text += " Исходная конфигурация сохранена; повторное изменение заблокировано до её восстановления.";
             IndexingStatusText.Text = !state.IndexingEnabled
                 ? "Служба индексирования отключена."
                 : state.IndexingRunning
@@ -2024,7 +2027,7 @@ public partial class WindowsSettingsPanel : UserControl
             IndexingToggleButton.Content = state.IndexingEnabled ? "Выключить" : "Включить";
             TtlStatusText.Text = $"IPv4 TTL: {state.Ipv4Ttl?.ToString() ?? "н/д"}   ·   IPv6 Hop Limit: {state.Ipv6HopLimit?.ToString() ?? "н/д"}";
             HyperVToggleButton.IsEnabled = !_operationInProgress;
-            VbsToggleButton.IsEnabled = !_operationInProgress;
+            VbsToggleButton.IsEnabled = !_operationInProgress && !hasVbsBackup;
             IndexingToggleButton.IsEnabled = !_operationInProgress;
         }
         catch (Exception exception)
@@ -2264,7 +2267,7 @@ public partial class WindowsSettingsPanel : UserControl
             SetQuickVisibility(QuickSmartScreenCheck, !await _service.GetSmartScreenEnabledAsync());
             SetQuickVisibility(QuickMemoryIntegrityCheck, !(await _service.GetMemoryIntegrityStateAsync()).Configured);
             var securitySnapshot = await _service.ReadSnapshotAsync();
-            SetQuickVisibility(QuickVbsCheck, !securitySnapshot.VbsEnabled);
+            SetQuickVisibility(QuickVbsCheck, !securitySnapshot.VbsEnabled && !_service.HasVbsConfigurationBackup());
             SetQuickVisibility(QuickHyperVCheck, !securitySnapshot.HyperVEnabled);
             SetQuickVisibility(QuickBitLockerAutoCheck, await _service.GetAutomaticDeviceEncryptionPreventedAsync());
             SetQuickVisibility(QuickTaskbarExtrasCheck, await _service.GetTaskViewAndWidgetsHiddenAsync());
