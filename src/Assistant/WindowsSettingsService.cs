@@ -2200,7 +2200,7 @@ foreach ($name in @(" + names + @")) {
     $entry = $backup.PSObject.Properties[$name]
     if ($null -ne $entry -and $null -ne $entry.Value) { $hasValuesToRestore = $true; break }
 }
-if ($hasValuesToRestore) { New-Item -Path $path -Force -ErrorAction Stop | Out-Null }
+if ($hasValuesToRestore -or $originalKeyExists) { New-Item -Path $path -Force -ErrorAction Stop | Out-Null }
 $dwordNames = @('ActiveHoursStart', 'ActiveHoursEnd')
 foreach ($name in @(" + names + @")) {
     $entry = $backup.PSObject.Properties[$name]
@@ -2227,8 +2227,9 @@ if (-not $originalKeyExists -and (Test-Path -LiteralPath $path -ErrorAction Stop
         await RunElevatedPowerShellAsync(script);
 
         using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings", writable: false);
-        if (hasOriginalKeyMetadata && !bool.Parse(originalKeyExistsText!) && key is not null)
-            throw new InvalidOperationException("Исходный раздел Windows Update отсутствовал, но после восстановления он не был удалён. Резервная копия сохранена.");
+        if (hasOriginalKeyMetadata &&
+            (bool.Parse(originalKeyExistsText!) != (key is not null)))
+            throw new InvalidOperationException("Windows не подтвердила исходное состояние раздела Windows Update. Резервная копия сохранена.");
         foreach (var name in backupNames)
         {
             backup.TryGetValue(name, out var expected);
