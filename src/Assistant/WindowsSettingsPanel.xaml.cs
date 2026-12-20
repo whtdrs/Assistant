@@ -3705,7 +3705,7 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async void CleanupTemp_Click(object sender, RoutedEventArgs e)
     {
-        await RunOperationAsync("Очищаем временные файлы пользователя...", _service.CleanupUserTempAsync, false);
+        await RunOperationAsync("Очищаем временные файлы пользователя и Windows...", _service.CleanupUserTempAsync, false);
         await RefreshTempOccupiedSizeAsync();
     }
 
