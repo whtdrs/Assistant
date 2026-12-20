@@ -4629,7 +4629,7 @@ $display = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07
             throw new InvalidOperationException("Не удалось прочитать все параметры активной схемы электропитания.");
 
         var numbers = values.Select(value => int.Parse(value, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-        if (numbers[0] is < 1 or > 100 || numbers[1] is < 1 or > 100 ||
+        if (numbers[0] is < 0 or > 100 || numbers[1] is < 0 or > 100 ||
             numbers.Skip(2).Any(value => value < 0))
             throw new InvalidOperationException("Windows вернула некорректные значения схемы электропитания.");
 
@@ -4677,7 +4677,7 @@ $display = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07
 
     private static Task SetProcessorLimitValuesAsync(int acPercent, int dcPercent)
     {
-        if (acPercent is < 1 or > 100 || dcPercent is < 1 or > 100)
+        if (acPercent is < 0 or > 100 || dcPercent is < 0 or > 100)
             throw new ArgumentOutOfRangeException(nameof(acPercent), "Исходные значения процессора вне допустимого диапазона.");
 
         const string subgroup = "54533251-82be-4824-96c1-47b60b740d00";
