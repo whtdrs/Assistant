@@ -4032,10 +4032,41 @@ if ($a -ne 0 -or $b -ne 0) { throw 'Windows не подтвердила откл
 
             await RunElevatedPowerShellAsync(@"
 $gameDvrPolicy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR'
-New-Item -Path $gameDvrPolicy -Force -ErrorAction Stop | Out-Null
-New-ItemProperty -LiteralPath $gameDvrPolicy -Name 'AllowGameDVR' -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
-$actual = (Get-ItemProperty -LiteralPath $gameDvrPolicy -Name 'AllowGameDVR' -ErrorAction Stop).AllowGameDVR
-if ($actual -ne 0) { throw 'Windows не подтвердила отключение Game DVR в системной политике.' }
+$keyExisted = Test-Path -LiteralPath $gameDvrPolicy -ErrorAction Stop
+$previousKey = if ($keyExisted) { Get-Item -LiteralPath $gameDvrPolicy -ErrorAction Stop } else { $null }
+$hadValue = $keyExisted -and $previousKey.GetValueNames() -contains 'AllowGameDVR'
+$previousValue = if ($hadValue) { $previousKey.GetValue('AllowGameDVR') } else { $null }
+$previousKind = if ($hadValue) { $previousKey.GetValueKind('AllowGameDVR') } else { [Microsoft.Win32.RegistryValueKind]::DWord }
+try {
+    New-Item -Path $gameDvrPolicy -Force -ErrorAction Stop | Out-Null
+    New-ItemProperty -LiteralPath $gameDvrPolicy -Name 'AllowGameDVR' -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
+    $actual = (Get-ItemProperty -LiteralPath $gameDvrPolicy -Name 'AllowGameDVR' -ErrorAction Stop).AllowGameDVR
+    if ($actual -ne 0) { throw 'Windows не подтвердила отключение Game DVR в системной политике.' }
+}
+catch {
+    $applyError = $_.Exception.Message
+    try {
+        if ($hadValue) {
+            $restoreKey = Get-Item -LiteralPath $gameDvrPolicy -ErrorAction Stop
+            $restoreKey.SetValue('AllowGameDVR', $previousValue, $previousKind)
+        } else {
+            Remove-ItemProperty -LiteralPath $gameDvrPolicy -Name 'AllowGameDVR' -ErrorAction SilentlyContinue
+        }
+        $verifyKey = Get-Item -LiteralPath $gameDvrPolicy -ErrorAction Stop
+        $valueStillExists = $verifyKey.GetValueNames() -contains 'AllowGameDVR'
+        if ($hadValue) {
+            if (-not $valueStillExists -or $verifyKey.GetValue('AllowGameDVR') -ne $previousValue -or $verifyKey.GetValueKind('AllowGameDVR') -ne $previousKind) {
+                throw 'Исходное значение системной политики Game DVR не восстановлено.'
+            }
+        } elseif ($valueStillExists) {
+            throw 'Временная системная политика Game DVR осталась после отката.'
+        }
+    }
+    catch {
+        throw ('Не удалось применить системную политику Game DVR: ' + $applyError + '. Не удалось вернуть исходное значение: ' + $_.Exception.Message)
+    }
+    throw $applyError
+}
 ");
         }
         catch (Exception applyException)
