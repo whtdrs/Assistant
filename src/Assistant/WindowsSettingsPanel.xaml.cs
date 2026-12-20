@@ -928,11 +928,18 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void ShowCategory(string category)
     {
+        if (!_categoryPages.TryGetValue(category, out var selectedPage))
+            return;
+
+        // Exactly one category page is visible at a time. Scroll only after
+        // WPF has measured the newly visible page; otherwise the previous
+        // page can retain the old vertical offset.
         foreach (var page in _categoryPages.Values)
             page.Visibility = Visibility.Collapsed;
-        CategoryContentScrollViewer?.ScrollToTop();
-        if (_categoryPages.TryGetValue(category, out var selectedPage))
-            selectedPage.Visibility = Visibility.Visible;
+        selectedPage.Visibility = Visibility.Visible;
+        CategoryContentScrollViewer?.Dispatcher.BeginInvoke(
+            System.Windows.Threading.DispatcherPriority.Loaded,
+            new Action(() => CategoryContentScrollViewer?.ScrollToTop()));
 
         var navigationButtons = new[]
         {
