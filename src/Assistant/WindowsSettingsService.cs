@@ -3567,54 +3567,80 @@ if ($null -eq $key -or $key.GetValueNames() -notcontains 'EnableLUA') {
 
     public Task SetUacEnabledAsync(bool enabled)
     {
-        var value = enabled ? 1 : 0;
-        const string path = @"HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System";
-        var script = $@"
-$path = '{path}'
-$name = 'EnableLUA'
-$pathExists = Test-Path -LiteralPath $path -ErrorAction Stop
-$key = if ($pathExists) {{ Get-Item -LiteralPath $path -ErrorAction Stop }} else {{ $null }}
-$exists = $null -ne $key -and $key.GetValueNames() -contains $name
-$previous = if ($exists) {{ $key.GetValue($name) }} else {{ $null }}
-$previousKind = if ($exists) {{ $key.GetValueKind($name) }} else {{ $null }}
-if ($exists -and ($previousKind -ne [Microsoft.Win32.RegistryValueKind]::DWord -or $previous -isnot [int] -or $previous -notin @(0, 1))) {{
-    throw 'Невозможно безопасно изменить UAC: исходное значение EnableLUA имеет неожиданный тип или значение.'
-}}
-try {{
-    New-Item -Path $path -Force -ErrorAction Stop | Out-Null
-    New-ItemProperty -Path $path -Name $name -PropertyType DWord -Value {value} -Force -ErrorAction Stop | Out-Null
-    $actualKey = Get-Item -LiteralPath $path -ErrorAction Stop
-    if ($actualKey.GetValueKind($name) -ne [Microsoft.Win32.RegistryValueKind]::DWord -or $actualKey.GetValue($name) -ne {value}) {{
-        throw 'Windows не подтвердила изменение EnableLUA.'
-    }}
-}}
-catch {{
+        var script = "$enabled = " + (enabled ? "$true" : "$false") + @"
+$items = @(
+    @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'; Name = 'EnableLUA'; Kind = 'DWord'; Value = $(if ($enabled) { 1 } else { 0 }) }
+)
+if (-not $enabled) {
+    $items += @(
+        @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Attachments'; Name = 'SaveZoneInformation'; Kind = 'DWord'; Value = 1 },
+        @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Associations'; Name = 'LowRiskFileTypes'; Kind = 'String'; Value = '.exe;.msi;.bat;' }
+    )
+}
+$before = @{}
+foreach ($item in $items) {
+    $key = if (Test-Path -LiteralPath $item.Path -ErrorAction Stop) {
+        Get-Item -LiteralPath $item.Path -ErrorAction Stop
+    } else { $null }
+    $exists = $null -ne $key -and $key.GetValueNames() -contains $item.Name
+    $before[$item.Path + '|' + $item.Name] = @{
+        Exists = $exists
+        Value = if ($exists) { $key.GetValue($item.Name) }
+        Kind = if ($exists) { [string]$key.GetValueKind($item.Name) }
+    }
+}
+try {
+    foreach ($item in $items) {
+        New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null
+        $key = Get-Item -LiteralPath $item.Path -ErrorAction Stop
+        $kind = [Enum]::Parse([Microsoft.Win32.RegistryValueKind], $item.Kind)
+        $key.SetValue($item.Name, $item.Value, $kind)
+    }
+    foreach ($item in $items) {
+        $key = Get-Item -LiteralPath $item.Path -ErrorAction Stop
+        if ([string]$key.GetValueKind($item.Name) -ne $item.Kind -or
+            $key.GetValue($item.Name) -ne $item.Value) {
+            throw ('Windows не подтвердила параметр UAC ' + $item.Name)
+        }
+    }
+}
+catch {
     $applyError = $_
-    try {{
-        if ($exists) {{
-            New-Item -Path $path -Force -ErrorAction Stop | Out-Null
-            New-ItemProperty -Path $path -Name $name -PropertyType DWord -Value ([int]$previous) -Force -ErrorAction Stop | Out-Null
-        }} elseif (Test-Path -LiteralPath $path -ErrorAction Stop) {{
-            $rollbackKey = Get-Item -LiteralPath $path -ErrorAction Stop
-            if ($rollbackKey.GetValueNames() -contains $name) {{
-                Remove-ItemProperty -LiteralPath $path -Name $name -ErrorAction Stop
-            }}
-        }}
-        $rollbackPathExists = Test-Path -LiteralPath $path -ErrorAction Stop
-        $rollbackKey = if ($rollbackPathExists) {{ Get-Item -LiteralPath $path -ErrorAction Stop }} else {{ $null }}
-        $rollbackExists = $null -ne $rollbackKey -and $rollbackKey.GetValueNames() -contains $name
-        if ($rollbackExists -ne $exists -or ($exists -and (
-            $rollbackKey.GetValueKind($name) -ne $previousKind -or $rollbackKey.GetValue($name) -ne $previous
-        ))) {{
-            throw 'Windows не подтвердила восстановление исходного значения EnableLUA.'
-        }}
-    }}
-    catch {{
-        throw ('Не удалось изменить UAC: ' + $applyError.Exception.Message +
-            '. Откат не подтверждён: ' + $_.Exception.Message)
-    }}
+    $rollbackErrors = @()
+    foreach ($item in $items) {
+        $saved = $before[$item.Path + '|' + $item.Name]
+        try {
+            if ($saved.Exists) {
+                $key = Get-Item -LiteralPath $item.Path -ErrorAction Stop
+                $kind = [Enum]::Parse([Microsoft.Win32.RegistryValueKind], [string]$saved.Kind)
+                $key.SetValue($item.Name, $saved.Value, $kind)
+            } elseif (Test-Path -LiteralPath $item.Path -ErrorAction Stop) {
+                $key = Get-Item -LiteralPath $item.Path -ErrorAction Stop
+                if ($key.GetValueNames() -contains $item.Name) {
+                    Remove-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop
+                }
+            }
+        } catch { $rollbackErrors += ($item.Name + ': ' + $_.Exception.Message) }
+    }
+    foreach ($item in $items) {
+        $key = if (Test-Path -LiteralPath $item.Path -ErrorAction Stop) {
+            Get-Item -LiteralPath $item.Path -ErrorAction Stop
+        } else { $null }
+        $exists = $null -ne $key -and $key.GetValueNames() -contains $item.Name
+        $saved = $before[$item.Path + '|' + $item.Name]
+        if ($exists -ne $saved.Exists) {
+            $rollbackErrors += ('Не подтверждено восстановление наличия ' + $item.Name)
+        } elseif ($exists -and ($key.GetValue($item.Name) -ne $saved.Value -or
+            [string]$key.GetValueKind($item.Name) -ne [string]$saved.Kind)) {
+            $rollbackErrors += ('Не подтверждено восстановление ' + $item.Name)
+        }
+    }
+    if ($rollbackErrors.Count -gt 0) {
+        throw ('Изменение UAC завершилось ошибкой: ' + $applyError.Exception.Message +
+            '. Откат не подтверждён: ' + ($rollbackErrors -join '; '))
+    }
     throw $applyError
-}}
+}
 ";
         return RunElevatedPowerShellAsync(script);
     }
