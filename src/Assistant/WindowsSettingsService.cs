@@ -8079,6 +8079,21 @@ foreach ($name in $serviceNames) {
             throw ('Неизвестное значение DelayedAutoStart службы Edge ' + $name + '.')
         }
     }
+    if ($startExists) {
+        $expectedStartValue = switch ([string]$service.StartMode) {
+            'Auto' { 2 }
+            'Manual' { 3 }
+            'Disabled' { 4 }
+            default { throw ('Неподдерживаемый режим запуска службы Edge ' + $name + '.') }
+        }
+        if ($startValue -ne $expectedStartValue) {
+            throw ('Состояние службы Edge ' + $name + ' противоречиво: CIM StartMode=' +
+                $service.StartMode + ', реестровый Start=' + $startValue + '.')
+        }
+    }
+    if ($delayedExists -and $delayed -eq 1 -and $service.StartMode -ne 'Auto') {
+        throw ('Служба Edge ' + $name + ' имеет DelayedAutoStart=1 при режиме запуска ' + $service.StartMode + '.')
+    }
     $services += [pscustomobject]@{
         Name = $name
         StartMode = [string]$service.StartMode
