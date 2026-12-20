@@ -2388,6 +2388,10 @@ if (Test-Path -LiteralPath $hostsPath) {
 }
 $document = [pscustomobject]@{
     Registry = $saved
+    RegistryKeys = @(
+        [pscustomobject]@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'; Exists = (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -ErrorAction Stop) },
+        [pscustomobject]@{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'; Exists = (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' -ErrorAction Stop) }
+    )
     ServiceStartMode = [string]$service.StartMode
     ServiceState = [string]$service.State
     Services = @($services)
@@ -2645,6 +2649,22 @@ foreach ($item in $document.Registry) {
         }
     }
     if (-not $item.Exists -and $null -ne $property) { throw ('Политика ' + $item.Name + ' должна отсутствовать после восстановления.') }
+}
+if ($null -ne $document.RegistryKeys) {
+    foreach ($entry in @($document.RegistryKeys | Where-Object { -not $_.Exists } | Sort-Object { $_.Path.Length } -Descending)) {
+        if (Test-Path -LiteralPath $entry.Path -ErrorAction Stop) {
+            $key = Get-Item -LiteralPath $entry.Path -ErrorAction Stop
+            if ($key.ValueCount -eq 0 -and $key.SubKeyCount -eq 0) {
+                Remove-Item -LiteralPath $entry.Path -Force -ErrorAction Stop
+            }
+        }
+    }
+    foreach ($entry in @($document.RegistryKeys)) {
+        $existsNow = Test-Path -LiteralPath $entry.Path -ErrorAction Stop
+        if ([bool]$entry.Exists -ne $existsNow) {
+            throw ('Не восстановлено исходное наличие раздела реестра ' + $entry.Path)
+        }
+    }
 }
 Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
 ";
