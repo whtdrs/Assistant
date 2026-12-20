@@ -3610,12 +3610,12 @@ catch {
 
     public Task SetBingSearchDisabledAsync(bool disabled)
     {
-        const string keyPath = @"HKCU\Software\Policies\Microsoft\Windows\Explorer";
+        const string keyPath = @"HKCU:\Software\Policies\Microsoft\Windows\Explorer";
         var value = disabled ? 1 : 0;
         var script = $@"
-New-Item -Path 'Registry::{keyPath}' -Force -ErrorAction Stop | Out-Null
-New-ItemProperty -Path 'Registry::{keyPath}' -Name DisableSearchBoxSuggestions -PropertyType DWord -Value {value} -Force -ErrorAction Stop | Out-Null
-$actual = (Get-ItemProperty -LiteralPath 'Registry::{keyPath}' -Name DisableSearchBoxSuggestions -ErrorAction Stop).DisableSearchBoxSuggestions
+New-Item -Path '{keyPath}' -Force -ErrorAction Stop | Out-Null
+New-ItemProperty -Path '{keyPath}' -Name DisableSearchBoxSuggestions -PropertyType DWord -Value {value} -Force -ErrorAction Stop | Out-Null
+$actual = (Get-ItemProperty -LiteralPath '{keyPath}' -Name DisableSearchBoxSuggestions -ErrorAction Stop).DisableSearchBoxSuggestions
 if ($actual -ne {value}) {{ throw 'Windows не подтвердила состояние Bing Search.' }}
 ";
         return RunPowerShellAsync(script);
