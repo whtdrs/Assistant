@@ -2248,7 +2248,26 @@ if (Test-Path -LiteralPath $path -ErrorAction Stop) {
         return entries.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
-    public Task SetHyperVAsync(bool enabled) => RunElevatedPowerShellAsync(@"
+    public Task SetHyperVAsync(bool enabled)
+    {
+        var guardScript = enabled ? string.Empty : @"
+$deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
+if ($null -eq $deviceGuard) { throw 'Не удалось определить состояние VBS перед отключением компонента Hyper-V.' }
+$localGuardPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'
+$policyGuardPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard'
+$localGuard = if (Test-Path -LiteralPath $localGuardPath -ErrorAction Stop) { Get-Item -LiteralPath $localGuardPath -ErrorAction Stop } else { $null }
+$policyGuard = if (Test-Path -LiteralPath $policyGuardPath -ErrorAction Stop) { Get-Item -LiteralPath $policyGuardPath -ErrorAction Stop } else { $null }
+$vbsConfigured = ($null -ne $localGuard -and $localGuard.GetValueNames() -contains 'EnableVirtualizationBasedSecurity' -and $localGuard.GetValue('EnableVirtualizationBasedSecurity') -eq 1) -or
+    ($null -ne $policyGuard -and $policyGuard.GetValueNames() -contains 'EnableVirtualizationBasedSecurity' -and $policyGuard.GetValue('EnableVirtualizationBasedSecurity') -eq 1)
+$lsaPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa'
+$lsaKey = if (Test-Path -LiteralPath $lsaPath -ErrorAction Stop) { Get-Item -LiteralPath $lsaPath -ErrorAction Stop } else { $null }
+$lsaValue = if ($null -ne $lsaKey -and $lsaKey.GetValueNames() -contains 'LsaCfgFlags') { $lsaKey.GetValue('LsaCfgFlags') } else { 0 }
+$credentialGuardConfigured = $lsaValue -in @(1, 2) -or ($null -ne $policyGuard -and $policyGuard.GetValueNames() -contains 'LsaCfgFlags' -and $policyGuard.GetValue('LsaCfgFlags') -in @(1, 2))
+if ($vbsConfigured -or [int]$deviceGuard.VirtualizationBasedSecurityStatus -gt 0 -or $credentialGuardConfigured) {
+    throw 'Нельзя отключить компонент Hyper-V, пока VBS или Credential Guard настроены/активны. Сначала отключите защиту штатным способом и восстановите её конфигурацию.'
+}
+";
+        return RunElevatedPowerShellAsync(guardScript + @"
 $featureName = 'Microsoft-Hyper-V-All'
 if (" + (enabled ? "$true" : "$false") + @") {
     $result = Enable-WindowsOptionalFeature -Online -FeatureName $featureName -All -NoRestart -ErrorAction Stop
@@ -2262,6 +2281,7 @@ if (" + (enabled ? "$true" : "$false") + @") {
     if ($state -notin @('Disabled', 'DisabledWithPayloadRemoved')) { throw ('Hyper-V не отключён. Состояние: ' + $state) }
 }
 ");
+    }
 
 
     public bool HasVbsConfigurationBackup() => File.Exists(VbsConfigurationBackupPath);
