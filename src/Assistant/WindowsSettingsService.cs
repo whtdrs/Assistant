@@ -3088,6 +3088,12 @@ if (Test-Path -LiteralPath $backupPath -ErrorAction Stop) {
         ($existingNames -join '|') -ne 'ProductVersion|TargetReleaseVersion|TargetReleaseVersionInfo') {
         throw 'Резервная копия целевого выпуска повреждена или имеет неизвестную структуру. Изменение заблокировано.'
     }
+    foreach ($item in @($existingBackup.Values)) {
+        if ($item.Exists -isnot [bool] -or
+            ($item.Exists -and [string]$item.Kind -notin @('String', 'ExpandString', 'DWord', 'QWord'))) {
+            throw ('Резервная копия параметра ' + $item.Name + ' имеет неизвестный формат. Изменение заблокировано.')
+        }
+    }
 } else {
     $backupDirectory = Split-Path -Parent $backupPath
     New-Item -ItemType Directory -Path $backupDirectory -Force -ErrorAction Stop | Out-Null
@@ -3200,6 +3206,12 @@ if ($hasBackup) {
         ($backupNames -join '|') -ne 'ProductVersion|TargetReleaseVersion|TargetReleaseVersionInfo') {
         throw 'Резервная копия целевого выпуска повреждена или имеет неизвестную структуру. Реестр не изменён.'
     }
+    foreach ($item in @($backup.Values)) {
+        if ($item.Exists -isnot [bool] -or
+            ($item.Exists -and [string]$item.Kind -notin @('String', 'ExpandString', 'DWord', 'QWord'))) {
+            throw ('Резервная копия параметра ' + $item.Name + ' имеет неизвестный формат. Реестр не изменён.')
+        }
+    }
     $originalKeyExisted = [bool]$backup.KeyExisted
     $originalValues = @($backup.Values)
 }
@@ -3236,8 +3248,8 @@ function Restore-TargetReleaseSnapshot {
     $verifyKey = if (Test-Path -LiteralPath $path -ErrorAction Stop) {
         Get-Item -LiteralPath $path -ErrorAction Stop
     } else { $null }
-    if (($null -ne $verifyKey) -ne $KeyExisted) {
-        throw 'Наличие исходного раздела политики целевого выпуска не восстановлено.'
+    if ($KeyExisted -and $null -eq $verifyKey) {
+        throw 'Исходный раздел политики целевого выпуска не восстановлен.'
     }
     foreach ($item in $Values) {
         $existsNow = $null -ne $verifyKey -and $verifyKey.GetValueNames() -contains [string]$item.Name
