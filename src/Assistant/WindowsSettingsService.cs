@@ -1947,13 +1947,23 @@ $auPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
 $noAutoUpdate = 0
 if (Test-Path -LiteralPath $auPath) {
     $au = Get-Item -LiteralPath $auPath -ErrorAction Stop
-    if ($au.GetValueNames() -contains 'NoAutoUpdate') { $noAutoUpdate = $au.GetValue('NoAutoUpdate') }
+    if ($au.GetValueNames() -contains 'NoAutoUpdate') {
+        $noAutoUpdate = $au.GetValue('NoAutoUpdate')
+        if ($au.GetValueKind('NoAutoUpdate') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+            $noAutoUpdate -isnot [int] -or $noAutoUpdate -notin @(0, 1)) {
+            throw 'Windows вернула некорректный тип или значение политики NoAutoUpdate.'
+        }
+    }
 }
 $disableAccess = 0
 if ($null -ne $policy -and $policy.GetValueNames() -contains 'DisableWindowsUpdateAccess') {
     $disableAccess = $policy.GetValue('DisableWindowsUpdateAccess')
+    if ($policy.GetValueKind('DisableWindowsUpdateAccess') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+        $disableAccess -isnot [int] -or $disableAccess -notin @(0, 1)) {
+        throw 'Windows вернула некорректный тип или значение политики DisableWindowsUpdateAccess.'
+    }
 }
-$policyDisabled = ($noAutoUpdate -is [int] -and $noAutoUpdate -eq 1) -or ($disableAccess -is [int] -and $disableAccess -eq 1)
+$policyDisabled = ($noAutoUpdate -eq 1) -or ($disableAccess -eq 1)
 $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue Pending', 'Pause Pending')
 '{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}|{8}' -f ($startMode -eq 'Disabled'),($serviceState -eq 'Running'),$servicePending,$serviceState,$startMode,$driversDisabled,$reservedState,$target,$policyDisabled
 ";
