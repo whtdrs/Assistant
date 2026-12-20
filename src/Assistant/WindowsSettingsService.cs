@@ -1856,9 +1856,11 @@ $backup = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertF
 foreach ($name in @(" + names + @")) {
     $entry = $backup.PSObject.Properties[$name]
     if ($null -eq $entry -or $null -eq $entry.Value) {
-        $current = Get-ItemProperty -LiteralPath $path -ErrorAction Stop
-        if ($current.PSObject.Properties.Name -contains $name) {
-            Remove-ItemProperty -LiteralPath $path -Name $name -ErrorAction Stop
+        if (Test-Path -LiteralPath $path -ErrorAction Stop) {
+            $current = Get-ItemProperty -LiteralPath $path -ErrorAction Stop
+            if ($current.PSObject.Properties.Name -contains $name) {
+                Remove-ItemProperty -LiteralPath $path -Name $name -ErrorAction Stop
+            }
         }
     } else {
         New-ItemProperty -Path $path -Name $name -PropertyType String -Value ([string]$entry.Value) -Force -ErrorAction Stop | Out-Null
