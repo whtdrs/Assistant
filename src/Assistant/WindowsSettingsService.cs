@@ -5859,37 +5859,50 @@ if ($failures.Count -gt 0) {
 
     public Task<long> GetUserTempSizeAsync() => Task.Run(() =>
     {
-        var roots = new[]
-        {
-            Path.GetFullPath(Path.GetTempPath()),
-            Path.GetFullPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp"))
-        }.Distinct(StringComparer.OrdinalIgnoreCase);
+        // The UI reports the current user's %TEMP% folder. Do not mix in Windows\\Temp:
+        // it has different permissions and can make an otherwise valid user-folder scan fail.
+        var root = Path.GetFullPath(Path.GetTempPath());
+        if (!Directory.Exists(root))
+            return 0L;
+        if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("Папка пользовательского TEMP является точкой повторной обработки; подсчёт размера заблокирован.");
 
         long totalBytes = 0;
-        foreach (var root in roots)
+        var pending = new Stack<string>();
+        pending.Push(root);
+        while (pending.Count > 0)
         {
-            if (!Directory.Exists(root))
-                continue;
-            if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
-                throw new IOException("Каталог TEMP является точкой повторной обработки; подсчёт размера заблокирован: " + root);
-
-            var pending = new Stack<string>();
-            pending.Push(root);
-            while (pending.Count > 0)
+            var directory = pending.Pop();
+            try
             {
-                var directory = pending.Pop();
                 foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly))
                 {
-                    if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) == 0)
+                    try
+                    {
+                        if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)
+                            continue;
                         totalBytes = checked(totalBytes + new FileInfo(file).Length);
-                }
-
-                foreach (var child in Directory.EnumerateDirectories(directory, "*", SearchOption.TopDirectoryOnly))
-                {
-                    if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0)
-                        pending.Push(child);
+                    }
+                    catch (FileNotFoundException) { }
+                    catch (DirectoryNotFoundException) { }
                 }
             }
+            catch (DirectoryNotFoundException) { }
+
+            try
+            {
+                foreach (var child in Directory.EnumerateDirectories(directory, "*", SearchOption.TopDirectoryOnly))
+                {
+                    try
+                    {
+                        if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0)
+                            pending.Push(child);
+                    }
+                    catch (FileNotFoundException) { }
+                    catch (DirectoryNotFoundException) { }
+                }
+            }
+            catch (DirectoryNotFoundException) { }
         }
 
         return totalBytes;
