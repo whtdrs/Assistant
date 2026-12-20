@@ -5862,7 +5862,7 @@ if ($failures.Count -gt 0) {
         // The UI reports the current user's %TEMP% folder. Do not mix in Windows\\Temp:
         // it has different permissions and can make an otherwise valid user-folder scan fail.
         var root = Path.GetFullPath(Path.GetTempPath());
-        if (!Directory.Exists(root))
+        if (!DirectoryExistsStrict(root))
             return 0L;
         if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
             throw new IOException("Папка пользовательского TEMP является точкой повторной обработки; подсчёт размера заблокирован.");
