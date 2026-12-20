@@ -3129,19 +3129,24 @@ else { throw 'Некорректное значение VerboseStatus.' }
             (@"SOFTWARE\Policies\Microsoft\Windows\AppCompat", "DisableUAR", 1)
         };
 
+        var allRequirementsMatch = true;
         foreach (var requirement in requirements)
         {
             using var key = Registry.LocalMachine.OpenSubKey(requirement.Path, writable: false);
             var raw = key?.GetValue(requirement.Name);
             if (raw is null)
-                return Task.FromResult(false);
+            {
+                allRequirementsMatch = false;
+                continue;
+            }
+
             if (raw is not int value)
                 throw new InvalidOperationException("Windows вернула некорректное значение политики " + requirement.Name + ".");
             if (value != requirement.Value)
-                return Task.FromResult(false);
+                allRequirementsMatch = false;
         }
 
-        return Task.FromResult(true);
+        return Task.FromResult(allRequirementsMatch);
     }
 
     public async Task SetTelemetryRestrictedAsync(bool restricted)
