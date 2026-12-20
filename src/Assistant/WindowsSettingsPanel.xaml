@@ -1079,6 +1079,7 @@
           <TextBox x:Name="BlockedProcessInput" Style="{StaticResource ProfileInputStyle}" Height="42" ToolTip="example.exe, another-app.exe"/>
           <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
            <Button Content="Применить список" Style="{StaticResource ProfileActionButtonStyle}" Click="ApplyBlockedProcesses_Click" Margin="0,0,8,0"/>
+           <Button Content="Список Яндекса" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="LoadYandexBlockedProcesses_Click" Margin="0,0,8,0"/>
            <Button Content="Снять мои ограничения" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="ClearBlockedProcesses_Click"/>
           </StackPanel>
           <TextBlock x:Name="BlockedProcessesStatusText" Text="Состояние не проверено." Foreground="#C4B5FD" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
