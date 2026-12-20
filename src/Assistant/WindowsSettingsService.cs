@@ -3793,12 +3793,19 @@ catch {
         {
             using var key = Registry.CurrentUser.OpenSubKey(inprocPath, writable: false);
             if (key is not null &&
+                key.GetValueNames().Contains(string.Empty) &&
                 key.GetValueKind(string.Empty) == RegistryValueKind.String &&
                 string.Equals(key.GetValue(string.Empty) as string, string.Empty, StringComparison.Ordinal))
             {
                 Registry.CurrentUser.DeleteSubKeyTree(clsidPath, throwOnMissingSubKey: false);
             }
         }
+
+        // Confirm the registry marker after the operation; do not let the UI
+        // present a requested value as applied when Windows did not persist it.
+        var actualState = await GetClassicContextMenuEnabledAsync();
+        if (actualState != enabled)
+            throw new InvalidOperationException("Windows не подтвердила изменение классического контекстного меню.");
     }
 
     public Task<int> GetContextMenuDelayAsync()
