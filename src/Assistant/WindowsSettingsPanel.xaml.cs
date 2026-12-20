@@ -931,6 +931,7 @@ public partial class WindowsSettingsPanel : UserControl
     {
         foreach (var page in _categoryPages.Values)
             page.Visibility = Visibility.Collapsed;
+        CategoryContentScrollViewer?.ScrollToTop();
         if (_categoryPages.TryGetValue(category, out var selectedPage))
             selectedPage.Visibility = Visibility.Visible;
 
