@@ -5051,12 +5051,25 @@ $bcdBeforeText = $bcdBeforeOutput -join [Environment]::NewLine
 $bcdBeforeMatch = [regex]::Match($bcdBeforeText, '(?im)^\s*hypervisorlaunchtype\s+(\S+)')
 $bcdHadExplicitValue = $bcdBeforeMatch.Success
 $bcdPreviousValue = if ($bcdHadExplicitValue) { $bcdBeforeMatch.Groups[1].Value } else { $null }
+if ($bcdHadExplicitValue -and $bcdPreviousValue -notin @('Auto', 'Off')) {
+    throw ('Невозможно безопасно сохранить неизвестное значение hypervisorlaunchtype: ' + $bcdPreviousValue)
+}
 $document = [pscustomobject]@{
     BcdHadExplicitValue = $bcdHadExplicitValue
     BcdPreviousValue = $bcdPreviousValue
 }
 New-Item -ItemType Directory -Path (Split-Path -Parent $backupPath) -Force -ErrorAction Stop | Out-Null
-ConvertTo-Json -InputObject $document -Depth 3 | Set-Content -LiteralPath $backupPath -Encoding UTF8 -ErrorAction Stop
+$backupJson = ConvertTo-Json -InputObject $document -Depth 3 -ErrorAction Stop
+$tempBackupPath = $backupPath + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+try {
+    [IO.File]::WriteAllText($tempBackupPath, $backupJson, [Text.UTF8Encoding]::new($false))
+    Move-Item -LiteralPath $tempBackupPath -Destination $backupPath -ErrorAction Stop
+}
+finally {
+    if (Test-Path -LiteralPath $tempBackupPath) {
+        Remove-Item -LiteralPath $tempBackupPath -Force -ErrorAction SilentlyContinue
+    }
+}
 try {
     & bcdedit.exe /set '{current}' hypervisorlaunchtype Off
     if ($LASTEXITCODE -ne 0) { throw 'Не удалось установить hypervisorlaunchtype Off в BCD.' }
@@ -5135,7 +5148,11 @@ if ($verify | Where-Object { $_ -match '^\s*hypervisorlaunchtype\s+' }) {
         var backupPath = HyperVForceDisableBackupPath.Replace("'", "''");
         var script = "$backupPath = '" + backupPath + @"'
 $document = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
-if ($document.BcdHadExplicitValue -isnot [bool]) {
+$backupProperties = @($document.PSObject.Properties.Name | Sort-Object)
+if ($backupProperties.Count -ne 2 -or $backupProperties[0] -ne 'BcdHadExplicitValue' -or $backupProperties[1] -ne 'BcdPreviousValue' -or
+    $document.BcdHadExplicitValue -isnot [bool] -or
+    ($document.BcdHadExplicitValue -and $document.BcdPreviousValue -isnot [string]) -or
+    (-not $document.BcdHadExplicitValue -and $null -ne $document.BcdPreviousValue)) {
     throw 'Резервная копия Hyper-V/BCD имеет неверную структуру. Она сохранена без изменений.'
 }
 if ($document.BcdHadExplicitValue -and [string]$document.BcdPreviousValue -notin @('Auto', 'Off')) {
