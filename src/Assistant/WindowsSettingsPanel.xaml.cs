@@ -3628,8 +3628,6 @@ public partial class WindowsSettingsPanel : UserControl
         SmartScreenToggle.IsEnabled = false;
         MemoryIntegrityToggle.IsEnabled = false;
         BitLockerAutoToggle.IsEnabled = false;
-        TelemetryToggle.IsEnabled = false;
-        TelemetryToggle.IsChecked = null;
         try
         {
             var uacEnabled = await _service.GetUacEnabledAsync();
@@ -3669,6 +3667,28 @@ public partial class WindowsSettingsPanel : UserControl
                 : "Политика запрета автоматического шифрования не установлена";
             BitLockerAutoToggle.IsEnabled = !_operationInProgress;
 
+        }
+        catch (Exception exception)
+        {
+            UacToggle.IsChecked = null;
+            SmartScreenToggle.IsChecked = null;
+            MemoryIntegrityToggle.IsChecked = null;
+            BitLockerAutoToggle.IsChecked = null;
+            UacToggle.IsEnabled = false;
+            SmartScreenToggle.IsEnabled = false;
+            MemoryIntegrityToggle.IsEnabled = false;
+            BitLockerAutoToggle.IsEnabled = false;
+            var message = "Не удалось достоверно прочитать состояние: " + exception.Message;
+            UacStatusText.Text = message;
+            SmartScreenStatusText.Text = message;
+            MemoryIntegrityStatusText.Text = message;
+            BitLockerAutoStatusText.Text = message;
+        }
+
+        TelemetryToggle.IsEnabled = false;
+        TelemetryToggle.IsChecked = null;
+        try
+        {
             var telemetryRestricted = await _service.GetTelemetryRestrictedAsync();
             TelemetryToggle.IsChecked = telemetryRestricted;
             TelemetryStatusText.Text = telemetryRestricted
@@ -3678,22 +3698,9 @@ public partial class WindowsSettingsPanel : UserControl
         }
         catch (Exception exception)
         {
-            UacToggle.IsChecked = null;
-            SmartScreenToggle.IsChecked = null;
-            MemoryIntegrityToggle.IsChecked = null;
-            BitLockerAutoToggle.IsChecked = null;
             TelemetryToggle.IsChecked = null;
-            UacToggle.IsEnabled = false;
-            SmartScreenToggle.IsEnabled = false;
-            MemoryIntegrityToggle.IsEnabled = false;
-            BitLockerAutoToggle.IsEnabled = false;
             TelemetryToggle.IsEnabled = false;
-            var message = "Не удалось достоверно прочитать состояние: " + exception.Message;
-            UacStatusText.Text = message;
-            SmartScreenStatusText.Text = message;
-            MemoryIntegrityStatusText.Text = message;
-            BitLockerAutoStatusText.Text = message;
-            TelemetryStatusText.Text = message;
+            TelemetryStatusText.Text = "Не удалось достоверно прочитать состояние телеметрии: " + exception.Message;
         }
     }
 
