@@ -771,11 +771,19 @@ return entries;
 
                 try
                 {
-                    var bytes = Convert.ToUInt64(raw, System.Globalization.CultureInfo.InvariantCulture);
+                    var bytes = raw switch
+                    {
+                        ulong unsignedValue => unsignedValue,
+                        long signedValue when signedValue > 0 => (ulong)signedValue,
+                        byte[] binaryValue when binaryValue.Length >= sizeof(ulong) => BitConverter.ToUInt64(binaryValue, 0),
+                        string text when ulong.TryParse(text, System.Globalization.NumberStyles.Integer,
+                            System.Globalization.CultureInfo.InvariantCulture, out var parsedValue) => parsedValue,
+                        _ => 0UL
+                    };
                     if (bytes > 0)
                         return bytes;
                 }
-                catch (Exception exception) when (exception is FormatException or InvalidCastException or OverflowException)
+                catch (Exception exception) when (exception is ArgumentException or FormatException or InvalidCastException or OverflowException)
                 {
                     // Ignore malformed driver metadata and fall back to WMI below.
                 }
