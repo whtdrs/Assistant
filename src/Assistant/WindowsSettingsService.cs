@@ -8038,8 +8038,10 @@ if (Get-Process -Name OneDrive -ErrorAction SilentlyContinue) {
     {
         var outputPath = Path.Combine(Path.GetTempPath(), $"assistant-bcd-{Guid.NewGuid():N}.txt");
         var escapedOutputPath = outputPath.Replace("'", "''");
-        script = "$ErrorActionPreference = 'Stop'; $captured = & { " + script +
-            " }; $captured | Out-File -LiteralPath '" + escapedOutputPath + "' -Encoding Unicode -Force";
+        script = "$ErrorActionPreference = 'Stop'; try { $captured = & { " + script +
+            " }; $captured | Out-File -LiteralPath '" + escapedOutputPath + "' -Encoding Unicode -Force } " +
+            "catch { $failure = ($_ | Out-String).Trim(); [System.IO.File]::WriteAllText('" + escapedOutputPath +
+            "', $failure, [System.Text.Encoding]::Unicode); exit 1 }";
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
         var startInfo = new ProcessStartInfo
         {
@@ -8055,12 +8057,20 @@ if (Get-Process -Name OneDrive -ErrorAction SilentlyContinue) {
             using var process = Process.Start(startInfo)
                 ?? throw new InvalidOperationException("Не удалось запустить процесс с правами администратора.");
             await process.WaitForExitAsync();
+            var capturedOutput = File.Exists(outputPath)
+                ? await File.ReadAllTextAsync(outputPath, Encoding.Unicode)
+                : string.Empty;
             if (process.ExitCode != 0)
-                throw new InvalidOperationException($"Операция завершилась с кодом {process.ExitCode}.");
+            {
+                var details = string.IsNullOrWhiteSpace(capturedOutput)
+                    ? "Повышенный PowerShell не вернул описание ошибки."
+                    : capturedOutput.Trim();
+                throw new InvalidOperationException($"Операция завершилась с кодом {process.ExitCode}: {details}");
+            }
             if (!File.Exists(outputPath))
-                throw new InvalidOperationException("Не удалось получить подтверждение от BCDEdit.");
+                throw new InvalidOperationException("Повышенный PowerShell завершился без выходных данных.");
 
-            return await File.ReadAllTextAsync(outputPath, Encoding.Unicode);
+            return capturedOutput;
         }
         catch (Win32Exception exception) when (exception.NativeErrorCode == 1223)
         {
