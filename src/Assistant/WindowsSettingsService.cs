@@ -562,9 +562,25 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         }
 
         var uac = ReadRegistryValue(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System", "EnableLUA", "1");
-        entries.Add(new PcInfoEntry("Контроль учётных записей (UAC)", uac == "0" ? "Отключён" : uac == "1" ? "Включён" : "Состояние не определено"));
+        var uacConsent = ReadRegistryValue(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System", "ConsentPromptBehaviorAdmin", "5");
+        var uacStatus = uac switch
+        {
+            "0" => "Отключён",
+            "1" when uacConsent == "0" => "Включён, запросы администратора отключены",
+            "1" when uacConsent == "5" => "Включён, стандартный уровень запросов",
+            "1" => "Включён, нестандартный уровень запросов (" + uacConsent + ")",
+            _ => "Состояние не определено"
+        };
+        entries.Add(new PcInfoEntry("Контроль учётных записей (UAC)", uacStatus));
         var smartScreen = ReadRegistryValue(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer", "SmartScreenEnabled", "Не задано");
-        entries.Add(new PcInfoEntry("SmartScreen (параметр Проводника)", smartScreen));
+        var smartScreenStatus = smartScreen switch
+        {
+            "Off" => "Выключен",
+            "Warn" or "Block" or "RequireAdmin" or "On" => "Включён (" + smartScreen + ")",
+            "Не задано" => "Значение не задано",
+            _ => "Неизвестное состояние (" + smartScreen + ")"
+        };
+        entries.Add(new PcInfoEntry("SmartScreen (параметр Проводника)", smartScreenStatus));
         var managedDeviceGuardPath = @"SOFTWARE\Policies\Microsoft\Windows\DeviceGuard";
         var vbsPolicy = ReadRegistryValue(managedDeviceGuardPath, "EnableVirtualizationBasedSecurity", "Не задано");
         var vbs = vbsPolicy != "Не задано"
@@ -608,7 +624,7 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
             dmaProtection = "Не удалось прочитать Win32_DeviceGuard";
         }
         entries.Add(new PcInfoEntry("Kernel DMA Protection", dmaProtection));
-        var smartAppControlState = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\CI\Policy", "VerifiedAndReputablePolicyState", "0");
+        var smartAppControlState = ReadRegistryValue(@"SYSTEM\CurrentControlSet\Control\CI\Policy", "VerifiedAndReputablePolicyState", "Не задано");
         entries.Add(new PcInfoEntry("Smart App Control", smartAppControlState switch
         {
             "1" => "Включён — принудительное применение",
