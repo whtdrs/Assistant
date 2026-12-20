@@ -4903,12 +4903,56 @@ else { throw 'Некорректное значение AutoChkTimeOut.' }
     public Task SetChkdskTimeoutIs60Async(bool enabled)
     {
         const string path = "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager";
+        const string name = "AutoChkTimeOut";
         var value = enabled ? 60 : 8;
         var script = $@"
-New-Item -Path '{path}' -Force -ErrorAction Stop | Out-Null
-New-ItemProperty -Path '{path}' -Name AutoChkTimeOut -PropertyType DWord -Value {value} -Force -ErrorAction Stop | Out-Null
-$actual = (Get-ItemProperty -LiteralPath '{path}' -Name AutoChkTimeOut -ErrorAction Stop).AutoChkTimeOut
-if ($actual -ne {value}) {{ throw 'Windows не подтвердила таймаут CHKDSK.' }}
+$path = '{path}'
+$name = '{name}'
+$pathExists = Test-Path -LiteralPath $path -ErrorAction Stop
+$key = if ($pathExists) {{ Get-Item -LiteralPath $path -ErrorAction Stop }} else {{ $null }}
+$exists = $null -ne $key -and $key.GetValueNames() -contains $name
+$previous = if ($exists) {{ $key.GetValue($name) }} else {{ $null }}
+$previousKind = if ($exists) {{ $key.GetValueKind($name) }} else {{ $null }}
+if ($exists -and ($previousKind -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+    $previous -isnot [int] -or $previous -lt 0 -or $previous -gt 600)) {{
+    throw 'Невозможно безопасно изменить AutoChkTimeOut: исходное значение имеет неожиданный тип или значение.'
+}}
+try {{
+    New-Item -Path $path -Force -ErrorAction Stop | Out-Null
+    New-ItemProperty -Path $path -Name $name -PropertyType DWord -Value {value} -Force -ErrorAction Stop | Out-Null
+    $actualKey = Get-Item -LiteralPath $path -ErrorAction Stop
+    if ($actualKey.GetValueKind($name) -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+        $actualKey.GetValue($name) -ne {value}) {{
+        throw 'Windows не подтвердила таймаут CHKDSK.'
+    }}
+}}
+catch {{
+    $applyError = $_
+    try {{
+        if ($exists) {{
+            New-Item -Path $path -Force -ErrorAction Stop | Out-Null
+            New-ItemProperty -Path $path -Name $name -PropertyType $previousKind -Value $previous -Force -ErrorAction Stop | Out-Null
+        }} elseif (Test-Path -LiteralPath $path -ErrorAction Stop) {{
+            $rollbackKey = Get-Item -LiteralPath $path -ErrorAction Stop
+            if ($rollbackKey.GetValueNames() -contains $name) {{
+                Remove-ItemProperty -LiteralPath $path -Name $name -ErrorAction Stop
+            }}
+        }}
+        $rollbackPathExists = Test-Path -LiteralPath $path -ErrorAction Stop
+        $rollbackKey = if ($rollbackPathExists) {{ Get-Item -LiteralPath $path -ErrorAction Stop }} else {{ $null }}
+        $rollbackExists = $null -ne $rollbackKey -and $rollbackKey.GetValueNames() -contains $name
+        if ($rollbackExists -ne $exists -or ($exists -and (
+            $rollbackKey.GetValueKind($name) -ne $previousKind -or $rollbackKey.GetValue($name) -ne $previous
+        ))) {{
+            throw 'Windows не подтвердила восстановление исходного AutoChkTimeOut.'
+        }}
+    }}
+    catch {{
+        throw ('Не удалось изменить таймаут CHKDSK: ' + $applyError.Exception.Message +
+            '. Откат не подтверждён: ' + $_.Exception.Message)
+    }}
+    throw $applyError
+}}
 ";
         return RunElevatedPowerShellAsync(script);
     }
