@@ -1040,7 +1040,7 @@ return entries;
                         foundMonitor = true;
                         var monitorName = string.Empty;
                         var deviceId = monitor.DeviceID ?? string.Empty;
-                        var idParts = deviceId.Split('\\', StringSplitOptions.RemoveEmptyEntries);
+                        var idParts = deviceId.Split(new[] { '\\', '#' }, StringSplitOptions.RemoveEmptyEntries);
                         if (idParts.Length >= 3)
                         {
                             foreach (var pair in monitorNames)
