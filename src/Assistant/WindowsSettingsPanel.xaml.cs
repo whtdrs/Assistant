@@ -2337,7 +2337,6 @@ public partial class WindowsSettingsPanel : UserControl
             SetQuickVisibility(QuickIndexingCheck, !snapshot.IndexingEnabled);
             SetQuickVisibility(QuickDarkThemeCheck, await _service.GetDarkThemeEnabledAsync());
             SetQuickVisibility(QuickTransparencyCheck, !await _service.GetTransparencyEnabledAsync());
-            SetQuickVisibility(QuickClassicMenuCheck, await _service.GetClassicContextMenuEnabledAsync());
             SetQuickVisibility(QuickBingSearchCheck, await _service.GetBingSearchDisabledAsync());
             SetQuickVisibility(QuickDirectPlayCheck, !await _service.GetDirectPlayEnabledAsync());
             SetQuickVisibility(QuickStickyKeysCheck, !await _service.GetStickyKeysEnabledAsync());
@@ -2357,7 +2356,11 @@ public partial class WindowsSettingsPanel : UserControl
             SetQuickVisibility(QuickChkdskCheck, await _service.GetChkdskTimeoutIs60Async());
             SetQuickVisibility(QuickVerboseCheck, await _service.GetVerboseStatusEnabledAsync());
             var windows11OrLater = await _service.IsWindows11OrLaterAsync();
-            if (!windows11OrLater)
+            if (windows11OrLater)
+            {
+                SetQuickVisibility(QuickClassicMenuCheck, await _service.GetClassicContextMenuEnabledAsync());
+            }
+            else
             {
                 QuickClassicMenuCheck.Visibility = Visibility.Collapsed;
                 QuickClassicMenuCheck.IsChecked = false;
