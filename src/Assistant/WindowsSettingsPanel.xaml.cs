@@ -4439,7 +4439,9 @@ public partial class WindowsSettingsPanel : UserControl
                 .Where(name => !installedNames.Contains(name))
                 .Select(name => new UwpAppEntry(name, string.Empty, false));
             var apps = installedApps.Concat(removedApps)
-                .OrderBy(app => app.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+                .OrderBy(app => app.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(app => app.Name, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
             UwpAppsList.ItemsSource = apps;
             UwpStatusText.Text = apps.Length == 0
                 ? "Пакеты не найдены."
