@@ -1199,7 +1199,7 @@ public partial class WindowsSettingsPanel : UserControl
             ResourceCpuNameText.Text = snapshot.CpuName;
             ResourceCpuLoadValue.Text = FormatResourcePercent(snapshot.CpuLoadPercent);
             var cpuViewTag = (ResourceCpuViewCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Total";
-            var cpuDetailItems = cpuViewTag switch
+            IReadOnlyList<ResourceCpuThreadSnapshot> cpuDetailItems = cpuViewTag switch
             {
                 "PhysicalCores" => snapshot.CpuPhysicalCores,
                 "Threads" => snapshot.CpuThreads,
