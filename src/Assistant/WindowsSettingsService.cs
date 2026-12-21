@@ -5351,7 +5351,16 @@ catch {
         using var key = Registry.CurrentUser.OpenSubKey(
             @"Software\Microsoft\Windows\CurrentVersion\Explorer\NamingTemplates",
             writable: false);
-        return Task.FromResult(key?.GetValue("RenameNameTemplate") as string);
+        if (key is null || !key.GetValueNames().Contains("RenameNameTemplate", StringComparer.OrdinalIgnoreCase))
+            return Task.FromResult<string?>(null);
+
+        if (key.GetValueKind("RenameNameTemplate") != RegistryValueKind.String ||
+            key.GetValue("RenameNameTemplate", null, RegistryValueOptions.DoNotExpandEnvironmentNames) is not string template ||
+            string.IsNullOrWhiteSpace(template) ||
+            template.IndexOfAny(['\\', '/', '?', ':', '*', '"', '>', '<', '|']) >= 0)
+            throw new InvalidOperationException("Параметр RenameNameTemplate имеет неизвестный тип или формат.");
+
+        return Task.FromResult<string?>(template);
     }
 
     public Task SetNewObjectNameTemplateAsync(string? template)
@@ -5374,6 +5383,12 @@ catch {
             ? key.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames)
             : null;
         var previousKind = existed ? key.GetValueKind(valueName) : RegistryValueKind.String;
+
+        if (existed &&
+            (previousKind != RegistryValueKind.String || previousValue is not string previousTemplate ||
+             string.IsNullOrWhiteSpace(previousTemplate) ||
+             previousTemplate.IndexOfAny(['\\', '/', '?', ':', '*', '"', '>', '<', '|']) >= 0))
+            throw new InvalidOperationException("Исходный RenameNameTemplate имеет неизвестный тип или формат; изменение отменено.");
 
         try
         {
