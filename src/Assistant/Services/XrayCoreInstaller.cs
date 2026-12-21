@@ -7,6 +7,13 @@ using System.Text;
 
 namespace Assistant.Services;
 
+public sealed record XrayCorePackage(
+    string ArchivePath,
+    string Sha256,
+    string Version,
+    string Architecture);
+
+
 public sealed class XrayCoreInstaller
 {
     private const string Version = "26.11.9";
@@ -34,6 +41,20 @@ public sealed class XrayCoreInstaller
                 "9fdd48ff890e54ffdc37f92df9037c940fe4d4f914755b70cc644b97e9678a83")
         };
 
+    public XrayCorePackage GetPackageDescriptor()
+    {
+        if (!Packages.TryGetValue(RuntimeInformation.ProcessArchitecture, out var package))
+            throw new PlatformNotSupportedException("Эта архитектура Windows пока не поддерживается VPN-движком.");
+
+        var archiveName = Path.GetFileName(new Uri(package.Url).AbsolutePath);
+        var archivePath = Path.Combine(RootPath, "Packages", archiveName);
+        return new XrayCorePackage(
+            archivePath,
+            package.Sha256,
+            Version,
+            RuntimeInformation.ProcessArchitecture.ToString());
+    }
+
     public async Task<string> EnsureInstalledAsync(CancellationToken cancellationToken = default)
     {
         if (!OperatingSystem.IsWindows())
@@ -43,8 +64,15 @@ public sealed class XrayCoreInstaller
             throw new PlatformNotSupportedException("Эта архитектура Windows пока не поддерживается VPN-движком.");
 
         var installPath = Path.Combine(RootPath, Version, RuntimeInformation.ProcessArchitecture.ToString());
+        var archivePath = GetPackageDescriptor().ArchivePath;
+        var archiveBytes = await EnsureArchiveCachedAsync(
+            package.Url, package.Sha256, archivePath, cancellationToken);
+
         if (IsValidInstall(installPath, package.Sha256))
+        {
+            CryptographicOperations.ZeroMemory(archiveBytes);
             return Path.Combine(installPath, "xray.exe");
+        }
 
         Directory.CreateDirectory(RootPath);
         var stagingPath = Path.Combine(RootPath, ".install-" + Guid.NewGuid().ToString("N"));
@@ -52,8 +80,7 @@ public sealed class XrayCoreInstaller
 
         try
         {
-            var archive = await DownloadVerifiedArchiveAsync(package.Url, package.Sha256, cancellationToken);
-            ExtractRequiredFiles(archive, stagingPath);
+            ExtractRequiredFiles(archiveBytes, stagingPath);
 
             var executable = Path.Combine(stagingPath, "xray.exe");
             var wintun = Path.Combine(stagingPath, "wintun.dll");
@@ -96,6 +123,50 @@ public sealed class XrayCoreInstaller
             if (Directory.Exists(stagingPath))
                 Directory.Delete(stagingPath, recursive: true);
         }
+    }
+
+    private static async Task<byte[]> EnsureArchiveCachedAsync(
+        string url,
+        string expectedHash,
+        string archivePath,
+        CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(archivePath)!);
+
+        if (File.Exists(archivePath))
+        {
+            var cached = await File.ReadAllBytesAsync(archivePath, cancellationToken);
+            if (HasExpectedHash(cached, expectedHash))
+                return cached;
+
+            CryptographicOperations.ZeroMemory(cached);
+            File.Delete(archivePath);
+        }
+
+        var downloaded = await DownloadVerifiedArchiveAsync(url, expectedHash, cancellationToken);
+        var temporaryPath = archivePath + ".tmp";
+        try
+        {
+            await File.WriteAllBytesAsync(temporaryPath, downloaded, cancellationToken);
+            File.Move(temporaryPath, archivePath, overwrite: true);
+            return downloaded;
+        }
+        catch
+        {
+            CryptographicOperations.ZeroMemory(downloaded);
+            throw;
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath))
+                File.Delete(temporaryPath);
+        }
+    }
+
+    private static string GetPackageArchivePath(string url)
+    {
+        var archiveName = Path.GetFileName(new Uri(url).AbsolutePath);
+        return Path.Combine(RootPath, "Packages", archiveName);
     }
 
     private static bool IsValidInstall(string installPath, string expectedHash)
@@ -149,16 +220,21 @@ public sealed class XrayCoreInstaller
         }
 
         var bytes = output.ToArray();
-        var actualHash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
-        if (!CryptographicOperations.FixedTimeEquals(
-                Encoding.ASCII.GetBytes(actualHash),
-                Encoding.ASCII.GetBytes(expectedHash)))
+        if (!HasExpectedHash(bytes, expectedHash))
         {
             CryptographicOperations.ZeroMemory(bytes);
             throw new CryptographicException("Контрольная сумма архива Xray не совпала. Установка отменена.");
         }
 
         return bytes;
+    }
+
+    private static bool HasExpectedHash(byte[] bytes, string expectedHash)
+    {
+        var actualHash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        return CryptographicOperations.FixedTimeEquals(
+            Encoding.ASCII.GetBytes(actualHash),
+            Encoding.ASCII.GetBytes(expectedHash));
     }
 
     private static void ExtractRequiredFiles(byte[] archiveBytes, string destination)
