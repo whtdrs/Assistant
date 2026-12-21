@@ -171,6 +171,10 @@ public sealed class VpnSubscriptionLoader
 
     private static string GetServerLabel(Uri uri, string scheme)
     {
+        if (scheme.Equals("ss", StringComparison.OrdinalIgnoreCase))
+            return "Shadowsocks сервер";
+        if (scheme.Equals("vmess", StringComparison.OrdinalIgnoreCase))
+            return "VMess сервер";
         if (!string.IsNullOrWhiteSpace(uri.Host))
             return $"{scheme.ToUpperInvariant()} · {uri.Host}";
         return $"{scheme.ToUpperInvariant()} сервер";
