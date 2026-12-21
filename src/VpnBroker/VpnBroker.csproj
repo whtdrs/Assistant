@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Assistant\Services\XrayConfigBuilder.cs" Link="XrayConfigBuilder.cs" />
+    <Compile Include="..\Assistant\Services\SingBoxConfigBuilder.cs" Link="SingBoxConfigBuilder.cs" />
     <Compile Include="..\Assistant\Services\VpnSubscription.cs" Link="VpnSubscription.cs" />
   </ItemGroup>
 </Project>
