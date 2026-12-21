@@ -181,45 +181,32 @@ public sealed class WindowsSettingsService
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern bool EnumDisplaySettings(string lpszDeviceName, int iModeNum, ref NativeDisplayMode lpDevMode);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern IntPtr OpenProcess(uint processAccess, bool inheritHandle, int processId);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool CloseHandle(IntPtr handle);
-
     [DllImport("ntdll.dll")]
     private static extern int NtQueryInformationProcess(
         IntPtr processHandle, int processInformationClass, ref int processInformation,
         int processInformationLength, out int returnLength);
 
-    private const uint ProcessQueryLimitedInformation = 0x1000;
     private const int ProcessBreakOnTermination = 29;
 
-    private static bool IsCriticalSystemProcess(int processId)
+    private static bool IsCriticalSystemProcess(Process process)
     {
-        if (processId <= 4)
-            return true;
-
-        var handle = OpenProcess(ProcessQueryLimitedInformation, false, processId);
-        if (handle == IntPtr.Zero)
+        if (process.Id <= 4)
             return true;
 
         try
         {
+            // Query the exact handle that Process.Kill will later use. Reopening by PID
+            // here could inspect a different process if the original exits and the PID is reused.
             var isCritical = 0;
             var status = NtQueryInformationProcess(
-                handle, ProcessBreakOnTermination, ref isCritical, sizeof(int), out _);
-            // Fail closed: if Windows cannot confirm that a process is non-critical,
+                process.Handle, ProcessBreakOnTermination, ref isCritical, sizeof(int), out _);
+            // Fail closed: if Windows cannot confirm that this process is non-critical,
             // do not offer or perform termination.
             return status < 0 || isCritical != 0;
         }
         catch
         {
             return true;
-        }
-        finally
-        {
-            CloseHandle(handle);
         }
     }
 
@@ -7967,7 +7954,7 @@ foreach ($domain in $domains) {
                         processId != Environment.ProcessId &&
                         sessionId > 0 &&
                         !TaskManagerProtectedProcessNames.Contains(name) &&
-                        !IsCriticalSystemProcess(processId);
+                        !IsCriticalSystemProcess(process);
 
                     result.Add(new TaskManagerProcessSnapshot(
                         processId, name, memoryBytes, cpuTime, canTerminate, isResponding,
@@ -8009,7 +7996,20 @@ foreach ($domain in $domains) {
         if (!string.Equals(currentProcessName, expectedProcessName, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Процесс с выбранным PID уже изменился. Обновите список и повторите действие.");
 
-        if (TaskManagerProtectedProcessNames.Contains(currentProcessName) || IsCriticalSystemProcess(processId))
+        int sessionId;
+        try
+        {
+            sessionId = process.SessionId;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
+        {
+            throw new InvalidOperationException("Не удалось подтвердить сеанс выбранного процесса. Завершение заблокировано.", exception);
+        }
+
+        if (sessionId <= 0)
+            throw new InvalidOperationException("Процессы сеанса 0 (службы Windows) защищены от завершения.");
+
+        if (TaskManagerProtectedProcessNames.Contains(currentProcessName) || IsCriticalSystemProcess(process))
             throw new InvalidOperationException("Этот системный или критический процесс защищён от завершения.");
 
         process.Kill(entireProcessTree: false);
