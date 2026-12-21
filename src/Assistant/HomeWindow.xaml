@@ -168,6 +168,12 @@
                             <TextBlock Text="Настройка Windows" FontWeight="SemiBold"/>
                         </StackPanel>
                     </Button>
+                    <Button x:Name="VpnNavigationButton" Style="{StaticResource NavigationButtonStyle}" Click="Vpn_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="◈" FontSize="17" Foreground="#C084FC" Margin="1,0,14,0"/>
+                            <TextBlock Text="VPN" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
 
                 <Grid Grid.Row="4" Margin="0,12,0,0">
@@ -432,6 +438,9 @@
 
         <local:WindowsSettingsPanel x:Name="WindowsSettingsPanelView" Grid.Column="1"
                                Margin="34,28,34,28" Visibility="Collapsed"/>
+
+        <local:VpnPanel x:Name="VpnPanelView" Grid.Column="1"
+                        Margin="34,28,34,28" Visibility="Collapsed"/>
 
         <Grid x:Name="WelcomeOverlay" Grid.ColumnSpan="2" Background="#000000" Panel.ZIndex="100" Opacity="1">
             <Grid ClipToBounds="True">
