@@ -8090,13 +8090,29 @@ foreach ($targetPath in @($targets.Path | Select-Object -Unique)) {
 $keyPaths = @($keyPaths | Select-Object -Unique)
 $keySnapshots = @($keyPaths | ForEach-Object { Get-KeySnapshot $_ })
 $valueSnapshots = @($targets | ForEach-Object { Get-ValueSnapshot $_.Path $_.Name })
+$expectedCommand = '%SystemRoot%\System32\rundll32.exe ""%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll"", ImageViewer_Fullscreen %1'
+foreach ($snapshot in $valueSnapshots) {
+    if (-not $snapshot.Exists) { continue }
+    $expectedValue = if ($snapshot.Name -eq 'MuiVerb') {
+        '@photoviewer.dll,-3043'
+    } elseif ($snapshot.Name -eq '') {
+        $expectedCommand
+    } else {
+        'PhotoViewer.FileAssoc.Tiff'
+    }
+    $expectedKind = if ($snapshot.Name -eq '') { 'ExpandString' } else { 'String' }
+    if ($snapshot.Kind -ne $expectedKind -or $snapshot.Value -isnot [string] -or $snapshot.Value -cne $expectedValue) {
+        throw ('Регистрация Photo Viewer остановлена: параметр ' + $snapshot.Path + '\' + $snapshot.Name +
+            ' уже содержит другое значение или тип. Оно не будет перезаписано.')
+    }
+}
 try {
     $applicationKey = 'HKLM:\SOFTWARE\Classes\Applications\photoviewer.dll\shell\open'
     $commandKey = Join-Path $applicationKey 'command'
     New-Item -Path $applicationKey -Force -ErrorAction Stop | Out-Null
     New-ItemProperty -LiteralPath $applicationKey -Name 'MuiVerb' -Value '@photoviewer.dll,-3043' -PropertyType String -Force -ErrorAction Stop | Out-Null
     New-Item -Path $commandKey -Force -ErrorAction Stop | Out-Null
-    $command = '%SystemRoot%\System32\rundll32.exe ""%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll"", ImageViewer_Fullscreen %1'
+    $command = $expectedCommand
     $commandRegistryKey = Get-Item -LiteralPath $commandKey -ErrorAction Stop
     $commandRegistryKey.SetValue('', $command, [Microsoft.Win32.RegistryValueKind]::ExpandString)
     $actualCommand = $commandRegistryKey.GetValue('', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
