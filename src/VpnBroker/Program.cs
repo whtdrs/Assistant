@@ -8,17 +8,28 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Win32.SafeHandles;
+using Assistant.Services;
 
 namespace VpnBroker;
 
 internal static class Program
 {
     private const int MaximumArchiveBytes = 50 * 1024 * 1024;
+    private const string XrayVersion = "26.11.9";
     private const uint JobObjectLimitKillOnJobClose = 0x00002000;
     private const int JobObjectInfoClassExtendedLimitInformation = 9;
 
     private static readonly JsonSerializerOptions JsonOptions =
         new(JsonSerializerDefaults.Web);
+
+    private static readonly IReadOnlyDictionary<Architecture, (string ArchiveName, string Sha256)> XrayPackages =
+        new Dictionary<Architecture, (string ArchiveName, string Sha256)>
+        {
+            [Architecture.X64] = ("Xray-windows-64.zip", "1262522266337b824f07beb8e1375786b437683b3890105469088f8e17e0a69d"),
+            [Architecture.X86] = ("Xray-windows-32.zip", "a5b6d456688612b678d2d528626d192972c96e645ae4e1e7fbb2566421f60bce"),
+            [Architecture.Arm64] = ("Xray-windows-arm64-v8a.zip", "9fdd48ff890e54ffdc37f92df9037c940fe4d4f914755b70cc644b97e9678a83")
+        };
+
 
     [STAThread]
     private static async Task<int> Main(string[] args)
@@ -75,22 +86,18 @@ internal static class Program
             var command = JsonSerializer.Deserialize<BrokerCommand>(commandLine, JsonOptions);
             if (command is null || command.Command != "start" ||
                 string.IsNullOrWhiteSpace(command.ArchivePath) ||
-                string.IsNullOrWhiteSpace(command.ArchiveSha256) ||
-                string.IsNullOrWhiteSpace(command.Version) ||
-                string.IsNullOrWhiteSpace(command.Architecture) ||
-                string.IsNullOrWhiteSpace(command.ConfigPath))
+                string.IsNullOrWhiteSpace(command.Protocol) ||
+                string.IsNullOrWhiteSpace(command.Address))
             {
                 await SendAsync(writer, "error", "Invalid start request.");
                 return;
             }
 
-            configPath = ValidateConfigPath(command.ConfigPath, userLocalAppData);
-            var xrayPath = await EnsureTrustedXrayAsync(
-                command.ArchivePath,
-                command.ArchiveSha256,
-                command.Version,
-                command.Architecture,
-                userLocalAppData);
+            var xrayPath = await EnsureTrustedXrayAsync(command.ArchivePath, userLocalAppData);
+            var configJson = new XrayConfigBuilder().BuildTunnelConfig(
+                command.Protocol, command.Address);
+            configPath = WriteProtectedConfig(
+                Path.GetDirectoryName(xrayPath)!, userSid, configJson);
 
             await ValidateXrayConfigAsync(xrayPath, configPath);
 
@@ -298,55 +305,32 @@ internal static class Program
         return Path.GetFullPath(localAppData);
     }
 
-    private static string ValidateConfigPath(string suppliedPath, string localAppData)
-    {
-        var runtimeRoot = Path.GetFullPath(Path.Combine(localAppData, "Assistant", "Vpn", "Runtime"))
-            .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        var fullPath = Path.GetFullPath(suppliedPath);
-
-        if (!fullPath.StartsWith(runtimeRoot, StringComparison.OrdinalIgnoreCase) ||
-            !fullPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ||
-            !File.Exists(fullPath))
-            throw new InvalidOperationException("VPN configuration path is not allowed.");
-
-        var attributes = File.GetAttributes(fullPath);
-        if ((attributes & FileAttributes.ReparsePoint) != 0 ||
-            new FileInfo(fullPath).Length > 1024 * 1024)
-            throw new InvalidOperationException("VPN configuration file is not safe to read.");
-
-        return fullPath;
-    }
-
     private static async Task<string> EnsureTrustedXrayAsync(
         string archivePath,
-        string expectedSha256,
-        string version,
-        string architecture,
         string localAppData)
     {
-        if (expectedSha256.Length != 64 ||
-            !expectedSha256.All(Uri.IsHexDigit) ||
-            !version.All(character => char.IsAsciiDigit(character) || character == '.') ||
-            architecture is not ("X64" or "X86" or "Arm64"))
-            throw new InvalidOperationException("Invalid Xray package descriptor.");
+        if (!XrayPackages.TryGetValue(RuntimeInformation.ProcessArchitecture, out var package))
+            throw new PlatformNotSupportedException("This Windows architecture is not supported by Xray.");
 
+        var architecture = RuntimeInformation.ProcessArchitecture.ToString();
         var packageRoot = Path.GetFullPath(Path.Combine(
             localAppData, "Assistant", "Vpn", "Engine", "Packages"))
             .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var fullArchivePath = Path.GetFullPath(archivePath);
 
         if (!fullArchivePath.StartsWith(packageRoot, StringComparison.OrdinalIgnoreCase) ||
+            !Path.GetFileName(fullArchivePath).Equals(package.ArchiveName, StringComparison.OrdinalIgnoreCase) ||
             !File.Exists(fullArchivePath))
             throw new InvalidOperationException("Xray package path is not allowed.");
 
         var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
         var engineRoot = Path.Combine(programFiles, "Assistant", "Vpn", "Engine");
-        var installPath = Path.Combine(engineRoot, version, architecture);
+        var installPath = Path.Combine(engineRoot, XrayVersion, architecture);
         var markerPath = Path.Combine(installPath, ".assistant-xray-install");
         var xrayPath = Path.Combine(installPath, "xray.exe");
         var wintunPath = Path.Combine(installPath, "wintun.dll");
 
-        if (IsTrustedInstall(markerPath, xrayPath, wintunPath, version, expectedSha256))
+        if (IsTrustedInstall(markerPath, xrayPath, wintunPath, package.Sha256))
             return xrayPath;
 
         var archiveInfo = new FileInfo(fullArchivePath);
@@ -356,7 +340,7 @@ internal static class Program
         var archiveBytes = await File.ReadAllBytesAsync(fullArchivePath);
         try
         {
-            if (!HasExpectedHash(archiveBytes, expectedSha256))
+            if (!HasExpectedHash(archiveBytes, package.Sha256))
                 throw new CryptographicException("Xray package checksum validation failed.");
 
             Directory.CreateDirectory(engineRoot);
@@ -373,7 +357,7 @@ internal static class Program
 
                 await File.WriteAllTextAsync(
                     Path.Combine(stagingPath, ".assistant-xray-install"),
-                    $"{version}\n{expectedSha256}\n",
+                    $"{XrayVersion}\n{package.Sha256}\n",
                     new UTF8Encoding(false));
 
                 var backupPath = installPath + ".old-" + Guid.NewGuid().ToString("N");
@@ -408,10 +392,101 @@ internal static class Program
             CryptographicOperations.ZeroMemory(archiveBytes);
         }
 
-        if (!IsTrustedInstall(markerPath, xrayPath, wintunPath, version, expectedSha256))
+        if (!IsTrustedInstall(markerPath, xrayPath, wintunPath, package.Sha256))
             throw new InvalidOperationException("Xray runtime installation did not complete.");
 
         return xrayPath;
+    }
+
+    private static string WriteProtectedConfig(
+        string engineDirectory,
+        SecurityIdentifier userSid,
+        string configJson)
+    {
+        CleanupStaleConfigFiles(engineDirectory);
+
+        var configPath = Path.Combine(
+            engineDirectory,
+            $"active-{Environment.ProcessId}-{Guid.NewGuid():N}.json");
+        var sddl = $"D:P(A;;GR;;;{userSid.Value})(A;;GA;;;SY)(A;;GA;;;BA)";
+
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptor(
+                sddl, 1, out var securityDescriptor, out _))
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+
+        try
+        {
+            var attributes = new SecurityAttributes
+            {
+                Length = Marshal.SizeOf<SecurityAttributes>(),
+                SecurityDescriptor = securityDescriptor,
+                InheritHandle = false
+            };
+
+            using var handle = CreateFile(
+                configPath,
+                0x40000000,
+                0x00000001,
+                ref attributes,
+                1,
+                0x00000002 | 0x00000100,
+                IntPtr.Zero);
+
+            if (handle.IsInvalid)
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            var bytes = Encoding.UTF8.GetBytes(configJson);
+            try
+            {
+                using var stream = new FileStream(handle, FileAccess.Write, 4096, isAsync: false);
+                stream.Write(bytes, 0, bytes.Length);
+                stream.Flush(flushToDisk: true);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(bytes);
+            }
+
+            return configPath;
+        }
+        finally
+        {
+            if (securityDescriptor != IntPtr.Zero)
+                LocalFree(securityDescriptor);
+        }
+    }
+
+    private static void CleanupStaleConfigFiles(string engineDirectory)
+    {
+        foreach (var path in Directory.EnumerateFiles(engineDirectory, "active-*.json"))
+        {
+            var parts = Path.GetFileNameWithoutExtension(path).Split('-', 3);
+            if (parts.Length == 3 &&
+                int.TryParse(parts[1], out var processId) &&
+                IsProcessRunning(processId))
+                continue;
+
+            try
+            {
+                File.Delete(path);
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    private static bool IsProcessRunning(int processId)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            return !process.HasExited;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static async Task ValidateXrayConfigAsync(string xrayPath, string configPath)
@@ -462,7 +537,6 @@ internal static class Program
         string markerPath,
         string xrayPath,
         string wintunPath,
-        string version,
         string expectedSha256)
     {
         if (!File.Exists(markerPath) || !File.Exists(xrayPath) || !File.Exists(wintunPath))
@@ -472,7 +546,7 @@ internal static class Program
         {
             var lines = File.ReadAllLines(markerPath);
             return lines.Length >= 2 &&
-                   lines[0] == version &&
+                   lines[0] == XrayVersion &&
                    lines[1].Equals(expectedSha256, StringComparison.OrdinalIgnoreCase);
         }
         catch
@@ -566,10 +640,8 @@ internal static class Program
     private sealed record BrokerCommand(
         string Command,
         string? ArchivePath = null,
-        string? ArchiveSha256 = null,
-        string? Version = null,
-        string? Architecture = null,
-        string? ConfigPath = null);
+        string? Protocol = null,
+        string? Address = null);
 
     private sealed record BrokerResponse(string Status, string? Message);
 
@@ -589,6 +661,16 @@ internal static class Program
         uint stringSDRevision,
         out IntPtr securityDescriptor,
         out uint securityDescriptorSize);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SafeFileHandle CreateFile(
+        string fileName,
+        uint desiredAccess,
+        uint shareMode,
+        ref SecurityAttributes securityAttributes,
+        uint creationDisposition,
+        uint flagsAndAttributes,
+        IntPtr templateFile);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern SafeFileHandle CreateNamedPipe(
