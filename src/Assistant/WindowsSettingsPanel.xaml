@@ -173,6 +173,27 @@
     </Setter.Value>
    </Setter>
   </Style>
+  <Style x:Key="TaskManagerSwitchStyle" TargetType="{x:Type ToggleButton}" BasedOn="{StaticResource ExplorerSwitchStyle}">
+   <Setter Property="Width" Value="40"/><Setter Property="Height" Value="22"/>
+   <Setter Property="Template"><Setter.Value>
+    <ControlTemplate TargetType="{x:Type ToggleButton}">
+     <Grid Width="40" Height="22" SnapsToDevicePixels="True">
+      <Border x:Name="Track" Background="{TemplateBinding Background}" CornerRadius="11"/>
+      <Ellipse x:Name="Thumb" Width="16" Height="16" Fill="#E8E0EF" HorizontalAlignment="Left" Margin="3,0,0,0"/>
+     </Grid>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsChecked" Value="True">
+       <Setter TargetName="Track" Property="Background" Value="#7C3AED"/>
+       <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
+       <Setter TargetName="Thumb" Property="Margin" Value="0,0,3,0"/>
+      </Trigger>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="Background" Value="#49345D"/></Trigger>
+      <MultiTrigger><MultiTrigger.Conditions><Condition Property="IsChecked" Value="True"/><Condition Property="IsMouseOver" Value="True"/></MultiTrigger.Conditions><Setter TargetName="Track" Property="Background" Value="#9461F5"/></MultiTrigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Track" Property="Opacity" Value="0.42"/><Setter TargetName="Thumb" Property="Opacity" Value="0.65"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value></Setter>
+  </Style>
   <Style x:Key="CategoryButtonStyle" TargetType="Button">
    <Setter Property="Height" Value="42"/><Setter Property="HorizontalContentAlignment" Value="Left"/>
    <Setter Property="Padding" Value="13,0"/><Setter Property="Margin" Value="0,0,0,5"/>
@@ -213,10 +234,13 @@
          <ToggleButton.Template>
           <ControlTemplate TargetType="{x:Type ToggleButton}">
            <Grid>
-            <Grid.ColumnDefinitions><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <Path x:Name="HeaderArrow" Grid.Column="0" Data="M 1 1 L 6 6 L 1 11"
-                  Stroke="#A78BFA" StrokeThickness="1.8" StrokeStartLineCap="Round"
-                  StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Width="26" Height="26" CornerRadius="7" Background="#171020"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+             <Path x:Name="HeaderArrow" Data="M 8 5 L 13 10 L 8 15"
+                   Stroke="#A78BFA" StrokeThickness="2.2" StrokeStartLineCap="Round"
+                   StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
             <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}"
                               ContentTemplate="{TemplateBinding ContentTemplate}"
                               ContentStringFormat="{TemplateBinding ContentStringFormat}"
@@ -1535,21 +1559,21 @@
           </ComboBox>
           <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
            <TextBlock Text="Группировать" Foreground="#BFB4C9" VerticalAlignment="Center" Margin="0,0,8,0"/>
-           <ToggleButton x:Name="TaskManagerGroupProcessesCheck" Style="{StaticResource ExplorerSwitchStyle}" Checked="TaskManagerFilters_Changed" Unchecked="TaskManagerFilters_Changed"/>
+           <ToggleButton x:Name="TaskManagerGroupProcessesCheck" Style="{StaticResource TaskManagerSwitchStyle}" Checked="TaskManagerFilters_Changed" Unchecked="TaskManagerFilters_Changed"/>
           </StackPanel>
          </Grid>
          <WrapPanel Margin="0,0,0,9" VerticalAlignment="Center">
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,8">
            <TextBlock Text="Компактный список" Foreground="#BFB4C9" VerticalAlignment="Center" Margin="0,0,8,0"/>
-           <ToggleButton x:Name="TaskManagerCompactViewCheck" Style="{StaticResource ExplorerSwitchStyle}"/>
+           <ToggleButton x:Name="TaskManagerCompactViewCheck" Style="{StaticResource TaskManagerSwitchStyle}"/>
           </StackPanel>
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,8">
            <TextBlock Text="Только зависшие" Foreground="#BFB4C9" VerticalAlignment="Center" Margin="0,0,8,0"/>
-           <ToggleButton x:Name="TaskManagerOnlyNotRespondingCheck" Style="{StaticResource ExplorerSwitchStyle}" Checked="TaskManagerFilters_Changed" Unchecked="TaskManagerFilters_Changed"/>
+           <ToggleButton x:Name="TaskManagerOnlyNotRespondingCheck" Style="{StaticResource TaskManagerSwitchStyle}" Checked="TaskManagerFilters_Changed" Unchecked="TaskManagerFilters_Changed"/>
           </StackPanel>
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,8">
            <TextBlock Text="Показывать скрытые" Foreground="#BFB4C9" VerticalAlignment="Center" Margin="0,0,8,0"/>
-           <ToggleButton x:Name="TaskManagerShowHiddenProcessesCheck" Style="{StaticResource ExplorerSwitchStyle}" Checked="TaskManagerFilters_Changed" Unchecked="TaskManagerFilters_Changed"/>
+           <ToggleButton x:Name="TaskManagerShowHiddenProcessesCheck" Style="{StaticResource TaskManagerSwitchStyle}" Checked="TaskManagerFilters_Changed" Unchecked="TaskManagerFilters_Changed"/>
           </StackPanel>
           <Button x:Name="TaskManagerOpenLocationButton" Content="Расположение файла" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerOpenLocation_Click" IsEnabled="False" Margin="0,0,6,8"/>
           <Button x:Name="TaskManagerExcludeButton" Content="В исключения" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerExcludeSelected_Click" IsEnabled="False" Margin="0,0,6,8"/>
@@ -1570,7 +1594,7 @@
             <Grid Margin="0,0,0,12">
              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
              <TextBlock Text="Показывать объём памяти только в МБ" Foreground="#BFB4C9" FontSize="11" VerticalAlignment="Center" Margin="0,0,10,0"/>
-             <ToggleButton x:Name="TaskManagerOnlyMbCheck" Grid.Column="1" Style="{StaticResource ExplorerSwitchStyle}" Checked="TaskManagerSettings_Changed" Unchecked="TaskManagerSettings_Changed"/>
+             <ToggleButton x:Name="TaskManagerOnlyMbCheck" Grid.Column="1" Style="{StaticResource TaskManagerSwitchStyle}" Checked="TaskManagerSettings_Changed" Unchecked="TaskManagerSettings_Changed"/>
             </Grid>
             <Grid>
              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -1592,8 +1616,19 @@
          <ListBox x:Name="TaskManagerProcessesList" SelectionMode="Extended" MinHeight="280" MaxHeight="560" Background="#050407" Foreground="#F5EFFA" BorderThickness="0" ScrollViewer.VerticalScrollBarVisibility="Auto" SelectionChanged="TaskManagerProcessesList_SelectionChanged" Tag="{Binding IsChecked, ElementName=TaskManagerCompactViewCheck}">
           <ListBox.GroupStyle>
            <GroupStyle>
+            <GroupStyle.ContainerStyle>
+             <Style TargetType="{x:Type GroupItem}">
+              <Setter Property="Template"><Setter.Value>
+               <ControlTemplate TargetType="{x:Type GroupItem}">
+                <Expander Header="{Binding Name}" IsExpanded="True" Style="{StaticResource QuickSectionExpanderStyle}" Margin="0,3,0,5">
+                 <ItemsPresenter/>
+                </Expander>
+               </ControlTemplate>
+              </Setter.Value></Setter>
+             </Style>
+            </GroupStyle.ContainerStyle>
             <GroupStyle.HeaderTemplate>
-             <DataTemplate><TextBlock Text="{Binding Name}" Foreground="#C4A5E8" FontSize="11" FontWeight="SemiBold" Margin="8,9,0,4"/></DataTemplate>
+             <DataTemplate><TextBlock Text="{Binding}" Foreground="#C4A5E8" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/></DataTemplate>
             </GroupStyle.HeaderTemplate>
            </GroupStyle>
           </ListBox.GroupStyle>
