@@ -86,7 +86,7 @@
                          ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                          ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"/>
        <Path x:Name="DropDownArrow" Data="M 0 0 L 4 4 L 8 0"
-             Stroke="#C4B5FD" StrokeThickness="1.5" StrokeStartLineCap="Round"
+             Stroke="#A78BFA" StrokeThickness="2" StrokeStartLineCap="Round"
              StrokeEndLineCap="Round" HorizontalAlignment="Right"
              VerticalAlignment="Center" Margin="0,0,11,0"
              IsHitTestVisible="False"/>
@@ -1411,12 +1411,24 @@
            <ComboBoxItem Content="От 1 ГБ" Tag="1073741824"/>
            <ComboBoxItem Content="От 2 ГБ" Tag="2147483648"/>
           </ComboBox>
-          <CheckBox x:Name="TaskManagerGroupProcessesCheck" Grid.Column="4" Content="Группировать" Foreground="#BFB4C9" VerticalAlignment="Center" Checked="TaskManagerFilters_Changed" Unchecked="TaskManagerFilters_Changed"/>
+          <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+           <TextBlock Text="Группировать" Foreground="#BFB4C9" VerticalAlignment="Center" Margin="0,0,8,0"/>
+           <ToggleButton x:Name="TaskManagerGroupProcessesCheck" Style="{StaticResource ExplorerSwitchStyle}" Checked="TaskManagerFilters_Changed" Unchecked="TaskManagerFilters_Changed"/>
+          </StackPanel>
          </Grid>
          <WrapPanel Margin="0,0,0,9" VerticalAlignment="Center">
-          <CheckBox x:Name="TaskManagerCompactViewCheck" Content="Компактный список" Foreground="#BFB4C9" VerticalAlignment="Center" Margin="0,0,14,8"/>
-          <CheckBox x:Name="TaskManagerOnlyNotRespondingCheck" Content="Только зависшие" Foreground="#BFB4C9" VerticalAlignment="Center" Checked="TaskManagerFilters_Changed" Unchecked="TaskManagerFilters_Changed" Margin="0,0,14,8"/>
-          <CheckBox x:Name="TaskManagerShowHiddenProcessesCheck" Content="Показывать скрытые" Foreground="#BFB4C9" VerticalAlignment="Center" Checked="TaskManagerFilters_Changed" Unchecked="TaskManagerFilters_Changed" Margin="0,0,14,8"/>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,8">
+           <TextBlock Text="Компактный список" Foreground="#BFB4C9" VerticalAlignment="Center" Margin="0,0,8,0"/>
+           <ToggleButton x:Name="TaskManagerCompactViewCheck" Style="{StaticResource ExplorerSwitchStyle}"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,8">
+           <TextBlock Text="Только зависшие" Foreground="#BFB4C9" VerticalAlignment="Center" Margin="0,0,8,0"/>
+           <ToggleButton x:Name="TaskManagerOnlyNotRespondingCheck" Style="{StaticResource ExplorerSwitchStyle}" Checked="TaskManagerFilters_Changed" Unchecked="TaskManagerFilters_Changed"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,8">
+           <TextBlock Text="Показывать скрытые" Foreground="#BFB4C9" VerticalAlignment="Center" Margin="0,0,8,0"/>
+           <ToggleButton x:Name="TaskManagerShowHiddenProcessesCheck" Style="{StaticResource ExplorerSwitchStyle}" Checked="TaskManagerFilters_Changed" Unchecked="TaskManagerFilters_Changed"/>
+          </StackPanel>
           <Button x:Name="TaskManagerOpenLocationButton" Content="Расположение файла" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerOpenLocation_Click" IsEnabled="False" Margin="0,0,6,8"/>
           <Button x:Name="TaskManagerExcludeButton" Content="В исключения" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerExcludeSelected_Click" IsEnabled="False" Margin="0,0,6,8"/>
           <Button x:Name="TaskManagerClearExclusionsButton" Content="Сбросить исключения" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerClearExclusions_Click" IsEnabled="False" Margin="0,0,0,8"/>
@@ -1433,7 +1445,11 @@
               <ComboBoxItem Content="Оба варианта"/>
              </ComboBox>
             </Grid>
-            <CheckBox x:Name="TaskManagerOnlyMbCheck" Content="Показывать объём памяти только в МБ" Foreground="#BFB4C9" FontSize="11" Margin="0,0,0,12" Checked="TaskManagerSettings_Changed" Unchecked="TaskManagerSettings_Changed"/>
+            <Grid Margin="0,0,0,12">
+             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+             <TextBlock Text="Показывать объём памяти только в МБ" Foreground="#BFB4C9" FontSize="11" VerticalAlignment="Center" Margin="0,0,10,0"/>
+             <ToggleButton x:Name="TaskManagerOnlyMbCheck" Grid.Column="1" Style="{StaticResource ExplorerSwitchStyle}" Checked="TaskManagerSettings_Changed" Unchecked="TaskManagerSettings_Changed"/>
+            </Grid>
             <Grid>
              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
              <TextBlock Text="Интервал обновления графиков ресурсов" Foreground="#BFB4C9" FontSize="11" VerticalAlignment="Center"/>
