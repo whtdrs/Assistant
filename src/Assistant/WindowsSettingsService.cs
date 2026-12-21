@@ -3666,9 +3666,36 @@ if (Test-Path -LiteralPath $backupPath -ErrorAction Stop) {
         throw 'Резервная копия целевого выпуска повреждена или имеет неизвестную структуру. Изменение заблокировано.'
     }
     foreach ($item in @($existingBackup.Values)) {
-        if ($item.Exists -isnot [bool] -or
-            ($item.Exists -and [string]$item.Kind -notin @('String', 'ExpandString', 'DWord', 'QWord'))) {
+        if ($item.Exists -isnot [bool]) {
             throw ('Резервная копия параметра ' + $item.Name + ' имеет неизвестный формат. Изменение заблокировано.')
+        }
+        if (-not $item.Exists) {
+            if ($null -ne $item.Kind -or $null -ne $item.Value) {
+                throw ('Резервная копия отсутствующего параметра ' + $item.Name + ' содержит лишние данные. Изменение заблокировано.')
+            }
+            continue
+        }
+        switch ([string]$item.Kind) {
+            { $_ -in @('String', 'ExpandString') } {
+                if ($item.Value -isnot [string]) {
+                    throw ('Резервная копия строкового параметра ' + $item.Name + ' повреждена. Изменение заблокировано.')
+                }
+            }
+            'DWord' {
+                $parsed = 0
+                if (-not [int]::TryParse([string]$item.Value, [ref]$parsed)) {
+                    throw ('Резервная копия DWORD-параметра ' + $item.Name + ' повреждена. Изменение заблокировано.')
+                }
+            }
+            'QWord' {
+                $parsed = [long]0
+                if (-not [long]::TryParse([string]$item.Value, [ref]$parsed)) {
+                    throw ('Резервная копия QWORD-параметра ' + $item.Name + ' повреждена. Изменение заблокировано.')
+                }
+            }
+            default {
+                throw ('Резервная копия параметра ' + $item.Name + ' имеет неизвестный тип. Изменение заблокировано.')
+            }
         }
     }
     if (-not $existingBackup.KeyExisted -and @($existingBackup.Values | Where-Object { $_.Exists }).Count -gt 0) {
@@ -3787,9 +3814,36 @@ if ($hasBackup) {
         throw 'Резервная копия целевого выпуска повреждена или имеет неизвестную структуру. Реестр не изменён.'
     }
     foreach ($item in @($backup.Values)) {
-        if ($item.Exists -isnot [bool] -or
-            ($item.Exists -and [string]$item.Kind -notin @('String', 'ExpandString', 'DWord', 'QWord'))) {
+        if ($item.Exists -isnot [bool]) {
             throw ('Резервная копия параметра ' + $item.Name + ' имеет неизвестный формат. Реестр не изменён.')
+        }
+        if (-not $item.Exists) {
+            if ($null -ne $item.Kind -or $null -ne $item.Value) {
+                throw ('Резервная копия отсутствующего параметра ' + $item.Name + ' содержит лишние данные. Реестр не изменён.')
+            }
+            continue
+        }
+        switch ([string]$item.Kind) {
+            { $_ -in @('String', 'ExpandString') } {
+                if ($item.Value -isnot [string]) {
+                    throw ('Резервная копия строкового параметра ' + $item.Name + ' повреждена. Реестр не изменён.')
+                }
+            }
+            'DWord' {
+                $parsed = 0
+                if (-not [int]::TryParse([string]$item.Value, [ref]$parsed)) {
+                    throw ('Резервная копия DWORD-параметра ' + $item.Name + ' повреждена. Реестр не изменён.')
+                }
+            }
+            'QWord' {
+                $parsed = [long]0
+                if (-not [long]::TryParse([string]$item.Value, [ref]$parsed)) {
+                    throw ('Резервная копия QWORD-параметра ' + $item.Name + ' повреждена. Реестр не изменён.')
+                }
+            }
+            default {
+                throw ('Резервная копия параметра ' + $item.Name + ' имеет неизвестный тип. Реестр не изменён.')
+            }
         }
     }
     if (-not $backup.KeyExisted -and @($backup.Values | Where-Object { $_.Exists }).Count -gt 0) {
