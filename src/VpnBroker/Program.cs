@@ -92,6 +92,8 @@ internal static class Program
                 command.Architecture,
                 userLocalAppData);
 
+            await ValidateXrayConfigAsync(xrayPath, configPath);
+
             var startInfo = new ProcessStartInfo
             {
                 FileName = xrayPath,
@@ -402,6 +404,50 @@ internal static class Program
             throw new InvalidOperationException("Xray runtime installation did not complete.");
 
         return xrayPath;
+    }
+
+    private static async Task ValidateXrayConfigAsync(string xrayPath, string configPath)
+    {
+        var testInfo = new ProcessStartInfo
+        {
+            FileName = xrayPath,
+            WorkingDirectory = Path.GetDirectoryName(xrayPath)!,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        testInfo.ArgumentList.Add("run");
+        testInfo.ArgumentList.Add("-test");
+        testInfo.ArgumentList.Add("-c");
+        testInfo.ArgumentList.Add(configPath);
+
+        using var testProcess = Process.Start(testInfo)
+            ?? throw new InvalidOperationException("Xray config validator could not start.");
+
+        testProcess.OutputDataReceived += static (_, _) => { };
+        testProcess.ErrorDataReceived += static (_, _) => { };
+        testProcess.BeginOutputReadLine();
+        testProcess.BeginErrorReadLine();
+
+        try
+        {
+            await testProcess.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        }
+        catch (TimeoutException)
+        {
+            try
+            {
+                testProcess.Kill(entireProcessTree: true);
+            }
+            catch
+            {
+            }
+            throw new InvalidOperationException("Xray configuration validation timed out.");
+        }
+
+        if (testProcess.ExitCode != 0)
+            throw new InvalidOperationException("Xray rejected the generated server configuration.");
     }
 
     private static bool IsTrustedInstall(
