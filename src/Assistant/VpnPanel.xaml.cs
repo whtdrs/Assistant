@@ -114,8 +114,8 @@ public partial class VpnPanel : UserControl
         };
         var name = isUrl
             ? "VPN-подписка " + (_subscriptions.Count + 1)
-            : scheme == "vmess"
-                ? "VMess сервер"
+            : scheme is "vmess" or "ss"
+                ? scheme.ToUpperInvariant() + " сервер"
                 : scheme.ToUpperInvariant() + " · " + uri.Host;
 
         var subscription = new VpnSubscription(
