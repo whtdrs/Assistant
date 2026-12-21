@@ -5561,8 +5561,8 @@ if ($actual -ne {value}) {{ throw 'Windows не подтвердила сост�
         var backupPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Assistant", "telemetry-backup.json").Replace("'", "''");
-        var script = "$backupPath = '" + backupPath + "'\\n$restricted = " +
-            (restricted ? "$true" : "$false") + Environment.NewLine + @"
+        var script = "$backupPath = '" + backupPath + "'" + Environment.NewLine +
+            "$restricted = " + (restricted ? "$true" : "$false") + Environment.NewLine + @"
 $targets = @(
     @{ Path = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Policies\DataCollection'; Name = 'AllowTelemetry'; Value = 0 },
     @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection'; Name = 'AllowTelemetry'; Value = 0 },
