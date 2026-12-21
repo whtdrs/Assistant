@@ -6092,6 +6092,24 @@ catch {{
         return RunElevatedPowerShellAsync(script);
     }
 
+    private static bool TryParseStickyKeysFlags(object? raw, out int flags)
+    {
+        switch (raw)
+        {
+            case string text:
+                return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out flags) && flags >= 0;
+            case int integer when integer >= 0:
+                flags = integer;
+                return true;
+            case long longValue when longValue is >= 0 and <= int.MaxValue:
+                flags = (int)longValue;
+                return true;
+            default:
+                flags = 0;
+                return false;
+        }
+    }
+
     public Task<bool> GetStickyKeysEnabledAsync()
     {
         const string path = @"Control Panel\Accessibility\StickyKeys";
@@ -6100,10 +6118,9 @@ catch {{
             return Task.FromResult(false);
 
         var raw = key.GetValue("Flags", null, RegistryValueOptions.DoNotExpandEnvironmentNames);
-        if (raw is not string text ||
-            !int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var flags) ||
-            flags < 0)
-            throw new InvalidOperationException("Windows вернула некорректное значение StickyKeys\\Flags.");
+        if (!TryParseStickyKeysFlags(raw, out var flags))
+            throw new InvalidOperationException(
+                "Не удалось распознать StickyKeys\\Flags: ожидается строковое или целочисленное значение.");
 
         // Bit 2 controls StickyKeys. Do not couple this toggle to ToggleKeys or FilterKeys.
         return Task.FromResult((flags & 4) != 0);
@@ -6124,11 +6141,9 @@ catch {{
         var previousKind = existed ? existingKey!.GetValueKind(valueName) : RegistryValueKind.String;
 
         var currentFlags = defaultDisabledFlags;
-        if (existed &&
-            (previousValue is not string text ||
-             !int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out currentFlags) ||
-             currentFlags < 0))
-            throw new InvalidOperationException("Windows вернула некорректное значение StickyKeys\\Flags.");
+        if (existed && !TryParseStickyKeysFlags(previousValue, out currentFlags))
+            throw new InvalidOperationException(
+                "Не удалось распознать StickyKeys\\Flags: ожидается строковое или целочисленное значение.");
 
         var desiredFlags = enabled ? currentFlags | 4 : currentFlags & ~4;
         var desiredValue = desiredFlags.ToString(CultureInfo.InvariantCulture);
