@@ -4403,43 +4403,69 @@ Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
 
 
 
-    public Task SetIndexingAsync(bool enabled) => RunElevatedPowerShellAsync(enabled
-        ? @"
-Set-Service -Name WSearch -StartupType Automatic -ErrorAction Stop
+    public Task SetIndexingAsync(bool enabled)
+    {
+        var desiredMode = enabled ? "Automatic" : "Disabled";
+        var desiredState = enabled ? "Running" : "Stopped";
+        var script = @"
 $service = Get-CimInstance Win32_Service -Filter ""Name='WSearch'"" -ErrorAction Stop
 if ($null -eq $service) { throw 'Служба индексирования Windows Search не найдена.' }
-if ($service.State -ne 'Running') { Start-Service -Name WSearch -ErrorAction Stop }
-$deadline = (Get-Date).AddSeconds(30)
-do {
-    $service = Get-CimInstance Win32_Service -Filter ""Name='WSearch'"" -ErrorAction Stop
-    if ($service.State -eq 'Running' -and $service.StartMode -eq 'Auto') { break }
-    if ($service.State -notin @('Start Pending', 'Stopped', 'Running')) {
-        throw ('Неожиданное состояние Windows Search: ' + $service.State)
-    }
-    Start-Sleep -Milliseconds 500
-} while ((Get-Date) -lt $deadline)
-if ($service.State -ne 'Running' -or $service.StartMode -ne 'Auto') {
-    throw ('Windows Search не перешла в состояние Running/Auto. State=' + $service.State + '; StartMode=' + $service.StartMode)
+if ($service.State -notin @('Running', 'Stopped') -or $service.StartMode -notin @('Auto', 'Manual', 'Disabled')) {
+    throw ('Нельзя безопасно изменить Windows Search из текущего состояния: ' + $service.State + '/' + $service.StartMode)
 }
-"
-        : @"
-$service = Get-CimInstance Win32_Service -Filter ""Name='WSearch'"" -ErrorAction Stop
-if ($null -eq $service) { throw 'Служба индексирования Windows Search не найдена.' }
-if ($service.State -ne 'Stopped') { Stop-Service -Name WSearch -Force -ErrorAction Stop }
-Set-Service -Name WSearch -StartupType Disabled -ErrorAction Stop
-$deadline = (Get-Date).AddSeconds(30)
-do {
-    $service = Get-CimInstance Win32_Service -Filter ""Name='WSearch'"" -ErrorAction Stop
-    if ($service.State -eq 'Stopped' -and $service.StartMode -eq 'Disabled') { break }
-    if ($service.State -notin @('Stop Pending', 'Stopped')) {
-        throw ('Неожиданное состояние Windows Search: ' + $service.State)
+$previousState = [string]$service.State
+$previousMode = [string]$service.StartMode
+try {
+    Set-Service -Name WSearch -StartupType " + desiredMode + @" -ErrorAction Stop
+    if ('" + desiredState + @"' -eq 'Running') {
+        if ($previousState -ne 'Running') { Start-Service -Name WSearch -ErrorAction Stop }
+    } else {
+        if ($previousState -ne 'Stopped') { Stop-Service -Name WSearch -Force -ErrorAction Stop }
     }
-    Start-Sleep -Milliseconds 500
-} while ((Get-Date) -lt $deadline)
-if ($service.State -ne 'Stopped' -or $service.StartMode -ne 'Disabled') {
-    throw ('Windows Search не перешла в состояние Stopped/Disabled. State=' + $service.State + '; StartMode=' + $service.StartMode)
+    $deadline = (Get-Date).AddSeconds(30)
+    do {
+        $service = Get-CimInstance Win32_Service -Filter ""Name='WSearch'"" -ErrorAction Stop
+        if ($service.State -eq '" + desiredState + @"' -and $service.StartMode -eq '" + (enabled ? "Auto" : "Disabled") + @"') { break }
+        if ($service.State -notin @('Start Pending', 'Stop Pending', 'Running', 'Stopped')) {
+            throw ('Неожиданное состояние Windows Search: ' + $service.State)
+        }
+        Start-Sleep -Milliseconds 500
+    } while ((Get-Date) -lt $deadline)
+    if ($service.State -ne '" + desiredState + @"' -or $service.StartMode -ne '" + (enabled ? "Auto" : "Disabled") + @"') {
+        throw ('Windows Search не перешла в ожидаемое состояние. State=' + $service.State + '; StartMode=' + $service.StartMode)
+    }
+} catch {
+    $applyError = $_.Exception.Message
+    try {
+        $restoreMode = switch ($previousMode) {
+            'Auto' { 'Automatic' }
+            'Manual' { 'Manual' }
+            'Disabled' { 'Disabled' }
+        }
+        Set-Service -Name WSearch -StartupType $restoreMode -ErrorAction Stop
+        $current = Get-CimInstance Win32_Service -Filter ""Name='WSearch'"" -ErrorAction Stop
+        if ($previousState -eq 'Running' -and $current.State -ne 'Running') {
+            Start-Service -Name WSearch -ErrorAction Stop
+        } elseif ($previousState -eq 'Stopped' -and $current.State -ne 'Stopped') {
+            Stop-Service -Name WSearch -Force -ErrorAction Stop
+        }
+        $deadline = (Get-Date).AddSeconds(30)
+        do {
+            $restored = Get-CimInstance Win32_Service -Filter ""Name='WSearch'"" -ErrorAction Stop
+            if ($restored.State -eq $previousState -and $restored.StartMode -eq $previousMode) { break }
+            Start-Sleep -Milliseconds 500
+        } while ((Get-Date) -lt $deadline)
+        if ($restored.State -ne $previousState -or $restored.StartMode -ne $previousMode) {
+            throw 'Windows не подтвердила возврат исходного состояния Windows Search.'
+        }
+    } catch {
+        throw ('Не удалось изменить Windows Search: ' + $applyError + '. Откат не подтверждён: ' + $_.Exception.Message)
+    }
+    throw ('Не удалось изменить Windows Search; исходное состояние восстановлено. Причина: ' + $applyError)
 }
-");
+";
+        return RunElevatedPowerShellAsync(script);
+    }
 
     public Task SetTtlAsync(int value)
     {
