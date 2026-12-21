@@ -142,9 +142,23 @@ public sealed class VpnEngineService : IVpnEngine
                     "VPN-движок запустился, но проверочный маршрут не выбрал VPN-адаптер. Подключение остановлено.");
 
             StatusChanged?.Invoke("Проверяю доступность через VPN…");
-            if (!await WaitForConnectivityAsync(cancellationToken))
+            var initialTunnel = FindAssistantTunnel();
+            if (initialTunnel is null ||
+                !VpnRouteMonitor.IsTrafficRoutedThrough(initialTunnel))
+            {
                 throw new InvalidOperationException(
-                    "VPN-маршрут создан, но TCP-проверка через VPN не подтвердила доступность внешней сети.");
+                    "VPN-маршрут исчез до завершения проверки подключения.");
+            }
+
+            // Public TCP probe endpoints may be blocked independently of the VPN tunnel.
+            // A failed probe is a degraded connectivity signal, not proof that the tunnel failed.
+            var connectivityVerified = await VpnConnectivityProbe.IsTunnelReachableAsync(
+                initialTunnel, cancellationToken);
+            if (!connectivityVerified)
+            {
+                StatusChanged?.Invoke(
+                    "VPN-туннель активен, но доступность внешней сети пока не подтверждена. Проверка продолжится.");
+            }
 
             IsConnected = true;
             var brokerExit = new TaskCompletionSource<string>(
@@ -238,26 +252,6 @@ public sealed class VpnEngineService : IVpnEngine
         return false;
     }
 
-    private async Task<bool> WaitForConnectivityAsync(CancellationToken cancellationToken)
-    {
-        var deadline = DateTimeOffset.UtcNow.AddSeconds(15);
-        while (DateTimeOffset.UtcNow < deadline)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var tunnel = FindAssistantTunnel();
-            if (tunnel is not null &&
-                VpnRouteMonitor.IsTrafficRoutedThrough(tunnel) &&
-                await VpnConnectivityProbe.IsTunnelReachableAsync(tunnel, cancellationToken))
-            {
-                return true;
-            }
-
-            await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
-        }
-
-        return false;
-    }
-
     private async Task MonitorBrokerAsync(int sessionId, StreamReader reader, TaskCompletionSource<string> brokerExit)
     {
         var unexpectedEnd = true;
@@ -309,6 +303,7 @@ public sealed class VpnEngineService : IVpnEngine
     {
         var consecutiveRouteMisses = 0;
         var consecutiveConnectivityMisses = 0;
+        var connectivityDegraded = false;
         var nextConnectivityProbe = DateTimeOffset.UtcNow.AddSeconds(10);
 
         try
@@ -341,22 +336,23 @@ public sealed class VpnEngineService : IVpnEngine
                 if (await VpnConnectivityProbe.IsTunnelReachableAsync(tunnel, cancellationToken))
                 {
                     consecutiveConnectivityMisses = 0;
+                    if (connectivityDegraded)
+                    {
+                        connectivityDegraded = false;
+                        StatusChanged?.Invoke(
+                            "VPN подключён. Доступность внешней сети подтверждена.");
+                    }
+
                     continue;
                 }
 
                 consecutiveConnectivityMisses++;
-                if (consecutiveConnectivityMisses < 3)
+                if (consecutiveConnectivityMisses >= 3 && !connectivityDegraded)
                 {
+                    connectivityDegraded = true;
                     StatusChanged?.Invoke(
-                        $"Проверка доступности через VPN не прошла ({consecutiveConnectivityMisses}/3). Повторяю проверку…");
-                    continue;
+                        "VPN-туннель и маршруты активны, но внешняя доступность не подтверждена. Соединение сохраняется.");
                 }
-
-                IsConnected = false;
-                StatusChanged?.Invoke(
-                    "VPN-адаптер и маршруты активны, но TCP-проверка через VPN не проходит.");
-                await CloseBrokerPipeAsync(sessionId);
-                return;
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
