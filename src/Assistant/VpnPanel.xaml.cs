@@ -134,7 +134,7 @@ public partial class VpnPanel : UserControl
     {
         if (!Dispatcher.CheckAccess())
         {
-            Dispatcher.BeginInvoke(() => Engine_StatusChanged(status));
+            _ = Dispatcher.InvokeAsync(() => Engine_StatusChanged(status));
             return;
         }
 
