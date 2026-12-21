@@ -77,7 +77,8 @@ public sealed record UwpAppEntry(
     string Name,
     string PackageFullName,
     bool IsInstalled = true,
-    string? FriendlyName = null)
+    string? FriendlyName = null,
+    string? IconPath = null)
 {
     public string DisplayName => IsInstalled && !string.IsNullOrWhiteSpace(FriendlyName)
         ? FriendlyName
@@ -3614,28 +3615,101 @@ catch {
     public async Task<IReadOnlyList<UwpAppEntry>> GetUwpAppsAsync()
     {
         const string script = @"
+$ErrorActionPreference = 'Stop'
 $startApps = @(Get-StartApps -ErrorAction SilentlyContinue)
+$startNames = @{}
+foreach ($startApp in $startApps) {
+    $appId = [string]$startApp.AppID
+    $separator = $appId.IndexOf('!')
+    if ($separator -gt 0 -and -not [string]::IsNullOrWhiteSpace([string]$startApp.Name)) {
+        $family = $appId.Substring(0, $separator)
+        if (-not $startNames.ContainsKey($family)) { $startNames[$family] = [string]$startApp.Name }
+    }
+}
+$friendlyNames = @{
+    'Microsoft.WindowsStore' = 'Microsoft Store'
+    'Microsoft.WindowsCalculator' = 'Калькулятор'
+    'Microsoft.Windows.Photos' = 'Фотографии'
+    'Microsoft.WindowsCamera' = 'Камера'
+    'Microsoft.WindowsNotepad' = 'Блокнот'
+    'Microsoft.Paint' = 'Paint'
+    'Microsoft.ScreenSketch' = 'Набросок на фрагменте экрана'
+    'Microsoft.WindowsTerminal' = 'Терминал'
+    'Microsoft.MicrosoftEdge.Stable' = 'Microsoft Edge'
+    'Microsoft.BingWeather' = 'Погода'
+    'Microsoft.BingNews' = 'Новости'
+    'Microsoft.GetHelp' = 'Получить помощь'
+    'Microsoft.WindowsFeedbackHub' = 'Центр отзывов'
+    'Microsoft.YourPhone' = 'Связь с телефоном'
+    'Microsoft.ZuneMusic' = 'Медиаплеер'
+    'Microsoft.ZuneVideo' = 'Кино и ТВ'
+    'Microsoft.MicrosoftSolitaireCollection' = 'Microsoft Solitaire Collection'
+    'Clipchamp.Clipchamp' = 'Clipchamp'
+    'MSTeams' = 'Microsoft Teams'
+    'Microsoft.OutlookForWindows' = 'Outlook'
+    'Microsoft.Todos' = 'Microsoft To Do'
+    'Microsoft.MicrosoftStickyNotes' = 'Записки'
+}
 $packages = @(Get-AppxPackage -ErrorAction Stop | Sort-Object Name -Unique)
-$packages | ForEach-Object {
-    $package = $_
-    $displayName = [string]$package.Name
+$results = foreach ($package in $packages) {
+    $displayName = ''
     $familyName = [string]$package.PackageFamilyName
-    if (-not [string]::IsNullOrWhiteSpace($familyName)) {
-        foreach ($startApp in $startApps) {
-            $appId = [string]$startApp.AppID
-            if ($appId.StartsWith($familyName + '!', [System.StringComparison]::OrdinalIgnoreCase) -and
-                -not [string]::IsNullOrWhiteSpace([string]$startApp.Name)) {
-                $displayName = [string]$startApp.Name
-                break
+    if ($familyName -and $startNames.ContainsKey($familyName)) {
+        $displayName = [string]$startNames[$familyName]
+    }
+
+    $iconPath = ''
+    try {
+        $manifest = Get-AppxPackageManifest -Package $package -ErrorAction Stop
+        $properties = $manifest.Package.Properties
+        $manifestName = [string]$properties.DisplayName
+        if ([string]::IsNullOrWhiteSpace($displayName) -and
+            -not [string]::IsNullOrWhiteSpace($manifestName) -and
+            $manifestName -notmatch '^ms-resource:') {
+            $displayName = $manifestName
+        }
+
+        $application = @($manifest.Package.Applications.Application | Select-Object -First 1)
+        if ($application.Count -gt 0 -and $package.InstallLocation) {
+            $visual = $application[0].VisualElements
+            $logo = [string]$visual.Square44x44Logo
+            if ([string]::IsNullOrWhiteSpace($logo)) { $logo = [string]$visual.Square150x150Logo }
+            if ([string]::IsNullOrWhiteSpace($logo)) { $logo = [string]$properties.Logo }
+            if (-not [string]::IsNullOrWhiteSpace($logo) -and $logo -notmatch '^ms-resource:') {
+                $candidate = Join-Path ([string]$package.InstallLocation) ($logo -replace '/', '\')
+                if (Test-Path -LiteralPath $candidate -PathType Leaf -ErrorAction SilentlyContinue) {
+                    $iconPath = $candidate
+                } else {
+                    $logoDirectory = Split-Path -Parent $candidate
+                    $logoName = [IO.Path]::GetFileNameWithoutExtension($candidate)
+                    if (Test-Path -LiteralPath $logoDirectory -PathType Container -ErrorAction SilentlyContinue) {
+                        $variant = Get-ChildItem -LiteralPath $logoDirectory -File -Filter ($logoName + '*.png') -ErrorAction SilentlyContinue |
+                            Select-Object -First 1
+                        if ($null -ne $variant) { $iconPath = $variant.FullName }
+                    }
+                }
             }
         }
+    } catch { }
+
+    if ([string]::IsNullOrWhiteSpace($displayName)) {
+        $packageName = [string]$package.Name
+        if ($friendlyNames.ContainsKey($packageName)) {
+            $displayName = [string]$friendlyNames[$packageName]
+        } else {
+            $parts = @($packageName -split '\.' | Where-Object { $_ -and $_ -notin @('Microsoft', 'Windows', 'Corporation', 'II') })
+            $displayName = ($parts -join ' ')
+        }
     }
+
     [pscustomobject]@{
         Name = [string]$package.Name
         PackageFullName = [string]$package.PackageFullName
         DisplayName = $displayName
+        IconPath = $iconPath
     }
-} | ConvertTo-Json -Compress
+}
+$results | ConvertTo-Json -Compress
 ";
         var output = await RunPowerShellAsync(script);
         if (string.IsNullOrWhiteSpace(output))
@@ -3657,8 +3731,9 @@ $packages | ForEach-Object {
             var displayName = item.TryGetProperty("DisplayName", out var displayNameElement)
                 ? displayNameElement.GetString()
                 : null;
+            var iconPath = item.TryGetProperty("IconPath", out var iconElement) ? iconElement.GetString() : null;
             if (!string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(fullName))
-                entries.Add(new UwpAppEntry(name, fullName, FriendlyName: displayName));
+                entries.Add(new UwpAppEntry(name, fullName, FriendlyName: displayName, IconPath: iconPath));
         }
 
         return entries.OrderBy(item => item.DisplayName, StringComparer.OrdinalIgnoreCase).ToArray();
