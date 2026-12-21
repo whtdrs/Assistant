@@ -36,5 +36,25 @@ jobs:
       - name: Build Release
         run: dotnet build .\src\Assistant\Assistant.csproj --configuration Release --no-restore
 
+      - name: Download pinned sing-box validator
+        shell: pwsh
+        run: |
+          $version = "1.14.10"
+          $url = "https://github.com/SagerNet/sing-box/releases/download/v$version/sing-box-$version-windows-amd64.zip"
+          $expectedSha256 = "d7511909646e200c4e37ca518755d9c111d890eb41db7314e88c92c5f8005a77"
+          $archive = Join-Path $env:RUNNER_TEMP "sing-box-$version-windows-amd64.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "assistant-sing-box-validator"
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          $actualSha256 = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualSha256 -ne $expectedSha256) {
+            throw "Pinned sing-box archive SHA-256 mismatch."
+          }
+          Expand-Archive -Path $archive -DestinationPath $extract -Force
+          $executable = Get-ChildItem -Path $extract -Filter "sing-box.exe" -File -Recurse | Select-Object -First 1
+          if ($null -eq $executable) {
+            throw "Pinned sing-box executable was not found in the release archive."
+          }
+          "ASSISTANT_SINGBOX_EXE=$($executable.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
       - name: Test VPN integration
         run: dotnet test .\src\Assistant.Tests\Assistant.Tests.csproj --configuration Release
