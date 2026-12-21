@@ -259,7 +259,7 @@ public static class ClashYamlImporter
             query.Add("type=ws");
             if (GetNode(proxy, "ws-opts") is YamlMappingNode ws)
             {
-                EnsureAllowed(ws, "path", "headers", "max-early-data", "early-data-header-name");
+                EnsureAllowed(ws, "path", "headers");
                 AddQuery(query, "path", GetString(ws, "path"));
                 if (GetNode(ws, "headers") is YamlMappingNode headers)
                 {
@@ -376,10 +376,16 @@ public static class ClashYamlImporter
         return parsed;
     }
 
-    private static int GetInt(YamlMappingNode node, string key, int fallback) =>
-        int.TryParse(GetString(node, key), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
-            ? value
-            : fallback;
+    private static int GetInt(YamlMappingNode node, string key, int fallback)
+    {
+        var scalar = GetNode(node, key);
+        if (scalar is null)
+            return fallback;
+        if (scalar is not YamlScalarNode value ||
+            !int.TryParse(value.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+            throw new InvalidOperationException($"В Clash-поле {key} должно быть целым числом.");
+        return parsed;
+    }
 
     private static int RequiredPort(YamlMappingNode node)
     {
