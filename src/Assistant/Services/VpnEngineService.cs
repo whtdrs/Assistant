@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Microsoft.Win32;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
@@ -19,6 +20,7 @@ public sealed class VpnEngineService : IVpnEngine
     private readonly SemaphoreSlim _operationGate = new(1, 1);
     private readonly SemaphoreSlim _cleanupGate = new(1, 1);
     private readonly SemaphoreSlim _reconnectGate = new(1, 1);
+    private readonly VpnNetworkRecoveryGracePeriod _networkRecoveryGrace = new();
 
     private Process? _brokerProcess;
     private NamedPipeClientStream? _pipe;
@@ -34,9 +36,28 @@ public sealed class VpnEngineService : IVpnEngine
     private VpnServer? _lastServer;
     private CancellationTokenSource? _reconnectCancellation;
 
+    public VpnEngineService()
+    {
+        NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
+        NetworkChange.NetworkAvailabilityChanged += OnNetworkAvailabilityChanged;
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+    }
+
     public bool IsConnected { get; private set; }
 
     public event Action<string>? StatusChanged;
+
+    private void OnNetworkAddressChanged(object? sender, EventArgs e) =>
+        _networkRecoveryGrace.Extend(TimeSpan.FromSeconds(20));
+
+    private void OnNetworkAvailabilityChanged(object? sender, NetworkAvailabilityEventArgs e) =>
+        _networkRecoveryGrace.Extend(TimeSpan.FromSeconds(20));
+
+    private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume)
+            _networkRecoveryGrace.Extend(TimeSpan.FromSeconds(30));
+    }
 
     public async Task ConnectAsync(
         VpnServer server,
@@ -319,6 +340,14 @@ public sealed class VpnEngineService : IVpnEngine
                 var tunnel = FindAssistantTunnel();
                 if (tunnel is null || !VpnRouteMonitor.IsTrafficRoutedThrough(tunnel))
                 {
+                    // Wi-Fi roaming, Ethernet handoff and Windows resume can temporarily
+                    // invalidate route lookup while the tunnel engine is still recovering.
+                    if (_networkRecoveryGrace.IsActive())
+                    {
+                        consecutiveRouteMisses = 0;
+                        continue;
+                    }
+
                     consecutiveRouteMisses++;
                     if (consecutiveRouteMisses < 3)
                         continue;
@@ -504,6 +533,9 @@ public sealed class VpnEngineService : IVpnEngine
 
         await DisconnectAsync();
         _disposed = true;
+        NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
+        NetworkChange.NetworkAvailabilityChanged -= OnNetworkAvailabilityChanged;
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         // These gates may still be observed by completion continuations from monitor tasks.
         // Keep them alive for the lifetime of this service instance.
     }
