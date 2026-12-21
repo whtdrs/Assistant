@@ -9060,6 +9060,10 @@ foreach ($domain in $domains) {
                 (parent.GetValueKind(AssistantDisallowRunMarker) != RegistryValueKind.DWord ||
                  markerValue is not int marker || marker != 1))
                 throw new InvalidOperationException("Маркер политики Assistant имеет неизвестный формат; изменение DisallowRun отменено.");
+            if (markerExists &&
+                (parent.GetValueKind(DisallowRunSubKeyName) != RegistryValueKind.DWord ||
+                 policyValue is not int ownedPolicy || ownedPolicy != 1))
+                throw new InvalidOperationException("Маркер Assistant указывает на собственную политику DisallowRun, но её состояние не совпадает с ожидаемым; изменение отменено.");
             var createdPolicy = markerValue is int createdMarker && createdMarker == 1;
 
             if (requested.Length > 0 && policyValue is not null &&
