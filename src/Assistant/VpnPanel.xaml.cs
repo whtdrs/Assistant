@@ -189,6 +189,12 @@ public partial class VpnPanel : UserControl
     private void UpdateConnectionControls()
     {
         var connected = _engine.IsConnected;
+        ConnectVpnButton.Content = connected ? "ОТКЛЮЧИТЬ" : "ПОДКЛЮЧИТЬ";
+        ConnectVpnButton.Background = connected
+            ? new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(54, 25, 76))
+            : new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(36, 19, 58));
         ConnectVpnButton.IsEnabled =
             !_isConnecting && (connected || ServersList.SelectedItem is VpnServer);
         DisconnectVpnButton.IsEnabled = connected && !_isConnecting;
@@ -257,7 +263,7 @@ public partial class VpnPanel : UserControl
         SubscriptionsList.SelectedItem = subscription;
 
         _isRefreshing = true;
-        SetBusy(true, isUrl ? "Загружаю подписку…" : "Проверяю сервер…");
+        SetBusy(true, isUrl || isBase64Feed ? "Обрабатываю подписку…" : "Проверяю сервер…");
         try
         {
             var servers = await _loader.LoadAsync(subscription);
