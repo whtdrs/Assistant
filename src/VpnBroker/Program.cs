@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO.Compression;
-using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -73,7 +72,7 @@ internal static class Program
 
         try
         {
-            var commandLine = await reader.ReadLineAsync();
+            var commandLine = await Task.Run(reader.ReadLine);
             if (string.IsNullOrWhiteSpace(commandLine))
                 return;
 
@@ -127,7 +126,7 @@ internal static class Program
             var processExit = xrayProcess.WaitForExitAsync();
             while (true)
             {
-                var readCommand = reader.ReadLineAsync();
+                var readCommand = Task.Run(reader.ReadLine);
                 var completed = await Task.WhenAny(processExit, readCommand);
 
                 if (completed == processExit)
@@ -196,31 +195,71 @@ internal static class Program
         }
     }
 
-    private static NamedPipeServerStream CreatePipe(string pipeName, SecurityIdentifier userSid)
+    private static FileStream CreateConnectedPipe(string pipeName, SecurityIdentifier userSid)
     {
-        var security = new PipeSecurity();
-        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
-        security.AddAccessRule(new PipeAccessRule(
-            userSid, PipeAccessRights.ReadWrite, AccessControlType.Allow));
-        security.AddAccessRule(new PipeAccessRule(
-            new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
-            PipeAccessRights.FullControl,
-            AccessControlType.Allow));
-        security.AddAccessRule(new PipeAccessRule(
-            new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
-            PipeAccessRights.FullControl,
-            AccessControlType.Allow));
+        var securityDescriptorText =
+            $"D:P(A;;GRGW;;;{userSid.Value})(A;;GA;;;SY)(A;;GA;;;BA)";
 
-        return NamedPipeServerStreamAcl.Create(
-            pipeName,
-            PipeDirection.InOut,
-            1,
-            PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous,
-            4096,
-            4096,
-            security);
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptor(
+                securityDescriptorText, 1, out var securityDescriptor, out _))
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+
+        SafeFileHandle? pipeHandle = null;
+        try
+        {
+            var attributes = new SecurityAttributes
+            {
+                Length = Marshal.SizeOf<SecurityAttributes>(),
+                SecurityDescriptor = securityDescriptor,
+                InheritHandle = false
+            };
+
+            pipeHandle = CreateNamedPipe(
+                @"\\.\pipe\" + pipeName,
+                0x00000003,
+                0x00000001,
+                1,
+                4096,
+                4096,
+                0,
+                ref attributes);
+
+            if (pipeHandle.IsInvalid)
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            var deadline = DateTime.UtcNow.AddSeconds(30);
+            while (DateTime.UtcNow < deadline)
+            {
+                if (ConnectNamedPipe(pipeHandle, IntPtr.Zero))
+                    break;
+
+                var error = Marshal.GetLastWin32Error();
+                if (error == 535)
+                    break;
+
+                if (error != 536)
+                    throw new Win32Exception(error);
+
+                Thread.Sleep(100);
+            }
+
+            if (!SetNamedPipeHandleState(pipeHandle, ref UnsafeWaitMode, IntPtr.Zero, IntPtr.Zero))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            var connectedPipe = new FileStream(pipeHandle, FileAccess.ReadWrite, 4096, isAsync: false);
+            pipeHandle = null;
+            return connectedPipe;
+        }
+        finally
+        {
+            if (pipeHandle is not null)
+                pipeHandle.Dispose();
+            if (securityDescriptor != IntPtr.Zero)
+                LocalFree(securityDescriptor);
+        }
     }
+
+    private static uint UnsafeWaitMode = 0;
 
     private static string ResolveUserLocalAppData(SecurityIdentifier userSid)
     {
@@ -456,7 +495,9 @@ internal static class Program
     private static Task SendAsync(StreamWriter writer, string status, string? message)
     {
         var response = new BrokerResponse(status, message);
-        return writer.WriteLineAsync(JsonSerializer.Serialize(response, JsonOptions));
+        writer.WriteLine(JsonSerializer.Serialize(response, JsonOptions));
+        writer.Flush();
+        return Task.CompletedTask;
     }
 
     private sealed record BrokerCommand(
@@ -468,6 +509,49 @@ internal static class Program
         string? ConfigPath = null);
 
     private sealed record BrokerResponse(string Status, string? Message);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SecurityAttributes
+    {
+        public int Length;
+        public IntPtr SecurityDescriptor;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool InheritHandle;
+    }
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ConvertStringSecurityDescriptorToSecurityDescriptor(
+        string stringSecurityDescriptor,
+        uint stringSDRevision,
+        out IntPtr securityDescriptor,
+        out uint securityDescriptorSize);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SafeFileHandle CreateNamedPipe(
+        string name,
+        uint openMode,
+        uint pipeMode,
+        uint maxInstances,
+        uint outBufferSize,
+        uint inBufferSize,
+        uint defaultTimeout,
+        ref SecurityAttributes securityAttributes);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ConnectNamedPipe(SafeFileHandle pipe, IntPtr overlapped);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetNamedPipeHandleState(
+        SafeFileHandle pipe,
+        ref uint mode,
+        IntPtr maxCollectionCount,
+        IntPtr collectDataTimeout);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr LocalFree(IntPtr memory);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct JobObjectBasicLimitInformation
