@@ -16,6 +16,7 @@ internal static class Program
 {
     private const int MaximumArchiveBytes = 50 * 1024 * 1024;
     private const string XrayVersion = "26.11.9";
+    private const string SingBoxVersion = "1.14.10";
     private const uint JobObjectLimitKillOnJobClose = 0x00002000;
     private const int JobObjectInfoClassExtendedLimitInformation = 9;
 
@@ -30,6 +31,13 @@ internal static class Program
             [Architecture.Arm64] = ("Xray-windows-arm64-v8a.zip", "9fdd48ff890e54ffdc37f92df9037c940fe4d4f914755b70cc644b97e9678a83")
         };
 
+
+    private static readonly IReadOnlyDictionary<Architecture, (string ArchiveName, string Sha256)> SingBoxPackages =
+        new Dictionary<Architecture, (string ArchiveName, string Sha256)>
+        {
+            [Architecture.X64] = ("sing-box-1.14.10-windows-amd64.zip", "d7511909646e200c4e37ca518755d9c111d890eb41db7314e88c92c5f8005a77"),
+            [Architecture.Arm64] = ("sing-box-1.14.10-windows-arm64.zip", "d222b986517aaf285e3ded7caa957dadf6f2a5b589ccad853b02fcf33025e2b4")
+        };
 
     [STAThread]
     private static async Task<int> Main(string[] args)
@@ -113,29 +121,54 @@ internal static class Program
                 return;
             }
 
-            var xrayPath = await EnsureTrustedXrayAsync(command.ArchivePath, userLocalAppData);
-            string configJson;
-            try
+            var engine = command.Engine?.Trim().ToLowerInvariant();
+            if (engine is not ("xray" or "sing-box"))
             {
-                configJson = new XrayConfigBuilder().BuildTunnelConfig(
-                    command.Protocol, command.Address);
-            }
-            catch (Exception exception) when (
-                exception is InvalidOperationException or NotSupportedException)
-            {
-                await SendAsync(writer, "error", exception.Message);
+                await SendAsync(writer, "error", "Unsupported VPN engine.");
                 return;
             }
 
-            configPath = WriteProtectedConfig(
-                Path.GetDirectoryName(xrayPath)!, userSid, configJson);
+            string enginePath;
+            string configJson;
+            if (engine == "sing-box")
+            {
+                enginePath = await EnsureTrustedSingBoxAsync(command.ArchivePath, userLocalAppData);
+                try
+                {
+                    configJson = new SingBoxConfigBuilder().BuildTunnelConfig(command.Protocol, command.Address);
+                }
+                catch (Exception exception) when (
+                    exception is InvalidOperationException or NotSupportedException)
+                {
+                    await SendAsync(writer, "error", exception.Message);
+                    return;
+                }
+            }
+            else
+            {
+                enginePath = await EnsureTrustedXrayAsync(command.ArchivePath, userLocalAppData);
+                try
+                {
+                    configJson = new XrayConfigBuilder().BuildTunnelConfig(command.Protocol, command.Address);
+                }
+                catch (Exception exception) when (
+                    exception is InvalidOperationException or NotSupportedException)
+                {
+                    await SendAsync(writer, "error", exception.Message);
+                    return;
+                }
+            }
 
-            await ValidateXrayConfigAsync(xrayPath, configPath);
+            configPath = WriteProtectedConfig(Path.GetDirectoryName(enginePath)!, userSid, configJson);
+            if (engine == "sing-box")
+                await ValidateSingBoxConfigAsync(enginePath, configPath);
+            else
+                await ValidateXrayConfigAsync(enginePath, configPath);
 
             var startInfo = new ProcessStartInfo
             {
-                FileName = xrayPath,
-                WorkingDirectory = Path.GetDirectoryName(xrayPath)!,
+                FileName = enginePath,
+                WorkingDirectory = Path.GetDirectoryName(enginePath)!,
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 RedirectStandardOutput = true,
@@ -146,7 +179,7 @@ internal static class Program
             startInfo.ArgumentList.Add(configPath);
 
             xrayProcess = Process.Start(startInfo)
-                ?? throw new InvalidOperationException("Xray process could not be started.");
+                ?? throw new InvalidOperationException("VPN engine process could not be started.");
 
             xrayProcess.OutputDataReceived += static (_, _) => { };
             xrayProcess.ErrorDataReceived += static (_, _) => { };
@@ -430,6 +463,138 @@ internal static class Program
         return xrayPath;
     }
 
+    private static async Task<string> EnsureTrustedSingBoxAsync(string archivePath, string localAppData)
+    {
+        if (!SingBoxPackages.TryGetValue(RuntimeInformation.ProcessArchitecture, out var package))
+            throw new PlatformNotSupportedException("This Windows architecture is not supported by sing-box.");
+
+        var architecture = RuntimeInformation.ProcessArchitecture.ToString();
+        var packageRoot = Path.GetFullPath(Path.Combine(localAppData, "Assistant", "Vpn", "SingBox", "Packages"))
+            .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var fullArchivePath = Path.GetFullPath(archivePath);
+        if (!fullArchivePath.StartsWith(packageRoot, StringComparison.OrdinalIgnoreCase) ||
+            !Path.GetFileName(fullArchivePath).Equals(package.ArchiveName, StringComparison.OrdinalIgnoreCase) ||
+            !File.Exists(fullArchivePath))
+            throw new InvalidOperationException("sing-box package path is not allowed.");
+
+        var engineRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            "Assistant", "Vpn", "SingBox");
+        var installPath = Path.Combine(engineRoot, SingBoxVersion, architecture);
+        var executablePath = Path.Combine(installPath, "sing-box.exe");
+        var markerPath = Path.Combine(installPath, ".assistant-singbox-install");
+
+        if (File.Exists(markerPath) && File.Exists(executablePath))
+        {
+            try
+            {
+                var lines = await File.ReadAllLinesAsync(markerPath);
+                if (lines.Length >= 2 && lines[0] == SingBoxVersion &&
+                    lines[1].Equals(package.Sha256, StringComparison.OrdinalIgnoreCase))
+                    return executablePath;
+            }
+            catch { }
+        }
+
+        var archiveInfo = new FileInfo(fullArchivePath);
+        if (archiveInfo.Length is <= 0 or > MaximumArchiveBytes)
+            throw new InvalidOperationException("sing-box package size is invalid.");
+
+        var archiveBytes = await File.ReadAllBytesAsync(fullArchivePath);
+        try
+        {
+            if (!HasExpectedHash(archiveBytes, package.Sha256))
+                throw new CryptographicException("sing-box package checksum validation failed.");
+
+            Directory.CreateDirectory(engineRoot);
+            var stagingPath = Path.Combine(engineRoot, ".install-singbox-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(stagingPath);
+            try
+            {
+                using var archiveStream = new MemoryStream(archiveBytes, writable: false);
+                using var archive = new ZipArchive(archiveStream, ZipArchiveMode.Read);
+                var executableEntry = archive.Entries.SingleOrDefault(entry =>
+                    entry.FullName.Replace('\\', '/').Equals("sing-box.exe", StringComparison.OrdinalIgnoreCase) ||
+                    entry.FullName.Replace('\\', '/').EndsWith("/sing-box.exe", StringComparison.OrdinalIgnoreCase));
+                if (executableEntry is null || executableEntry.Length is <= 0 or > MaximumArchiveBytes)
+                    throw new InvalidOperationException("Required sing-box executable is missing from the archive.");
+
+                using (var input = executableEntry.Open())
+                using (var output = new FileStream(Path.Combine(stagingPath, "sing-box.exe"),
+                    FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    await input.CopyToAsync(output);
+
+                await File.WriteAllTextAsync(Path.Combine(stagingPath, ".assistant-singbox-install"),
+                    $"{SingBoxVersion}\n{package.Sha256}\n", new UTF8Encoding(false));
+
+                var backupPath = installPath + ".old-" + Guid.NewGuid().ToString("N");
+                Directory.CreateDirectory(Path.GetDirectoryName(installPath)!);
+                if (Directory.Exists(installPath))
+                    Directory.Move(installPath, backupPath);
+                try
+                {
+                    Directory.Move(stagingPath, installPath);
+                    if (Directory.Exists(backupPath))
+                        Directory.Delete(backupPath, recursive: true);
+                }
+                catch
+                {
+                    if (Directory.Exists(installPath))
+                        Directory.Delete(installPath, recursive: true);
+                    if (Directory.Exists(backupPath))
+                        Directory.Move(backupPath, installPath);
+                    throw;
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(stagingPath))
+                    Directory.Delete(stagingPath, recursive: true);
+            }
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(archiveBytes);
+        }
+
+        if (!File.Exists(markerPath) || !File.Exists(executablePath))
+            throw new InvalidOperationException("sing-box runtime installation did not complete.");
+        return executablePath;
+    }
+
+    private static async Task ValidateSingBoxConfigAsync(string singBoxPath, string configPath)
+    {
+        var info = new ProcessStartInfo
+        {
+            FileName = singBoxPath,
+            WorkingDirectory = Path.GetDirectoryName(singBoxPath)!,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        info.ArgumentList.Add("check");
+        info.ArgumentList.Add("-c");
+        info.ArgumentList.Add(configPath);
+
+        using var process = Process.Start(info)
+            ?? throw new InvalidOperationException("sing-box config validator could not start.");
+        process.OutputDataReceived += static (_, _) => { };
+        process.ErrorDataReceived += static (_, _) => { };
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+        try
+        {
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        }
+        catch (TimeoutException)
+        {
+            try { process.Kill(entireProcessTree: true); } catch { }
+            throw new InvalidOperationException("sing-box configuration validation timed out.");
+        }
+        if (process.ExitCode != 0)
+            throw new InvalidOperationException("sing-box rejected the generated server configuration.");
+    }
+
     private static string WriteProtectedConfig(
         string engineDirectory,
         SecurityIdentifier userSid,
@@ -681,7 +846,8 @@ internal static class Program
         string Command,
         string? ArchivePath = null,
         string? Protocol = null,
-        string? Address = null);
+        string? Address = null,
+        string? Engine = null);
 
     private sealed record BrokerResponse(string Status, string? Message);
 
