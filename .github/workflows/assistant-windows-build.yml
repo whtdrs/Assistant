@@ -3,7 +3,7 @@ name: Assistant Windows build
 on:
   push:
     branches:
-      - feature/windows-settings-transfer
+      - main
   pull_request:
     branches:
       - main
@@ -12,17 +12,19 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: windows-build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: Build (Windows / .NET 10)
     runs-on: windows-latest
     steps:
-      - name: Configure Git object format
-        run: git config --global init.defaultObjectFormat sha256
-
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: feature/windows-settings-transfer
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.ref }}
 
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
@@ -30,7 +32,7 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Restore
-        run: dotnet restore .\src\Assistant\Assistant.csproj
+        run: dotnet restore .\\src\\Assistant\\Assistant.csproj
 
       - name: Build Release
-        run: dotnet build .\src\Assistant\Assistant.csproj --configuration Release --no-restore
+        run: dotnet build .\\src\\Assistant\\Assistant.csproj --configuration Release --no-restore
