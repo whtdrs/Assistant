@@ -5586,8 +5586,26 @@ catch {{
     public Task<bool?> ReadCompactWindowTitleBarsAsync()
     {
         using var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop\WindowMetrics", writable: false);
-        var height = Convert.ToString(key?.GetValue("CaptionHeight"));
-        var width = Convert.ToString(key?.GetValue("CaptionWidth"));
+        if (key is null)
+            return Task.FromResult<bool?>(null);
+
+        static string? ReadMetric(RegistryKey key, string name)
+        {
+            if (!key.GetValueNames().Contains(name, StringComparer.OrdinalIgnoreCase))
+                return null;
+
+            if (key.GetValueKind(name) != RegistryValueKind.String ||
+                key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is not string value)
+            {
+                throw new InvalidOperationException(
+                    $"Параметр WindowMetrics\\{name} имеет неверный тип; ожидался REG_SZ.");
+            }
+
+            return value;
+        }
+
+        var height = ReadMetric(key, "CaptionHeight");
+        var width = ReadMetric(key, "CaptionWidth");
         if (height == "-270" && width == "-270") return Task.FromResult<bool?>(true);
         if (height == "-330" && width == "-330") return Task.FromResult<bool?>(false);
         return Task.FromResult<bool?>(null);
