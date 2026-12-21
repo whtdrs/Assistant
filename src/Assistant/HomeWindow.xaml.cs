@@ -24,6 +24,7 @@ public partial class HomeWindow : Window
     private bool _profileOperationInProgress;
     private string? _avatarLoadError;
     private bool _logoGlitchPlayed;
+    private bool _isClosingAfterVpnShutdown;
     private HardwareMonitorService? _hardwareMonitor;
     private readonly DispatcherTimer _sensorTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private bool _sensorReadInProgress;
@@ -40,6 +41,26 @@ public partial class HomeWindow : Window
         SidebarAvatarFallbackText.Text = GetAvatarInitials(session.Username);
         SettingsAvatarFallbackText.Text = GetAvatarInitials(session.Username);
         Loaded += HomeWindow_Loaded;
+        Closing += HomeWindow_Closing;
+    }
+
+    private async void HomeWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (_isClosingAfterVpnShutdown)
+            return;
+
+        e.Cancel = true;
+        try
+        {
+            await VpnPanelView.ShutdownAsync();
+        }
+        catch
+        {
+            // The broker also terminates its engine when the named pipe closes.
+        }
+
+        _isClosingAfterVpnShutdown = true;
+        Close();
     }
 
     private void HomeWindow_Loaded(object sender, RoutedEventArgs e)
