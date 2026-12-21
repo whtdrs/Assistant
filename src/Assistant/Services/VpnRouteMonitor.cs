@@ -7,7 +7,7 @@ namespace Assistant.Services;
 
 /// <summary>
 /// Verifies Windows route selection for representative public IPv4 and IPv6 probe addresses.
-/// IPv6 is checked when at least one active non-loopback interface supports it.
+/// IPv6 is checked when an active non-loopback interface has a global-unicast IPv6 address.
 /// This does not inspect every destination or prove end-to-end connectivity or kill-switch protection.
 /// </summary>
 internal static class VpnRouteMonitor
