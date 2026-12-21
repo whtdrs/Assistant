@@ -1832,7 +1832,8 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         var launchTo = Convert.ToInt32(key?.GetValue("LaunchTo", 2) ?? 2) == 1;
         var hideGallery = Convert.ToInt32(galleryKey?.GetValue("System.IsPinnedToNameSpaceTree", 1) ?? 1) == 0;
         const string thisPcClsid = "{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
-        var showThisPc = Convert.ToInt32(desktopIconsKey?.GetValue(thisPcClsid, 0) ?? 0) == 0;
+        // A missing value follows the Windows default: the This PC desktop icon is hidden.
+        var showThisPc = Convert.ToInt32(desktopIconsKey?.GetValue(thisPcClsid, 1) ?? 1) == 0;
         var shortcutTemplate = Convert.ToString(namingTemplatesKey?.GetValue("ShortcutNameTemplate"));
         var removeShortcutSuffix = string.Equals(shortcutTemplate?.Trim('"'), "%s.lnk", StringComparison.OrdinalIgnoreCase);
         var hideFrequent = Convert.ToInt32(explorerKey?.GetValue("ShowFrequent", 1) ?? 1) == 0;
