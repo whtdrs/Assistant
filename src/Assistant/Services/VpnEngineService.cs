@@ -9,7 +9,7 @@ using System.Security.Principal;
 
 namespace Assistant.Services;
 
-public sealed class VpnEngineService : IAsyncDisposable
+public sealed class VpnEngineService : IVpnEngine
 {
     private static readonly JsonSerializerOptions JsonOptions =
         new(JsonSerializerDefaults.Web);
