@@ -1914,14 +1914,14 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
     {
         const string script = @"
 $hyperVFeature = Get-CimInstance -ClassName Win32_OptionalFeature -Filter ""Name='Microsoft-Hyper-V-All'"" -ErrorAction Stop
-$hyperV = $false
-if ($null -ne $hyperVFeature) {
-    $hyperVInstallState = [int]$hyperVFeature.InstallState
-    if ($hyperVInstallState -notin @(1, 2, 3)) {
-        throw ('Windows вернула неизвестное состояние компонента Hyper-V: ' + $hyperVInstallState)
-    }
-    $hyperV = $hyperVInstallState -eq 1
+if ($null -eq $hyperVFeature) {
+    throw 'WMI не вернула запись Microsoft-Hyper-V-All; состояние Hyper-V неизвестно.'
 }
+$hyperVInstallState = [int]$hyperVFeature.InstallState
+if ($hyperVInstallState -notin @(1, 2, 3)) {
+    throw ('Windows вернула неизвестное состояние компонента Hyper-V: ' + $hyperVInstallState)
+}
+$hyperV = $hyperVInstallState -eq 1
 $deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
 if ($null -eq $deviceGuard) { throw 'Windows не вернула состояние Device Guard / VBS.' }
 $vbsStatus = [int]$deviceGuard.VirtualizationBasedSecurityStatus
