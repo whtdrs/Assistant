@@ -3001,6 +3001,11 @@ if ($null -ne $document.PSObject.Properties['RegistryKeys']) {
         }
         $seenKeys[$entry.Path] = $true
     }
+    foreach ($expectedKey in $expectedKeys) {
+        if (-not $seenKeys.ContainsKey($expectedKey)) {
+            throw ('В резервной копии отсутствует состояние раздела Windows Update: ' + $expectedKey)
+        }
+    }
 }
 foreach ($flagName in @('HostsFileExisted', 'HostsHadContent', 'HostsHadTrailingNewline')) {
     if ($null -ne $document.PSObject.Properties[$flagName] -and $document.$flagName -isnot [bool]) {
