@@ -1031,14 +1031,27 @@ return entries;
                 {
                     using (item)
                     {
-                        var value = format(item);
-                        if (string.IsNullOrWhiteSpace(value))
-                            continue;
+                        itemNumber++;
+                        try
+                        {
+                            var value = format(item);
+                            if (string.IsNullOrWhiteSpace(value))
+                                continue;
 
-                        if (separateItems)
-                            entries.Add(new PcInfoEntry(title + " · " + (++itemNumber).ToString(System.Globalization.CultureInfo.InvariantCulture), value));
-                        else
-                            values.Add(value);
+                            if (separateItems)
+                                entries.Add(new PcInfoEntry(title + " · " + itemNumber.ToString(System.Globalization.CultureInfo.InvariantCulture), value));
+                            else
+                                values.Add(value);
+                        }
+                        catch (Exception itemException)
+                        {
+                            if (separateItems)
+                            {
+                                entries.Add(new PcInfoEntry(
+                                    title + " · " + itemNumber.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                                    "Не удалось прочитать сведения об устройстве: " + itemException.Message));
+                            }
+                        }
                     }
                 }
 
