@@ -51,10 +51,6 @@ public static class SingBoxJsonImporter
             if (type is "direct" or "block" or "dns" or "selector" or "urltest" or "url-test")
                 continue;
 
-            if (!outbound.TryGetProperty("server", out _) &&
-                type is not ("wireguard" or "tailscale" or "ssh" or "tor"))
-                continue;
-
             var link = type switch
             {
                 "vless" => BuildVless(outbound),
@@ -220,25 +216,20 @@ public static class SingBoxJsonImporter
     private static (bool Enabled, string? ServerName, string? Alpn) ReadTls(
         JsonElement outbound, bool required)
     {
-        if (!outbound.TryGetProperty("tls", out var tls) || tls.ValueKind != JsonValueKind.Object)
+        if (!outbound.TryGetProperty("tls", out var tls))
         {
             if (required)
                 throw new InvalidOperationException("Для этого outbound обязателен включённый TLS.");
             return (false, null, null);
         }
 
-        if (tls.TryGetProperty("enabled", out var enabledValue) &&
+        if (tls.ValueKind != JsonValueKind.Object)
+            throw new InvalidOperationException("Поле TLS должно быть JSON-объектом.");
+
+        EnsureAllowedProperties(tls, "enabled", "server_name", "alpn", "insecure");
+        if (!tls.TryGetProperty("enabled", out var enabledValue) ||
             enabledValue.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
             throw new InvalidOperationException("В TLS-поле enabled должно быть логическим значением.");
-
-        var enabled = tls.TryGetProperty("enabled", out enabledValue) &&
-                      enabledValue.ValueKind == JsonValueKind.True;
-        if (!enabled)
-        {
-            if (required)
-                throw new InvalidOperationException("Для этого outbound обязателен включённый TLS.");
-            return (false, null, null);
-        }
 
         if (tls.TryGetProperty("insecure", out var insecure))
         {
@@ -248,7 +239,16 @@ public static class SingBoxJsonImporter
                 throw new InvalidOperationException("Импорт отклонён: отключена проверка TLS-сертификата.");
         }
 
-        EnsureAllowedProperties(tls, "enabled", "server_name", "alpn", "insecure");
+        var enabled = enabledValue.ValueKind == JsonValueKind.True;
+        if (!enabled)
+        {
+            if (required)
+                throw new InvalidOperationException("Для этого outbound обязателен включённый TLS.");
+            if (tls.TryGetProperty("server_name", out _) || tls.TryGetProperty("alpn", out _))
+                throw new InvalidOperationException("TLS server_name и ALPN заданы при отключённом TLS.");
+            return (false, null, null);
+        }
+
         var serverName = OptionalString(tls, "server_name");
         string? alpn = null;
         if (tls.TryGetProperty("alpn", out var alpnValue))
@@ -260,7 +260,7 @@ public static class SingBoxJsonImporter
                 var protocols = alpnValue.EnumerateArray()
                     .Select(item => item.ValueKind == JsonValueKind.String ? item.GetString() : null)
                     .ToArray();
-                if (protocols.Any(string.IsNullOrWhiteSpace))
+                if (protocols.Length == 0 || protocols.Any(string.IsNullOrWhiteSpace))
                     throw new InvalidOperationException("В TLS ALPN указан некорректный список.");
                 alpn = string.Join(",", protocols!);
             }
