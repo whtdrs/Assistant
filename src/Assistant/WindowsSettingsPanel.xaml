@@ -1154,8 +1154,7 @@
          <TextBlock Text="Включить классическое меню загрузки (F8)" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold"/>
          <TextBlock Text="Возвращает классическое текстовое меню дополнительных вариантов запуска по клавише F8. На современных компьютерах оно может не успеть появиться из-за быстрой загрузки. Изменение требует перезагрузки; исходное значение сохраняется." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,12"/>
          <StackPanel Orientation="Horizontal">
-          <Button Content="Включить Legacy" Style="{StaticResource ProfileActionButtonStyle}" Click="EnableLegacyBootMenu_Click" Margin="0,0,8,0"/>
-          <Button Content="Вернуть Standard" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="DisableLegacyBootMenu_Click" Margin="0,0,10,0"/>
+          <Button x:Name="LegacyBootMenuToggleButton" Content="Проверка..." IsEnabled="False" Style="{StaticResource ProfileActionButtonStyle}" Click="ToggleLegacyBootMenu_Click" Margin="0,0,8,0"/>
           <TextBlock x:Name="LegacyBootMenuStatusText" Text="Состояние не проверено." Foreground="#A99EAF" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap"/>
          </StackPanel>
         </StackPanel>
