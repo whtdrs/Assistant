@@ -147,6 +147,28 @@ public sealed class SingBoxJsonImportTests
     }
 
     [Fact]
+    public async Task RejectsUnsupportedOutboundOptionsInsteadOfIgnoringThem()
+    {
+        const string json = """
+        {
+          "outbounds": [
+            {
+              "type": "vless",
+              "server": "vless.example",
+              "server_port": 443,
+              "uuid": "d4c3b2a1-1111-2222-3333-0123456789ab",
+              "tls": { "enabled": true },
+              "multiplex": { "enabled": true }
+            }
+          ]
+        }
+        """;
+        var subscription = new VpnSubscription(Guid.NewGuid(), "json", json, "json", DateTimeOffset.UtcNow);
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => _loader.LoadAsync(subscription));
+    }
+
+    [Fact]
     public async Task RejectsMalformedSingBoxJson()
     {
         var subscription = new VpnSubscription(Guid.NewGuid(), "json", "{ \"outbounds\": [ }", "json", DateTimeOffset.UtcNow);
