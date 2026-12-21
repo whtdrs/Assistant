@@ -4200,7 +4200,18 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
         BcdValue = $bcdValue
     }
     New-Item -ItemType Directory -Path (Split-Path -Parent $backupPath) -Force -ErrorAction Stop | Out-Null
-    ConvertTo-Json -InputObject $document -Depth 6 | Set-Content -LiteralPath $backupPath -Encoding UTF8 -ErrorAction Stop
+    $backupJson = ConvertTo-Json -InputObject $document -Depth 6 -ErrorAction Stop
+    $tempBackupPath = $backupPath + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+    try {
+        [IO.File]::WriteAllText($tempBackupPath, $backupJson, [Text.UTF8Encoding]::new($false))
+        if (Test-Path -LiteralPath $backupPath) { throw 'Резервная копия VBS появилась во время сохранения; существующий файл не перезаписан.' }
+        Move-Item -LiteralPath $tempBackupPath -Destination $backupPath -ErrorAction Stop
+    }
+    finally {
+        if (Test-Path -LiteralPath $tempBackupPath) {
+            Remove-Item -LiteralPath $tempBackupPath -Force -ErrorAction SilentlyContinue
+        }
+    }
 } else {
     $document = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
     $expectedRegistry = @(
