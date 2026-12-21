@@ -141,7 +141,9 @@ public sealed class XrayConfigBuilder
         var address = JsonString(root, "add");
         var id = JsonString(root, "id");
         var portText = JsonString(root, "port");
-        if (!IsValidServerName(address) || !Guid.TryParse(id, out _) ||
+        if (!IsValidServerName(address) ||
+            string.IsNullOrWhiteSpace(id) ||
+            (Encoding.UTF8.GetByteCount(id) >= 30 && !Guid.TryParse(id, out _)) ||
             !int.TryParse(portText, out var port) || port is < 1 or > 65535)
             throw new InvalidOperationException("VMess-ссылка содержит неверные параметры сервера.");
 
@@ -215,7 +217,8 @@ public sealed class XrayConfigBuilder
         var supportedMethods = new HashSet<string>(StringComparer.Ordinal)
         {
             "aes-128-gcm", "aes-256-gcm", "chacha20-ietf-poly1305",
-            "chacha20-poly1305", "2022-blake3-aes-128-gcm",
+            "chacha20-poly1305", "xchacha20-ietf-poly1305", "xchacha20-poly1305",
+            "2022-blake3-aes-128-gcm",
             "2022-blake3-aes-256-gcm", "2022-blake3-chacha20-poly1305"
         };
         if (!supportedMethods.Contains(method))
