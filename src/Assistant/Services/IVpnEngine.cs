@@ -1,0 +1,12 @@
+namespace Assistant.Services;
+
+public interface IVpnEngine : IAsyncDisposable
+{
+    bool IsConnected { get; }
+
+    event Action<string>? StatusChanged;
+
+    Task ConnectAsync(VpnServer server, CancellationToken cancellationToken = default);
+
+    Task DisconnectAsync();
+}
