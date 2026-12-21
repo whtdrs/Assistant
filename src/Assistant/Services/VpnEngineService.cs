@@ -42,7 +42,7 @@ public sealed class VpnEngineService : IAsyncDisposable
                 throw new InvalidOperationException("VPN уже подключается или подключён.");
 
             StatusChanged?.Invoke("Подготавливаю VPN-движок…");
-            await _installer.EnsureInstalledAsync(cancellationToken);
+            await _installer.EnsurePackageAvailableAsync(cancellationToken);
             var package = _installer.GetPackageDescriptor();
 
             var config = _configBuilder.BuildTunnelConfig(server);
