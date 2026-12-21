@@ -24,9 +24,17 @@ public sealed class VpnSubscriptionStore
         try
         {
             var encrypted = File.ReadAllBytes(StorePath);
-            var json = Encoding.UTF8.GetString(Unprotect(encrypted));
-            return JsonSerializer.Deserialize<List<VpnSubscription>>(json, JsonOptions)
-                ?? new List<VpnSubscription>();
+            var decrypted = Unprotect(encrypted);
+            try
+            {
+                var json = Encoding.UTF8.GetString(decrypted);
+                return JsonSerializer.Deserialize<List<VpnSubscription>>(json, JsonOptions)
+                    ?? new List<VpnSubscription>();
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(decrypted);
+            }
         }
         catch (CryptographicException)
         {
