@@ -92,7 +92,7 @@ public sealed class XrayConfigBuilder
             ["password"] = password
         };
 
-        return CreateOutbound("trojan", settings, BuildStreamSettings(uri, null));
+        return CreateOutbound("trojan", settings, BuildStreamSettings(uri));
     }
 
     private static JsonObject BuildVmess(string link)
@@ -152,6 +152,10 @@ public sealed class XrayConfigBuilder
             throw new InvalidOperationException("Не удалось разобрать Shadowsocks-ссылку.");
 
         var credentials = Uri.UnescapeDataString(uri.UserInfo);
+        if (!credentials.Contains(':'))
+            credentials = DecodeBase64(credentials);
+        if (Query(uri, "plugin") is not null)
+            throw new InvalidOperationException("Shadowsocks plugin-параметры пока не поддерживаются.");
         var separator = credentials.IndexOf(':');
         if (separator <= 0 || separator == credentials.Length - 1)
             throw new InvalidOperationException("Shadowsocks-ссылка не содержит метод шифрования и пароль.");
