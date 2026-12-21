@@ -5697,6 +5697,10 @@ $key = if ($keyExisted) {{ Get-Item -LiteralPath '{keyPath}' -ErrorAction Stop }
 $hadValue = $null -ne $key -and $key.GetValueNames() -contains '{valueName}'
 $previousValue = if ($hadValue) {{ $key.GetValue('{valueName}') }} else {{ $null }}
 $previousKind = if ($hadValue) {{ $key.GetValueKind('{valueName}') }} else {{ [Microsoft.Win32.RegistryValueKind]::DWord }}
+if ($hadValue -and ($previousKind -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+    $previousValue -isnot [int] -or $previousValue -notin @(0, 1))) {{
+    throw 'Исходное значение размытия экрана входа имеет неизвестный формат; изменение отменено.'
+}}
 try {{
     New-Item -Path '{keyPath}' -Force -ErrorAction Stop | Out-Null
     New-ItemProperty -LiteralPath '{keyPath}' -Name '{valueName}' -PropertyType DWord -Value {value} -Force -ErrorAction Stop | Out-Null
