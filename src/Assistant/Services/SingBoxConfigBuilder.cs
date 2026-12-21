@@ -23,7 +23,14 @@ public sealed class SingBoxConfigBuilder
         if (!uri.Scheme.Equals(normalizedProtocol, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Протокол сервера не совпадает со ссылкой.");
 
-        var dnsAddress = ResolveDnsAddress(dnsProfile);
+        var dnsServer = dnsProfile switch
+        {
+            "system" => new JsonObject { ["type"] = "local", ["tag"] = "dns-remote" },
+            "cloudflare" => new JsonObject { ["type"] = "udp", ["tag"] = "dns-remote", ["server"] = "1.1.1.1" },
+            "google" => new JsonObject { ["type"] = "udp", ["tag"] = "dns-remote", ["server"] = "8.8.8.8" },
+            "quad9" => new JsonObject { ["type"] = "udp", ["tag"] = "dns-remote", ["server"] = "9.9.9.9" },
+            _ => throw new InvalidOperationException("Неизвестный DNS-профиль VPN.")
+        };
         var outbound = normalizedProtocol switch
         {
             "hysteria2" or "hy2" => BuildHysteria2(uri),
@@ -39,12 +46,7 @@ public sealed class SingBoxConfigBuilder
             {
                 ["servers"] = new JsonArray
                 {
-                    new JsonObject
-                    {
-                        ["type"] = "udp",
-                        ["tag"] = "dns-remote",
-                        ["server"] = dnsAddress
-                    }
+                    dnsServer
                 },
                 ["final"] = "dns-remote"
             },
@@ -77,15 +79,6 @@ public sealed class SingBoxConfigBuilder
 
         return root.ToJsonString(JsonOptions);
     }
-
-    private static string ResolveDnsAddress(string profile) => profile switch
-    {
-        "system" => "local",
-        "cloudflare" => "1.1.1.1",
-        "google" => "8.8.8.8",
-        "quad9" => "9.9.9.9",
-        _ => throw new InvalidOperationException("Неизвестный DNS-профиль VPN.")
-    };
 
     private static JsonObject BuildHysteria2(Uri uri)
     {
