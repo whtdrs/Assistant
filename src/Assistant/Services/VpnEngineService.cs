@@ -527,11 +527,35 @@ public sealed class VpnEngineService : IVpnEngine
                 {
                     await brokerProcess.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
                 }
+                catch (TimeoutException)
+                {
+                    // The broker owns the engine job object. If it does not exit after
+                    // the pipe is closed, terminate the broker so Windows closes that
+                    // job handle and forcibly stops any remaining VPN engine process.
+                    try
+                    {
+                        if (!brokerProcess.HasExited)
+                            brokerProcess.Kill();
+                    }
+                    catch
+                    {
+                    }
+
+                    try
+                    {
+                        await brokerProcess.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+                    }
+                    catch
+                    {
+                    }
+                }
                 catch
                 {
                 }
-
-                brokerProcess.Dispose();
+                finally
+                {
+                    brokerProcess.Dispose();
+                }
             }
         }
         finally
