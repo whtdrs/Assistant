@@ -9,7 +9,7 @@ public partial class VpnPanel : UserControl
 {
     private readonly VpnSubscriptionStore _store = new();
     private readonly VpnSubscriptionLoader _loader = new();
-    private readonly VpnEngineService _engine = new();
+    private readonly IVpnEngine _engine = new VpnEngineService();
     private readonly List<VpnSubscription> _subscriptions = new();
     private bool _isRefreshing;
     private bool _isConnecting;
