@@ -360,7 +360,7 @@ public sealed class VpnEngineService : IVpnEngine
                 {
                     return;
                 }
-                catch (InvalidOperationException) when (IsConnected)
+                catch (InvalidOperationException) when (IsConnected || _pipe is not null)
                 {
                     return;
                 }
