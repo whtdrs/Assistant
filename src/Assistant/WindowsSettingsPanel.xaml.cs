@@ -781,6 +781,73 @@ public partial class WindowsSettingsPanel : UserControl
         await RefreshHiddenDrivesAsync();
     }
 
+    private async Task RefreshDuplicateDriveFixStateAsync()
+    {
+        FixDuplicateDrivesButton.IsEnabled = false;
+        RestoreDuplicateDrivesButton.IsEnabled = false;
+        DuplicateDrivesStatusText.Text = "Проверяем записи Проводника и резервную копию...";
+        try
+        {
+            var hasBackup = await _service.HasDuplicateDriveFixBackupAsync();
+            var fixNeeded = await _service.GetDuplicateDriveFixNeededAsync();
+            FixDuplicateDrivesButton.IsEnabled = fixNeeded && !_operationInProgress;
+            RestoreDuplicateDrivesButton.IsEnabled = hasBackup && !_operationInProgress;
+            DuplicateDrivesStatusText.Text = hasBackup
+                ? "Исправление применено. Резервная копия доступна для восстановления."
+                : fixNeeded
+                    ? "Обнаружены записи, вызывающие дублирование дисков."
+                    : "Дублирующие записи не обнаружены.";
+        }
+        catch (Exception exception)
+        {
+            DuplicateDrivesStatusText.Text = "Не удалось проверить состояние: " + exception.Message;
+        }
+    }
+
+    private async void FixDuplicateDrives_Click(object sender, RoutedEventArgs e)
+    {
+        if (_operationInProgress)
+            return;
+        var confirmation = MessageBox.Show(
+            "Assistant сохранит обе системные записи реестра, затем удалит их для устранения дублирования дисков. Продолжить?",
+            "Исправление дублирующихся дисков",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (confirmation != MessageBoxResult.Yes)
+            return;
+
+        var completed = await RunOperationAsync(
+            "Сохраняем резервную копию и исправляем дублирование дисков...",
+            _service.ApplyDuplicateDriveFixAsync,
+            false);
+        DuplicateDrivesStatusText.Text = completed
+            ? "Записи удалены и проверены. Резервная копия сохранена."
+            : "Исправление не подтверждено. Проверьте сообщение операции.";
+        await RefreshDuplicateDriveFixStateAsync();
+    }
+
+    private async void RestoreDuplicateDrives_Click(object sender, RoutedEventArgs e)
+    {
+        if (_operationInProgress)
+            return;
+        var confirmation = MessageBox.Show(
+            "Восстановить исходные записи реестра из резервной копии? Это может вернуть дублирование дисков.",
+            "Восстановление записей Проводника",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (confirmation != MessageBoxResult.Yes)
+            return;
+
+        var completed = await RunOperationAsync(
+            "Восстанавливаем исходные записи дублирующихся дисков...",
+            _service.RestoreDuplicateDriveFixAsync,
+            false);
+        DuplicateDrivesStatusText.Text = completed
+            ? "Исходные записи восстановлены и проверены."
+            : "Восстановление не подтверждено. Резервная копия сохранена для повторной попытки.";
+        await RefreshDuplicateDriveFixStateAsync();
+    }
+
 
     private async Task RefreshBlockedProcessesAsync()
     {
@@ -875,10 +942,12 @@ public partial class WindowsSettingsPanel : UserControl
             HideNonRemovableFoldersButton.IsChecked = state.HideNonRemovableFolders;
             foreach (var toggle in toggles)
                 toggle.IsEnabled = !_operationInProgress;
+            _ = RefreshDuplicateDriveFixStateAsync();
         }
         catch (Exception exception)
         {
             ExplorerStatusText.Text = "Не удалось прочитать параметры Проводника: " + exception.Message;
+            _ = RefreshDuplicateDriveFixStateAsync();
         }
     }
 
