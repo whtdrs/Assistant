@@ -138,9 +138,10 @@ public sealed class XrayConfigBuilder
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
 
-        var address = JsonString(root, "add");
-        var id = JsonString(root, "id");
-        var portText = JsonString(root, "port");
+        var address = NormalizeHost(
+            JsonString(root, "add") ?? JsonString(root, "address") ?? string.Empty);
+        var id = JsonString(root, "id") ?? string.Empty;
+        var portText = JsonString(root, "port") ?? string.Empty;
         if (!IsValidServerName(address) ||
             string.IsNullOrWhiteSpace(id) ||
             (Encoding.UTF8.GetByteCount(id) >= 30 && !Guid.TryParse(id, out _)) ||
@@ -411,10 +412,16 @@ public sealed class XrayConfigBuilder
 
     private static string RequiredHost(Uri uri)
     {
-        if (string.IsNullOrWhiteSpace(uri.Host))
+        var host = NormalizeHost(uri.DnsSafeHost);
+        if (string.IsNullOrWhiteSpace(host))
             throw new InvalidOperationException("В ссылке отсутствует адрес сервера.");
-        return uri.Host;
+        return host;
     }
+
+    private static string NormalizeHost(string value) =>
+        value.Length > 1 && value[0] == '[' && value[^1] == ']'
+            ? value[1..^1]
+            : value;
 
     private static int RequiredPort(Uri uri)
     {
