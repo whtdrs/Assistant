@@ -2,6 +2,7 @@ using System.IO;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
 namespace Assistant.Services;
@@ -24,8 +25,16 @@ public static class ClashYamlImporter
             throw new InvalidOperationException("Clash YAML превышает 2 МБ.");
 
         var stream = new YamlStream();
-        using (var reader = new StringReader(yaml))
+        try
+        {
+            using var reader = new StringReader(yaml);
             stream.Load(reader);
+        }
+        catch (YamlException exception)
+        {
+            throw new InvalidOperationException(
+                "Clash YAML содержит некорректную структуру или повторяющиеся ключи.", exception);
+        }
 
         if (stream.Documents.Count != 1 ||
             stream.Documents[0].RootNode is not YamlMappingNode root)
