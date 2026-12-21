@@ -9085,6 +9085,7 @@ foreach ($domain in $domains) {
                 previous.Add(name, processName);
             }
 
+            var policyCreatedByThisCall = false;
             if (requested.Length > 0 && policyValue is null)
             {
                 var foreignRules = rules.GetValueNames()
@@ -9100,6 +9101,7 @@ foreach ($domain in $domains) {
                     policyCreated = true;
                     parent.SetValue(AssistantDisallowRunMarker, 1, RegistryValueKind.DWord);
                     createdPolicy = true;
+                    policyCreatedByThisCall = true;
                 }
                 catch
                 {
@@ -9125,6 +9127,11 @@ foreach ($domain in $domains) {
                     rules.DeleteValue(name, throwOnMissingValue: false);
                 foreach (var entry in previous)
                     rules.SetValue(entry.Key, entry.Value, RegistryValueKind.String);
+                if (policyCreatedByThisCall)
+                {
+                    parent.DeleteValue(DisallowRunSubKeyName, throwOnMissingValue: false);
+                    parent.DeleteValue(AssistantDisallowRunMarker, throwOnMissingValue: false);
+                }
                 throw;
             }
 
