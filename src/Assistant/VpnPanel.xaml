@@ -196,7 +196,7 @@
                                                 <TextBlock Text="⏻" FontFamily="Segoe UI Symbol"
                                                            FontSize="43" Foreground="#C084FC"
                                                            HorizontalAlignment="Center"/>
-                                                <TextBlock x:Name="PowerButtonLabel" Text="ПОДКЛЮЧИТЬ"
+                                                <TextBlock Text="{TemplateBinding Content}"
                                                            FontSize="8" FontWeight="SemiBold"
                                                            Foreground="#D8B4FE" Margin="0,3,0,0"/>
                                             </StackPanel>
