@@ -1,0 +1,15 @@
+namespace Assistant.Services;
+
+public sealed record VpnSubscription(
+    Guid Id,
+    string Name,
+    string Address,
+    string Format,
+    DateTimeOffset AddedAt,
+    DateTimeOffset? LastUpdatedAt = null);
+
+public sealed record VpnServer(
+    string Name,
+    string Address,
+    string Protocol,
+    string SourceSubscriptionId);
