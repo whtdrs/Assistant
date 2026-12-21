@@ -1,13 +1,14 @@
 using System.Net;
 using System.Net.NetworkInformation;
-using System.Runtime.InteropServices;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 
 namespace Assistant.Services;
 
 /// <summary>
 /// Verifies Windows route selection for representative public IPv4 and IPv6 probe addresses.
-/// It does not inspect every destination or prove end-to-end connectivity or kill-switch protection.
+/// IPv6 is checked when at least one active non-loopback interface supports it.
+/// This does not inspect every destination or prove end-to-end connectivity or kill-switch protection.
 /// </summary>
 internal static class VpnRouteMonitor
 {
@@ -20,18 +21,27 @@ internal static class VpnRouteMonitor
 
         try
         {
-            if (tunnel.OperationalStatus != OperationalStatus.Up)
+            if (tunnel.OperationalStatus != OperationalStatus.Up ||
+                !tunnel.Supports(NetworkInterfaceComponent.IPv4))
+            {
                 return false;
+            }
 
             var properties = tunnel.GetIPProperties();
             var ipv4 = properties.GetIPv4Properties();
-            var ipv6 = properties.GetIPv6Properties();
-
-            if (ipv4 is null || ipv6 is null)
+            if (ipv4 is null || !UsesInterface(Ipv4Probe, ipv4.Index))
                 return false;
 
-            return UsesInterface(Ipv4Probe, ipv4.Index) &&
-                   UsesInterface(Ipv6Probe, ipv6.Index);
+            // Do not mistake a host with IPv6 disabled on every active adapter for a route leak.
+            // If IPv6 is available anywhere, the VPN adapter must support it and win the route.
+            if (!IsIpv6AvailableOnActiveInterfaces())
+                return true;
+
+            if (!tunnel.Supports(NetworkInterfaceComponent.IPv6))
+                return false;
+
+            var ipv6 = properties.GetIPv6Properties();
+            return ipv6 is not null && UsesInterface(Ipv6Probe, ipv6.Index);
         }
         catch (NetworkInformationException)
         {
@@ -49,6 +59,14 @@ internal static class VpnRouteMonitor
         {
             return false;
         }
+    }
+
+    private static bool IsIpv6AvailableOnActiveInterfaces()
+    {
+        return NetworkInterface.GetAllNetworkInterfaces().Any(network =>
+            network.NetworkInterfaceType != NetworkInterfaceType.Loopback &&
+            network.OperationalStatus == OperationalStatus.Up &&
+            network.Supports(NetworkInterfaceComponent.IPv6));
     }
 
     private static bool UsesInterface(IPAddress destination, int expectedInterfaceIndex)
