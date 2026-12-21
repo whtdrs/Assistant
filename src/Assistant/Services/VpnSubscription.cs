@@ -6,7 +6,8 @@ public sealed record VpnSubscription(
     string Address,
     string Format,
     DateTimeOffset AddedAt,
-    DateTimeOffset? LastUpdatedAt = null);
+    DateTimeOffset? LastUpdatedAt = null,
+    IReadOnlyList<VpnServer>? Servers = null);
 
 public sealed record VpnServer(
     string Name,
