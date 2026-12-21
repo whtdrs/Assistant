@@ -417,7 +417,7 @@
       
        <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="14" Margin="0,0,0,10">
         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-         <StackPanel VerticalAlignment="Center"><TextBlock Text="Отключить зарезервированное хранилище для обновлений" Foreground="#F5EFFA" FontSize="14" FontWeight="SemiBold"/><TextBlock Text="Изменяет состояние Reserved Storage штатной командой DISM. Может потребоваться перезагрузка." Foreground="#91869B" FontSize="11" Margin="0,4,12,0"/></StackPanel>
+         <StackPanel VerticalAlignment="Center"><TextBlock Text="Отключить зарезервированное хранилище для обновлений" Foreground="#F5EFFA" FontSize="14" FontWeight="SemiBold"/><TextBlock Text="Изменяет состояние Reserved Storage штатной командой DISM. Может потребоваться перезагрузка." Foreground="#91869B" FontSize="11" Margin="0,4,12,0"/><TextBlock x:Name="ReservedStorageStatusText" Text="Состояние не прочитано." Foreground="#9D91A8" FontSize="10" Margin="0,3,12,0" TextWrapping="Wrap"/></StackPanel>
          <ToggleButton x:Name="DisableReservedStorageToggle" Tag="ReservedStorageDisabled" Grid.Column="1" Style="{StaticResource ExplorerSwitchStyle}" Click="WindowsUpdateToggle_Click"/>
         </Grid>
        </Border>
