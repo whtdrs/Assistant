@@ -439,18 +439,14 @@
                             <TextBlock Text="ПОДКЛЮЧЕНИЕ" Foreground="#C084FC"
                                        FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
                             <Grid Margin="0,0,0,14">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <TextBlock Text="Автоматическое подключение"
                                                Style="{StaticResource VpnSectionTitle}"/>
-                                    <TextBlock Text="Подключать выбранный сервер при запуске Assistant."
+                                    <TextBlock Text="Подключение при запуске Assistant пока не включено: сначала нужно безопасно сохранять и восстанавливать выбранный профиль."
                                                Foreground="{StaticResource VpnMuted}" FontSize="11"
-                                               Margin="0,4,0,0"/>
+                                               TextWrapping="Wrap" Margin="0,4,0,0"/>
                                 </StackPanel>
-                                <TextBlock Text="В разработке" Grid.Column="1" Foreground="#A78BFA"
+                                <TextBlock Text="Позже" Grid.Column="1" Foreground="#8B7B98"
                                            FontSize="10" VerticalAlignment="Center"/>
                             </Grid>
                             <Border Height="1" Background="#2B1D38" Margin="0,0,0,14"/>
@@ -462,12 +458,14 @@
                                 <StackPanel>
                                     <TextBlock Text="Повторное подключение"
                                                Style="{StaticResource VpnSectionTitle}"/>
-                                    <TextBlock Text="Восстанавливать туннель после временного обрыва."
+                                    <TextBlock Text="Повторять подключение к последнему серверу после неожиданного обрыва. Ручное отключение отменяет восстановление."
                                                Foreground="{StaticResource VpnMuted}" FontSize="11"
-                                               Margin="0,4,0,0"/>
+                                               TextWrapping="Wrap" Margin="0,4,12,0"/>
                                 </StackPanel>
-                                <TextBlock Text="В разработке" Grid.Column="1" Foreground="#A78BFA"
-                                           FontSize="10" VerticalAlignment="Center"/>
+                                <CheckBox x:Name="AutoReconnectCheckBox" Grid.Column="1"
+                                          VerticalAlignment="Center" IsChecked="False"
+                                          Checked="AutoReconnect_Changed" Unchecked="AutoReconnect_Changed"
+                                          Foreground="#D8B4FE" ToolTip="Автоматически восстанавливать VPN после неожиданного обрыва"/>
                             </Grid>
                         </StackPanel>
                     </Border>
