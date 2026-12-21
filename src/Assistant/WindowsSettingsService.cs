@@ -7384,6 +7384,10 @@ $display = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07
             if (actual.ProcessorAcPercent != percent || actual.ProcessorDcPercent != percent)
                 throw new InvalidOperationException("Windows не подтвердила новое ограничение процессора для обоих режимов питания.");
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
         catch (Exception applyException)
         {
             try
@@ -7456,6 +7460,11 @@ $display = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07
             if (!applied.AllPowerTimersDisabled)
                 throw new InvalidOperationException("Windows не подтвердила отключение всех таймеров сна и дисплея.");
         }
+        catch (OperationCanceledException)
+        {
+            try { File.Delete(PowerTimerBackupPath); } catch (IOException) { }
+            throw;
+        }
         catch (Exception applyException)
         {
             try
@@ -7499,6 +7508,10 @@ $display = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07
             if (actual.SleepAcSeconds != backup[0] || actual.SleepDcSeconds != backup[1] ||
                 actual.DisplayAcSeconds != backup[2] || actual.DisplayDcSeconds != backup[3])
                 throw new InvalidOperationException("Windows не подтвердила восстановление всех сохранённых таймеров.");
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception applyException)
         {
