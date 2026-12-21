@@ -63,8 +63,8 @@ public sealed class XrayConfigBuilder
     {
         var uri = ParseUri(link, "vless");
         var userId = Uri.UnescapeDataString(uri.UserInfo);
-        if (string.IsNullOrWhiteSpace(userId))
-            throw new InvalidOperationException("В VLESS-ссылке отсутствует идентификатор пользователя.");
+        if (!Guid.TryParse(userId, out _))
+            throw new InvalidOperationException("В VLESS-ссылке указан неверный идентификатор пользователя.");
 
         var host = RequiredHost(uri);
         var security = Query(uri, "security") ?? "none";
@@ -141,9 +141,9 @@ public sealed class XrayConfigBuilder
         var address = JsonString(root, "add");
         var id = JsonString(root, "id");
         var portText = JsonString(root, "port");
-        if (string.IsNullOrWhiteSpace(address) || string.IsNullOrWhiteSpace(id) ||
+        if (!IsValidServerName(address) || !Guid.TryParse(id, out _) ||
             !int.TryParse(portText, out var port) || port is < 1 or > 65535)
-            throw new InvalidOperationException("VMess-ссылка содержит неполные параметры сервера.");
+            throw new InvalidOperationException("VMess-ссылка содержит неверные параметры сервера.");
 
         var vmessSecurity = JsonString(root, "scy") is { Length: > 0 } security
             ? security.ToLowerInvariant()
@@ -341,7 +341,11 @@ public sealed class XrayConfigBuilder
         {
             var tls = new JsonObject();
             if (!string.IsNullOrWhiteSpace(serverName))
+            {
+                if (!IsValidServerName(serverName))
+                    throw new InvalidOperationException("Указан неверный TLS SNI.");
                 tls["serverName"] = serverName;
+            }
             if (!string.IsNullOrWhiteSpace(fingerprint))
             {
                 if (!IsSupportedFingerprint(fingerprint))
