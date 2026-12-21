@@ -4985,7 +4985,7 @@ catch {
 
         var raw = !string.IsNullOrWhiteSpace(hilight) ? hilight : hightLight;
         if (string.IsNullOrWhiteSpace(raw))
-            return Task.FromResult("#3399FF");
+            throw new InvalidOperationException("Цвет выделения явно не задан в реестре Windows; фактический цвет может определяться системной темой.");
 
         var parts = raw.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length != 3 ||
