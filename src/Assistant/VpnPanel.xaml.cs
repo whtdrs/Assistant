@@ -60,12 +60,13 @@ public partial class VpnPanel : UserControl
         try
         {
             VpnSettingsStore.Save(new VpnSettings(profile));
-            if (_engine.IsConnected)
-                SubscriptionStatusText.Text = "DNS сохранён. Новая настройка применится после переподключения.";
+            DnsSettingsStatusText.Text = _engine.IsConnected
+                ? "DNS сохранён. Новая настройка применится после переподключения."
+                : "Настройка DNS сохранена и будет применена при подключении.";
         }
         catch
         {
-            SubscriptionStatusText.Text = "Не удалось сохранить DNS-настройку.";
+            DnsSettingsStatusText.Text = "Не удалось сохранить DNS-настройку.";
         }
     }
 
