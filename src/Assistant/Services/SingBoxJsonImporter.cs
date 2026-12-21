@@ -177,8 +177,11 @@ public static class SingBoxJsonImporter
         var query = new List<string> { "sni=" + EscapeQuery(tls.ServerName ?? host) };
         if (tls.Alpn is not null) query.Add("alpn=" + EscapeQuery(tls.Alpn));
 
-        if (outbound.TryGetProperty("obfs", out var obfs) && obfs.ValueKind == JsonValueKind.Object)
+        if (outbound.TryGetProperty("obfs", out var obfs))
         {
+            if (obfs.ValueKind != JsonValueKind.Object)
+                throw new InvalidOperationException("Некорректный объект Hysteria2 obfs.");
+            EnsureAllowedProperties(obfs, "type", "password");
             var obfsType = OptionalString(obfs, "type");
             if (!string.IsNullOrWhiteSpace(obfsType))
             {
@@ -227,7 +230,11 @@ public static class SingBoxJsonImporter
             return (false, null, null);
         }
 
-        var enabled = tls.TryGetProperty("enabled", out var enabledValue) &&
+        if (tls.TryGetProperty("enabled", out var enabledValue) &&
+            enabledValue.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            throw new InvalidOperationException("В TLS-поле enabled должно быть логическим значением.");
+
+        var enabled = tls.TryGetProperty("enabled", out enabledValue) &&
                       enabledValue.ValueKind == JsonValueKind.True;
         if (!enabled)
         {
@@ -236,9 +243,13 @@ public static class SingBoxJsonImporter
             return (false, null, null);
         }
 
-        if (tls.TryGetProperty("insecure", out var insecure) &&
-            insecure.ValueKind == JsonValueKind.True)
-            throw new InvalidOperationException("Импорт отклонён: отключена проверка TLS-сертификата.");
+        if (tls.TryGetProperty("insecure", out var insecure))
+        {
+            if (insecure.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                throw new InvalidOperationException("В TLS-поле insecure должно быть логическим значением.");
+            if (insecure.ValueKind == JsonValueKind.True)
+                throw new InvalidOperationException("Импорт отклонён: отключена проверка TLS-сертификата.");
+        }
 
         EnsureAllowedProperties(tls, "enabled", "server_name", "alpn", "insecure");
         var serverName = OptionalString(tls, "server_name");
