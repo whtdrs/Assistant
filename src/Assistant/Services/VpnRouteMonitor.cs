@@ -59,7 +59,7 @@ internal static class VpnRouteMonitor
         }
     }
 
-    private static byte[] CreateSockaddr(IPAddress address)
+    internal static byte[] CreateSockaddr(IPAddress address)
     {
         if (address.AddressFamily == AddressFamily.InterNetwork)
         {
