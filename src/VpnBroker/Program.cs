@@ -309,6 +309,11 @@ internal static class Program
             !File.Exists(fullPath))
             throw new InvalidOperationException("VPN configuration path is not allowed.");
 
+        var attributes = File.GetAttributes(fullPath);
+        if ((attributes & FileAttributes.ReparsePoint) != 0 ||
+            new FileInfo(fullPath).Length > 1024 * 1024)
+            throw new InvalidOperationException("VPN configuration file is not safe to read.");
+
         return fullPath;
     }
 
@@ -344,11 +349,14 @@ internal static class Program
         if (IsTrustedInstall(markerPath, xrayPath, wintunPath, version, expectedSha256))
             return xrayPath;
 
+        var archiveInfo = new FileInfo(fullArchivePath);
+        if (!archiveInfo.Exists || archiveInfo.Length is <= 0 or > MaximumArchiveBytes)
+            throw new InvalidOperationException("Xray package size is invalid.");
+
         var archiveBytes = await File.ReadAllBytesAsync(fullArchivePath);
         try
         {
-            if (archiveBytes.Length is <= 0 or > MaximumArchiveBytes ||
-                !HasExpectedHash(archiveBytes, expectedSha256))
+            if (!HasExpectedHash(archiveBytes, expectedSha256))
                 throw new CryptographicException("Xray package checksum validation failed.");
 
             Directory.CreateDirectory(engineRoot);
@@ -509,6 +517,9 @@ internal static class Program
             var destinationRoot = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
             if (!targetPath.StartsWith(destinationRoot, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Unsafe path in Xray archive.");
+
+            if (File.Exists(targetPath))
+                continue;
 
             using var input = entry.Open();
             using var output = new FileStream(targetPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
