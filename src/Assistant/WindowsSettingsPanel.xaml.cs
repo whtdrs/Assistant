@@ -3714,15 +3714,40 @@ public partial class WindowsSettingsPanel : UserControl
         if (sender is not ToggleButton toggle || !toggle.IsEnabled || _operationInProgress || toggle.IsChecked is not bool restricted)
             return;
 
-        await ApplyAndVerifyToggleAsync(
-            toggle, "Изменяем политики системной телеметрии...",
-            () => _service.SetTelemetryRestrictedAsync(restricted),
-            () => _service.GetTelemetryRestrictedAsync(),
-            restricted,
-            () => TelemetryStatusText.Text = restricted
-                ? "Политики ограничения телеметрии заданы и проверены."
-                : "Политики ограничения телеметрии сняты и проверены.",
-            RefreshSecuritySwitchesAsync);
+        if (restricted)
+        {
+            await ApplyAndVerifyToggleAsync(
+                toggle, "Сохраняем исходные параметры и ограничиваем системную телеметрию...",
+                () => _service.SetTelemetryRestrictedAsync(true),
+                () => _service.GetTelemetryRestrictedAsync(),
+                true,
+                () => TelemetryStatusText.Text = "Политики ограничения телеметрии заданы и проверены. Исходные значения сохранены для восстановления.",
+                RefreshSecuritySwitchesAsync);
+            return;
+        }
+
+        toggle.IsEnabled = false;
+        var restored = await RunOperationAsync(
+            "Восстанавливаем исходные политики системной телеметрии...",
+            () => _service.SetTelemetryRestrictedAsync(false),
+            false);
+        try
+        {
+            var actualRestricted = await _service.GetTelemetryRestrictedAsync();
+            toggle.IsChecked = actualRestricted;
+            TelemetryStatusText.Text = restored
+                ? actualRestricted
+                    ? "Исходные значения восстановлены. До изменения они уже ограничивали телеметрию, поэтому переключатель остаётся включённым."
+                    : "Исходные значения политик телеметрии восстановлены."
+                : WindowsSettingsStatusText.Text;
+        }
+        catch (Exception exception)
+        {
+            toggle.IsChecked = null;
+            TelemetryStatusText.Text = "Не удалось проверить состояние после восстановления: " + exception.Message;
+        }
+        toggle.IsEnabled = true;
+        await RefreshSecuritySwitchesAsync();
     }
 
     private async void UacToggle_Changed(object sender, RoutedEventArgs e)
@@ -3731,7 +3756,7 @@ public partial class WindowsSettingsPanel : UserControl
             return;
 
         if (disable && MessageBox.Show(
-            "Отключение UAC снижает защиту системы и может позволить приложениям вносить изменения без обычного подтверждения. Также изменятся политики вложений: отключится сохранение Mark-of-the-Web для загруженных файлов и расширится список типов файлов с низким уровнем риска (.exe, .msi, .bat). Для применения потребуется перезагрузка Windows. Продолжить?",
+            "Отключение UAC снижает защиту системы и может позволить приложениям вносить изменения без обычного подтверждения. Настройки SmartScreen и Mark-of-the-Web этим действием не изменяются. Для применения потребуется перезагрузка Windows. Продолжить?",
             "Безопасность Windows",
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning) != MessageBoxResult.Yes)
