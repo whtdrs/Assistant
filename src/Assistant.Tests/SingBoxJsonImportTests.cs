@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.IO;
 using System.Text;
 using Assistant.Services;
 using Xunit;
@@ -221,5 +223,62 @@ public sealed class SingBoxJsonImportTests
         var subscription = new VpnSubscription(Guid.NewGuid(), "json", json, "json", DateTimeOffset.UtcNow);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => _loader.LoadAsync(subscription));
+    }
+
+    [Fact]
+    public async Task GeneratedTunnelConfigsPassPinnedSingBoxCoreWhenAvailable()
+    {
+        var executable = Environment.GetEnvironmentVariable("ASSISTANT_SINGBOX_EXE");
+        if (string.IsNullOrWhiteSpace(executable))
+            return;
+
+        Assert.True(File.Exists(executable), "Pinned sing-box validator executable was not found.");
+        var builder = new SingBoxConfigBuilder();
+        var configs = new[]
+        {
+            builder.BuildTunnelConfig(
+                "hysteria2",
+                "hysteria2://dummy-password@hy.example:443?sni=hy.example"),
+            builder.BuildTunnelConfig(
+                "tuic",
+                "tuic://d4c3b2a1-1111-2222-3333-0123456789ab:dummy-password@tuic.example:443?sni=tuic.example")
+        };
+
+        foreach (var config in configs)
+        {
+            var path = Path.Combine(Path.GetTempPath(), $"assistant-singbox-check-{Guid.NewGuid():N}.json");
+            try
+            {
+                await File.WriteAllTextAsync(path, config);
+                using var process = new Process
+                {
+                    StartInfo = new ProcessStartInfo
+                    {
+                        FileName = executable,
+                        WorkingDirectory = Path.GetDirectoryName(executable)!,
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true
+                    }
+                };
+                process.StartInfo.ArgumentList.Add("check");
+                process.StartInfo.ArgumentList.Add("-c");
+                process.StartInfo.ArgumentList.Add(path);
+
+                Assert.True(process.Start(), "Could not start pinned sing-box validator.");
+                var stdout = process.StandardOutput.ReadToEndAsync();
+                var stderr = process.StandardError.ReadToEndAsync();
+                await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+                var output = (await stdout) + Environment.NewLine + (await stderr);
+                Assert.True(process.ExitCode == 0,
+                    $"Pinned sing-box rejected generated tunnel config: {output}");
+            }
+            finally
+            {
+                if (File.Exists(path))
+                    File.Delete(path);
+            }
+        }
     }
 }
