@@ -38,6 +38,16 @@ public partial class VpnPanel : UserControl
         await _engine.DisposeAsync();
     }
 
+    private void OpenVpnSettings_Click(object sender, RoutedEventArgs e)
+    {
+        VpnSettingsView.Visibility = Visibility.Visible;
+    }
+
+    private void CloseVpnSettings_Click(object sender, RoutedEventArgs e)
+    {
+        VpnSettingsView.Visibility = Visibility.Collapsed;
+    }
+
     private void LoadSubscriptions()
     {
         try
