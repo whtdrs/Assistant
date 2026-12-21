@@ -165,30 +165,10 @@ internal static class Program
             else
                 await ValidateXrayConfigAsync(enginePath, configPath);
 
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = enginePath,
-                WorkingDirectory = Path.GetDirectoryName(enginePath)!,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            startInfo.ArgumentList.Add("run");
-            startInfo.ArgumentList.Add("-c");
-            startInfo.ArgumentList.Add(configPath);
-
-            engineProcess = Process.Start(startInfo)
-                ?? throw new InvalidOperationException("VPN engine process could not be started.");
-
-            engineProcess.OutputDataReceived += static (_, _) => { };
-            engineProcess.ErrorDataReceived += static (_, _) => { };
-            engineProcess.BeginOutputReadLine();
-            engineProcess.BeginErrorReadLine();
-
+            // Create the process suspended, assign it to the kill-on-close job, and only
+            // then resume its primary thread. This removes the unprotected startup window.
             jobHandle = CreateKillOnCloseJob();
-            if (!AssignProcessToJobObject(jobHandle, engineProcess.Handle))
-                throw new Win32Exception(Marshal.GetLastWin32Error());
+            engineProcess = StartEngineInKillOnCloseJob(enginePath, configPath, jobHandle);
 
             await SendAsync(writer, "started", null);
 
@@ -357,8 +337,7 @@ internal static class Program
                 else
                 {
                     throw new Win32Exception(error);
-                }
-            }
+                }            }
 
             if (!connected)
                 throw new TimeoutException("VPN broker pipe connection timed out.");
@@ -537,8 +516,7 @@ internal static class Program
         }
 
         var archiveInfo = new FileInfo(fullArchivePath);
-        if (archiveInfo.Length is <= 0 or > MaximumArchiveBytes)
-            throw new InvalidOperationException("sing-box package size is invalid.");
+        if (archiveInfo.Length is <= 0 or > MaximumArchiveBytes)            throw new InvalidOperationException("sing-box package size is invalid.");
 
         var archiveBytes = await File.ReadAllBytesAsync(fullArchivePath);
         try
@@ -717,8 +695,7 @@ internal static class Program
 
             try
             {
-                File.Delete(path);
-            }
+                File.Delete(path);            }
             catch
             {
             }
@@ -859,6 +836,92 @@ internal static class Program
         }
     }
 
+    private static Process StartEngineInKillOnCloseJob(
+        string enginePath,
+        string configPath,
+        SafeFileHandle jobHandle)
+    {
+        var startupInfo = new StartupInfo
+        {
+            Size = Marshal.SizeOf<StartupInfo>()
+        };
+        var commandLine = new StringBuilder(
+            $"{QuoteWindowsArgument(enginePath)} run -c {QuoteWindowsArgument(configPath)}");
+
+        const uint createSuspended = 0x00000004;
+        const uint createNoWindow = 0x08000000;
+        if (!CreateProcess(
+                enginePath,
+                commandLine,
+                IntPtr.Zero,
+                IntPtr.Zero,
+                inheritHandles: false,
+                creationFlags: createSuspended | createNoWindow,
+                IntPtr.Zero,
+                Path.GetDirectoryName(enginePath),
+                ref startupInfo,
+                out var processInformation))
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+
+        using var processHandle = new SafeFileHandle(processInformation.Process, ownsHandle: true);
+        using var threadHandle = new SafeFileHandle(processInformation.Thread, ownsHandle: true);
+        var resumed = false;
+        try
+        {
+            if (!AssignProcessToJobObject(jobHandle, processHandle.DangerousGetHandle()))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            if (ResumeThread(threadHandle.DangerousGetHandle()) == uint.MaxValue)
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            resumed = true;
+            return Process.GetProcessById(checked((int)processInformation.ProcessId));
+        }
+        catch
+        {
+            // If assignment or resume fails, do not leave a suspended process behind.
+            if (!resumed)
+            {
+                _ = TerminateProcess(processHandle.DangerousGetHandle(), 1);
+                _ = WaitForSingleObject(processHandle.DangerousGetHandle(), 5_000);
+            }
+
+            throw;
+        }
+    }
+
+    private static string QuoteWindowsArgument(string value)
+    {
+        var result = new StringBuilder(value.Length + 2);
+        result.Append('"');
+        var backslashes = 0;
+
+        foreach (var character in value)
+        {
+            if (character == '\\')
+            {
+                backslashes++;
+                continue;
+            }
+
+            if (character == '"')
+            {
+                result.Append('\\', backslashes * 2 + 1);
+                result.Append('"');
+                backslashes = 0;
+                continue;
+            }
+
+            result.Append('\\', backslashes);
+            backslashes = 0;
+            result.Append(character);
+        }
+
+        result.Append('\\', backslashes * 2);
+        result.Append('"');
+        return result.ToString();
+    }
+
     private static SafeFileHandle CreateKillOnCloseJob()
     {
         var job = CreateJobObject(IntPtr.Zero, null);
@@ -897,8 +960,7 @@ internal static class Program
 
     private sealed record BrokerCommand(
         string Command,
-        string? ArchivePath = null,
-        string? Protocol = null,
+        string? ArchivePath = null,        string? Protocol = null,
         string? Address = null,
         string? Engine = null,
         string? DnsProfile = null);
@@ -1027,6 +1089,62 @@ internal static class Program
         public UIntPtr PeakProcessMemoryUsed;
         public UIntPtr PeakJobMemoryUsed;
     }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct StartupInfo
+    {
+        public int Size;
+        public string? Reserved;
+        public string? Desktop;
+        public string? Title;
+        public uint X;
+        public uint Y;
+        public uint XSize;
+        public uint YSize;
+        public uint XCountChars;
+        public uint YCountChars;
+        public uint FillAttribute;
+        public uint Flags;
+        public ushort ShowWindow;
+        public ushort Reserved2;
+        public IntPtr Reserved2Pointer;
+        public IntPtr StandardInput;
+        public IntPtr StandardOutput;
+        public IntPtr StandardError;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ProcessInformation
+    {
+        public IntPtr Process;
+        public IntPtr Thread;
+        public uint ProcessId;
+        public uint ThreadId;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CreateProcess(
+        string applicationName,
+        StringBuilder commandLine,
+        IntPtr processAttributes,
+        IntPtr threadAttributes,
+        [MarshalAs(UnmanagedType.Bool)] bool inheritHandles,
+        uint creationFlags,
+        IntPtr environment,
+        string? currentDirectory,
+        ref StartupInfo startupInfo,
+        out ProcessInformation processInformation);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint ResumeThread(IntPtr thread);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool TerminateProcess(IntPtr process, uint exitCode);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern SafeFileHandle CreateJobObject(IntPtr jobAttributes, string? name);
