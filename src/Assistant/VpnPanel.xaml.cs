@@ -1,6 +1,7 @@
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using Assistant.Services;
 
 namespace Assistant;
@@ -13,11 +14,14 @@ public partial class VpnPanel : UserControl
     private readonly List<VpnSubscription> _subscriptions = new();
     private bool _isRefreshing;
     private bool _isConnecting;
+    private DateTimeOffset? _connectedAt;
+    private readonly DispatcherTimer _connectionTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
     public VpnPanel()
     {
         InitializeComponent();
         _engine.StatusChanged += Engine_StatusChanged;
+        _connectionTimer.Tick += (_, _) => UpdateConnectionTimer();
         Unloaded += VpnPanel_Unloaded;
         LoadSubscriptions();
     }
@@ -75,17 +79,28 @@ public partial class VpnPanel : UserControl
     private void ServersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (ServersList.SelectedItem is VpnServer server)
-            SelectedServerText.Text = $"Выбран сервер: {server.Name}. Нажмите «Подключить», чтобы запустить системный туннель.";
+        {
+            SelectedServerText.Text = $"Выбран сервер: {server.Name}.";
+            SelectedServerSummaryText.Text = server.Name;
+        }
         else
+        {
             SelectedServerText.Text = string.Empty;
+            SelectedServerSummaryText.Text = "Сервер не выбран";
+        }
 
         UpdateConnectionControls();
     }
 
     private async void ConnectVpn_Click(object sender, RoutedEventArgs e)
     {
-        if (_isConnecting || _engine.IsConnected ||
-            ServersList.SelectedItem is not VpnServer server)
+        if (_engine.IsConnected)
+        {
+            await DisconnectVpnAsync();
+            return;
+        }
+
+        if (_isConnecting || ServersList.SelectedItem is not VpnServer server)
             return;
 
         _isConnecting = true;
@@ -95,7 +110,10 @@ public partial class VpnPanel : UserControl
         try
         {
             await _engine.ConnectAsync(server);
-            ConnectionStatusText.Text = "VPN подключён";
+            _connectedAt = DateTimeOffset.UtcNow;
+            _connectionTimer.Start();
+            UpdateConnectionTimer();
+            ConnectionStatusText.Text = "Подключено";
         }
         catch (OperationCanceledException)
         {
@@ -112,22 +130,37 @@ public partial class VpnPanel : UserControl
         }
     }
 
-    private async void DisconnectVpn_Click(object sender, RoutedEventArgs e)
+    private async void DisconnectVpn_Click(object sender, RoutedEventArgs e) =>
+        await DisconnectVpnAsync();
+
+    private async Task DisconnectVpnAsync()
     {
-        DisconnectVpnButton.IsEnabled = false;
+        ConnectVpnButton.IsEnabled = false;
         try
         {
             await _engine.DisconnectAsync();
-            ConnectionStatusText.Text = "VPN отключён";
+            ConnectionStatusText.Text = "Не подключено";
         }
         catch
         {
-            ConnectionStatusText.Text = "Не удалось корректно отключить VPN. Помощник завершит туннель при закрытии приложения.";
+            ConnectionStatusText.Text = "Не удалось корректно отключить VPN.";
         }
         finally
         {
+            _connectionTimer.Stop();
+            _connectedAt = null;
+            ConnectionElapsedText.Text = string.Empty;
             UpdateConnectionControls();
         }
+    }
+
+    private void UpdateConnectionTimer()
+    {
+        if (_connectedAt is not { } started)
+            return;
+
+        var elapsed = DateTimeOffset.UtcNow - started;
+        ConnectionElapsedText.Text = $"Время подключения  {elapsed:hh\\:mm\\:ss}";
     }
 
     private void Engine_StatusChanged(string status)
@@ -139,6 +172,12 @@ public partial class VpnPanel : UserControl
         }
 
         ConnectionStatusText.Text = status;
+        if (!_engine.IsConnected && status.Contains("прервано", StringComparison.OrdinalIgnoreCase))
+        {
+            _connectionTimer.Stop();
+            _connectedAt = null;
+            ConnectionElapsedText.Text = string.Empty;
+        }
         UpdateConnectionControls();
     }
 
@@ -151,7 +190,7 @@ public partial class VpnPanel : UserControl
     {
         var connected = _engine.IsConnected;
         ConnectVpnButton.IsEnabled =
-            !_isConnecting && !connected && ServersList.SelectedItem is VpnServer;
+            !_isConnecting && (connected || ServersList.SelectedItem is VpnServer);
         DisconnectVpnButton.IsEnabled = connected && !_isConnecting;
     }
 
@@ -161,19 +200,18 @@ public partial class VpnPanel : UserControl
             return;
 
         var value = SubscriptionInput.Text.Trim();
-        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
-        {
-            SubscriptionStatusText.Text = "Введите корректную ссылку подписки или сервера.";
-            return;
-        }
+        var hasUri = Uri.TryCreate(value, UriKind.Absolute, out var uri);
+        var scheme = hasUri ? uri!.Scheme.ToLowerInvariant() : string.Empty;
+        var isBase64Feed = !hasUri && IsBase64Feed(value);
 
-        var scheme = uri.Scheme.ToLowerInvariant();
         var supportedSchemes = new[] { "https", "vless", "vmess", "trojan", "ss" };
-        if (!supportedSchemes.Contains(scheme, StringComparer.Ordinal) ||
-            string.IsNullOrWhiteSpace(uri.Host))
+        if ((!isBase64Feed && (!hasUri ||
+             !supportedSchemes.Contains(scheme, StringComparer.Ordinal) ||
+             string.IsNullOrWhiteSpace(uri!.Host))) ||
+            (hasUri && scheme == "http"))
         {
             SubscriptionStatusText.Text =
-                "Поддерживаются HTTPS-ссылки подписок и серверы VLESS, VMess, Trojan или Shadowsocks. Обычный HTTP не принимается.";
+                "Вставьте HTTPS-ссылку, VLESS/VMess/Trojan/Shadowsocks URI или содержимое подписки в Base64.";
             return;
         }
 
@@ -185,7 +223,7 @@ public partial class VpnPanel : UserControl
         }
 
         var isUrl = scheme == "https";
-        var format = scheme switch
+        var format = isBase64Feed ? "Base64 · подписка" : scheme switch
         {
             "vless" => "VLESS · отдельный сервер",
             "vmess" => "VMess · отдельный сервер",
@@ -193,11 +231,11 @@ public partial class VpnPanel : UserControl
             "ss" => "Shadowsocks · отдельный сервер",
             _ => "HTTPS · подписка"
         };
-        var name = isUrl
+        var name = isUrl || isBase64Feed
             ? "VPN-подписка " + (_subscriptions.Count + 1)
             : scheme is "vmess" or "ss"
                 ? scheme.ToUpperInvariant() + " сервер"
-                : scheme.ToUpperInvariant() + " · " + uri.Host;
+                : scheme.ToUpperInvariant() + " · " + uri!.Host;
 
         var subscription = new VpnSubscription(
             Guid.NewGuid(), name, value, format, DateTimeOffset.UtcNow);
@@ -256,6 +294,29 @@ public partial class VpnPanel : UserControl
             _isRefreshing = false;
             SetBusy(false, string.Empty);
             RefreshList();
+        }
+    }
+
+    private static bool IsBase64Feed(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Contains("://", StringComparison.Ordinal))
+            return false;
+
+        try
+        {
+            var normalized = value.Trim().Replace('-', '+').Replace('_', '/');
+            normalized = normalized.TrimEnd('=');
+            normalized = normalized.PadRight(
+                normalized.Length + ((4 - normalized.Length % 4) % 4), '=');
+            var decoded = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(normalized));
+            return decoded.Contains("vless://", StringComparison.OrdinalIgnoreCase) ||
+                   decoded.Contains("vmess://", StringComparison.OrdinalIgnoreCase) ||
+                   decoded.Contains("trojan://", StringComparison.OrdinalIgnoreCase) ||
+                   decoded.Contains("ss://", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (FormatException)
+        {
+            return false;
         }
     }
 
