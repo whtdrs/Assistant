@@ -282,7 +282,10 @@ public sealed class VpnEngineService : IVpnEngine
 
     private async Task MonitorTunnelAsync(int sessionId, CancellationToken cancellationToken)
     {
-        var consecutiveMisses = 0;
+        var consecutiveRouteMisses = 0;
+        var consecutiveConnectivityMisses = 0;
+        var nextConnectivityProbe = DateTimeOffset.UtcNow.AddSeconds(10);
+
         try
         {
             while (!cancellationToken.IsCancellationRequested &&
@@ -292,18 +295,41 @@ public sealed class VpnEngineService : IVpnEngine
                 if (sessionId != Volatile.Read(ref _sessionGeneration) || !IsConnected)
                     return;
 
-                if (IsAssistantTunnelHealthy())
+                var tunnel = FindAssistantTunnel();
+                if (tunnel is null || !VpnRouteMonitor.IsTrafficRoutedThrough(tunnel))
                 {
-                    consecutiveMisses = 0;
+                    consecutiveRouteMisses++;
+                    if (consecutiveRouteMisses < 3)
+                        continue;
+
+                    IsConnected = false;
+                    StatusChanged?.Invoke("Проверочный маршрут больше не проходит через VPN-адаптер.");
+                    await CloseBrokerPipeAsync(sessionId);
+                    return;
+                }
+
+                consecutiveRouteMisses = 0;
+                if (DateTimeOffset.UtcNow < nextConnectivityProbe)
+                    continue;
+
+                nextConnectivityProbe = DateTimeOffset.UtcNow.AddSeconds(10);
+                if (await VpnConnectivityProbe.IsTunnelReachableAsync(tunnel, cancellationToken))
+                {
+                    consecutiveConnectivityMisses = 0;
                     continue;
                 }
 
-                consecutiveMisses++;
-                if (consecutiveMisses < 3)
+                consecutiveConnectivityMisses++;
+                if (consecutiveConnectivityMisses < 3)
+                {
+                    StatusChanged?.Invoke(
+                        $"Проверка доступности через VPN не прошла ({consecutiveConnectivityMisses}/3). Повторяю проверку…");
                     continue;
+                }
 
                 IsConnected = false;
-                StatusChanged?.Invoke("Проверочный маршрут больше не проходит через VPN-адаптер.");
+                StatusChanged?.Invoke(
+                    "VPN-адаптер и маршруты активны, но TCP-проверка через VPN не проходит.");
                 await CloseBrokerPipeAsync(sessionId);
                 return;
             }
@@ -311,21 +337,35 @@ public sealed class VpnEngineService : IVpnEngine
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
         }
+        catch (NetworkInformationException)
+        {
+            if (sessionId == Volatile.Read(ref _sessionGeneration))
+            {
+                IsConnected = false;
+                StatusChanged?.Invoke("Не удалось проверить сетевой интерфейс VPN.");
+                await CloseBrokerPipeAsync(sessionId);
+            }
+        }
+    }
+
+    private static NetworkInterface? FindAssistantTunnel()
+    {
+        try
+        {
+            return NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(network =>
+                network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
+                network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase));
+        }
+        catch (NetworkInformationException)
+        {
+            return null;
+        }
     }
 
     private static bool IsAssistantTunnelHealthy()
     {
-        try
-        {
-            return NetworkInterface.GetAllNetworkInterfaces().Any(network =>
-                (network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
-                 network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase)) &&
-                VpnRouteMonitor.IsTrafficRoutedThrough(network));
-        }
-        catch (NetworkInformationException)
-        {
-            return false;
-        }
+        var tunnel = FindAssistantTunnel();
+        return tunnel is not null && VpnRouteMonitor.IsTrafficRoutedThrough(tunnel);
     }
 
     private async Task AttemptReconnectAsync(VpnServer server)
