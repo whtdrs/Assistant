@@ -55,7 +55,7 @@ public sealed class XrayCoreInstaller
             RuntimeInformation.ProcessArchitecture.ToString());
     }
 
-    public async Task<string> EnsureInstalledAsync(CancellationToken cancellationToken = default)
+    public async Task EnsurePackageAvailableAsync(CancellationToken cancellationToken = default)
     {
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("Xray TUN доступен в Assistant только на Windows.");
@@ -63,66 +63,11 @@ public sealed class XrayCoreInstaller
         if (!Packages.TryGetValue(RuntimeInformation.ProcessArchitecture, out var package))
             throw new PlatformNotSupportedException("Эта архитектура Windows пока не поддерживается VPN-движком.");
 
-        var installPath = Path.Combine(RootPath, Version, RuntimeInformation.ProcessArchitecture.ToString());
         var archivePath = GetPackageDescriptor().ArchivePath;
         var archiveBytes = await EnsureArchiveCachedAsync(
             package.Url, package.Sha256, archivePath, cancellationToken);
 
-        if (IsValidInstall(installPath, package.Sha256))
-        {
-            CryptographicOperations.ZeroMemory(archiveBytes);
-            return Path.Combine(installPath, "xray.exe");
-        }
-
-        Directory.CreateDirectory(RootPath);
-        var stagingPath = Path.Combine(RootPath, ".install-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(stagingPath);
-
-        try
-        {
-            ExtractRequiredFiles(archiveBytes, stagingPath);
-
-            var executable = Path.Combine(stagingPath, "xray.exe");
-            var wintun = Path.Combine(stagingPath, "wintun.dll");
-            if (!File.Exists(executable) || !File.Exists(wintun))
-                throw new InvalidOperationException(
-                    "В проверенном архиве Xray отсутствует xray.exe или wintun.dll. Установка отменена.");
-
-            await File.WriteAllTextAsync(
-                Path.Combine(stagingPath, ".assistant-xray-install"),
-                $"{Version}\n{package.Sha256}\n",
-                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
-                cancellationToken);
-
-            var parent = Path.GetDirectoryName(installPath)!;
-            Directory.CreateDirectory(parent);
-            var backupPath = installPath + ".old-" + Guid.NewGuid().ToString("N");
-
-            if (Directory.Exists(installPath))
-                Directory.Move(installPath, backupPath);
-
-            try
-            {
-                Directory.Move(stagingPath, installPath);
-                if (Directory.Exists(backupPath))
-                    Directory.Delete(backupPath, recursive: true);
-            }
-            catch
-            {
-                if (Directory.Exists(installPath))
-                    Directory.Delete(installPath, recursive: true);
-                if (Directory.Exists(backupPath))
-                    Directory.Move(backupPath, installPath);
-                throw;
-            }
-
-            return Path.Combine(installPath, "xray.exe");
-        }
-        finally
-        {
-            if (Directory.Exists(stagingPath))
-                Directory.Delete(stagingPath, recursive: true);
-        }
+        CryptographicOperations.ZeroMemory(archiveBytes);
     }
 
     private static async Task<byte[]> EnsureArchiveCachedAsync(
@@ -161,12 +106,6 @@ public sealed class XrayCoreInstaller
             if (File.Exists(temporaryPath))
                 File.Delete(temporaryPath);
         }
-    }
-
-    private static string GetPackageArchivePath(string url)
-    {
-        var archiveName = Path.GetFileName(new Uri(url).AbsolutePath);
-        return Path.Combine(RootPath, "Packages", archiveName);
     }
 
     private static bool IsValidInstall(string installPath, string expectedHash)
@@ -237,45 +176,4 @@ public sealed class XrayCoreInstaller
             Encoding.ASCII.GetBytes(expectedHash));
     }
 
-    private static void ExtractRequiredFiles(byte[] archiveBytes, string destination)
-    {
-        try
-        {
-            var allowedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            {
-                "xray.exe", "wintun.dll", "geoip.dat", "geosite.dat"
-            };
-
-            using var archiveStream = new MemoryStream(archiveBytes, writable: false);
-            using var archive = new ZipArchive(archiveStream, ZipArchiveMode.Read);
-
-            foreach (var entry in archive.Entries)
-            {
-                var normalizedName = entry.FullName.Replace('\\', '/');
-                var fileName = normalizedName[(normalizedName.LastIndexOf('/') + 1)..];
-
-                if (string.IsNullOrWhiteSpace(fileName) ||
-                    (!allowedFiles.Contains(fileName) &&
-                     !fileName.StartsWith("LICENSE", StringComparison.OrdinalIgnoreCase) &&
-                     !fileName.StartsWith("COPYING", StringComparison.OrdinalIgnoreCase)))
-                    continue;
-
-                if (entry.Length > MaximumArchiveBytes)
-                    throw new InvalidOperationException("Файл внутри архива Xray превышает допустимый размер.");
-
-                var targetPath = Path.GetFullPath(Path.Combine(destination, fileName));
-                var destinationRoot = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
-                if (!targetPath.StartsWith(destinationRoot, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("Обнаружен недопустимый путь внутри архива Xray.");
-
-                using var input = entry.Open();
-                using var output = new FileStream(targetPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-                input.CopyTo(output);
-            }
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(archiveBytes);
-        }
-    }
 }
