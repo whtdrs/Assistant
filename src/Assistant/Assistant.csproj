@@ -22,7 +22,7 @@
 
   <Target Name="BuildVpnBroker" BeforeTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
     <MSBuild Projects="$(MSBuildProjectDirectory)\..\VpnBroker\VpnBroker.csproj"
-             Targets="Build"
+             Targets="Restore;Build"
              Properties="Configuration=$(Configuration)" />
   </Target>
 
