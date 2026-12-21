@@ -73,6 +73,7 @@ public sealed class SingBoxIntegrationTests
             Assert.True(tun.GetProperty("strict_route").GetBoolean());
             Assert.Equal("hijack", tun.GetProperty("dns_mode").GetString());
             Assert.Equal("proxy", root.GetProperty("route").GetProperty("final").GetString());
+            Assert.Equal("dns-remote", root.GetProperty("route").GetProperty("default_domain_resolver").GetString());
             Assert.True(root.GetProperty("route").GetProperty("auto_detect_interface").GetBoolean());
         }
 

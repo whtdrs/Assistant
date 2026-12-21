@@ -80,6 +80,8 @@ public sealed class SingBoxConfigBuilder
             },
             ["route"] = new JsonObject
             {
+                // sing-box 1.14 requires an explicit resolver for domain-based proxy endpoints.
+                ["default_domain_resolver"] = "dns-remote",
                 ["auto_detect_interface"] = true,
                 ["final"] = "proxy"
             }
