@@ -402,7 +402,7 @@ public sealed class WindowsSettingsService
 
     public Task<bool> GetDuplicateDriveFixNeededAsync() => Task.Run(() =>
     {
-        if (File.Exists(Path.Combine(DuplicateDriveFixBackupDirectory, "state.json")))
+        if (FileExistsStrict(Path.Combine(DuplicateDriveFixBackupDirectory, "state.json")))
             return false;
 
         return DuplicateDriveNamespaceKeys.Any(path =>
@@ -413,7 +413,7 @@ public sealed class WindowsSettingsService
     });
 
     public Task<bool> HasDuplicateDriveFixBackupAsync() =>
-        Task.FromResult(File.Exists(Path.Combine(DuplicateDriveFixBackupDirectory, "state.json")));
+        Task.Run(() => FileExistsStrict(Path.Combine(DuplicateDriveFixBackupDirectory, "state.json")));
 
     public Task ApplyDuplicateDriveFixAsync()
     {
@@ -1514,7 +1514,7 @@ return entries;
             return;
         }
 
-        if (Directory.Exists(HideNonRemovableFoldersBackupDirectory))
+        if (DirectoryExistsStrict(HideNonRemovableFoldersBackupDirectory))
             throw new InvalidOperationException("Резервная копия папок Проводника уже существует. Сначала восстановите её.");
 
         var backupDirectory = HideNonRemovableFoldersBackupDirectory.Replace("'", "''");
@@ -1685,7 +1685,7 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
 
         return new ExplorerTweakState(hidden, hideExtensions, launchTo, hideGallery, showThisPc,
             removeShortcutSuffix, hideFrequent, hideRecent, checkBoxes, confirmDelete,
-            Directory.Exists(HideNonRemovableFoldersBackupDirectory));
+            DirectoryExistsStrict(HideNonRemovableFoldersBackupDirectory));
     }
 
     public void SetExplorerTweak(string setting, bool enabled)
@@ -6036,6 +6036,19 @@ if ($failures.Count -gt 0) {
 
     private static string ThumbnailCacheDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "Windows", "Explorer");
+
+    private static bool FileExistsStrict(string file)
+    {
+        try
+        {
+            var attributes = File.GetAttributes(file);
+            if ((attributes & FileAttributes.Directory) != 0)
+                throw new IOException("Ожидался файл: " + file);
+            return true;
+        }
+        catch (FileNotFoundException) { return false; }
+        catch (DirectoryNotFoundException) { return false; }
+    }
 
     private static bool DirectoryExistsStrict(string directory)
     {
