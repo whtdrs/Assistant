@@ -3,6 +3,9 @@ using System.Diagnostics;
 using System.IO.Compression;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using Microsoft.Win32;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -23,15 +26,25 @@ internal static class Program
     private static async Task<int> Main(string[] args)
     {
         if (!OperatingSystem.IsWindows() ||
-            args.Length != 2 ||
+            args.Length != 3 ||
             args[0] != "--vpn-broker" ||
             !args[1].StartsWith("AssistantVpn_", StringComparison.Ordinal) ||
             !Guid.TryParseExact(args[1]["AssistantVpn_".Length..], "N", out _))
             return 2;
 
+        SecurityIdentifier userSid;
         try
         {
-            await RunBrokerAsync(args[1]);
+            userSid = new SecurityIdentifier(args[2]);
+        }
+        catch
+        {
+            return 2;
+        }
+
+        try
+        {
+            await RunBrokerAsync(args[1], userSid);
             return 0;
         }
         catch
@@ -40,14 +53,10 @@ internal static class Program
         }
     }
 
-    private static async Task RunBrokerAsync(string pipeName)
+    private static async Task RunBrokerAsync(string pipeName, SecurityIdentifier userSid)
     {
-        await using var pipe = new NamedPipeServerStream(
-            pipeName,
-            PipeDirection.InOut,
-            1,
-            PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        var userLocalAppData = ResolveUserLocalAppData(userSid);
+        await using var pipe = CreatePipe(pipeName, userSid);
 
         using (var connectionTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
             await pipe.WaitForConnectionAsync(connectionTimeout.Token);
@@ -80,12 +89,13 @@ internal static class Program
                 return;
             }
 
-            configPath = ValidateConfigPath(command.ConfigPath);
+            configPath = ValidateConfigPath(command.ConfigPath, userLocalAppData);
             var xrayPath = await EnsureTrustedXrayAsync(
                 command.ArchivePath,
                 command.ArchiveSha256,
                 command.Version,
-                command.Architecture);
+                command.Architecture,
+                userLocalAppData);
 
             var startInfo = new ProcessStartInfo
             {
@@ -186,9 +196,63 @@ internal static class Program
         }
     }
 
-    private static string ValidateConfigPath(string suppliedPath)
+    private static NamedPipeServerStream CreatePipe(string pipeName, SecurityIdentifier userSid)
     {
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var security = new PipeSecurity();
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        security.AddAccessRule(new PipeAccessRule(
+            userSid, PipeAccessRights.ReadWrite, AccessControlType.Allow));
+        security.AddAccessRule(new PipeAccessRule(
+            new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+            PipeAccessRights.FullControl,
+            AccessControlType.Allow));
+        security.AddAccessRule(new PipeAccessRule(
+            new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
+            PipeAccessRights.FullControl,
+            AccessControlType.Allow));
+
+        return NamedPipeServerStreamAcl.Create(
+            pipeName,
+            PipeDirection.InOut,
+            1,
+            PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous,
+            4096,
+            4096,
+            security);
+    }
+
+    private static string ResolveUserLocalAppData(SecurityIdentifier userSid)
+    {
+        using var machineKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Default);
+        using var profileKey = machineKey.OpenSubKey(
+            @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\" + userSid.Value);
+
+        var profilePath = profileKey?.GetValue("ProfileImagePath") as string;
+        if (string.IsNullOrWhiteSpace(profilePath))
+            throw new InvalidOperationException("The Windows user profile could not be resolved.");
+
+        profilePath = Environment.ExpandEnvironmentVariables(profilePath);
+
+        using var usersKey = RegistryKey.OpenBaseKey(RegistryHive.Users, RegistryView.Default);
+        using var shellFolders = usersKey.OpenSubKey(
+            userSid.Value + @"\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders");
+
+        var localAppData = shellFolders?.GetValue("Local AppData") as string;
+        if (string.IsNullOrWhiteSpace(localAppData))
+            localAppData = Path.Combine(profilePath, "AppData", "Local");
+        else
+        {
+            localAppData = localAppData.Replace(
+                "%USERPROFILE%", profilePath, StringComparison.OrdinalIgnoreCase);
+            localAppData = Environment.ExpandEnvironmentVariables(localAppData);
+        }
+
+        return Path.GetFullPath(localAppData);
+    }
+
+    private static string ValidateConfigPath(string suppliedPath, string localAppData)
+    {
         var runtimeRoot = Path.GetFullPath(Path.Combine(localAppData, "Assistant", "Vpn", "Runtime"))
             .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var fullPath = Path.GetFullPath(suppliedPath);
@@ -205,7 +269,8 @@ internal static class Program
         string archivePath,
         string expectedSha256,
         string version,
-        string architecture)
+        string architecture,
+        string localAppData)
     {
         if (expectedSha256.Length != 64 ||
             !expectedSha256.All(Uri.IsHexDigit) ||
@@ -213,7 +278,6 @@ internal static class Program
             architecture is not ("X64" or "X86" or "Arm64"))
             throw new InvalidOperationException("Invalid Xray package descriptor.");
 
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var packageRoot = Path.GetFullPath(Path.Combine(
             localAppData, "Assistant", "Vpn", "Engine", "Packages"))
             .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
