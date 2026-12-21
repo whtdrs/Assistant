@@ -11,6 +11,63 @@ public sealed class SingBoxIntegrationTests
     private readonly VpnSubscriptionLoader _loader = new();
 
     [Fact]
+    public async Task GeneratedTunnelConfigPassesPinnedSingBoxValidatorWhenAvailable()
+    {
+        const string link = "hysteria2://secret@example.com:443?sni=example.com&obfs=salamander&obfs-password=obfs-secret";
+        var config = _builder.BuildTunnelConfig("hysteria2", link);
+
+        using (var document = JsonDocument.Parse(config))
+        {
+            var root = document.RootElement;
+            var tun = root.GetProperty("inbounds")[0];
+            Assert.True(tun.GetProperty("auto_route").GetBoolean());
+            Assert.True(tun.GetProperty("strict_route").GetBoolean());
+            Assert.Equal("hijack", tun.GetProperty("dns_mode").GetString());
+            Assert.Equal("proxy", root.GetProperty("route").GetProperty("final").GetString());
+            Assert.True(root.GetProperty("route").GetProperty("auto_detect_interface").GetBoolean());
+        }
+
+        var executable = Environment.GetEnvironmentVariable("ASSISTANT_SINGBOX_EXE");
+        if (string.IsNullOrWhiteSpace(executable) || !File.Exists(executable))
+            return;
+
+        var configPath = Path.Combine(Path.GetTempPath(), $"assistant-singbox-test-{Guid.NewGuid():N}.json");
+        try
+        {
+            await File.WriteAllTextAsync(configPath, config);
+            using var process = Process.Start(new ProcessStartInfo
+            {
+                FileName = executable,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                ArgumentList = { "check", "-c", configPath }
+            }) ?? throw new InvalidOperationException("Pinned sing-box validator did not start.");
+
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
+            try
+            {
+                await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+            }
+            catch (TimeoutException)
+            {
+                try { process.Kill(entireProcessTree: true); } catch { }
+                throw;
+            }
+
+            var output = (await stdout) + Environment.NewLine + (await stderr);
+            Assert.True(process.ExitCode == 0,
+                $"sing-box rejected the generated TUN configuration (exit {process.ExitCode}): {output}");
+        }
+        finally
+        {
+            try { File.Delete(configPath); } catch { }
+        }
+    }
+
+    [Fact]
     public void Hysteria2LinkBuildsTlsVerifiedTunnelConfiguration()
     {
         const string link = "hysteria2://secret@example.com:443?sni=example.com&obfs=salamander&obfs-password=obfs-secret";
