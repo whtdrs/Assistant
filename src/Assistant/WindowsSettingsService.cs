@@ -4060,12 +4060,16 @@ $localGuardPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'
 $policyGuardPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard'
 $localGuard = if (Test-Path -LiteralPath $localGuardPath -ErrorAction Stop) { Get-Item -LiteralPath $localGuardPath -ErrorAction Stop } else { $null }
 $policyGuard = if (Test-Path -LiteralPath $policyGuardPath -ErrorAction Stop) { Get-Item -LiteralPath $policyGuardPath -ErrorAction Stop } else { $null }
+$lsaValidationPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa'
+$hvciValidationPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
+$lsaValidationKey = if (Test-Path -LiteralPath $lsaValidationPath -ErrorAction Stop) { Get-Item -LiteralPath $lsaValidationPath -ErrorAction Stop } else { $null }
+$hvciValidationKey = if (Test-Path -LiteralPath $hvciValidationPath -ErrorAction Stop) { Get-Item -LiteralPath $hvciValidationPath -ErrorAction Stop } else { $null }
 $guardValueRules = @(
     @{ Key = $localGuard; Name = 'EnableVirtualizationBasedSecurity'; Allowed = @(0, 1) },
     @{ Key = $policyGuard; Name = 'EnableVirtualizationBasedSecurity'; Allowed = @(0, 1) },
-    @{ Key = $lsaKey; Name = 'LsaCfgFlags'; Allowed = @(0, 1, 2) },
+    @{ Key = $lsaValidationKey; Name = 'LsaCfgFlags'; Allowed = @(0, 1, 2) },
     @{ Key = $policyGuard; Name = 'LsaCfgFlags'; Allowed = @(0, 1, 2) },
-    @{ Key = $hvciKey; Name = 'Enabled'; Allowed = @(0, 1, 2) },
+    @{ Key = $hvciValidationKey; Name = 'Enabled'; Allowed = @(0, 1, 2) },
     @{ Key = $policyGuard; Name = 'HypervisorEnforcedCodeIntegrity'; Allowed = @(0, 1, 2) }
 )
 foreach ($rule in $guardValueRules) {
@@ -8090,12 +8094,16 @@ $localGuardPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'
 $policyGuardPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard'
 $localGuard = if (Test-Path -LiteralPath $localGuardPath -ErrorAction Stop) { Get-Item -LiteralPath $localGuardPath -ErrorAction Stop } else { $null }
 $policyGuard = if (Test-Path -LiteralPath $policyGuardPath -ErrorAction Stop) { Get-Item -LiteralPath $policyGuardPath -ErrorAction Stop } else { $null }
+$lsaValidationPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa'
+$hvciValidationPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
+$lsaValidationKey = if (Test-Path -LiteralPath $lsaValidationPath -ErrorAction Stop) { Get-Item -LiteralPath $lsaValidationPath -ErrorAction Stop } else { $null }
+$hvciValidationKey = if (Test-Path -LiteralPath $hvciValidationPath -ErrorAction Stop) { Get-Item -LiteralPath $hvciValidationPath -ErrorAction Stop } else { $null }
 $guardValueRules = @(
     @{ Key = $localGuard; Name = 'EnableVirtualizationBasedSecurity'; Allowed = @(0, 1) },
     @{ Key = $policyGuard; Name = 'EnableVirtualizationBasedSecurity'; Allowed = @(0, 1) },
-    @{ Key = $lsaKey; Name = 'LsaCfgFlags'; Allowed = @(0, 1, 2) },
+    @{ Key = $lsaValidationKey; Name = 'LsaCfgFlags'; Allowed = @(0, 1, 2) },
     @{ Key = $policyGuard; Name = 'LsaCfgFlags'; Allowed = @(0, 1, 2) },
-    @{ Key = $hvciKey; Name = 'Enabled'; Allowed = @(0, 1, 2) },
+    @{ Key = $hvciValidationKey; Name = 'Enabled'; Allowed = @(0, 1, 2) },
     @{ Key = $policyGuard; Name = 'HypervisorEnforcedCodeIntegrity'; Allowed = @(0, 1, 2) }
 )
 foreach ($rule in $guardValueRules) {
