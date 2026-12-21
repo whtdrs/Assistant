@@ -109,7 +109,7 @@
                                                            FontSize="13" FontWeight="SemiBold"/>
                                                 <TextBlock Text="{Binding Format}" Foreground="#A99EAF"
                                                            FontSize="11" Margin="0,4,0,0"/>
-                                                <TextBlock Text="{Binding ServerCount, StringFormat=Серверов: {0}}"
+                                                <TextBlock Text="{Binding ServerCountLabel}"
                                                            Foreground="#8B7B98" FontSize="10" Margin="0,3,0,0"/>
                                             </StackPanel>
                                             <Button Grid.Column="1" Content="Удалить"
