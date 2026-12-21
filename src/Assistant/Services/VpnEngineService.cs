@@ -176,6 +176,17 @@ public sealed class VpnEngineService : IVpnEngine
             var connectivityVerified = await VpnConnectivityProbe.IsTunnelReachableAsync(
                 initialTunnel, cancellationToken);
 
+            // The TCP probe can take several seconds. Re-resolve the adapter and route
+            // immediately before publishing a connected state to avoid accepting a stale
+            // interface snapshot after a network handoff or resume.
+            var confirmedTunnel = FindAssistantTunnel();
+            if (confirmedTunnel is null ||
+                !VpnRouteMonitor.IsTrafficRoutedThrough(confirmedTunnel))
+            {
+                throw new InvalidOperationException(
+                    "VPN-маршрут потерян во время проверки подключения. Подключение остановлено.");
+            }
+
             IsConnected = true;
             var brokerExit = new TaskCompletionSource<string>(
                 TaskCreationOptions.RunContinuationsAsynchronously);
