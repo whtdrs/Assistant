@@ -1481,7 +1481,7 @@
       </StackPanel>
       <StackPanel x:Name="TaskManagerPage" Visibility="Collapsed" PreviewKeyDown="TaskManagerPage_PreviewKeyDown">
        <TextBlock Text="Диспетчер задач" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
-       <TextBlock Text="Просматривайте запущенные программы, находите их по имени, сортируйте по памяти и CPU и завершайте выбранные процессы. Критические системные процессы и сам Assistant защищены." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,16"/>
+       <TextBlock Text="Просматривайте запущенные программы, находите их по имени, сортируйте по памяти и CPU и завершайте выбранные процессы. Критические системные процессы и сам Assistant защищены." Foreground="#9D91A8" FontSize="12" Margin="0,6,0,16" TextWrapping="Wrap"/>
        <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="12" Padding="14">
         <StackPanel>
          <Grid Margin="0,0,0,12">
