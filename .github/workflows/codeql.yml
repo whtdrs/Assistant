@@ -9,6 +9,8 @@ on:
   pull_request:
     branches:
       - main
+      - feature/vpn-singbox-engine
+      - feature/vpn-config-import
   schedule:
     - cron: "23 4 * * 1"
   workflow_dispatch:
