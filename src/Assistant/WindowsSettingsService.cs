@@ -1682,23 +1682,71 @@ if ($remaining.Count -gt 0) { throw ('Не удалось скрыть все п
         if (!DirectoryExistsStrict(HideNonRemovableFoldersBackupDirectory))
             throw new InvalidOperationException("Резервная копия системных папок не найдена.");
         var backupDirectory = HideNonRemovableFoldersBackupDirectory.Replace("'", "''");
+        var expectedPathsJson = JsonSerializer.Serialize(GetNonRemovableFolderRegistryPaths());
         var script = "$backupDirectory = '" + backupDirectory + @"'
+$expectedPaths = ConvertFrom-Json -InputObject '" + expectedPathsJson + @"'
 $manifestPath = Join-Path $backupDirectory 'manifest.json'
-if (-not (Test-Path -LiteralPath $manifestPath)) { throw 'Файл манифеста резервной копии не найден.' }
-$manifest = Get-Content -LiteralPath $manifestPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
-if ($null -ne $manifest) {
-    foreach ($entry in $manifest) {
-        if (-not (Test-Path -LiteralPath $entry.File)) { throw ('Файл резервной копии отсутствует: ' + $entry.File) }
-        & reg.exe import $entry.File | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw ('Не удалось восстановить раздел реестра: ' + $entry.Path) }
+if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf -ErrorAction Stop)) {
+    throw 'Файл манифеста резервной копии не найден.'
+}
+$manifest = @(Get-Content -LiteralPath $manifestPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop)
+if ($manifest.Count -gt $expectedPaths.Count) {
+    throw 'Манифест резервной копии содержит слишком много разделов.'
+}
+$seenPaths = @{}
+$seenFiles = @{}
+foreach ($entry in $manifest) {
+    if ($entry.Path -isnot [string] -or $entry.File -isnot [string] -or
+        $entry.Path -cnotin $expectedPaths -or $seenPaths.ContainsKey($entry.Path)) {
+        throw 'Манифест резервной копии содержит неизвестный или повторный раздел реестра.'
     }
-    foreach ($entry in $manifest) {
-        $providerPath = 'Registry::HKEY_LOCAL_MACHINE\' + $entry.Path
-        if (-not (Test-Path -LiteralPath $providerPath)) { throw ('Windows не подтвердила восстановление: ' + $entry.Path) }
+    $fileName = [IO.Path]::GetFileName($entry.File)
+    if ($fileName -notmatch '^\d{2}\.reg$' -or $seenFiles.ContainsKey($fileName)) {
+        throw 'Манифест резервной копии содержит недопустимое имя файла.'
+    }
+    $expectedFile = [IO.Path]::GetFullPath((Join-Path $backupDirectory $fileName))
+    $actualFile = [IO.Path]::GetFullPath($entry.File)
+    if (-not [string]::Equals($expectedFile, $actualFile, [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Путь файла резервной копии выходит за пределы каталога Assistant.'
+    }
+    if (-not (Test-Path -LiteralPath $actualFile -PathType Leaf -ErrorAction Stop)) {
+        throw ('Файл резервной копии отсутствует: ' + $actualFile)
+    }
+    $backupItem = Get-Item -LiteralPath $actualFile -Force -ErrorAction Stop
+    if (($backupItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+        throw ('Файл резервной копии является точкой повторной обработки: ' + $actualFile)
+    }
+    $allowedRoot = 'HKEY_LOCAL_MACHINE\' + $entry.Path
+    $backupText = Get-Content -LiteralPath $actualFile -Raw -ErrorAction Stop
+    $sections = [regex]::Matches($backupText, '(?m)^\[(.+)\]$')
+    if ($sections.Count -eq 0) {
+        throw ('Файл резервной копии не содержит разделов реестра: ' + $actualFile)
+    }
+    foreach ($sectionMatch in $sections) {
+        $sectionPath = $sectionMatch.Groups[1].Value
+        if ($sectionPath.StartsWith('-') -or
+            ($sectionPath -ine $allowedRoot -and
+                -not $sectionPath.StartsWith($allowedRoot + '\', [StringComparison]::OrdinalIgnoreCase)) -or
+            $sectionPath -match '(^|\\)\.{1,2}(\\|$)') {
+            throw ('Файл резервной копии содержит раздел вне разрешённого дерева: ' + $sectionPath)
+        }
+    }
+    $seenPaths[$entry.Path] = $true
+    $seenFiles[$fileName] = $true
+}
+foreach ($entry in $manifest) {
+    $filePath = [IO.Path]::GetFullPath($entry.File)
+    & reg.exe import $filePath | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw ('Не удалось восстановить раздел реестра: ' + $entry.Path) }
+}
+foreach ($entry in $manifest) {
+    $providerPath = 'Registry::HKEY_LOCAL_MACHINE\' + $entry.Path
+    if (-not (Test-Path -LiteralPath $providerPath -ErrorAction Stop)) {
+        throw ('Windows не подтвердила восстановление: ' + $entry.Path)
     }
 }
 Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
-";
+");
         await RunElevatedPowerShellAsync(script);
         if (DirectoryExistsStrict(HideNonRemovableFoldersBackupDirectory))
             throw new InvalidOperationException("Резервная копия не удалена после восстановления.");
