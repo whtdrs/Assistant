@@ -99,7 +99,7 @@ public sealed class XrayCoreInstaller
         }
 
         var downloaded = await DownloadVerifiedArchiveAsync(url, expectedHash, cancellationToken);
-        var temporaryPath = archivePath + ".tmp";
+        var temporaryPath = archivePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             await File.WriteAllBytesAsync(temporaryPath, downloaded, cancellationToken);

@@ -54,6 +54,8 @@ internal static class VpnDnsResolver
                    !(first == 169 && second == 254) &&
                    !(first == 172 && second is >= 16 and <= 31) &&
                    !(first == 192 && second == 0) &&
+                   !(first == 192 && second == 2) &&
+                   !(first == 192 && second == 88 && bytes[2] == 99) &&
                    !(first == 192 && second == 168) &&
                    !(first == 198 && second is 18 or 19) &&
                    !(first == 198 && second == 51 && bytes[2] == 100) &&
