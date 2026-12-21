@@ -7570,19 +7570,37 @@ catch {
 
     public Task<bool> GetXboxDvrDisabledAsync()
     {
-        static bool IsDwordZero(RegistryKey? key, string name) =>
-            key?.GetValue(name) is int value && value == 0 &&
-            key.GetValueKind(name) == RegistryValueKind.DWord;
+        static int? ReadOptionalDword(RegistryKey? key, string name)
+        {
+            if (key is null || !key.GetValueNames().Contains(name, StringComparer.OrdinalIgnoreCase))
+                return null;
+
+            if (key.GetValueKind(name) != RegistryValueKind.DWord ||
+                key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is not int value)
+            {
+                throw new InvalidOperationException(
+                    $"Не удалось достоверно прочитать {key.Name}\\{name}: ожидался REG_DWORD.");
+            }
+
+            return value;
+        }
 
         using var gameConfig = Registry.CurrentUser.OpenSubKey(@"System\GameConfigStore", writable: false);
         using var gameDvr = Registry.CurrentUser.OpenSubKey(
             @"SOFTWARE\Microsoft\Windows\CurrentVersion\GameDVR", writable: false);
         using var policy = Registry.LocalMachine.OpenSubKey(
             @"SOFTWARE\Policies\Microsoft\Windows\GameDVR", writable: false);
+
+        var gameDvrEnabled = ReadOptionalDword(gameConfig, "GameDVR_Enabled");
+        var appCaptureEnabled = ReadOptionalDword(gameDvr, "AppCaptureEnabled");
+        var allowGameDvr = ReadOptionalDword(policy, "AllowGameDVR");
+
+        // A disabled machine policy blocks recording even when per-user preferences
+        // are absent or still enabled. Without that policy, both per-user switches
+        // must explicitly be disabled to report Game DVR as disabled.
         return Task.FromResult(
-            IsDwordZero(gameConfig, "GameDVR_Enabled") &&
-            IsDwordZero(gameDvr, "AppCaptureEnabled") &&
-            IsDwordZero(policy, "AllowGameDVR"));
+            allowGameDvr == 0 ||
+            (gameDvrEnabled == 0 && appCaptureEnabled == 0));
     }
 
     public Task<bool> IsPhotoViewerRegisteredAsync()
