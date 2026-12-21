@@ -165,6 +165,16 @@
   </Style>
   
   
+
+  <Style x:Key="QuickSectionExpanderStyle" TargetType="{x:Type Expander}">
+   <Setter Property="Foreground" Value="#C4B5FD"/>
+   <Setter Property="Background" Value="#100B16"/>
+   <Setter Property="BorderBrush" Value="#352044"/>
+   <Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Padding" Value="10,8"/>
+   <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+   <Setter Property="SnapsToDevicePixels" Value="True"/>
+  </Style>
  </UserControl.Resources>
  <Grid>
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="16"/><RowDefinition Height="*"/></Grid.RowDefinitions>
