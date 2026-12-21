@@ -6153,6 +6153,10 @@ $key = if ($keyExisted) {{ Get-Item -LiteralPath '{path}' -ErrorAction Stop }} e
 $hadValue = $null -ne $key -and $key.GetValueNames() -contains 'VerboseStatus'
 $previousValue = if ($hadValue) {{ $key.GetValue('VerboseStatus', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) }} else {{ $null }}
 $previousKind = if ($hadValue) {{ $key.GetValueKind('VerboseStatus') }} else {{ [Microsoft.Win32.RegistryValueKind]::DWord }}
+if ($hadValue -and ($previousKind -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+    $previousValue -isnot [int] -or $previousValue -notin @(0, 1))) {{
+    throw 'Исходный параметр VerboseStatus имеет неизвестный тип или значение; изменение отменено.'
+}}
 try {{
     New-Item -Path '{path}' -Force -ErrorAction Stop | Out-Null
     New-ItemProperty -LiteralPath '{path}' -Name VerboseStatus -PropertyType DWord -Value {value} -Force -ErrorAction Stop | Out-Null
