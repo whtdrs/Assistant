@@ -53,13 +53,19 @@ internal static class VpnRouteMonitor
 
     private static bool UsesInterface(IPAddress destination, int expectedInterfaceIndex)
     {
+        var result = TryGetBestInterfaceIndex(destination, out var selectedInterfaceIndex);
+        return result == 0 && selectedInterfaceIndex == (uint)expectedInterfaceIndex;
+    }
+
+    internal static uint TryGetBestInterfaceIndex(IPAddress destination, out uint interfaceIndex)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
         var address = CreateSockaddr(destination);
         var addressPointer = Marshal.AllocHGlobal(address.Length);
         try
         {
             Marshal.Copy(address, 0, addressPointer, address.Length);
-            var result = GetBestInterfaceEx(addressPointer, out var selectedInterfaceIndex);
-            return result == 0 && selectedInterfaceIndex == (uint)expectedInterfaceIndex;
+            return GetBestInterfaceEx(addressPointer, out interfaceIndex);
         }
         finally
         {
