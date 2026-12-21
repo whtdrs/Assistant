@@ -3188,11 +3188,11 @@ public partial class WindowsSettingsPanel : UserControl
 
         try
         {
-            var stickyEnabled = await _service.GetStickyKeysEnabledAsync();
-            StickyKeysToggle.IsChecked = !stickyEnabled;
-            StickyKeysStatusText.Text = stickyEnabled
-                ? "Залипание клавиш включено."
-                : "Залипание клавиш отключено.";
+            var keyboardAccessibilityEnabled = await _service.GetStickyKeysEnabledAsync();
+            StickyKeysToggle.IsChecked = !keyboardAccessibilityEnabled;
+            StickyKeysStatusText.Text = keyboardAccessibilityEnabled
+                ? "Включён комплексный режим: залипание клавиш, озвучивание переключений и фильтрация повторных нажатий."
+                : "Комплексный режим специальных возможностей клавиатуры отключён.";
             StickyKeysToggle.IsEnabled = !_operationInProgress;
         }
         catch (Exception exception)
@@ -3228,8 +3228,8 @@ public partial class WindowsSettingsPanel : UserControl
             () => _service.GetStickyKeysEnabledAsync(),
             !disable,
             () => StickyKeysStatusText.Text = disable
-                ? "Залипание клавиш отключено."
-                : "Залипание клавиш включено.",
+                ? "Комплексный режим специальных возможностей клавиатуры отключён."
+                : "Включён комплексный режим: залипание клавиш, озвучивание переключений и фильтрация повторных нажатий.",
             RefreshAccessibilityAndPowerStateAsync);
     }
 
