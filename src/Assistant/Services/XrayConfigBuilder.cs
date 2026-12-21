@@ -226,7 +226,7 @@ public sealed class XrayConfigBuilder
 
         var settings = new JsonObject
         {
-            ["address"] = uri.Host,
+            ["address"] = NormalizeHost(uri.DnsSafeHost),
             ["port"] = RequiredPort(uri),
             ["method"] = method,
             ["password"] = credentials[(separator + 1)..]
@@ -425,12 +425,13 @@ public sealed class XrayConfigBuilder
 
     private static bool IsValidServerName(string value)
     {
-        if (value.Length is 0 or > 253 || value.Any(char.IsWhiteSpace) ||
-            value.Any(char.IsControl))
+        var host = NormalizeHost(value);
+        if (host.Length is 0 or > 253 || host.Any(char.IsWhiteSpace) ||
+            host.Any(char.IsControl))
             return false;
 
-        return System.Net.IPAddress.TryParse(value, out _) ||
-               Uri.CheckHostName(value) == UriHostNameType.Dns;
+        return System.Net.IPAddress.TryParse(host, out _) ||
+               Uri.CheckHostName(host) == UriHostNameType.Dns;
     }
 
     private static bool IsSupportedFingerprint(string value) =>
