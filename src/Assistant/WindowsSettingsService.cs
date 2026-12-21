@@ -1245,7 +1245,7 @@ return entries;
                 string.IsNullOrWhiteSpace(V(item, "PNPDeviceID")) ? null : "Устройство: " + V(item, "PNPDeviceID")
             }.Where(z => !string.IsNullOrWhiteSpace(z)));
         }, separateItems: true);
-        Query("PCI-устройства", "SELECT Name, Manufacturer, PNPDeviceID, PNPClass, ClassGuid, Service, Status, ConfigManagerErrorCode FROM Win32_PnPEntity WHERE PNPDeviceID LIKE 'PCI%'", item =>
+        Query("PCI-устройства", "SELECT Name, Manufacturer, PNPDeviceID, ClassGuid, Service, Status, ConfigManagerErrorCode FROM Win32_PnPEntity WHERE PNPDeviceID LIKE 'PCI%'", item =>
         {
             var name = V(item, "Name");
             var deviceId = V(item, "PNPDeviceID");
@@ -1313,7 +1313,6 @@ return entries;
             {
                 name,
                 string.IsNullOrWhiteSpace(V(item, "Manufacturer")) ? null : "Производитель: " + V(item, "Manufacturer"),
-                string.IsNullOrWhiteSpace(V(item, "PNPClass")) ? null : "Класс: " + V(item, "PNPClass"),
                 string.IsNullOrWhiteSpace(V(item, "ClassGuid")) ? null : "GUID класса: " + V(item, "ClassGuid"),
                 string.IsNullOrWhiteSpace(V(item, "Service")) ? null : "Служба драйвера: " + V(item, "Service"),
                 "Состояние: " + deviceState,
