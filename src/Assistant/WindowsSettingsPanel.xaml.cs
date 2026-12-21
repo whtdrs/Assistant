@@ -2485,7 +2485,7 @@ public partial class WindowsSettingsPanel : UserControl
         if (hasBackup)
             _ = RestoreHyperVStartupFromUiAsync();
         else
-            ForceDisableHyperVConfirmationPanel.Visibility = Visibility.Visible;
+            ForceHyperVConfirmationPanel.Visibility = Visibility.Visible;
     }
 
     private async Task RestoreHyperVStartupFromUiAsync()
