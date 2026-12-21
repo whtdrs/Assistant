@@ -462,7 +462,7 @@
                                 <StackPanel>
                                     <TextBlock Text="Повторное подключение"
                                                Style="{StaticResource VpnSectionTitle}"/>
-                                    <TextBlock Text="Повторять подключение к последнему серверу после неожиданного обрыва. Ручное отключение отменяет восстановление."
+                                    <TextBlock Text="Повторять подключение к последнему серверу, если VPN-движок аварийно завершится. Ручное отключение отменяет восстановление."
                                                Foreground="{StaticResource VpnMuted}" FontSize="11"
                                                TextWrapping="Wrap" Margin="0,4,12,0"/>
                                 </StackPanel>
