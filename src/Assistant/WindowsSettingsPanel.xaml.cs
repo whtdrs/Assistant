@@ -1942,61 +1942,64 @@ public partial class WindowsSettingsPanel : UserControl
     {
         HyperVToggleButton.IsEnabled = false;
         VbsToggleButton.IsEnabled = false;
-        RestoreVbsConfigurationButton.IsEnabled = false;
+        RestoreVbsConfigurationButton.IsEnabled = !_operationInProgress && _service.HasVbsConfigurationBackup();
         IndexingToggleButton.IsEnabled = false;
-        HyperVStatusText.Text = "Читаем состояние Windows...";
-        VbsStatusText.Text = "Читаем состояние Windows...";
-        IndexingStatusText.Text = "Читаем состояние Windows...";
+        HyperVStatusText.Text = "Читаем состояние Hyper-V...";
+        VbsStatusText.Text = "Читаем состояние VBS...";
+        IndexingStatusText.Text = "Читаем состояние Windows Search...";
         TtlStatusText.Text = "Читаем системные значения TTL...";
 
         try
         {
-            var state = await _service.ReadSnapshotAsync();
-            var hyperVAvailable = await _service.IsHyperVFeatureAvailableAsync();
-            HyperVStatusText.Text = !hyperVAvailable
-                ? "Компонент Hyper-V недоступен в этой редакции Windows."
-                : state.HyperVEnabled ? "Состояние по данным WMI: включён" : "Состояние по данным WMI: отключён";
-            HyperVToggleButton.Content = !hyperVAvailable
-                ? "Недоступно"
-                : state.HyperVEnabled ? "Выключить" : "Включить";
-            VbsStatusText.Text = state.VbsEnabled
-                ? state.VbsRunning
-                    ? "Конфигурация включена, VBS работает."
-                    : "Конфигурация включена, но VBS сейчас не работает."
-                : state.VbsRunning
-                    ? "Конфигурация отключена; VBS остаётся активной до перезагрузки."
-                    : "Конфигурация отключена, VBS не работает.";
-            var hasVbsBackup = _service.HasVbsConfigurationBackup();
-            VbsToggleButton.Content = hasVbsBackup
-                ? "Недоступно"
-                : state.VbsEnabled ? "Выключить" : "Включить";
-            RestoreVbsConfigurationButton.IsEnabled = !_operationInProgress && hasVbsBackup;
-            if (hasVbsBackup)
-                VbsStatusText.Text += " Исходная конфигурация сохранена; повторное изменение заблокировано до её восстановления.";
-            IndexingStatusText.Text = !state.IndexingEnabled
-                ? "Служба индексирования отключена."
-                : state.IndexingRunning
-                    ? "Индексирование включено, служба работает."
-                    : "Индексирование включено, служба сейчас остановлена.";
-            IndexingToggleButton.Content = state.IndexingEnabled ? "Выключить" : "Включить";
-            TtlStatusText.Text = $"IPv4 TTL: {state.Ipv4Ttl?.ToString() ?? "н/д"}   ·   IPv6 Hop Limit: {state.Ipv6HopLimit?.ToString() ?? "н/д"}";
-            HyperVToggleButton.IsEnabled = !_operationInProgress && hyperVAvailable;
-            VbsToggleButton.IsEnabled = !_operationInProgress && !hasVbsBackup;
-            IndexingToggleButton.IsEnabled = !_operationInProgress;
+            var enabled = await _service.ReadHyperVEnabledAsync();
+            HyperVStatusText.Text = enabled ? "Состояние по данным WMI: включён" : "Состояние по данным WMI: отключён";
+            HyperVToggleButton.Content = enabled ? "Выключить" : "Включить";
+            HyperVToggleButton.IsEnabled = !_operationInProgress;
         }
-        catch (Exception exception)
+        catch (Exception ex)
         {
             HyperVToggleButton.Content = "Недоступно";
-            VbsToggleButton.Content = "Недоступно";
-            RestoreVbsConfigurationButton.IsEnabled =
-                !_operationInProgress && _service.HasVbsConfigurationBackup();
-            IndexingToggleButton.Content = "Недоступно";
-            HyperVStatusText.Text = "Не удалось определить состояние";
-            VbsStatusText.Text = "Не удалось определить состояние";
-            IndexingStatusText.Text = "Не удалось определить состояние";
-            TtlStatusText.Text = "Не удалось прочитать TTL: " + exception.Message;
-            WindowsSettingsStatusText.Text = "Не удалось прочитать состояние Windows: " + exception.Message;
+            HyperVStatusText.Text = "Не удалось определить состояние Hyper-V: " + ex.Message;
         }
+
+        var hasBackup = _service.HasVbsConfigurationBackup();
+        RestoreVbsConfigurationButton.IsEnabled = !_operationInProgress && hasBackup;
+        try
+        {
+            var state = await _service.ReadVbsConfigurationStateAsync();
+            VbsStatusText.Text = state.Enabled
+                ? state.Running ? "Конфигурация включена, VBS работает." : "Конфигурация включена, но VBS сейчас не работает."
+                : state.Running ? "Конфигурация отключена; VBS остаётся активной до перезагрузки." : "Конфигурация отключена, VBS не работает.";
+            VbsToggleButton.Content = hasBackup ? "Недоступно" : state.Enabled ? "Выключить" : "Включить";
+            VbsToggleButton.IsEnabled = !_operationInProgress && !hasBackup;
+            if (hasBackup) VbsStatusText.Text += " Исходная конфигурация сохранена; повторное изменение заблокировано до её восстановления.";
+        }
+        catch (Exception ex)
+        {
+            VbsToggleButton.Content = "Недоступно";
+            VbsStatusText.Text = "Не удалось определить состояние VBS: " + ex.Message;
+        }
+
+        try
+        {
+            var state = await _service.ReadIndexingServiceStateAsync();
+            IndexingStatusText.Text = !state.Enabled ? "Служба индексирования отключена."
+                : state.Running ? "Индексирование включено, служба работает." : "Индексирование включено, служба сейчас остановлена.";
+            IndexingToggleButton.Content = state.Enabled ? "Выключить" : "Включить";
+            IndexingToggleButton.IsEnabled = !_operationInProgress;
+        }
+        catch (Exception ex)
+        {
+            IndexingToggleButton.Content = "Недоступно";
+            IndexingStatusText.Text = "Не удалось определить состояние индексирования: " + ex.Message;
+        }
+
+        try
+        {
+            var state = await _service.ReadNetworkTtlAsync();
+            TtlStatusText.Text = $"IPv4 TTL: {state.Ipv4Ttl}   ·   IPv6 Hop Limit: {state.Ipv6HopLimit}";
+        }
+        catch (Exception ex) { TtlStatusText.Text = "Не удалось прочитать TTL: " + ex.Message; }
     }
 
     private async Task<bool> RunOperationAsync(string progress, Func<Task> operation, bool refreshState = true)
@@ -2054,7 +2057,7 @@ public partial class WindowsSettingsPanel : UserControl
         HyperVConfirmationPanel.Visibility = Visibility.Collapsed;
         await RunVerifiedSnapshotToggleAsync(
             "Изменяем состояние компонента Hyper-V...",
-            snapshot => snapshot.HyperVEnabled,
+            _service.ReadHyperVEnabledAsync,
             enabled => _service.SetHyperVAsync(enabled),
             "Hyper-V");
     }
@@ -2082,7 +2085,7 @@ public partial class WindowsSettingsPanel : UserControl
         VbsConfirmationPanel.Visibility = Visibility.Collapsed;
         await RunVerifiedSnapshotToggleAsync(
             "Изменяем VBS, связанные функции защиты и запуск гипервизора...",
-            snapshot => snapshot.VbsEnabled,
+            async () => (await _service.ReadVbsConfigurationStateAsync()).Enabled,
             enabled => _service.SetVbsAsync(enabled),
             "VBS");
     }
@@ -2118,13 +2121,13 @@ public partial class WindowsSettingsPanel : UserControl
     private async void ToggleIndexing_Click(object sender, RoutedEventArgs e) =>
         await RunVerifiedSnapshotToggleAsync(
             "Изменяем службу индексирования...",
-            snapshot => snapshot.IndexingEnabled,
+            async () => (await _service.ReadIndexingServiceStateAsync()).Enabled,
             enabled => _service.SetIndexingAsync(enabled),
             "служба индексирования");
 
     private async Task RunVerifiedSnapshotToggleAsync(
         string progress,
-        Func<WindowsSettingsSnapshot, bool> readValue,
+        Func<Task<bool>> readValue,
         Func<bool, Task> apply,
         string settingName)
     {
@@ -2134,12 +2137,12 @@ public partial class WindowsSettingsPanel : UserControl
             async () =>
             {
                 // Read, apply and verify while RunOperationAsync owns the shared operation lock.
-                var before = await _service.ReadSnapshotAsync();
-                expected = !readValue(before);
+                var before = await readValue();
+                expected = !before;
                 await apply(expected.Value);
 
-                var after = await _service.ReadSnapshotAsync();
-                if (readValue(after) != expected.Value)
+                var after = await readValue();
+                if (after != expected.Value)
                 {
                     throw new InvalidOperationException(
                         $"{settingName}: Windows не подтвердила запрошенное состояние. Возможно, требуется перезагрузка или компонент недоступен.");
@@ -3508,7 +3511,7 @@ public partial class WindowsSettingsPanel : UserControl
             async () =>
             {
                 await _service.SetTtlAsync(value);
-                var actual = await _service.ReadSnapshotAsync();
+                var actual = await _service.ReadNetworkTtlAsync();
                 if (actual.Ipv4Ttl != value || actual.Ipv6HopLimit != value)
                     throw new InvalidOperationException("Windows не подтвердила одинаковые значения IPv4 TTL и IPv6 Hop Limit.");
             },
@@ -3526,7 +3529,7 @@ public partial class WindowsSettingsPanel : UserControl
             async () =>
             {
                 await _service.RestoreDefaultTtlAsync();
-                var actual = await _service.ReadSnapshotAsync();
+                var actual = await _service.ReadNetworkTtlAsync();
                 if (actual.Ipv4Ttl != 128 || actual.Ipv6HopLimit != 128)
                     throw new InvalidOperationException("Windows не подтвердила системные значения IPv4 TTL и IPv6 Hop Limit.");
             },
