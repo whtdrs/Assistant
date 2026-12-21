@@ -135,7 +135,7 @@ public sealed class VpnSubscriptionLoader
         }
 
         throw new InvalidOperationException(
-            "В подписке не найдено поддерживаемых серверов (VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC).");
+            "В подписке не найдено поддерживаемых серверов или конфигураций (VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC, sing-box JSON, Clash YAML).");
     }
 
     private static bool LooksLikeClashYaml(string content) =>
