@@ -1987,8 +1987,11 @@ if ($state -notin @(1, 2, 3)) { throw ('Неизвестное состояни�
         const string script = @"
 $dg = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
 if ($null -eq $dg) { throw 'Windows не вернула состояние Device Guard / VBS.' }
-$status = [int]$dg.VirtualizationBasedSecurityStatus
-if ($status -notin @(0, 1, 2)) { throw ('Неизвестное состояние VBS: ' + $status) }
+$statusValue = $dg.VirtualizationBasedSecurityStatus
+if ($statusValue -isnot [uint32] -or $statusValue -notin @(0, 1, 2)) {
+ throw 'Windows вернула неизвестное или отсутствующее состояние VirtualizationBasedSecurityStatus.'
+}
+$status = [int]$statusValue
 $localPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'
 $local = $null
 if (Test-Path -LiteralPath $localPath -ErrorAction Stop) {
@@ -2066,8 +2069,11 @@ if ($hyperVInstallState -notin @(1, 2, 3)) {
 $hyperV = $hyperVInstallState -eq 1
 $deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
 if ($null -eq $deviceGuard) { throw 'Windows не вернула состояние Device Guard / VBS.' }
-$vbsStatus = [int]$deviceGuard.VirtualizationBasedSecurityStatus
-if ($vbsStatus -notin @(0, 1, 2)) { throw ('Windows вернула неизвестное состояние VBS: ' + $vbsStatus) }
+$vbsStatusValue = $deviceGuard.VirtualizationBasedSecurityStatus
+if ($vbsStatusValue -isnot [uint32] -or $vbsStatusValue -notin @(0, 1, 2)) {
+    throw 'Windows вернула неизвестное или отсутствующее состояние VirtualizationBasedSecurityStatus.'
+}
+$vbsStatus = [int]$vbsStatusValue
 $vbsPolicyPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'
 $vbsPolicy = $null
 if (Test-Path -LiteralPath $vbsPolicyPath -ErrorAction Stop) {
