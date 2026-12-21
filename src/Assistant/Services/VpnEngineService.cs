@@ -220,7 +220,7 @@ public sealed class VpnEngineService : IVpnEngine
 
             try
             {
-                if (IsAssistantTunnelUp())
+                if (IsAssistantTunnelHealthy())
                     return true;
             }
             catch
@@ -292,7 +292,7 @@ public sealed class VpnEngineService : IVpnEngine
                 if (sessionId != Volatile.Read(ref _sessionGeneration) || !IsConnected)
                     return;
 
-                if (IsAssistantTunnelUp())
+                if (IsAssistantTunnelHealthy())
                 {
                     consecutiveMisses = 0;
                     continue;
@@ -313,14 +313,15 @@ public sealed class VpnEngineService : IVpnEngine
         }
     }
 
-    private static bool IsAssistantTunnelUp()
+    private static bool IsAssistantTunnelHealthy()
     {
         try
         {
-            return NetworkInterface.GetAllNetworkInterfaces().Any(network =>
-                network.OperationalStatus == OperationalStatus.Up &&
-                (network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
-                 network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase)));
+            var tunnel = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(network =>
+                network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
+                network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase));
+
+            return tunnel is not null && VpnRouteMonitor.IsTrafficRoutedThrough(tunnel);
         }
         catch (NetworkInformationException)
         {
