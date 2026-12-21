@@ -5628,7 +5628,9 @@ function Validate-TelemetryState($state) {
         }
         $seen[$identity] = $true
         if ($item.Exists) {
-            if ($item.Kind -cne 'DWord' -or $item.Value -isnot [int]) {
+            if ($item.Kind -cne 'DWord' -or
+                ($item.Value -isnot [int] -and $item.Value -isnot [long]) -or
+                $item.Value -notin @(0, 1)) {
                 throw ('Резервная копия телеметрии содержит неверный тип или значение: ' + $item.Name)
             }
         } elseif ($null -ne $item.Kind -or $null -ne $item.Value) {
