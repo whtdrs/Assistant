@@ -7305,12 +7305,7 @@ if ($result.RestartNeeded -eq $true -or $state -eq 'EnablePending') { exit 3010 
 if ($state -ne 'Enabled') { throw ('DirectPlay не включён. Состояние: ' + $state) }
 ");
 
-    public Task InstallDirectPlayAsync() => RunElevatedPowerShellAsync(@"
-$result = Enable-WindowsOptionalFeature -Online -FeatureName DirectPlay -All -NoRestart -ErrorAction Stop
-$state = [string](Get-WindowsOptionalFeature -Online -FeatureName DirectPlay -ErrorAction Stop).State
-if ($result.RestartNeeded -eq $true -or $state -eq 'EnablePending') { exit 3010 }
-if ($state -ne 'Enabled') { throw ('DirectPlay не включён. Состояние: ' + $state) }
-");
+
 
     public Task RemoveDirectPlayAsync() => RunElevatedPowerShellAsync(@"
 $result = Disable-WindowsOptionalFeature -Online -FeatureName DirectPlay -NoRestart -ErrorAction Stop
