@@ -235,11 +235,23 @@ public static class SingBoxJsonImporter
             throw new InvalidOperationException("Импорт отклонён: отключена проверка TLS-сертификата.");
 
         var serverName = OptionalString(tls, "server_name");
-        var alpn = OptionalString(tls, "alpn");
-        if (alpn is not null && tls.TryGetProperty("alpn", out var alpnArray) &&
-            alpnArray.ValueKind == JsonValueKind.Array)
-            alpn = string.Join(",", alpnArray.EnumerateArray().Select(x =>
-                x.ValueKind == JsonValueKind.String ? x.GetString() : string.Empty));
+        string? alpn = null;
+        if (tls.TryGetProperty("alpn", out var alpnValue))
+        {
+            if (alpnValue.ValueKind == JsonValueKind.String)
+                alpn = alpnValue.GetString();
+            else if (alpnValue.ValueKind == JsonValueKind.Array)
+            {
+                var protocols = alpnValue.EnumerateArray()
+                    .Select(item => item.ValueKind == JsonValueKind.String ? item.GetString() : null)
+                    .ToArray();
+                if (protocols.Any(string.IsNullOrWhiteSpace))
+                    throw new InvalidOperationException("В TLS ALPN указан некорректный список.");
+                alpn = string.Join(",", protocols!);
+            }
+            else
+                throw new InvalidOperationException("В TLS ALPN указан некорректный формат.");
+        }
 
         return (true, serverName, alpn);
     }
