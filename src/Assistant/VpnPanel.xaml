@@ -93,7 +93,7 @@
                         <ListBox x:Name="SubscriptionsList" Background="Transparent"
                                  BorderThickness="0" Foreground="#F5EFFA"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                 MinHeight="90">
+                                 MinHeight="90" SelectionChanged="SubscriptionsList_SelectionChanged">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <Border Background="#100B18" BorderBrush="#352044"
@@ -123,6 +123,39 @@
                         </ListBox>
                         <TextBlock x:Name="EmptySubscriptionsText" Text="Подписок пока нет."
                                    Foreground="#71677A" FontSize="12" Margin="2,6,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="#08060B" BorderBrush="#352044" BorderThickness="1"
+                        CornerRadius="18" Padding="22" Margin="0,16,0,0">
+                    <StackPanel>
+                        <TextBlock Text="СЕРВЕРЫ ПОДПИСКИ" Foreground="#F5EFFA"
+                                   FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="Выберите подписку выше, чтобы посмотреть доступные серверы."
+                                   Foreground="#9D91A8" FontSize="12" Margin="0,6,0,12"/>
+                        <ListBox x:Name="ServersList" Background="Transparent"
+                                 BorderThickness="0" Foreground="#F5EFFA"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 MinHeight="70">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#100B18" BorderBrush="#352044"
+                                            BorderThickness="1" CornerRadius="10"
+                                            Padding="12" Margin="0,0,0,8">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" Foreground="#F5EFFA"
+                                                       FontSize="13" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Protocol}" Foreground="#A99EAF"
+                                                       FontSize="11" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="EmptyServersText" Text="Серверы ещё не загружены."
+                                   Foreground="#71677A" FontSize="12" Margin="2,6,0,0"/>
+                        <TextBlock x:Name="SelectedServerText" Foreground="#D8B4FE"
+                                   FontSize="12" Margin="2,10,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Border>
             </StackPanel>
