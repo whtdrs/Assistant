@@ -94,11 +94,18 @@ public sealed class VpnEngineService : IVpnEngine
                 archivePath = _installer.GetPackageDescriptor().ArchivePath;
             }
 
-            var brokerPath = Path.Combine(AppContext.BaseDirectory, "VpnBroker.exe");
-            if (!File.Exists(brokerPath))
-                throw new FileNotFoundException(
-                    "Не найден защищённый помощник VPN. Переустановите или пересоберите Assistant.",
-                    brokerPath);
+            var brokerPath = VpnBrokerPathPolicy.GetTrustedBrokerPath(
+                AppContext.BaseDirectory,
+                new[]
+                {
+                    Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                    Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)
+                });
+
+            if (brokerPath is null)
+                throw new InvalidOperationException(
+                    "Запуск VPN заблокирован: защищённый VPN-помощник должен находиться в Program Files. " +
+                    "Запуск из папки пользователя или рабочей копии небезопасен и не будет повышен до администратора.");
 
             var pipeName = "AssistantVpn_" + Guid.NewGuid().ToString("N");
             var userSid = WindowsIdentity.GetCurrent().User?.Value
