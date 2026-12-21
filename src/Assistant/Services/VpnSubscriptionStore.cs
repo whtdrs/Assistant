@@ -39,8 +39,7 @@ public sealed class VpnSubscriptionStore
             {
                 var subscriptionCount = CountSubscriptions(decrypted);
                 ValidateStoreLimits(decrypted.Length, subscriptionCount);
-                var json = Encoding.UTF8.GetString(decrypted);
-                return JsonSerializer.Deserialize<List<VpnSubscription>>(json, JsonOptions)
+                return JsonSerializer.Deserialize<List<VpnSubscription>>(decrypted, JsonOptions)
                     ?? new List<VpnSubscription>();
             }
             finally
@@ -66,7 +65,7 @@ public sealed class VpnSubscriptionStore
         Directory.CreateDirectory(directory);
 
         var items = subscriptions.ToList();
-        var plainBytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(items, JsonOptions));
+        var plainBytes = JsonSerializer.SerializeToUtf8Bytes(items, JsonOptions);
         byte[]? encrypted = null;
         var temporaryPath = StorePath + ".tmp";
 
@@ -149,10 +148,32 @@ public sealed class VpnSubscriptionStore
         }
         finally
         {
+            // DPAPI copies input into unmanaged memory. Wipe that buffer before releasing it.
+            ZeroNativeMemory(inputPointer, input.Length);
             Marshal.FreeHGlobal(inputPointer);
+
             if (outputBlob.Data != IntPtr.Zero)
+            {
+                // Unprotect returns plaintext in a native allocation; clear it before LocalFree.
+                if (!protect)
+                    ZeroNativeMemory(outputBlob.Data, outputBlob.Size);
                 LocalFree(outputBlob.Data);
+            }
+
             CryptographicOperations.ZeroMemory(input);
+        }
+    }
+
+    private static void ZeroNativeMemory(IntPtr pointer, int length)
+    {
+        if (pointer == IntPtr.Zero || length <= 0)
+            return;
+
+        var zeroBuffer = new byte[Math.Min(length, 64 * 1024)];
+        for (var offset = 0; offset < length; offset += zeroBuffer.Length)
+        {
+            var count = Math.Min(zeroBuffer.Length, length - offset);
+            Marshal.Copy(zeroBuffer, 0, IntPtr.Add(pointer, offset), count);
         }
     }
 
