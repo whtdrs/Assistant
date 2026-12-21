@@ -7357,13 +7357,13 @@ catch {
             using (feature)
             {
                 var state = Convert.ToInt32(feature["InstallState"] ?? 0);
-                return Task.FromResult(state switch
+                return state switch
                 {
                     1 => true,
                     2 or 3 => false,
                     _ => throw new InvalidOperationException(
                         "Windows вернула неподтверждённое состояние необязательного компонента: " + state)
-                });
+                };
             }
         }
 
@@ -7451,13 +7451,13 @@ catch {
             using (feature)
             {
                 var state = Convert.ToInt32(feature["InstallState"] ?? 0);
-                return Task.FromResult(state switch
+                return state switch
                 {
                     1 => true,
                     2 or 3 => false,
                     _ => throw new InvalidOperationException(
                         "Windows вернула неподтверждённое состояние необязательного компонента: " + state)
-                });
+                };
             }
         }
 
