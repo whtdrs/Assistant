@@ -79,7 +79,10 @@ public static class ClashYamlImporter
 
         var tls = GetBool(proxy, "tls");
         EnsureTlsVerification(proxy);
-        var reality = GetNode(proxy, "reality-opts") as YamlMappingNode;
+        var realityNode = GetNode(proxy, "reality-opts");
+        if (realityNode is not null && realityNode is not YamlMappingNode)
+            throw new InvalidOperationException("Некорректный объект Clash reality-opts.");
+        var reality = realityNode as YamlMappingNode;
         if (reality is not null && !tls)
             throw new InvalidOperationException("VLESS REALITY требует tls: true.");
 
@@ -257,7 +260,10 @@ public static class ClashYamlImporter
         if (network.Equals("ws", StringComparison.OrdinalIgnoreCase))
         {
             query.Add("type=ws");
-            if (GetNode(proxy, "ws-opts") is YamlMappingNode ws)
+            var wsNode = GetNode(proxy, "ws-opts");
+            if (wsNode is not null && wsNode is not YamlMappingNode)
+                throw new InvalidOperationException("Некорректный объект Clash ws-opts.");
+            if (wsNode is YamlMappingNode ws)
             {
                 EnsureAllowed(ws, "path", "headers");
                 AddQuery(query, "path", GetString(ws, "path"));
@@ -273,7 +279,10 @@ public static class ClashYamlImporter
         if (network.Equals("grpc", StringComparison.OrdinalIgnoreCase))
         {
             query.Add("type=grpc");
-            if (GetNode(proxy, "grpc-opts") is YamlMappingNode grpc)
+            var grpcNode = GetNode(proxy, "grpc-opts");
+            if (grpcNode is not null && grpcNode is not YamlMappingNode)
+                throw new InvalidOperationException("Некорректный объект Clash grpc-opts.");
+            if (grpcNode is YamlMappingNode grpc)
             {
                 EnsureAllowed(grpc, "grpc-service-name", "grpc-authority");
                 AddQuery(query, "serviceName", GetString(grpc, "grpc-service-name"));
@@ -292,10 +301,13 @@ public static class ClashYamlImporter
         if (network.Equals("tcp", StringComparison.OrdinalIgnoreCase))
             return (null, null, null, null);
 
+        var wsNode = GetNode(proxy, "ws-opts");
+        if (wsNode is not null && wsNode is not YamlMappingNode)
+            throw new InvalidOperationException("Некорректный объект Clash ws-opts.");
         if (network.Equals("ws", StringComparison.OrdinalIgnoreCase) &&
-            GetNode(proxy, "ws-opts") is YamlMappingNode ws)
+            wsNode is YamlMappingNode ws)
         {
-            EnsureAllowed(ws, "path", "headers", "max-early-data", "early-data-header-name");
+            EnsureAllowed(ws, "path", "headers");
             var headers = GetNode(ws, "headers") as YamlMappingNode;
             if (headers is not null)
                 EnsureAllowed(headers, "Host", "host");
@@ -303,14 +315,18 @@ public static class ClashYamlImporter
                 GetString(ws, "path"), null, null);
         }
 
+        var grpcNode = GetNode(proxy, "grpc-opts");
+        if (grpcNode is not null && grpcNode is not YamlMappingNode)
+            throw new InvalidOperationException("Некорректный объект Clash grpc-opts.");
         if (network.Equals("grpc", StringComparison.OrdinalIgnoreCase) &&
-            GetNode(proxy, "grpc-opts") is YamlMappingNode grpc)
+            grpcNode is YamlMappingNode grpc)
         {
             EnsureAllowed(grpc, "grpc-service-name", "grpc-authority");
             return (null, null, GetString(grpc, "grpc-service-name"), GetString(grpc, "grpc-authority"));
         }
 
-        if (network is "ws" or "grpc")
+        if (network.Equals("ws", StringComparison.OrdinalIgnoreCase) ||
+            network.Equals("grpc", StringComparison.OrdinalIgnoreCase))
             return (null, null, null, null);
 
         throw new NotSupportedException($"Clash transport «{network}» пока не поддерживается.");
