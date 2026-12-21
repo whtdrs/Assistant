@@ -82,7 +82,8 @@ public partial class VpnPanel : UserControl
 
         try
         {
-            VpnSettingsStore.Save(new VpnSettings(profile));
+            var current = VpnSettingsStore.Load();
+            VpnSettingsStore.Save(current with { DnsProfile = profile });
             DnsSettingsStatusText.Text = _engine.IsConnected
                 ? "DNS сохранён. Новая настройка применится после переподключения."
                 : "Настройка DNS сохранена и будет применена при подключении.";
