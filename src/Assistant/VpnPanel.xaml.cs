@@ -14,6 +14,7 @@ public partial class VpnPanel : UserControl
     private readonly List<VpnSubscription> _subscriptions = new();
     private bool _isRefreshing;
     private bool _isConnecting;
+    private bool _isInitializingSettings = true;
     private DateTimeOffset? _connectedAt;
     private readonly DispatcherTimer _connectionTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
@@ -24,6 +25,7 @@ public partial class VpnPanel : UserControl
         DnsProfileCombo.SelectedValue = vpnSettings.DnsProfile;
         if (DnsProfileCombo.SelectedValue is null)
             DnsProfileCombo.SelectedIndex = 1;
+        _isInitializingSettings = false;
         _engine.StatusChanged += Engine_StatusChanged;
         _connectionTimer.Tick += (_, _) => UpdateConnectionTimer();
         LoadSubscriptions();
@@ -54,6 +56,9 @@ public partial class VpnPanel : UserControl
 
     private void DnsProfileCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_isInitializingSettings)
+            return;
+
         if (DnsProfileCombo.SelectedItem is not ComboBoxItem { Tag: string profile })
             return;
 
