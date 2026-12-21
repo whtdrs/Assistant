@@ -43,13 +43,14 @@ public sealed class VpnEngineService : IVpnEngine
         CancellationToken cancellationToken = default)
     {
         await _operationGate.WaitAsync(cancellationToken);
-        var sessionId = Interlocked.Increment(ref _sessionGeneration);
+        var sessionId = 0;
         try
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (IsConnected || _pipe is not null)
                 throw new InvalidOperationException("VPN уже подключается или подключён.");
 
+            sessionId = Interlocked.Increment(ref _sessionGeneration);
             _intentionalDisconnect = false;
             _lastServer = server;
 
@@ -152,7 +153,8 @@ public sealed class VpnEngineService : IVpnEngine
         }
         catch
         {
-            await CloseBrokerPipeAsync(sessionId);
+            if (sessionId != 0)
+                await CloseBrokerPipeAsync(sessionId);
             throw;
         }
         finally
@@ -238,7 +240,7 @@ public sealed class VpnEngineService : IVpnEngine
             while (sessionId == Volatile.Read(ref _sessionGeneration))
             {
                 var line = await reader.ReadLineAsync();
-                if (line is null)
+                if (line is null || sessionId != Volatile.Read(ref _sessionGeneration))
                     break;
 
                 var response = JsonSerializer.Deserialize<BrokerResponse>(line, JsonOptions);
@@ -428,9 +430,8 @@ public sealed class VpnEngineService : IVpnEngine
 
         await DisconnectAsync();
         _disposed = true;
-        _operationGate.Dispose();
-        _cleanupGate.Dispose();
-        _reconnectGate.Dispose();
+        // These gates may still be observed by completion continuations from monitor tasks.
+        // Keep them alive for the lifetime of this service instance.
     }
 
     private sealed record BrokerCommand(
