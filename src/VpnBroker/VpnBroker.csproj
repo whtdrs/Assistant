@@ -8,4 +8,7 @@
     <AssemblyName>VpnBroker</AssemblyName>
     <RootNamespace>VpnBroker</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Assistant\Services\XrayConfigBuilder.cs" Link="XrayConfigBuilder.cs" />
+  </ItemGroup>
 </Project>
