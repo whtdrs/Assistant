@@ -4307,16 +4307,19 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
                 'RequirePlatformSecurityFeatures' { @(0, 1, 3) }
                 'RequireMicrosoftSignedBootChain' { @(0, 1) }
                 'LsaCfgFlags' { @(0, 1, 2) }
-                'Enabled' { @(0, 1) }
+                'Enabled' { @(0, 1, 2) }
             }
             if ($item.Value -notin $allowed) { throw ('Недопустимое сохранённое значение VBS: ' + $item.Name) }
+        } elseif ($null -ne $item.Value -and $item.Value -ne 0) {
+            throw ('Отсутствующий параметр VBS содержит противоречивое сохранённое значение: ' + $item.Name)
         }
     }
     foreach ($identity in $expectedRegistry) {
         if ($identity -notin $seenRegistry) { throw ('В резервной копии VBS отсутствует параметр: ' + $identity) }
     }
-    if ($document.BcdExists -and [string]$document.BcdValue -notin @('Auto', 'Off')) {
-        throw 'Существующая резервная копия VBS содержит неизвестное значение BCD. Изменение не выполнено.'
+    if (($document.BcdExists -and [string]$document.BcdValue -notin @('Auto', 'Off')) -or
+        (-not $document.BcdExists -and [string]$document.BcdValue -ne '')) {
+        throw 'Существующая резервная копия VBS содержит противоречивое состояние BCD. Изменение не выполнено.'
     }
 }
 ";
@@ -4418,13 +4421,16 @@ foreach ($item in $document.Registry) {
             'Enabled' { @(0, 1, 2) }
         }
         if ($item.Value -notin $allowed) { throw ('Недопустимое сохранённое значение VBS: ' + $item.Name) }
+    } elseif ($null -ne $item.Value -and $item.Value -ne 0) {
+        throw ('Отсутствующий параметр VBS содержит противоречивое сохранённое значение: ' + $item.Name)
     }
 }
 foreach ($identity in $expectedRegistry) {
     if ($identity -notin $seenRegistry) { throw ('В резервной копии VBS отсутствует параметр: ' + $identity) }
 }
-if ($document.BcdExists -and [string]$document.BcdValue -notin @('Auto', 'Off')) {
-    throw 'Резервная копия VBS содержит неизвестное значение hypervisorlaunchtype. Она сохранена без изменений.'
+if (($document.BcdExists -and [string]$document.BcdValue -notin @('Auto', 'Off')) -or
+    (-not $document.BcdExists -and [string]$document.BcdValue -ne '')) {
+    throw 'Резервная копия VBS содержит противоречивое состояние hypervisorlaunchtype. Она сохранена без изменений.'
 }
 foreach ($item in $document.Registry) {
     if ($item.Exists) {
