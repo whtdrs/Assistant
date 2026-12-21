@@ -212,8 +212,8 @@ internal static class Program
 
             pipeHandle = CreateNamedPipe(
                 @"\\.\pipe\" + pipeName,
-                0x00000003,
-                0x00000001,
+                0x00080003,
+                0x00000009,
                 1,
                 4096,
                 4096,
