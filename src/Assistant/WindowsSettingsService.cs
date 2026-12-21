@@ -6828,15 +6828,29 @@ $path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Power'
 $value = $null
 if (Test-Path -LiteralPath $path -ErrorAction Stop) {
     $key = Get-Item -LiteralPath $path -ErrorAction Stop
-    if ($key.GetValueNames() -contains 'HibernateEnabled') { $value = $key.GetValue('HibernateEnabled') }
+    if ($key.GetValueNames() -contains 'HibernateEnabled') {
+        if ($key.GetValueKind('HibernateEnabled') -ne [Microsoft.Win32.RegistryValueKind]::DWord) {
+            throw 'Параметр HibernateEnabled имеет неожиданный тип реестра.'
+        }
+        $value = $key.GetValue('HibernateEnabled')
+    }
 }
-if ($null -eq $value) {
-    throw 'Параметр HibernateEnabled отсутствует; состояние гибернации неизвестно.'
+if ($null -ne $value) {
+    if ($value -isnot [int] -or $value -notin @(0, 1)) {
+        throw 'Windows вернула некорректное значение HibernateEnabled.'
+    }
+    $value -eq 1
+    return
 }
-if ($value -isnot [int] -or $value -notin @(0, 1)) {
-    throw 'Windows вернула некорректное значение HibernateEnabled.'
+
+# powercfg /a reports that hibernation has not been enabled when no hiberfile exists.
+$hiberFile = Join-Path $env:SystemDrive 'hiberfil.sys'
+$file = Get-Item -LiteralPath $hiberFile -Force -ErrorAction SilentlyContinue
+if ($null -ne $file) {
+    $true
+} else {
+    $false
 }
-$value -eq 1
 ";
         return ParseBooleanOutput(await RunPowerShellAsync(script), "гибернация");
     }
