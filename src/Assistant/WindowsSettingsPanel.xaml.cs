@@ -2211,23 +2211,24 @@ public partial class WindowsSettingsPanel : UserControl
         if (_operationInProgress)
             return;
 
+        bool? expectedState = null;
         DirectPlayActionButton.IsEnabled = false;
-        try
-        {
-            var enabled = await _service.GetDirectPlayEnabledAsync();
-            if (enabled)
-                await RunComponentActionAsync("Отключаем DirectPlay...", _service.RemoveDirectPlayAsync,
-                    DirectPlayStatusText, "DirectPlay отключён.", async () => !await _service.GetDirectPlayEnabledAsync());
-            else
-                await RunComponentActionAsync("Устанавливаем DirectPlay...", _service.InstallDirectPlayAsync,
-                    DirectPlayStatusText, "DirectPlay включён.", _service.GetDirectPlayEnabledAsync);
-        }
-        catch (Exception exception)
-        {
-            DirectPlayStatusText.Text = "Не удалось определить или изменить состояние DirectPlay: " + exception.Message;
-            DirectPlayActionButton.Content = "Недоступно";
-            DirectPlayActionButton.IsEnabled = false;
-        }
+        DirectPlayActionButton.Content = "Выполняется...";
+        await RunComponentActionAsync(
+            "Проверяем и изменяем состояние DirectPlay...",
+            async () =>
+            {
+                var currentlyEnabled = await _service.GetDirectPlayEnabledAsync();
+                expectedState = !currentlyEnabled;
+                if (expectedState.Value)
+                    await _service.InstallDirectPlayAsync();
+                else
+                    await _service.RemoveDirectPlayAsync();
+            },
+            DirectPlayStatusText,
+            "Состояние DirectPlay изменено.",
+            async () => expectedState.HasValue &&
+                await _service.GetDirectPlayEnabledAsync() == expectedState.Value);
     }
 
     private async void InstallNetFx3_Click(object sender, RoutedEventArgs e)
@@ -2235,23 +2236,24 @@ public partial class WindowsSettingsPanel : UserControl
         if (_operationInProgress)
             return;
 
+        bool? expectedState = null;
         NetFx3ActionButton.IsEnabled = false;
-        try
-        {
-            var enabled = await _service.GetNetFx3EnabledAsync();
-            if (enabled)
-                await RunComponentActionAsync("Отключаем .NET Framework 3.5...", _service.RemoveNetFx3Async,
-                    NetFx3StatusText, ".NET Framework 3.5 отключён.", async () => !await _service.GetNetFx3EnabledAsync());
-            else
-                await RunComponentActionAsync("Устанавливаем .NET Framework 3.5...", _service.InstallNetFx3Async,
-                    NetFx3StatusText, ".NET Framework 3.5 включён.", _service.GetNetFx3EnabledAsync);
-        }
-        catch (Exception exception)
-        {
-            NetFx3StatusText.Text = "Не удалось определить или изменить состояние .NET Framework 3.5: " + exception.Message;
-            NetFx3ActionButton.Content = "Недоступно";
-            NetFx3ActionButton.IsEnabled = false;
-        }
+        NetFx3ActionButton.Content = "Выполняется...";
+        await RunComponentActionAsync(
+            "Проверяем и изменяем состояние .NET Framework 3.5...",
+            async () =>
+            {
+                var currentlyEnabled = await _service.GetNetFx3EnabledAsync();
+                expectedState = !currentlyEnabled;
+                if (expectedState.Value)
+                    await _service.InstallNetFx3Async();
+                else
+                    await _service.RemoveNetFx3Async();
+            },
+            NetFx3StatusText,
+            "Состояние .NET Framework 3.5 изменено.",
+            async () => expectedState.HasValue &&
+                await _service.GetNetFx3EnabledAsync() == expectedState.Value);
     }
 
     private void CleanupComponents_Click(object sender, RoutedEventArgs e)
@@ -2338,6 +2340,11 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async Task RefreshWindowsComponentsAsync()
     {
+        DirectPlayActionButton.IsEnabled = false;
+        NetFx3ActionButton.IsEnabled = false;
+        DirectPlayActionButton.Content = "Проверка...";
+        NetFx3ActionButton.Content = "Проверка...";
+
         try
         {
             var enabled = await _service.GetDirectPlayEnabledAsync();
@@ -2422,27 +2429,18 @@ public partial class WindowsSettingsPanel : UserControl
         Func<Task<bool>>? verify = null)
     {
         status.Text = "Выполняется...";
-        var completed = await RunOperationAsync(progress, action, false);
+        var completed = await RunOperationAsync(
+            progress,
+            async () =>
+            {
+                await action();
+                if (verify is not null && !await verify())
+                    throw new InvalidOperationException("Команда завершилась, но Windows не подтвердила ожидаемое состояние.");
+            },
+            false);
         var operationStatus = WindowsSettingsStatusText.Text;
         var restartRequired = operationStatus.Contains("требуется перезагрузка", StringComparison.OrdinalIgnoreCase)
             || operationStatus.Contains("инициировала перезагрузку", StringComparison.OrdinalIgnoreCase);
-
-        if (completed && !restartRequired && verify is not null)
-        {
-            try
-            {
-                if (!await verify())
-                {
-                    completed = false;
-                    operationStatus = "Команда завершилась, но Windows не подтвердила ожидаемое состояние.";
-                }
-            }
-            catch (Exception exception)
-            {
-                completed = false;
-                operationStatus = "Не удалось проверить результат: " + exception.Message;
-            }
-        }
 
         await RefreshWindowsComponentsAsync();
         status.Text = completed
