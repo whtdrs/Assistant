@@ -22,7 +22,6 @@ public partial class VpnPanel : UserControl
         InitializeComponent();
         _engine.StatusChanged += Engine_StatusChanged;
         _connectionTimer.Tick += (_, _) => UpdateConnectionTimer();
-        Unloaded += VpnPanel_Unloaded;
         LoadSubscriptions();
     }
 
@@ -179,11 +178,6 @@ public partial class VpnPanel : UserControl
             ConnectionElapsedText.Text = string.Empty;
         }
         UpdateConnectionControls();
-    }
-
-    private async void VpnPanel_Unloaded(object sender, RoutedEventArgs e)
-    {
-        await _engine.DisposeAsync();
     }
 
     private void UpdateConnectionControls()
