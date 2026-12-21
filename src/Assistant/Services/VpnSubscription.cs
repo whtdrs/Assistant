@@ -10,6 +10,7 @@ public sealed record VpnSubscription(
     IReadOnlyList<VpnServer>? Servers = null)
 {
     public int ServerCount => Servers?.Count ?? 0;
+    public string ServerCountLabel => $"Серверов: {ServerCount}";
 }
 
 public sealed record VpnServer(
