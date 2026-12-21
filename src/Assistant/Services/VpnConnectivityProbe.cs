@@ -5,8 +5,9 @@ using System.Net.Sockets;
 namespace Assistant.Services;
 
 /// <summary>
-/// Performs real TCP reachability checks through the VPN adapter by explicitly selecting
-/// that adapter as the socket's outgoing interface. This is stronger than checking routes alone.
+/// Performs a real IPv4 TCP reachability check through the VPN adapter by explicitly selecting
+/// that adapter as the socket's outgoing interface. IPv6 route selection is checked separately
+/// by VpnRouteMonitor; requiring IPv6 egress here would reject valid IPv4-only VPN servers.
 /// </summary>
 internal static class VpnConnectivityProbe
 {
@@ -14,12 +15,6 @@ internal static class VpnConnectivityProbe
     {
         IPAddress.Parse("1.1.1.1"),
         IPAddress.Parse("8.8.8.8")
-    };
-
-    private static readonly IPAddress[] Ipv6Targets =
-    {
-        IPAddress.Parse("2606:4700:4700::1111"),
-        IPAddress.Parse("2001:4860:4860::8888")
     };
 
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(2);
@@ -36,22 +31,10 @@ internal static class VpnConnectivityProbe
             if (tunnel.OperationalStatus != OperationalStatus.Up)
                 return false;
 
-            var properties = tunnel.GetIPProperties();
-            var ipv4 = properties.GetIPv4Properties();
-            if (ipv4 is null ||
-                !await HasReachableTargetAsync(
-                    AddressFamily.InterNetwork, ipv4.Index, Ipv4Targets, cancellationToken))
-            {
-                return false;
-            }
-
-            if (!VpnRouteMonitor.IsIpv6AvailableOnActiveInterfaces())
-                return true;
-
-            var ipv6 = properties.GetIPv6Properties();
-            return ipv6 is not null &&
+            var ipv4 = tunnel.GetIPProperties().GetIPv4Properties();
+            return ipv4 is not null &&
                    await HasReachableTargetAsync(
-                       AddressFamily.InterNetworkV6, ipv6.Index, Ipv6Targets, cancellationToken);
+                       ipv4.Index, Ipv4Targets, cancellationToken);
         }
         catch (NetworkInformationException)
         {
@@ -68,7 +51,6 @@ internal static class VpnConnectivityProbe
     }
 
     private static async Task<bool> HasReachableTargetAsync(
-        AddressFamily addressFamily,
         int interfaceIndex,
         IReadOnlyList<IPAddress> targets,
         CancellationToken cancellationToken)
@@ -76,15 +58,13 @@ internal static class VpnConnectivityProbe
         foreach (var target in targets)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            using var socket = new Socket(addressFamily, SocketType.Stream, ProtocolType.Tcp);
-            var optionValue = GetOutgoingInterfaceOptionValue(addressFamily, interfaceIndex);
-            var optionLevel = addressFamily == AddressFamily.InterNetwork
-                ? SocketOptionLevel.IP
-                : SocketOptionLevel.IPv6;
+            using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            var optionValue = GetOutgoingInterfaceOptionValue(
+                AddressFamily.InterNetwork, interfaceIndex);
 
-            // Winsock defines IP_UNICAST_IF and IPV6_UNICAST_IF as option number 31.
+            // Winsock defines IP_UNICAST_IF as option number 31.
             // .NET does not expose a named SocketOptionName member for this Windows option.
-            socket.SetSocketOption(optionLevel, (SocketOptionName)31, optionValue);
+            socket.SetSocketOption(SocketOptionLevel.IP, (SocketOptionName)31, optionValue);
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(ConnectTimeout);
@@ -118,8 +98,7 @@ internal static class VpnConnectivityProbe
         {
             // Windows IP_UNICAST_IF expects the interface index in network byte order.
             AddressFamily.InterNetwork => IPAddress.HostToNetworkOrder(interfaceIndex),
-            // Windows IPV6_UNICAST_IF expects the interface index in host byte order.
-            AddressFamily.InterNetworkV6 => interfaceIndex,
+            // Kept explicit so the helper rejects unsupported families without relying on enum casts.
             _ => throw new ArgumentOutOfRangeException(nameof(addressFamily))
         };
     }
