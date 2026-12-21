@@ -147,4 +147,24 @@ public sealed class ClashYamlImportTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => _loader.LoadAsync(subscription));
     }
+
+    [Fact]
+    public async Task RejectsVmessTransportOptionsThatDoNotMatchNetwork()
+    {
+        const string yaml = """
+        proxies:
+          - name: VMess TCP
+            type: vmess
+            server: vmess.example
+            port: 443
+            uuid: d4c3b2a1-1111-2222-3333-0123456789ab
+            alterId: 0
+            network: tcp
+            ws-opts:
+              path: /ignored
+        """;
+        var subscription = new VpnSubscription(Guid.NewGuid(), "clash", yaml, "yaml", DateTimeOffset.UtcNow);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _loader.LoadAsync(subscription));
+    }
 }
