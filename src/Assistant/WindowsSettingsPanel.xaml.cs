@@ -1812,20 +1812,48 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async Task RefreshLegacyBootMenuStateAsync()
     {
-        LegacyBootMenuStatusText.Text = "Читаем bootmenupolicy из BCD...";
+        LegacyBootMenuToggleButton.IsEnabled = false;
+        LegacyBootMenuToggleButton.Content = "Проверка...";
+        LegacyBootMenuStatusText.Text = "Читаем параметр меню загрузки...";
         try
         {
             var state = await _service.ReadLegacyBootMenuStateAsync();
-            LegacyBootMenuStatusText.Text = state switch
-            {
-                "Legacy" => "Текущее значение BCD: Legacy.",
-                "Standard" => "Текущее значение BCD: Standard.",
-                _ => "Параметр не задан явно; используется значение Windows по умолчанию."
-            };
+            var isLegacy = string.Equals(state, "Legacy", StringComparison.OrdinalIgnoreCase);
+            LegacyBootMenuToggleButton.Content = isLegacy ? "Вернуть стандартное меню" : "Включить классическое меню (F8)";
+            LegacyBootMenuToggleButton.IsEnabled = !_operationInProgress;
+            LegacyBootMenuStatusText.Text = isLegacy
+                ? "Классическое меню F8 включено."
+                : "Используется стандартное меню загрузки Windows.";
         }
         catch (Exception exception)
         {
-            LegacyBootMenuStatusText.Text = "Не удалось прочитать bootmenupolicy: " + exception.Message;
+            LegacyBootMenuToggleButton.Content = "Недоступно";
+            LegacyBootMenuStatusText.Text = "Не удалось прочитать параметр меню загрузки: " + exception.Message;
+        }
+    }
+
+    private async void ToggleLegacyBootMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (_operationInProgress) return;
+        try
+        {
+            var state = await _service.ReadLegacyBootMenuStateAsync();
+            var enableLegacy = !string.Equals(state, "Legacy", StringComparison.OrdinalIgnoreCase);
+            var changed = await RunOperationAsync(
+                enableLegacy ? "Включаем классическое меню загрузки..." : "Возвращаем стандартное меню загрузки...",
+                () => _service.SetLegacyBootMenuAsync(enableLegacy),
+                false);
+            LegacyBootMenuStatusText.Text = changed
+                ? (enableLegacy ? "Классическое меню F8 включено. Требуется перезагрузка." : "Стандартное меню загрузки восстановлено. Требуется перезагрузка.")
+                : "Состояние не изменено или не подтверждено. Проверьте сообщение операции.";
+        }
+        catch (Exception exception)
+        {
+            LegacyBootMenuStatusText.Text = "Не удалось изменить меню загрузки: " + exception.Message;
+        }
+        finally
+        {
+            await RefreshLegacyBootMenuStateAsync();
         }
     }
 
@@ -4443,30 +4471,6 @@ public partial class WindowsSettingsPanel : UserControl
         {
             EdgeStatusText.Text = "Не удалось открыть страницу загрузки: " + exception.Message;
         }
-    }
-
-    private async void EnableLegacyBootMenu_Click(object sender, RoutedEventArgs e)
-    {
-        var changed = await RunOperationAsync(
-            "Включаем классическое меню загрузки...",
-            () => _service.SetLegacyBootMenuAsync(true),
-            false);
-        LegacyBootMenuStatusText.Text = changed
-            ? "Legacy задано в BCD. Требуется перезагрузка."
-            : "Не удалось изменить BCD. Проверьте сообщение выше.";
-        await RefreshLegacyBootMenuStateAsync();
-    }
-
-    private async void DisableLegacyBootMenu_Click(object sender, RoutedEventArgs e)
-    {
-        var changed = await RunOperationAsync(
-            "Возвращаем стандартное меню загрузки...",
-            () => _service.SetLegacyBootMenuAsync(false),
-            false);
-        LegacyBootMenuStatusText.Text = changed
-            ? "Standard задано в BCD. Требуется перезагрузка."
-            : "Не удалось изменить BCD. Проверьте сообщение выше.";
-        await RefreshLegacyBootMenuStateAsync();
     }
 
     private async void BlockDomain_Click(object sender, RoutedEventArgs e)
