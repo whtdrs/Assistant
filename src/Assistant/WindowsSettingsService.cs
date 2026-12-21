@@ -4060,6 +4060,25 @@ $localGuardPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'
 $policyGuardPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard'
 $localGuard = if (Test-Path -LiteralPath $localGuardPath -ErrorAction Stop) { Get-Item -LiteralPath $localGuardPath -ErrorAction Stop } else { $null }
 $policyGuard = if (Test-Path -LiteralPath $policyGuardPath -ErrorAction Stop) { Get-Item -LiteralPath $policyGuardPath -ErrorAction Stop } else { $null }
+$guardValueRules = @(
+    @{ Key = $localGuard; Name = 'EnableVirtualizationBasedSecurity'; Allowed = @(0, 1) },
+    @{ Key = $policyGuard; Name = 'EnableVirtualizationBasedSecurity'; Allowed = @(0, 1) },
+    @{ Key = $lsaKey; Name = 'LsaCfgFlags'; Allowed = @(0, 1, 2) },
+    @{ Key = $policyGuard; Name = 'LsaCfgFlags'; Allowed = @(0, 1, 2) },
+    @{ Key = $hvciKey; Name = 'Enabled'; Allowed = @(0, 1, 2) },
+    @{ Key = $policyGuard; Name = 'HypervisorEnforcedCodeIntegrity'; Allowed = @(0, 1, 2) }
+)
+foreach ($rule in $guardValueRules) {
+    if ($null -ne $rule.Key -and $rule.Key.GetValueNames() -contains $rule.Name) {
+        if ($rule.Key.GetValueKind($rule.Name) -ne [Microsoft.Win32.RegistryValueKind]::DWord) {
+            throw ('Нельзя безопасно определить состояние защиты: неверный тип ' + $rule.Name + '.')
+        }
+        $value = $rule.Key.GetValue($rule.Name)
+        if ($value -isnot [int] -or $value -notin $rule.Allowed) {
+            throw ('Нельзя безопасно определить состояние защиты: неизвестное значение ' + $rule.Name + '.')
+        }
+    }
+}
 $vbsConfigured = ($null -ne $localGuard -and $localGuard.GetValueNames() -contains 'EnableVirtualizationBasedSecurity' -and $localGuard.GetValue('EnableVirtualizationBasedSecurity') -eq 1) -or
     ($null -ne $policyGuard -and $policyGuard.GetValueNames() -contains 'EnableVirtualizationBasedSecurity' -and $policyGuard.GetValue('EnableVirtualizationBasedSecurity') -eq 1)
 $lsaPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa'
@@ -8071,6 +8090,25 @@ $localGuardPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'
 $policyGuardPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard'
 $localGuard = if (Test-Path -LiteralPath $localGuardPath -ErrorAction Stop) { Get-Item -LiteralPath $localGuardPath -ErrorAction Stop } else { $null }
 $policyGuard = if (Test-Path -LiteralPath $policyGuardPath -ErrorAction Stop) { Get-Item -LiteralPath $policyGuardPath -ErrorAction Stop } else { $null }
+$guardValueRules = @(
+    @{ Key = $localGuard; Name = 'EnableVirtualizationBasedSecurity'; Allowed = @(0, 1) },
+    @{ Key = $policyGuard; Name = 'EnableVirtualizationBasedSecurity'; Allowed = @(0, 1) },
+    @{ Key = $lsaKey; Name = 'LsaCfgFlags'; Allowed = @(0, 1, 2) },
+    @{ Key = $policyGuard; Name = 'LsaCfgFlags'; Allowed = @(0, 1, 2) },
+    @{ Key = $hvciKey; Name = 'Enabled'; Allowed = @(0, 1, 2) },
+    @{ Key = $policyGuard; Name = 'HypervisorEnforcedCodeIntegrity'; Allowed = @(0, 1, 2) }
+)
+foreach ($rule in $guardValueRules) {
+    if ($null -ne $rule.Key -and $rule.Key.GetValueNames() -contains $rule.Name) {
+        if ($rule.Key.GetValueKind($rule.Name) -ne [Microsoft.Win32.RegistryValueKind]::DWord) {
+            throw ('Нельзя безопасно определить состояние защиты: неверный тип ' + $rule.Name + '.')
+        }
+        $value = $rule.Key.GetValue($rule.Name)
+        if ($value -isnot [int] -or $value -notin $rule.Allowed) {
+            throw ('Нельзя безопасно определить состояние защиты: неизвестное значение ' + $rule.Name + '.')
+        }
+    }
+}
 $vbsConfigured = ($null -ne $localGuard -and $localGuard.GetValueNames() -contains 'EnableVirtualizationBasedSecurity' -and $localGuard.GetValue('EnableVirtualizationBasedSecurity') -eq 1) -or
     ($null -ne $policyGuard -and $policyGuard.GetValueNames() -contains 'EnableVirtualizationBasedSecurity' -and $policyGuard.GetValue('EnableVirtualizationBasedSecurity') -eq 1)
 $lsaPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa'
