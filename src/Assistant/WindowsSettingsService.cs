@@ -5982,95 +5982,72 @@ catch {{
 
     public Task<bool> GetStickyKeysEnabledAsync()
     {
-        var settings = new (string Path, string Enabled, string Disabled)[]
-        {
-            (@"Control Panel\Accessibility\StickyKeys", "510", "506"),
-            (@"Control Panel\Accessibility\Keyboard Response", "126", "122"),
-            (@"Control Panel\Accessibility\ToggleKeys", "62", "58")
-        };
+        const string path = @"Control Panel\Accessibility\StickyKeys";
+        using var key = Registry.CurrentUser.OpenSubKey(path, writable: false);
+        if (key is null || !key.GetValueNames().Contains("Flags", StringComparer.OrdinalIgnoreCase))
+            return Task.FromResult(false);
 
-        var allEnabled = true;
-        var allDisabled = true;
-        foreach (var setting in settings)
-        {
-            using var key = Registry.CurrentUser.OpenSubKey(setting.Path, writable: false);
-            var raw = key?.GetValue("Flags") as string;
-            var value = string.IsNullOrWhiteSpace(raw) ? setting.Enabled : raw.Trim();
-            if (value == setting.Enabled)
-                allDisabled = false;
-            else if (value == setting.Disabled)
-                allEnabled = false;
-            else
-                throw new InvalidOperationException("Неизвестная конфигурация специальных возможностей клавиатуры в " + setting.Path + ".");
+        var raw = key.GetValue("Flags", null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+        if (raw is not string text ||
+            !int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var flags) ||
+            flags < 0)
+            throw new InvalidOperationException("Windows вернула некорректное значение StickyKeys\\Flags.");
 
-        }
-
-        if (allEnabled) return Task.FromResult(true);
-        if (allDisabled) return Task.FromResult(false);
-        throw new InvalidOperationException("Параметры StickyKeys, ToggleKeys и Keyboard Response настроены неодинаково.");
+        // Bit 2 controls StickyKeys. Do not couple this toggle to ToggleKeys or FilterKeys.
+        return Task.FromResult((flags & 4) != 0);
     }
 
     public Task SetStickyKeysEnabledAsync(bool enabled)
     {
-        var settings = new (string Path, string Value)[]
-        {
-            (@"Control Panel\Accessibility\StickyKeys", enabled ? "510" : "506"),
-            (@"Control Panel\Accessibility\Keyboard Response", enabled ? "126" : "122"),
-            (@"Control Panel\Accessibility\ToggleKeys", enabled ? "62" : "58")
-        };
+        const string path = @"Control Panel\Accessibility\StickyKeys";
+        const string valueName = "Flags";
+        const int defaultDisabledFlags = 506;
 
-        var previous = new Dictionary<string, (bool Exists, object? Value, RegistryValueKind Kind)>(StringComparer.OrdinalIgnoreCase);
-        foreach (var setting in settings)
-        {
-            using var key = Registry.CurrentUser.OpenSubKey(setting.Path, writable: false);
-            var exists = key is not null && key.GetValueNames().Contains("Flags", StringComparer.OrdinalIgnoreCase);
-            previous[setting.Path] = (exists,
-                exists ? key!.GetValue("Flags", null, RegistryValueOptions.DoNotExpandEnvironmentNames) : null,
-                exists ? key!.GetValueKind("Flags") : RegistryValueKind.String);
-        }
+        using var existingKey = Registry.CurrentUser.OpenSubKey(path, writable: false);
+        var existed = existingKey is not null &&
+            existingKey.GetValueNames().Contains(valueName, StringComparer.OrdinalIgnoreCase);
+        var previousValue = existed
+            ? existingKey!.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames)
+            : null;
+        var previousKind = existed ? existingKey!.GetValueKind(valueName) : RegistryValueKind.String;
 
+        var currentFlags = defaultDisabledFlags;
+        if (existed &&
+            (previousValue is not string text ||
+             !int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out currentFlags) ||
+             currentFlags < 0))
+            throw new InvalidOperationException("Windows вернула некорректное значение StickyKeys\\Flags.");
+
+        var desiredFlags = enabled ? currentFlags | 4 : currentFlags & ~4;
+        var desiredValue = desiredFlags.ToString(CultureInfo.InvariantCulture);
         try
         {
-            foreach (var setting in settings)
-            {
-                using var key = Registry.CurrentUser.CreateSubKey(setting.Path, writable: true)
-                    ?? throw new InvalidOperationException("Не удалось открыть настройки специальных возможностей: " + setting.Path);
-                key.SetValue("Flags", setting.Value, RegistryValueKind.String);
-                if (!string.Equals(key.GetValue("Flags") as string, setting.Value, StringComparison.Ordinal))
-                    throw new InvalidOperationException("Windows не подтвердила изменение Flags в " + setting.Path + ".");
-            }
+            using var key = Registry.CurrentUser.CreateSubKey(path, writable: true)
+                ?? throw new InvalidOperationException("Не удалось открыть настройки Sticky Keys.");
+            key.SetValue(valueName, desiredValue, RegistryValueKind.String);
+            if (!string.Equals(key.GetValue(valueName) as string, desiredValue, StringComparison.Ordinal))
+                throw new InvalidOperationException("Windows не подтвердила изменение Sticky Keys.");
         }
         catch (Exception applyException)
         {
             try
             {
-                foreach (var setting in settings)
-                {
-                    var saved = previous[setting.Path];
-                    using var key = Registry.CurrentUser.CreateSubKey(setting.Path, writable: true)
-                        ?? throw new InvalidOperationException("Не удалось восстановить " + setting.Path);
-                    if (saved.Exists)
-                        key.SetValue("Flags", saved.Value!, saved.Kind);
-                    else
-                        key.DeleteValue("Flags", throwOnMissingValue: false);
-                }
+                using var rollbackKey = Registry.CurrentUser.CreateSubKey(path, writable: true)
+                    ?? throw new InvalidOperationException("Не удалось открыть Sticky Keys для отката.");
+                if (existed)
+                    rollbackKey.SetValue(valueName, previousValue!, previousKind);
+                else
+                    rollbackKey.DeleteValue(valueName, throwOnMissingValue: false);
 
-                foreach (var setting in settings)
-                {
-                    var saved = previous[setting.Path];
-                    using var key = Registry.CurrentUser.OpenSubKey(setting.Path, writable: false);
-                    var exists = key is not null && key.GetValueNames().Contains("Flags", StringComparer.OrdinalIgnoreCase);
-                    if (exists != saved.Exists ||
-                        (exists && (key!.GetValueKind("Flags") != saved.Kind ||
-                            !Equals(key.GetValue("Flags", null, RegistryValueOptions.DoNotExpandEnvironmentNames), saved.Value))))
-                        throw new InvalidOperationException("Не подтверждено восстановление " + setting.Path + ".");
-                }
+                var existsAfterRollback = rollbackKey.GetValueNames().Contains(valueName, StringComparer.OrdinalIgnoreCase);
+                if (existsAfterRollback != existed ||
+                    (existed && (rollbackKey.GetValueKind(valueName) != previousKind ||
+                        !Equals(rollbackKey.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames), previousValue))))
+                    throw new InvalidOperationException("Не подтверждено восстановление исходного значения StickyKeys.");
             }
             catch (Exception rollbackException)
             {
-                throw new AggregateException(
-                    "Не удалось изменить параметры специальных возможностей клавиатуры и подтвердить откат.",
-                    applyException, rollbackException);
+                throw new AggregateException("Не удалось изменить Sticky Keys и подтвердить откат.", applyException, rollbackException);
             }
             throw;
         }
@@ -7189,18 +7166,21 @@ catch {
         return Task.FromResult(registered);
     }
 
-    public Task<bool> GetDirectPlayEnabledAsync()
+    public async Task<bool> GetDirectPlayEnabledAsync()
     {
-        using var searcher = new ManagementObjectSearcher(
-            "SELECT InstallState FROM Win32_OptionalFeature WHERE Name='DirectPlay'");
-        using var features = searcher.Get();
-        foreach (ManagementObject feature in features)
-        {
-            using (feature)
-                return Task.FromResult(Convert.ToInt32(feature["InstallState"] ?? 0) == 1);
-        }
-
-        return Task.FromResult(false);
+        const string script = @"
+$feature = Get-WindowsOptionalFeature -Online -FeatureName DirectPlay -ErrorAction Stop
+switch ([string]$feature.State) {
+    'Enabled' { 'True' }
+    'EnablePending' { 'True' }
+    'Disabled' { 'False' }
+    'DisabledWithPayloadRemoved' { 'False' }
+    'NotPresent' { 'False' }
+    'DisablePending' { 'False' }
+    default { throw ('Неизвестное состояние DirectPlay: ' + [string]$feature.State) }
+}
+";
+        return ParseBooleanOutput(await RunElevatedPowerShellWithOutputAsync(script), "DirectPlay");
     }
 
     public Task InstallDirectPlayAsync() => RunElevatedPowerShellAsync(@"
@@ -7210,11 +7190,36 @@ if ($result.RestartNeeded -eq $true -or $state -eq 'EnablePending') { exit 3010 
 if ($state -ne 'Enabled') { throw ('DirectPlay не включён. Состояние: ' + $state) }
 ");
 
+    public Task InstallDirectPlayAsync() => RunElevatedPowerShellAsync(@"
+$result = Enable-WindowsOptionalFeature -Online -FeatureName DirectPlay -All -NoRestart -ErrorAction Stop
+$state = [string](Get-WindowsOptionalFeature -Online -FeatureName DirectPlay -ErrorAction Stop).State
+if ($result.RestartNeeded -eq $true -or $state -eq 'EnablePending') { exit 3010 }
+if ($state -ne 'Enabled') { throw ('DirectPlay не включён. Состояние: ' + $state) }
+");
+
+    public Task RemoveDirectPlayAsync() => RunElevatedPowerShellAsync(@"
+$result = Disable-WindowsOptionalFeature -Online -FeatureName DirectPlay -NoRestart -ErrorAction Stop
+$state = [string](Get-WindowsOptionalFeature -Online -FeatureName DirectPlay -ErrorAction Stop).State
+if ($result.RestartNeeded -eq $true -or $state -eq 'DisablePending') { exit 3010 }
+if ($state -ne 'Disabled' -and $state -ne 'DisabledWithPayloadRemoved' -and $state -ne 'NotPresent') {
+    throw ('DirectPlay не отключён. Состояние: ' + $state)
+}
+");
+
     public Task InstallNetFx3Async() => RunElevatedPowerShellAsync(@"
 $result = Enable-WindowsOptionalFeature -Online -FeatureName NetFx3 -All -NoRestart -ErrorAction Stop
 $state = [string](Get-WindowsOptionalFeature -Online -FeatureName NetFx3 -ErrorAction Stop).State
 if ($result.RestartNeeded -eq $true -or $state -eq 'EnablePending') { exit 3010 }
 if ($state -ne 'Enabled') { throw ('.NET Framework 3.5 не включён. Состояние: ' + $state) }
+");
+
+    public Task RemoveNetFx3Async() => RunElevatedPowerShellAsync(@"
+$result = Disable-WindowsOptionalFeature -Online -FeatureName NetFx3 -NoRestart -ErrorAction Stop
+$state = [string](Get-WindowsOptionalFeature -Online -FeatureName NetFx3 -ErrorAction Stop).State
+if ($result.RestartNeeded -eq $true -or $state -eq 'DisablePending') { exit 3010 }
+if ($state -ne 'Disabled' -and $state -ne 'DisabledWithPayloadRemoved' -and $state -ne 'NotPresent') {
+    throw ('.NET Framework 3.5 не отключён. Состояние: ' + $state)
+}
 ");
 
     public Task EnablePhotoViewerAsync() => RunElevatedPowerShellAsync(@"
