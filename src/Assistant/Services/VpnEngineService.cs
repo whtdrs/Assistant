@@ -159,6 +159,7 @@ public sealed class VpnEngineService : IVpnEngine
         await _operationGate.WaitAsync();
         try
         {
+            _intentionalDisconnect = true;
             if (_writer is null || _pipe is null)
             {
                 IsConnected = false;
