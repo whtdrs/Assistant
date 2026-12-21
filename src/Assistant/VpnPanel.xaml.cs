@@ -82,7 +82,9 @@ public partial class VpnPanel : UserControl
         };
         var name = isUrl
             ? "VPN-подписка " + (_subscriptions.Count + 1)
-            : scheme.ToUpperInvariant() + " · " + uri.Host;
+            : scheme == "vmess"
+                ? "VMess сервер"
+                : scheme.ToUpperInvariant() + " · " + uri.Host;
 
         var subscription = new VpnSubscription(
             Guid.NewGuid(), name, value, format, DateTimeOffset.UtcNow);
