@@ -64,9 +64,9 @@
         </Style>
 
         <Style x:Key="VpnInput" TargetType="TextBox">
-            <Setter Property="Height" Value="42"/>
-            <Setter Property="Padding" Value="13,0"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Height" Value="88"/>
+            <Setter Property="Padding" Value="13,10"/>
+            <Setter Property="VerticalContentAlignment" Value="Top"/>
             <Setter Property="Background" Value="#050407"/>
             <Setter Property="Foreground" Value="#F5EFFA"/>
             <Setter Property="CaretBrush" Value="#C084FC"/>
@@ -80,7 +80,7 @@
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="9">
                             <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
-                                          VerticalAlignment="Center"/>
+                                          VerticalAlignment="Stretch"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsKeyboardFocused" Value="True">
@@ -245,7 +245,7 @@
                         </Grid.RowDefinitions>
                         <StackPanel>
                             <TextBlock Text="Добавить подключение" Style="{StaticResource VpnSectionTitle}"/>
-                            <TextBlock Text="Вставьте ссылку подписки или ссылку на отдельный сервер."
+                            <TextBlock Text="Вставьте ссылку, Base64-подписку, sing-box JSON или Clash YAML."
                                        Foreground="{StaticResource VpnMuted}" FontSize="12" Margin="0,4,0,0"/>
                         </StackPanel>
                         <Grid Grid.Row="2">
@@ -257,7 +257,8 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <TextBox x:Name="SubscriptionInput" Grid.Column="0" Style="{StaticResource VpnInput}"
-                                     ToolTip="https://… или vless://, vmess://, trojan://, ss://"/>
+                                     AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                     ToolTip="HTTPS, VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC, sing-box JSON или Clash YAML"/>
                             <Button x:Name="AddSubscriptionButton" Grid.Column="2" Content="Добавить"
                                     Style="{StaticResource VpnActionButton}"
                                     Click="AddSubscription_Click"/>
