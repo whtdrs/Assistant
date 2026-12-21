@@ -498,23 +498,55 @@ if (-not (Test-Path -LiteralPath $statePath -ErrorAction Stop)) {
     throw 'Резервная копия исправления дублирования дисков не найдена.'
 }
 $state = @(Get-Content -LiteralPath $statePath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop)
+$expectedPaths = @(
+    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace\DelegateFolders\{F5FB2C77-0E2F-4A16-A381-3E560C68BC83}',
+    'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace\DelegateFolders\{F5FB2C77-0E2F-4A16-A381-3E560C68BC83}'
+)
+if ($state.Count -ne $expectedPaths.Count) {
+    throw 'Резервная копия содержит неожиданное количество записей.'
+}
+$seenPaths = @{}
 foreach ($entry in $state) {
-    if ($entry.Existed) {
-        $backupFile = Join-Path $backupDirectory ([string]$entry.File)
-        if (-not (Test-Path -LiteralPath $backupFile -ErrorAction Stop)) {
-            throw ('Файл резервной копии отсутствует: ' + $backupFile)
-        }
-        & reg.exe import $backupFile | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw ('Не удалось восстановить запись реестра: ' + $entry.Path) }
+    $entryPath = [string]$entry.Path
+    if ($entryPath -cnotin $expectedPaths) {
+        throw ('Резервная копия содержит неизвестный путь реестра: ' + $entryPath)
     }
-    elseif (Test-Path -LiteralPath ([string]$entry.Path) -ErrorAction Stop) {
-        Remove-Item -LiteralPath ([string]$entry.Path) -Recurse -Force -ErrorAction Stop
+    if ($seenPaths.ContainsKey($entryPath)) {
+        throw ('Резервная копия содержит повторный путь реестра: ' + $entryPath)
+    }
+    if ($entry.Existed -isnot [bool]) {
+        throw ('Резервная копия содержит некорректный признак существования: ' + $entryPath)
+    }
+    $expectedFile = if ($entryPath -ceq $expectedPaths[0]) { 'native.reg' } else { 'wow6432.reg' }
+    if ([string]$entry.File -cne $expectedFile) {
+        throw ('Резервная копия содержит недопустимое имя файла для: ' + $entryPath)
+    }
+    $seenPaths[$entryPath] = $true
+}
+foreach ($expectedPath in $expectedPaths) {
+    if (-not $seenPaths.ContainsKey($expectedPath)) {
+        throw ('В резервной копии отсутствует обязательная запись: ' + $expectedPath)
     }
 }
 foreach ($entry in $state) {
-    $exists = Test-Path -LiteralPath ([string]$entry.Path) -ErrorAction Stop
+    $entryPath = [string]$entry.Path
+    if ($entry.Existed) {
+        $backupFile = Join-Path $backupDirectory ([string]$entry.File)
+        if (-not (Test-Path -LiteralPath $backupFile -PathType Leaf -ErrorAction Stop)) {
+            throw ('Файл резервной копии отсутствует: ' + $backupFile)
+        }
+        & reg.exe import $backupFile | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw ('Не удалось восстановить запись реестра: ' + $entryPath) }
+    }
+    elseif (Test-Path -LiteralPath $entryPath -ErrorAction Stop) {
+        Remove-Item -LiteralPath $entryPath -Recurse -Force -ErrorAction Stop
+    }
+}
+foreach ($entry in $state) {
+    $entryPath = [string]$entry.Path
+    $exists = Test-Path -LiteralPath $entryPath -ErrorAction Stop
     if ([bool]$entry.Existed -ne $exists) {
-        throw ('Windows не подтвердила восстановление исходного состояния: ' + $entry.Path)
+        throw ('Windows не подтвердила восстановление исходного состояния: ' + $entryPath)
     }
 }
 Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
