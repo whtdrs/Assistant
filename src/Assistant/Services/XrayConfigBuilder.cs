@@ -69,17 +69,20 @@ public sealed class XrayConfigBuilder
         var host = RequiredHost(uri);
         var security = Query(uri, "security") ?? "none";
         var encryption = Query(uri, "encryption") ?? "none";
+        if (!encryption.Equals("none", StringComparison.OrdinalIgnoreCase))
+            throw new NotSupportedException("Расширенные VLESS Encryption-профили пока не поддерживаются.");
+
         if (security.Equals("none", StringComparison.OrdinalIgnoreCase) &&
-            encryption.Equals("none", StringComparison.OrdinalIgnoreCase) &&
             !IsPrivateHost(host))
             throw new InvalidOperationException(
                 "Публичный VLESS-сервер без TLS или REALITY отклонён: соединение было бы незащищённым.");
 
         var flow = Query(uri, "flow");
         if (!string.IsNullOrWhiteSpace(flow) &&
-            !security.Equals("tls", StringComparison.OrdinalIgnoreCase) &&
-            !security.Equals("reality", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("VLESS flow требует TLS или REALITY.");
+            (!flow.Equals("xtls-rprx-vision", StringComparison.OrdinalIgnoreCase) ||
+             (!security.Equals("tls", StringComparison.OrdinalIgnoreCase) &&
+              !security.Equals("reality", StringComparison.OrdinalIgnoreCase))))
+            throw new InvalidOperationException("Поддерживается только VLESS Vision с TLS или REALITY.");
 
         var settings = new JsonObject
         {
@@ -142,21 +145,36 @@ public sealed class XrayConfigBuilder
             !int.TryParse(portText, out var port) || port is < 1 or > 65535)
             throw new InvalidOperationException("VMess-ссылка содержит неполные параметры сервера.");
 
+        var vmessSecurity = JsonString(root, "scy") is { Length: > 0 } security
+            ? security.ToLowerInvariant()
+            : "auto";
+        if (vmessSecurity is not ("auto" or "none" or "zero" or "aes-128-gcm" or "chacha20-poly1305"))
+            throw new NotSupportedException("Этот режим шифрования VMess пока не поддерживается.");
+
+        var transport = JsonString(root, "net") ?? "tcp";
+        var tls = JsonString(root, "tls") ?? "none";
+        if (!tls.Equals("tls", StringComparison.OrdinalIgnoreCase) &&
+            !tls.Equals("none", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("VMess содержит неизвестный TLS-режим.");
+
+        if (tls.Equals("none", StringComparison.OrdinalIgnoreCase) &&
+            vmessSecurity is "none" or "zero" && !IsPrivateHost(address))
+            throw new InvalidOperationException("Публичный VMess-сервер без шифрования отклонён.");
+
         var settings = new JsonObject
         {
             ["address"] = address,
             ["port"] = port,
             ["id"] = id,
-            ["security"] = JsonString(root, "scy") is { Length: > 0 } security
-                ? security
-                : "auto"
+            ["security"] = vmessSecurity
         };
 
-        var transport = JsonString(root, "net") ?? "tcp";
-        var tls = JsonString(root, "tls");
+        var serverName = JsonString(root, "sni");
+        if (string.IsNullOrWhiteSpace(serverName))
+            serverName = address;
         var stream = BuildStreamSettings(
-            transport, tls == "tls" ? "tls" : "none",
-            JsonString(root, "sni") ?? address, JsonString(root, "fp"),
+            transport, tls.Equals("tls", StringComparison.OrdinalIgnoreCase) ? "tls" : "none",
+            serverName, JsonString(root, "fp"),
             JsonString(root, "host"), JsonString(root, "path"),
             null, null, null, JsonString(root, "alpn"));
 
@@ -193,11 +211,21 @@ public sealed class XrayConfigBuilder
         if (separator <= 0 || separator == credentials.Length - 1)
             throw new InvalidOperationException("Shadowsocks-ссылка не содержит метод шифрования и пароль.");
 
+        var method = credentials[..separator].ToLowerInvariant();
+        var supportedMethods = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "aes-128-gcm", "aes-256-gcm", "chacha20-ietf-poly1305",
+            "chacha20-poly1305", "2022-blake3-aes-128-gcm",
+            "2022-blake3-aes-256-gcm", "2022-blake3-chacha20-poly1305"
+        };
+        if (!supportedMethods.Contains(method))
+            throw new NotSupportedException("Этот метод шифрования Shadowsocks пока не поддерживается.");
+
         var settings = new JsonObject
         {
             ["address"] = uri.Host,
             ["port"] = RequiredPort(uri),
-            ["method"] = credentials[..separator],
+            ["method"] = method,
             ["password"] = credentials[(separator + 1)..]
         };
 
@@ -331,6 +359,17 @@ public sealed class XrayConfigBuilder
                 string.IsNullOrWhiteSpace(publicKey))
                 throw new InvalidOperationException("В REALITY-ссылке отсутствуют обязательные параметры.");
 
+            if (!IsValidServerName(serverName))
+                throw new InvalidOperationException("В REALITY указан неверный SNI.");
+            if (!IsSupportedFingerprint(fingerprint))
+                throw new InvalidOperationException("В REALITY указан неподдерживаемый fingerprint.");
+            if (!IsValidRealityPublicKey(publicKey))
+                throw new InvalidOperationException("В REALITY указан неверный public key.");
+            if (!string.IsNullOrWhiteSpace(shortId) && !IsValidShortId(shortId))
+                throw new InvalidOperationException("В REALITY указан неверный short ID.");
+            if (!string.IsNullOrWhiteSpace(spiderX) && !IsValidSpiderX(spiderX))
+                throw new InvalidOperationException("В REALITY указан неверный spiderX.");
+
             var reality = new JsonObject
             {
                 ["serverName"] = serverName,
@@ -371,6 +410,63 @@ public sealed class XrayConfigBuilder
         if (uri.Port is < 1 or > 65535)
             throw new InvalidOperationException("В ссылке указан неверный порт сервера.");
         return uri.Port;
+    }
+
+    private static bool IsValidServerName(string value)
+    {
+        if (value.Length is 0 or > 253 || value.Any(char.IsWhiteSpace) ||
+            value.Any(char.IsControl))
+            return false;
+
+        return System.Net.IPAddress.TryParse(value, out _) ||
+               Uri.CheckHostName(value) == UriHostNameType.Dns;
+    }
+
+    private static bool IsSupportedFingerprint(string value) =>
+        value.ToLowerInvariant() is
+            "chrome" or "firefox" or "safari" or "ios" or "android" or
+            "edge" or "360" or "qq" or "random" or "randomized" or "randomizedalpn";
+
+    private static bool IsValidRealityPublicKey(string value)
+    {
+        try
+        {
+            var normalized = value.Replace('-', '+').Replace('_', '/');
+            normalized = normalized.PadRight(
+                normalized.Length + ((4 - normalized.Length % 4) % 4), '=');
+            return Convert.FromBase64String(normalized).Length == 32;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsValidShortId(string value) =>
+        value.Length <= 16 &&
+        value.Length % 2 == 0 &&
+        value.All(Uri.IsHexDigit);
+
+    private static bool IsValidSpiderX(string value)
+    {
+        if (value.Length is 0 or > 2048 || !value.StartsWith("/", StringComparison.Ordinal) ||
+            value.Any(char.IsControl))
+            return false;
+
+        for (var index = 0; index < value.Length; index++)
+        {
+            if (value[index] != '%')
+                continue;
+
+            if (index + 2 >= value.Length ||
+                !Uri.IsHexDigit(value[index + 1]) ||
+                !Uri.IsHexDigit(value[index + 2]))
+                return false;
+
+            index += 2;
+        }
+
+        return true;
     }
 
     private static bool IsPrivateHost(string host)
