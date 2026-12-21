@@ -912,8 +912,11 @@
              <ColumnDefinition Width="38"/>
              <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <Border Width="30" Height="30" CornerRadius="8" Background="#241333" VerticalAlignment="Center">
-             <TextBlock Text="{Binding IconLabel}" Foreground="#C4A5FF" FontSize="10" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Border Width="36" Height="36" CornerRadius="8" Background="#241333" VerticalAlignment="Center" ClipToBounds="True">
+             <Grid>
+              <TextBlock Text="{Binding IconLabel}" Foreground="#C4A5FF" FontSize="10" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <Image Source="{Binding IconPath}" Width="36" Height="36" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+             </Grid>
             </Border>
             <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
              <TextBlock Text="{Binding DisplayName}" Foreground="#F5EFFA" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
