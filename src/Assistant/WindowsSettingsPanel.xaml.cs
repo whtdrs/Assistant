@@ -3198,7 +3198,7 @@ public partial class WindowsSettingsPanel : UserControl
         catch (Exception exception)
         {
             StickyKeysToggle.IsChecked = null;
-            StickyKeysStatusText.Text = "Не удалось прочитать состояние Sticky Keys: " + exception.Message;
+            StickyKeysStatusText.Text = "Не удалось прочитать состояние специальных возможностей клавиатуры: " + exception.Message;
         }
 
         try
