@@ -2733,8 +2733,14 @@ if ($null -ne $document.PSObject.Properties['Services']) {
                 throw ('Некорректный признак наличия параметра службы: ' + $flagName)
             }
         }
-        if (($null -ne $entry.StartValue -and ($entry.StartValue -isnot [int] -or $entry.StartValue -notin @(0, 1, 2, 3, 4))) -or
-            ($null -ne $entry.DelayedAutoStart -and ($entry.DelayedAutoStart -isnot [int] -or $entry.DelayedAutoStart -notin @(0, 1)))) {
+        $hasStartFlag = $null -ne $entry.PSObject.Properties['StartExists']
+        $hasDelayedFlag = $null -ne $entry.PSObject.Properties['DelayedAutoStartExists']
+        if (($hasStartFlag -and $entry.StartExists -and ($entry.StartValue -isnot [int] -or $entry.StartValue -notin @(0, 1, 2, 3, 4))) -or
+            ($hasStartFlag -and -not $entry.StartExists -and $null -ne $entry.StartValue) -or
+            (-not $hasStartFlag -and $null -ne $entry.StartValue -and ($entry.StartValue -isnot [int] -or $entry.StartValue -notin @(0, 1, 2, 3, 4))) -or
+            ($hasDelayedFlag -and $entry.DelayedAutoStartExists -and ($entry.DelayedAutoStart -isnot [int] -or $entry.DelayedAutoStart -notin @(0, 1))) -or
+            ($hasDelayedFlag -and -not $entry.DelayedAutoStartExists -and $null -ne $entry.DelayedAutoStart) -or
+            (-not $hasDelayedFlag -and $null -ne $entry.DelayedAutoStart -and ($entry.DelayedAutoStart -isnot [int] -or $entry.DelayedAutoStart -notin @(0, 1)))) {
             throw ('Некорректные значения параметров службы: ' + $entry.Name)
         }
         $seenServices[$entry.Name] = $true
