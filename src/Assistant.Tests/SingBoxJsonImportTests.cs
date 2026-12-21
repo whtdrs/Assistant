@@ -174,4 +174,52 @@ public sealed class SingBoxJsonImportTests
         var subscription = new VpnSubscription(Guid.NewGuid(), "json", "{ \"outbounds\": [ }", "json", DateTimeOffset.UtcNow);
         await Assert.ThrowsAsync<System.Text.Json.JsonException>(() => _loader.LoadAsync(subscription));
     }
+
+    [Fact]
+    public async Task RejectsTlsVerificationBypassEvenWhenTlsIsDisabled()
+    {
+        const string json = """
+        {
+          "outbounds": [
+            {
+              "type": "vless",
+              "server": "vless.example",
+              "server_port": 443,
+              "uuid": "d4c3b2a1-1111-2222-3333-0123456789ab",
+              "tls": { "enabled": false, "insecure": true }
+            }
+          ]
+        }
+        """;
+        var subscription = new VpnSubscription(Guid.NewGuid(), "json", json, "json", DateTimeOffset.UtcNow);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _loader.LoadAsync(subscription));
+    }
+
+    [Fact]
+    public async Task RejectsSupportedOutboundWithMissingServerInsteadOfSkippingIt()
+    {
+        const string json = """
+        {
+          "outbounds": [
+            {
+              "type": "vless",
+              "tag": "broken",
+              "server_port": 443,
+              "uuid": "d4c3b2a1-1111-2222-3333-0123456789ab"
+            },
+            {
+              "type": "trojan",
+              "server": "trojan.example",
+              "server_port": 443,
+              "password": "dummy-password",
+              "tls": { "enabled": true }
+            }
+          ]
+        }
+        """;
+        var subscription = new VpnSubscription(Guid.NewGuid(), "json", json, "json", DateTimeOffset.UtcNow);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _loader.LoadAsync(subscription));
+    }
 }
