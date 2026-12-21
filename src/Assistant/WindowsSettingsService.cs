@@ -2856,110 +2856,138 @@ if ($null -ne $document.Services) {
         DelayedAutoStart = $null
     })
 }
+$serviceRestoreErrors = @()
 foreach ($entry in $savedServices) {
-    $current = Get-CimInstance Win32_Service -Filter (""Name='"" + $entry.Name + ""'"") -ErrorAction Stop
-    if ($null -eq $current) { throw ('Служба ' + $entry.Name + ' не найдена при восстановлении.') }
-    if ([string]$current.StartMode -ne [string]$entry.StartMode) {
-        $startupType = switch ([string]$entry.StartMode) {
-            'Auto' { 'Automatic' }
-            'Manual' { 'Manual' }
-            'Disabled' { 'Disabled' }
-            default { throw ('Неизвестный исходный режим запуска службы ' + $entry.Name + ': ' + $entry.StartMode) }
-        }
-        Set-Service -Name $entry.Name -StartupType $startupType -ErrorAction Stop
-    }
-    $serviceKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\' + $entry.Name
-    $serviceRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
-    $serviceValueNames = $serviceRegistry.GetValueNames()
-    $hasStartSnapshot = $null -ne $entry.PSObject.Properties['StartExists'] -or $null -ne $entry.StartValue
-    $hasDelayedSnapshot = $null -ne $entry.PSObject.Properties['DelayedAutoStartExists'] -or $null -ne $entry.DelayedAutoStart
-    if ($hasStartSnapshot) {
-        $startExists = if ($null -ne $entry.PSObject.Properties['StartExists']) { [bool]$entry.StartExists } else { $true }
-        if ($startExists) {
-            if (-not ($serviceValueNames -contains 'Start') -or
-                $serviceRegistry.GetValueKind('Start') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
-                $serviceRegistry.GetValue('Start') -isnot [int] -or
-                $serviceRegistry.GetValue('Start') -ne [int]$entry.StartValue) {
-                New-ItemProperty -LiteralPath $serviceKey -Name Start -PropertyType DWord -Value ([int]$entry.StartValue) -Force -ErrorAction Stop | Out-Null
-                $serviceRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
-                if ($serviceRegistry.GetValueKind('Start') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
-                    $serviceRegistry.GetValue('Start') -isnot [int] -or
-                    $serviceRegistry.GetValue('Start') -ne [int]$entry.StartValue) {
-                    throw ('Не удалось восстановить тип и значение Start службы ' + $entry.Name + '.')
-                }
+    try {
+        $current = Get-CimInstance Win32_Service -Filter ("Name='" + $entry.Name + "'") -ErrorAction Stop
+        if ($null -eq $current) { throw ('Служба ' + $entry.Name + ' не найдена при восстановлении.') }
+        if ([string]$current.StartMode -ne [string]$entry.StartMode) {
+            $startupType = switch ([string]$entry.StartMode) {
+                'Auto' { 'Automatic' }
+                'Manual' { 'Manual' }
+                'Disabled' { 'Disabled' }
+                default { throw ('Неизвестный исходный режим запуска службы ' + $entry.Name + ': ' + $entry.StartMode) }
             }
-        } elseif ($serviceValueNames -contains 'Start') {
-            Remove-ItemProperty -LiteralPath $serviceKey -Name Start -ErrorAction Stop
-        }
-    }
-    if ($hasDelayedSnapshot) {
-        $delayedExists = if ($null -ne $entry.PSObject.Properties['DelayedAutoStartExists']) { [bool]$entry.DelayedAutoStartExists } else { $true }
-        if ($delayedExists) {
-            if (-not ($serviceValueNames -contains 'DelayedAutoStart') -or
-                $serviceRegistry.GetValueKind('DelayedAutoStart') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
-                $serviceRegistry.GetValue('DelayedAutoStart') -isnot [int] -or
-                $serviceRegistry.GetValue('DelayedAutoStart') -ne [int]$entry.DelayedAutoStart) {
-                New-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -PropertyType DWord -Value ([int]$entry.DelayedAutoStart) -Force -ErrorAction Stop | Out-Null
-                $serviceRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
-                if ($serviceRegistry.GetValueKind('DelayedAutoStart') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
-                    $serviceRegistry.GetValue('DelayedAutoStart') -isnot [int] -or
-                    $serviceRegistry.GetValue('DelayedAutoStart') -ne [int]$entry.DelayedAutoStart) {
-                    throw ('Не удалось восстановить тип и значение DelayedAutoStart службы ' + $entry.Name + '.')
-                }
-            }
-        } elseif ($serviceValueNames -contains 'DelayedAutoStart') {
-            Remove-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -ErrorAction Stop
-        }
-    }
-}
-foreach ($entry in $savedServices) {
-    $current = Get-CimInstance Win32_Service -Filter (""Name='"" + $entry.Name + ""'"") -ErrorAction Stop
-    if ($entry.State -eq 'Running' -and $current.State -ne 'Running') {
-        Start-Service -Name $entry.Name -ErrorAction Stop
-    } elseif ($entry.State -eq 'Stopped' -and $current.State -ne 'Stopped') {
-        Stop-Service -Name $entry.Name -ErrorAction Stop
-    }
-}
-$deadline = (Get-Date).AddSeconds(45)
-do {
-    $allServicesRestored = $true
-    foreach ($entry in $savedServices) {
-        $current = Get-CimInstance Win32_Service -Filter (""Name='"" + $entry.Name + ""'"") -ErrorAction Stop
-        if ([string]$current.State -ne [string]$entry.State -or [string]$current.StartMode -ne [string]$entry.StartMode) {
-            $allServicesRestored = $false
-            break
+            Set-Service -Name $entry.Name -StartupType $startupType -ErrorAction Stop
         }
         $serviceKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\' + $entry.Name
         $serviceRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
-        $startPresent = $serviceRegistry.GetValueNames() -contains 'Start'
-        $delayedPresent = $serviceRegistry.GetValueNames() -contains 'DelayedAutoStart'
-        $actualStart = if ($startPresent) { $serviceRegistry.GetValue('Start') } else { $null }
-        $actualDelayed = if ($delayedPresent) { $serviceRegistry.GetValue('DelayedAutoStart') } else { $null }
+        $serviceValueNames = $serviceRegistry.GetValueNames()
         $hasStartSnapshot = $null -ne $entry.PSObject.Properties['StartExists'] -or $null -ne $entry.StartValue
         $hasDelayedSnapshot = $null -ne $entry.PSObject.Properties['DelayedAutoStartExists'] -or $null -ne $entry.DelayedAutoStart
         if ($hasStartSnapshot) {
             $startExists = if ($null -ne $entry.PSObject.Properties['StartExists']) { [bool]$entry.StartExists } else { $true }
+            if ($startExists) {
+                if (-not ($serviceValueNames -contains 'Start') -or
+                    $serviceRegistry.GetValueKind('Start') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+                    $serviceRegistry.GetValue('Start') -isnot [int] -or
+                    $serviceRegistry.GetValue('Start') -ne [int]$entry.StartValue) {
+                    New-ItemProperty -LiteralPath $serviceKey -Name Start -PropertyType DWord -Value ([int]$entry.StartValue) -Force -ErrorAction Stop | Out-Null
+                }
+            } elseif ($serviceValueNames -contains 'Start') {
+                Remove-ItemProperty -LiteralPath $serviceKey -Name Start -ErrorAction Stop
+            }
+        }
+        $serviceRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
+        $serviceValueNames = $serviceRegistry.GetValueNames()
+        if ($hasDelayedSnapshot) {
+            $delayedExists = if ($null -ne $entry.PSObject.Properties['DelayedAutoStartExists']) { [bool]$entry.DelayedAutoStartExists } else { $true }
+            if ($delayedExists) {
+                if (-not ($serviceValueNames -contains 'DelayedAutoStart') -or
+                    $serviceRegistry.GetValueKind('DelayedAutoStart') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+                    $serviceRegistry.GetValue('DelayedAutoStart') -isnot [int] -or
+                    $serviceRegistry.GetValue('DelayedAutoStart') -ne [int]$entry.DelayedAutoStart) {
+                    New-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -PropertyType DWord -Value ([int]$entry.DelayedAutoStart) -Force -ErrorAction Stop | Out-Null
+                }
+            } elseif ($serviceValueNames -contains 'DelayedAutoStart') {
+                Remove-ItemProperty -LiteralPath $serviceKey -Name DelayedAutoStart -ErrorAction Stop
+            }
+        }
+        $serviceRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
+        if ($hasStartSnapshot) {
+            $startExists = if ($null -ne $entry.PSObject.Properties['StartExists']) { [bool]$entry.StartExists } else { $true }
+            $startPresent = $serviceRegistry.GetValueNames() -contains 'Start'
             if ($startExists -ne $startPresent -or ($startExists -and (
                 $serviceRegistry.GetValueKind('Start') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
-                $actualStart -isnot [int] -or $actualStart -ne [int]$entry.StartValue))) {
-                throw ('Не восстановлены тип, наличие или значение Start службы ' + $entry.Name + '.')
+                $serviceRegistry.GetValue('Start') -isnot [int] -or
+                $serviceRegistry.GetValue('Start') -ne [int]$entry.StartValue))) {
+                throw ('Не подтверждено восстановление параметра Start службы ' + $entry.Name + '.')
             }
         }
         if ($hasDelayedSnapshot) {
             $delayedExists = if ($null -ne $entry.PSObject.Properties['DelayedAutoStartExists']) { [bool]$entry.DelayedAutoStartExists } else { $true }
+            $delayedPresent = $serviceRegistry.GetValueNames() -contains 'DelayedAutoStart'
             if ($delayedExists -ne $delayedPresent -or ($delayedExists -and (
                 $serviceRegistry.GetValueKind('DelayedAutoStart') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
-                $actualDelayed -isnot [int] -or $actualDelayed -ne [int]$entry.DelayedAutoStart))) {
-                throw ('Не восстановлены тип, наличие или значение DelayedAutoStart службы ' + $entry.Name + '.')
+                $serviceRegistry.GetValue('DelayedAutoStart') -isnot [int] -or
+                $serviceRegistry.GetValue('DelayedAutoStart') -ne [int]$entry.DelayedAutoStart))) {
+                throw ('Не подтверждено восстановление параметра DelayedAutoStart службы ' + $entry.Name + '.')
             }
         }
+    } catch {
+        $serviceRestoreErrors += ('Не удалось восстановить параметры службы ' + $entry.Name + ': ' + $_.Exception.Message)
     }
-    if ($allServicesRestored) { break }
-    Start-Sleep -Milliseconds 500
-} while ((Get-Date) -lt $deadline)
-if (-not $allServicesRestored) { throw 'Windows не подтвердила восстановление исходных состояний служб обновления.' }
+}
+foreach ($entry in $savedServices) {
+    try {
+        $current = Get-CimInstance Win32_Service -Filter ("Name='" + $entry.Name + "'") -ErrorAction Stop
+        if ($null -eq $current) { throw ('Служба ' + $entry.Name + ' не найдена при восстановлении состояния.') }
+        if ($entry.State -eq 'Running' -and $current.State -ne 'Running') {
+            Start-Service -Name $entry.Name -ErrorAction Stop
+        } elseif ($entry.State -eq 'Stopped' -and $current.State -ne 'Stopped') {
+            Stop-Service -Name $entry.Name -ErrorAction Stop
+        }
+    } catch {
+        $serviceRestoreErrors += ('Не удалось восстановить состояние службы ' + $entry.Name + ': ' + $_.Exception.Message)
+    }
+}
+$deadline = (Get-Date).AddSeconds(45)
+$pendingServices = @($savedServices)
+while ($pendingServices.Count -gt 0 -and (Get-Date) -lt $deadline) {
+    $stillPending = @()
+    foreach ($entry in $pendingServices) {
+        try {
+            $current = Get-CimInstance Win32_Service -Filter ("Name='" + $entry.Name + "'") -ErrorAction Stop
+            if ($null -eq $current) { throw ('Служба ' + $entry.Name + ' не найдена при проверке.') }
+            $restored = [string]$current.State -eq [string]$entry.State -and
+                [string]$current.StartMode -eq [string]$entry.StartMode
+            $serviceKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\' + $entry.Name
+            $serviceRegistry = Get-Item -LiteralPath $serviceKey -ErrorAction Stop
+            $hasStartSnapshot = $null -ne $entry.PSObject.Properties['StartExists'] -or $null -ne $entry.StartValue
+            $hasDelayedSnapshot = $null -ne $entry.PSObject.Properties['DelayedAutoStartExists'] -or $null -ne $entry.DelayedAutoStart
+            if ($hasStartSnapshot) {
+                $startExists = if ($null -ne $entry.PSObject.Properties['StartExists']) { [bool]$entry.StartExists } else { $true }
+                $startPresent = $serviceRegistry.GetValueNames() -contains 'Start'
+                $restored = $restored -and $startExists -eq $startPresent
+                if ($restored -and $startExists) {
+                    $restored = $serviceRegistry.GetValueKind('Start') -eq [Microsoft.Win32.RegistryValueKind]::DWord -and
+                        $serviceRegistry.GetValue('Start') -is [int] -and
+                        $serviceRegistry.GetValue('Start') -eq [int]$entry.StartValue
+                }
+            }
+            if ($hasDelayedSnapshot) {
+                $delayedExists = if ($null -ne $entry.PSObject.Properties['DelayedAutoStartExists']) { [bool]$entry.DelayedAutoStartExists } else { $true }
+                $delayedPresent = $serviceRegistry.GetValueNames() -contains 'DelayedAutoStart'
+                $restored = $restored -and $delayedExists -eq $delayedPresent
+                if ($restored -and $delayedExists) {
+                    $restored = $serviceRegistry.GetValueKind('DelayedAutoStart') -eq [Microsoft.Win32.RegistryValueKind]::DWord -and
+                        $serviceRegistry.GetValue('DelayedAutoStart') -is [int] -and
+                        $serviceRegistry.GetValue('DelayedAutoStart') -eq [int]$entry.DelayedAutoStart
+                }
+            }
+            if (-not $restored) { $stillPending += $entry }
+        } catch {
+            $serviceRestoreErrors += ('Не удалось проверить восстановление службы ' + $entry.Name + ': ' + $_.Exception.Message)
+        }
+    }
+    $pendingServices = @($stillPending)
+    if ($pendingServices.Count -gt 0) { Start-Sleep -Milliseconds 500 }
+}
+foreach ($entry in $pendingServices) {
+    $serviceRestoreErrors += ('Windows не подтвердила восстановление исходного состояния службы ' + $entry.Name + '.')
+}
 
- $taskRestoreErrors = @()
+$taskRestoreErrors = @()
 if ($null -ne $document.Tasks) {
     foreach ($entry in @($document.Tasks)) {
         try {
@@ -3080,9 +3108,11 @@ if ($null -ne $document.RegistryKeys) {
         }
     }
 }
-if ($taskRestoreErrors.Count -gt 0) {
-    throw ('Параметры Windows Update восстановлены не полностью. Резервная копия сохранена. ' + ($taskRestoreErrors -join ' | '))
+if ($serviceRestoreErrors.Count -gt 0 -or $taskRestoreErrors.Count -gt 0) {
+    $allRestoreErrors = @($serviceRestoreErrors) + @($taskRestoreErrors)
+    throw ('Параметры Windows Update восстановлены не полностью. Резервная копия сохранена. ' + ($allRestoreErrors -join ' | '))
 }
+
 Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
 ";
         await RunElevatedPowerShellAsync(script);
