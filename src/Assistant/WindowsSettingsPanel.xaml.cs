@@ -1942,7 +1942,7 @@ public partial class WindowsSettingsPanel : UserControl
     {
         HyperVToggleButton.IsEnabled = false;
         VbsToggleButton.IsEnabled = false;
-        RestoreVbsConfigurationButton.IsEnabled = !_operationInProgress && _service.HasVbsConfigurationBackup();
+        RestoreVbsConfigurationButton.IsEnabled = false;
         IndexingToggleButton.IsEnabled = false;
         HyperVStatusText.Text = "Читаем состояние Hyper-V...";
         VbsStatusText.Text = "Читаем состояние VBS...";
@@ -1962,21 +1962,25 @@ public partial class WindowsSettingsPanel : UserControl
             HyperVStatusText.Text = "Не удалось определить состояние Hyper-V: " + ex.Message;
         }
 
-        var hasBackup = _service.HasVbsConfigurationBackup();
-        RestoreVbsConfigurationButton.IsEnabled = !_operationInProgress && hasBackup;
+        var backupReadable = TryReadVbsConfigurationBackup(out var hasBackup, out var backupError);
+        RestoreVbsConfigurationButton.IsEnabled = backupReadable && !_operationInProgress && hasBackup;
         try
         {
             var state = await _service.ReadVbsConfigurationStateAsync();
             VbsStatusText.Text = state.Enabled
                 ? state.Running ? "Конфигурация включена, VBS работает." : "Конфигурация включена, но VBS сейчас не работает."
                 : state.Running ? "Конфигурация отключена; VBS остаётся активной до перезагрузки." : "Конфигурация отключена, VBS не работает.";
-            VbsToggleButton.Content = hasBackup ? "Недоступно" : state.Enabled ? "Выключить" : "Включить";
-            VbsToggleButton.IsEnabled = !_operationInProgress && !hasBackup;
-            if (hasBackup) VbsStatusText.Text += " Исходная конфигурация сохранена; повторное изменение заблокировано до её восстановления.";
+            VbsToggleButton.Content = !backupReadable || hasBackup ? "Недоступно" : state.Enabled ? "Выключить" : "Включить";
+            VbsToggleButton.IsEnabled = backupReadable && !_operationInProgress && !hasBackup;
+            if (!backupReadable)
+                VbsStatusText.Text += " Не удалось проверить резервную копию VBS: " + backupError;
+            else if (hasBackup)
+                VbsStatusText.Text += " Исходная конфигурация сохранена; повторное изменение заблокировано до её восстановления.";
         }
         catch (Exception ex)
         {
             VbsToggleButton.Content = "Недоступно";
+            VbsToggleButton.IsEnabled = false;
             VbsStatusText.Text = "Не удалось определить состояние VBS: " + ex.Message;
         }
 
@@ -2296,9 +2300,45 @@ public partial class WindowsSettingsPanel : UserControl
     private async void DisableXboxDvr_Click(object sender, RoutedEventArgs e) =>
         await RunComponentActionAsync("Отключаем Xbox Game DVR для текущего пользователя...", _service.DisableXboxDvrAsync, XboxDvrStatusText, "Параметры Game DVR отключены.", _service.GetXboxDvrDisabledAsync);
 
+    private bool TryReadHyperVForceDisableBackup(out bool hasBackup)
+    {
+        try
+        {
+            hasBackup = _service.HasHyperVForceDisableBackup();
+            return true;
+        }
+        catch (Exception exception)
+        {
+            hasBackup = false;
+            ForceDisableHyperVButton.IsEnabled = false;
+            RestoreHyperVButton.IsEnabled = false;
+            RestoreHyperVButton.Content = "Недоступно";
+            ForceHyperVStatusText.Text = "Не удалось проверить резервную копию BCD: " + exception.Message;
+            return false;
+        }
+    }
+
+    private bool TryReadVbsConfigurationBackup(out bool hasBackup, out string? error)
+    {
+        try
+        {
+            hasBackup = _service.HasVbsConfigurationBackup();
+            error = null;
+            return true;
+        }
+        catch (Exception exception)
+        {
+            hasBackup = false;
+            error = exception.Message;
+            return false;
+        }
+    }
+
     private void RefreshHyperVForceState()
     {
-        var hasBackup = _service.HasHyperVForceDisableBackup();
+        if (!TryReadHyperVForceDisableBackup(out var hasBackup))
+            return;
+
         ForceDisableHyperVButton.IsEnabled = !hasBackup && !_operationInProgress;
         RestoreHyperVButton.IsEnabled = !_operationInProgress;
         RestoreHyperVButton.Content = hasBackup ? "Восстановить исходные параметры" : "Сбросить параметр BCD";
@@ -2310,7 +2350,7 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void ForceDisableHyperV_Click(object sender, RoutedEventArgs e)
     {
-        if (_operationInProgress || _service.HasHyperVForceDisableBackup())
+        if (_operationInProgress || !TryReadHyperVForceDisableBackup(out var hasBackup) || hasBackup)
             return;
         ForceHyperVConfirmationPanel.Visibility = Visibility.Visible;
     }
@@ -2320,7 +2360,7 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async void ConfirmForceDisableHyperV_Click(object sender, RoutedEventArgs e)
     {
-        if (_operationInProgress || _service.HasHyperVForceDisableBackup())
+        if (_operationInProgress || !TryReadHyperVForceDisableBackup(out var hasBackup) || hasBackup)
             return;
         ForceHyperVConfirmationPanel.Visibility = Visibility.Collapsed;
         await RunComponentActionAsync(
@@ -2333,9 +2373,8 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async void RestoreHyperV_Click(object sender, RoutedEventArgs e)
     {
-        if (_operationInProgress)
+        if (_operationInProgress || !TryReadHyperVForceDisableBackup(out var hasBackup))
             return;
-        var hasBackup = _service.HasHyperVForceDisableBackup();
         await RunComponentActionAsync(
             "Восстанавливаем исходное состояние Hyper-V и BCD...",
             _service.RestoreHyperVStartupAsync,
@@ -3269,10 +3308,17 @@ public partial class WindowsSettingsPanel : UserControl
             MemoryIntegrityStatusText.Text = memoryIntegrity.Running.HasValue && memoryIntegrity.Configured != memoryIntegrity.Running.Value
                 ? $"Настроено: {(memoryIntegrity.Configured ? "включено" : "отключено")} · Активно сейчас: {runningText}. Состояния различаются; проверьте необходимость перезагрузки."
                 : $"Настроено: {(memoryIntegrity.Configured ? "включено" : "отключено")} · Активно сейчас: {runningText}";
-            var hasVbsBackup = _service.HasVbsConfigurationBackup();
-            MemoryIntegrityToggle.IsEnabled = !_operationInProgress && !hasVbsBackup;
-            if (hasVbsBackup)
-                MemoryIntegrityStatusText.Text += " Сначала восстановите исходную конфигурацию VBS.";
+            if (TryReadVbsConfigurationBackup(out var hasVbsBackup, out var vbsBackupError))
+            {
+                MemoryIntegrityToggle.IsEnabled = !_operationInProgress && !hasVbsBackup;
+                if (hasVbsBackup)
+                    MemoryIntegrityStatusText.Text += " Сначала восстановите исходную конфигурацию VBS.";
+            }
+            else
+            {
+                MemoryIntegrityToggle.IsEnabled = false;
+                MemoryIntegrityStatusText.Text += " Не удалось проверить резервную копию VBS: " + vbsBackupError;
+            }
 
             var autoEncryptionPrevented = await _service.GetAutomaticDeviceEncryptionPreventedAsync();
             BitLockerAutoToggle.IsChecked = autoEncryptionPrevented;
