@@ -277,7 +277,10 @@ public static class ClashYamlImporter
             {
                 EnsureAllowed(ws, "path", "headers");
                 AddQuery(query, "path", GetString(ws, "path"));
-                if (GetNode(ws, "headers") is YamlMappingNode headers)
+                var headersNode = GetNode(ws, "headers");
+                if (headersNode is not null && headersNode is not YamlMappingNode)
+                    throw new InvalidOperationException("Некорректный объект Clash ws-opts.headers.");
+                if (headersNode is YamlMappingNode headers)
                 {
                     EnsureAllowed(headers, "Host", "host");
                     AddQuery(query, "host", GetString(headers, "Host") ?? GetString(headers, "host"));
@@ -318,7 +321,10 @@ public static class ClashYamlImporter
             wsNode is YamlMappingNode ws)
         {
             EnsureAllowed(ws, "path", "headers");
-            var headers = GetNode(ws, "headers") as YamlMappingNode;
+            var headersNode = GetNode(ws, "headers");
+            if (headersNode is not null && headersNode is not YamlMappingNode)
+                throw new InvalidOperationException("Некорректный объект Clash ws-opts.headers.");
+            var headers = headersNode as YamlMappingNode;
             if (headers is not null)
                 EnsureAllowed(headers, "Host", "host");
             return (headers is null ? null : GetString(headers, "Host") ?? GetString(headers, "host"),
@@ -398,8 +404,15 @@ public static class ClashYamlImporter
             ? value
             : throw new InvalidOperationException($"В Clash proxy отсутствует поле {key}.");
 
-    private static string? GetString(YamlMappingNode node, string key) =>
-        GetNode(node, key) is YamlScalarNode scalar ? scalar.Value : null;
+    private static string? GetString(YamlMappingNode node, string key)
+    {
+        var value = GetNode(node, key);
+        if (value is null)
+            return null;
+        return value is YamlScalarNode scalar
+            ? scalar.Value
+            : throw new InvalidOperationException($"В Clash-поле {key} ожидалось скалярное значение.");
+    }
 
     private static bool GetBool(YamlMappingNode node, string key, bool fallback = false)
     {
