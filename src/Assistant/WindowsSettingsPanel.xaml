@@ -657,9 +657,9 @@
         <Border Grid.Column="0" Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17">
          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <StackPanel>
-           <TextBlock Text="ДОПОЛНИТЕЛЬНЫЕ ФУНКЦИИ КЛАВИАТУРЫ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-           <TextBlock Text="Дополнительные функции клавиатуры" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
-           <TextBlock Text="Один переключатель управляет тремя функциями Windows: вводом сочетаний клавиш по очереди, звуковым сигналом при нажатии Caps Lock и фильтрацией случайных или повторных нажатий. Если эти возможности вам не нужны, переключатель отключит их вместе." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
+           <TextBlock Text="СПЕЦИАЛЬНЫЕ РЕЖИМЫ КЛАВИАТУРЫ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+           <TextBlock Text="Отключить специальные режимы клавиатуры" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
+           <TextBlock Text="Отключает сразу три режима: «Залипание клавиш» (сочетания клавиш можно нажимать по очереди), звуковые сигналы Caps Lock и других клавиш, а также фильтрацию случайных и повторных нажатий. Обычная работа клавиатуры сохраняется." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
            <TextBlock x:Name="StickyKeysStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" Margin="0,9,0,0"/>
           </StackPanel>
           <ToggleButton x:Name="StickyKeysToggle" Grid.Column="1" Style="{StaticResource ExplorerSwitchStyle}" VerticalAlignment="Center" IsEnabled="False" Checked="StickyKeysToggle_Changed" Unchecked="StickyKeysToggle_Changed"/>
@@ -682,9 +682,9 @@
         <Border Grid.Column="0" Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17">
          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <StackPanel>
-           <TextBlock Text="ПОИСК WINDOWS" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-           <TextBlock Text="Убрать результаты из интернета из поиска Windows" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
-           <TextBlock Text="Убирает интернет-результаты и веб-подсказки из меню поиска Windows. Поиск установленных приложений, настроек и локальных файлов продолжит работать." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
+           <TextBlock Text="ИНТЕРНЕТ-РЕЗУЛЬТАТЫ В ПОИСКЕ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+           <TextBlock Text="Показывать сайты в поиске Windows" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
+           <TextBlock Text="Включено — в поиске Windows появляются сайты и подсказки из интернета. Выключено — поиск показывает только приложения, настройки и файлы на этом компьютере." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
            <TextBlock x:Name="BingSearchStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" Margin="0,9,0,0"/>
           </StackPanel>
           <ToggleButton x:Name="BingSearchToggle" Grid.Column="1" Style="{StaticResource ExplorerSwitchStyle}" VerticalAlignment="Center" IsEnabled="False" Checked="BingSearchToggle_Changed" Unchecked="BingSearchToggle_Changed"/>
