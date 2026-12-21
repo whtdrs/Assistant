@@ -805,26 +805,29 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
             using var searcher = new ManagementObjectSearcher(
                 "SELECT LicenseStatus FROM SoftwareLicensingProduct WHERE PartialProductKey IS NOT NULL AND ApplicationID='55c92734-d682-4d71-983e-d6ec3f16059f'");
             using var results = searcher.Get();
-            var statuses = new List<int>();
+            var statuses = new List<uint>();
+            var hasUnknownStatus = false;
             foreach (ManagementObject item in results)
             {
                 using (item)
                 {
                     if (item["LicenseStatus"] is not uint status)
                     {
-                        statuses.Add(-1);
+                        hasUnknownStatus = true;
                         continue;
                     }
-                    statuses.Add((int)status);
+                    statuses.Add(status);
                     if (status == 1u)
                         break;
                 }
             }
-            var activation = statuses.Contains(1)
+            var activation = statuses.Contains(1u)
                 ? "Windows активирована"
-                : statuses.Count == 0
-                    ? "Состояние активации не получено через WMI"
-                    : "Не активирована или требуется проверка лицензии (код " + string.Join(", ", statuses.Distinct()) + ")";
+                : hasUnknownStatus
+                    ? "Состояние активации не удалось достоверно определить: WMI вернула неизвестный формат."
+                    : statuses.Count == 0
+                        ? "Состояние активации не получено через WMI"
+                        : "Не активирована или требуется проверка лицензии (код " + string.Join(", ", statuses.Distinct()) + ")";
             entries.Add(new PcInfoEntry("Активация Windows", activation));
         }
         catch (Exception exception)
