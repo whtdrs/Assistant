@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Assistant.Services;
+using Xunit;
 
 namespace Assistant.Tests;
 
