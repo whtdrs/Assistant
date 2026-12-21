@@ -6,6 +6,27 @@ namespace Assistant.Tests;
 
 public sealed class VpnRouteMonitorTests
 {
+
+    [Fact]
+    public void WindowsRouteLookupReturnsIpv4LoopbackInterface()
+    {
+        var result = VpnRouteMonitor.TryGetBestInterfaceIndex(
+            IPAddress.Loopback, out var interfaceIndex);
+
+        Assert.Equal(0u, result);
+        Assert.NotEqual(0u, interfaceIndex);
+    }
+
+    [Fact]
+    public void WindowsRouteLookupReturnsIpv6LoopbackInterface()
+    {
+        var result = VpnRouteMonitor.TryGetBestInterfaceIndex(
+            IPAddress.IPv6Loopback, out var interfaceIndex);
+
+        Assert.Equal(0u, result);
+        Assert.NotEqual(0u, interfaceIndex);
+    }
+
     [Fact]
     public void Ipv4SockaddrUsesWindowsAfInetLayout()
     {
