@@ -12,9 +12,14 @@ public sealed class VpnSubscriptionStore
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Assistant", "Vpn", "subscriptions.dat");
 
+    private const int MaximumStoreBytes = 32 * 1024 * 1024;
+    private const int MaximumEncryptedStoreBytes = MaximumStoreBytes + 64 * 1024;
+    private const int MaximumSubscriptions = 128;
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
-        WriteIndented = false
+        WriteIndented = false,
+        MaxDepth = 16
     };
 
     public IReadOnlyList<VpnSubscription> Load()
@@ -24,10 +29,16 @@ public sealed class VpnSubscriptionStore
 
         try
         {
+            var fileLength = new FileInfo(StorePath).Length;
+            if (fileLength is <= 0 or > MaximumEncryptedStoreBytes)
+                throw new InvalidOperationException("Локальное хранилище VPN превышает допустимый размер.");
+
             var encrypted = File.ReadAllBytes(StorePath);
             var decrypted = Unprotect(encrypted);
             try
             {
+                var subscriptionCount = CountSubscriptions(decrypted);
+                ValidateStoreLimits(decrypted.Length, subscriptionCount);
                 var json = Encoding.UTF8.GetString(decrypted);
                 return JsonSerializer.Deserialize<List<VpnSubscription>>(json, JsonOptions)
                     ?? new List<VpnSubscription>();
@@ -54,20 +65,61 @@ public sealed class VpnSubscriptionStore
         var directory = Path.GetDirectoryName(StorePath)!;
         Directory.CreateDirectory(directory);
 
-        var json = JsonSerializer.Serialize(subscriptions, JsonOptions);
-        var encrypted = Protect(Encoding.UTF8.GetBytes(json));
+        var items = subscriptions.ToList();
+        var plainBytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(items, JsonOptions));
+        byte[]? encrypted = null;
         var temporaryPath = StorePath + ".tmp";
 
         try
         {
+            ValidateStoreLimits(plainBytes.Length, items.Count);
+            encrypted = Protect(plainBytes);
+            if (encrypted.Length > MaximumEncryptedStoreBytes)
+                throw new InvalidOperationException("Зашифрованное хранилище VPN превышает допустимый размер.");
+
             File.WriteAllBytes(temporaryPath, encrypted);
             File.Move(temporaryPath, StorePath, true);
         }
         finally
         {
+            CryptographicOperations.ZeroMemory(plainBytes);
+            if (encrypted is not null)
+                CryptographicOperations.ZeroMemory(encrypted);
             if (File.Exists(temporaryPath))
                 File.Delete(temporaryPath);
         }
+    }
+
+    internal static void ValidateStoreLimits(int contentBytes, int subscriptionCount)
+    {
+        if (contentBytes is < 0 or > MaximumStoreBytes)
+            throw new InvalidOperationException("Локальное хранилище VPN превышает допустимый размер 32 МБ.");
+
+        if (subscriptionCount is < 0 or > MaximumSubscriptions)
+            throw new InvalidOperationException("Можно хранить не более 128 VPN-подписок.");
+    }
+
+    private static int CountSubscriptions(ReadOnlySpan<byte> json)
+    {
+        var reader = new Utf8JsonReader(json, new JsonReaderOptions { MaxDepth = 16 });
+        if (!reader.Read() || reader.TokenType != JsonTokenType.StartArray)
+            throw new JsonException("VPN subscription store must be a JSON array.");
+
+        var count = 0;
+        while (reader.Read())
+        {
+            if (reader.TokenType == JsonTokenType.EndArray && reader.CurrentDepth == 0)
+                return count;
+
+            if (reader.TokenType == JsonTokenType.StartObject && reader.CurrentDepth == 1)
+            {
+                count++;
+                if (count > MaximumSubscriptions)
+                    throw new InvalidOperationException("Можно хранить не более 128 VPN-подписок.");
+            }
+        }
+
+        throw new JsonException("VPN subscription store is incomplete.");
     }
 
     private static byte[] Protect(byte[] input) => Transform(input, protect: true);
