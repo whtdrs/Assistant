@@ -182,14 +182,11 @@ public static class SingBoxJsonImporter
             if (obfs.ValueKind != JsonValueKind.Object)
                 throw new InvalidOperationException("Некорректный объект Hysteria2 obfs.");
             EnsureAllowedProperties(obfs, "type", "password");
-            var obfsType = OptionalString(obfs, "type");
-            if (!string.IsNullOrWhiteSpace(obfsType))
-            {
-                if (!obfsType.Equals("salamander", StringComparison.OrdinalIgnoreCase))
-                    throw new NotSupportedException("Поддерживается только salamander obfuscation для Hysteria2.");
-                query.Add("obfs=salamander");
-                query.Add("obfs-password=" + EscapeQuery(RequiredString(obfs, "password")));
-            }
+            var obfsType = RequiredString(obfs, "type");
+            if (!obfsType.Equals("salamander", StringComparison.OrdinalIgnoreCase))
+                throw new NotSupportedException("Поддерживается только salamander obfuscation для Hysteria2.");
+            query.Add("obfs=salamander");
+            query.Add("obfs-password=" + EscapeQuery(RequiredString(obfs, "password")));
         }
 
         return $"hysteria2://{EscapeUserInfo(password)}@{FormatHost(host)}:{port}?{string.Join("&", query)}";
