@@ -169,7 +169,7 @@ public sealed class VpnEngineService : IVpnEngine
             }
             catch
             {
-                // Closing the pipe makes the elevated broker terminate Xray through its job object.
+                // Closing the pipe makes the elevated broker terminate the active engine through its job object.
             }
             finally
             {
