@@ -439,6 +439,10 @@
                             <TextBlock Text="ПОДКЛЮЧЕНИЕ" Foreground="#C084FC"
                                        FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
                             <Grid Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <TextBlock Text="Автоматическое подключение"
                                                Style="{StaticResource VpnSectionTitle}"/>
@@ -451,6 +455,10 @@
                             </Grid>
                             <Border Height="1" Background="#2B1D38" Margin="0,0,0,14"/>
                             <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <TextBlock Text="Повторное подключение"
                                                Style="{StaticResource VpnSectionTitle}"/>
@@ -493,7 +501,6 @@
                             <TextBlock Text="Блокирует сетевой трафик при потере VPN-туннеля."
                                        Foreground="{StaticResource VpnMuted}" FontSize="11"
                                        TextWrapping="Wrap" Margin="0,4,0,8"/>
-                            <Badge />
                             <TextBlock Text="Не активирован — функция не включена. Сначала требуется отдельная проверенная реализация защиты от утечек и аварийного восстановления сети."
                                        Foreground="#D6A7F7" FontSize="11" TextWrapping="Wrap"/>
                         </StackPanel>
