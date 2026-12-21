@@ -3,7 +3,7 @@ name: Assistant Windows build
 on:
   push:
     branches:
-      - feature/windows-settings-transfer
+      - main
   pull_request:
     branches:
       - main
@@ -12,17 +12,17 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: windows-build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: Build (Windows / .NET 10)
     runs-on: windows-latest
     steps:
-      - name: Configure Git object format
-        run: git config --global init.defaultObjectFormat sha256
-
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          ref: feature/windows-settings-transfer
 
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
