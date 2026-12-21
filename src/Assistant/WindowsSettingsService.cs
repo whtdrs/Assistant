@@ -4649,6 +4649,11 @@ $backup = foreach ($target in $targets) {
             $present = $true
             $kind = $key.GetValueKind($target.Name).ToString()
             $previous = $key.GetValue($target.Name)
+            $minimum = if ($target.Name -eq 'DefaultTTL') { 1 } else { 0 }
+            if ($kind -ne 'DWord' -or $previous -isnot [int] -or
+                $previous -lt $minimum -or $previous -gt 255) {
+                throw ('Текущее значение ' + $target.Name + ' имеет неизвестный тип или значение; сброс TTL отменён.')
+            }
         }
     }
     [pscustomobject]@{ Path = $target.Path; Name = $target.Name; Present = $present; Kind = $kind; Value = $previous }
