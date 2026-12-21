@@ -4935,6 +4935,7 @@ catch {{
             throw 'Временное значение размытия экрана входа осталось после отката.'
         }}
         if (-not $keyExisted -and $restored.ValueCount -eq 0 -and $restored.SubKeyCount -eq 0) {{
+            $restored.Close()
             Remove-Item -LiteralPath '{keyPath}' -Force -ErrorAction Stop
             if (Test-Path -LiteralPath '{keyPath}' -ErrorAction Stop) {{
                 throw 'Пустой раздел политики размытия не удалён после отката.'
