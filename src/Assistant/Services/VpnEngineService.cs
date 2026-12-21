@@ -154,11 +154,6 @@ public sealed class VpnEngineService : IVpnEngine
             // A failed probe is a degraded connectivity signal, not proof that the tunnel failed.
             var connectivityVerified = await VpnConnectivityProbe.IsTunnelReachableAsync(
                 initialTunnel, cancellationToken);
-            if (!connectivityVerified)
-            {
-                StatusChanged?.Invoke(
-                    "VPN-туннель активен, но доступность внешней сети пока не подтверждена. Проверка продолжится.");
-            }
 
             IsConnected = true;
             var brokerExit = new TaskCompletionSource<string>(
@@ -168,8 +163,11 @@ public sealed class VpnEngineService : IVpnEngine
                 ?? throw new InvalidOperationException("Не удалось открыть канал состояния VPN.");
             _monitorTask = MonitorBrokerAsync(sessionId, activeReader, brokerExit);
             _tunnelMonitorCancellation = new CancellationTokenSource();
-            _tunnelMonitorTask = MonitorTunnelAsync(sessionId, _tunnelMonitorCancellation.Token);
-            StatusChanged?.Invoke("VPN подключён.");
+            _tunnelMonitorTask = MonitorTunnelAsync(
+                sessionId, _tunnelMonitorCancellation.Token, connectivityVerified);
+            StatusChanged?.Invoke(connectivityVerified
+                ? "VPN подключён. Доступность внешней сети подтверждена."
+                : "VPN-туннель активен, но доступность внешней сети пока не подтверждена.");
         }
         catch
         {
@@ -299,11 +297,14 @@ public sealed class VpnEngineService : IVpnEngine
         }
     }
 
-    private async Task MonitorTunnelAsync(int sessionId, CancellationToken cancellationToken)
+    private async Task MonitorTunnelAsync(
+        int sessionId,
+        CancellationToken cancellationToken,
+        bool initialConnectivityVerified)
     {
         var consecutiveRouteMisses = 0;
         var consecutiveConnectivityMisses = 0;
-        var connectivityDegraded = false;
+        var connectivityDegraded = !initialConnectivityVerified;
         var nextConnectivityProbe = DateTimeOffset.UtcNow.AddSeconds(10);
 
         try
