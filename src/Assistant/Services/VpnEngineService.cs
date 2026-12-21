@@ -340,14 +340,8 @@ public sealed class VpnEngineService : IVpnEngine
                 var tunnel = FindAssistantTunnel();
                 if (tunnel is null || !VpnRouteMonitor.IsTrafficRoutedThrough(tunnel))
                 {
-                    // Wi-Fi roaming, Ethernet handoff and Windows resume can temporarily
-                    // invalidate route lookup while the tunnel engine is still recovering.
-                    if (_networkRecoveryGrace.IsActive())
-                    {
-                        consecutiveRouteMisses = 0;
-                        continue;
-                    }
-
+                    // Route loss is security-sensitive: do not extend this failure window
+                    // during roaming or resume because traffic could bypass the tunnel.
                     consecutiveRouteMisses++;
                     if (consecutiveRouteMisses < 3)
                         continue;
@@ -359,6 +353,15 @@ public sealed class VpnEngineService : IVpnEngine
                 }
 
                 consecutiveRouteMisses = 0;
+
+                // Network roaming and resume can temporarily interrupt public reachability
+                // without proving that the tunnel route has failed. Defer only this advisory probe.
+                if (_networkRecoveryGrace.IsActive())
+                {
+                    consecutiveConnectivityMisses = 0;
+                    continue;
+                }
+
                 if (DateTimeOffset.UtcNow < nextConnectivityProbe)
                     continue;
 
