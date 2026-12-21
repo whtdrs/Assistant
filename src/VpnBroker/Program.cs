@@ -844,10 +844,6 @@ internal static class Program
         IReadOnlyList<string> arguments,
         SafeFileHandle jobHandle)
     {
-        var startupInfo = new StartupInfo
-        {
-            Size = Marshal.SizeOf<StartupInfo>()
-        };
         var commandLine = new StringBuilder(QuoteWindowsArgument(enginePath));
         foreach (var argument in arguments)
         {
@@ -857,26 +853,68 @@ internal static class Program
 
         const uint createSuspended = 0x00000004;
         const uint createNoWindow = 0x08000000;
-        if (!CreateProcess(
-                enginePath,
-                commandLine,
-                IntPtr.Zero,
-                IntPtr.Zero,
-                false,
-                createSuspended | createNoWindow,
-                IntPtr.Zero,
-                Path.GetDirectoryName(enginePath),
-                ref startupInfo,
-                out var processInformation))
-            throw new Win32Exception(Marshal.GetLastWin32Error());
+        const uint extendedStartupInfoPresent = 0x00080000;
+        const int procThreadAttributeJobList = 0x0002000D;
 
-        using var processHandle = new SafeFileHandle(processInformation.Process, ownsHandle: true);
-        using var threadHandle = new SafeFileHandle(processInformation.Thread, ownsHandle: true);
+        IntPtr attributeList = IntPtr.Zero;
+        IntPtr jobHandleList = IntPtr.Zero;
+        var attributeListInitialized = false;
+        SafeFileHandle? processHandle = null;
+        SafeFileHandle? threadHandle = null;
         var resumed = false;
+
         try
         {
-            if (!AssignProcessToJobObject(jobHandle, processHandle.DangerousGetHandle()))
+            // PROC_THREAD_ATTRIBUTE_JOB_LIST assigns the process to the job as part of
+            // process creation. If the broker exits at any point, KILL_ON_JOB_CLOSE applies.
+            IntPtr attributeListSize = IntPtr.Zero;
+            _ = InitializeProcThreadAttributeList(
+                IntPtr.Zero, 1, 0, ref attributeListSize);
+            if (attributeListSize == IntPtr.Zero)
                 throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            attributeList = Marshal.AllocHGlobal(attributeListSize);
+            if (!InitializeProcThreadAttributeList(
+                    attributeList, 1, 0, ref attributeListSize))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            attributeListInitialized = true;
+
+            jobHandleList = Marshal.AllocHGlobal(IntPtr.Size);
+            Marshal.WriteIntPtr(jobHandleList, jobHandle.DangerousGetHandle());
+            if (!UpdateProcThreadAttribute(
+                    attributeList,
+                    0,
+                    new IntPtr(procThreadAttributeJobList),
+                    jobHandleList,
+                    new IntPtr(IntPtr.Size),
+                    IntPtr.Zero,
+                    IntPtr.Zero))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            var startupInfo = new StartupInfoEx
+            {
+                StartupInfo = new StartupInfo
+                {
+                    Size = Marshal.SizeOf<StartupInfoEx>()
+                },
+                AttributeList = attributeList
+            };
+
+            if (!CreateProcess(
+                    enginePath,
+                    commandLine,
+                    IntPtr.Zero,
+                    IntPtr.Zero,
+                    false,
+                    createSuspended | createNoWindow | extendedStartupInfoPresent,
+                    IntPtr.Zero,
+                    Path.GetDirectoryName(enginePath),
+                    ref startupInfo,
+                    out var processInformation))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            processHandle = new SafeFileHandle(processInformation.Process, ownsHandle: true);
+            threadHandle = new SafeFileHandle(processInformation.Thread, ownsHandle: true);
 
             if (ResumeThread(threadHandle.DangerousGetHandle()) == uint.MaxValue)
                 throw new Win32Exception(Marshal.GetLastWin32Error());
@@ -886,13 +924,25 @@ internal static class Program
         }
         catch
         {
-            if (!resumed)
+            if (processHandle is not null && !resumed)
             {
                 _ = TerminateProcess(processHandle.DangerousGetHandle(), 1);
                 _ = WaitForSingleObject(processHandle.DangerousGetHandle(), 5_000);
             }
 
             throw;
+        }
+        finally
+        {
+            threadHandle?.Dispose();
+            processHandle?.Dispose();
+
+            if (attributeListInitialized)
+                DeleteProcThreadAttributeList(attributeList);
+            if (jobHandleList != IntPtr.Zero)
+                Marshal.FreeHGlobal(jobHandleList);
+            if (attributeList != IntPtr.Zero)
+                Marshal.FreeHGlobal(attributeList);
         }
     }
 
@@ -1121,6 +1171,13 @@ internal static class Program
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    private struct StartupInfoEx
+    {
+        public StartupInfo StartupInfo;
+        public IntPtr AttributeList;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     private struct ProcessInformation
     {
         public IntPtr Process;
@@ -1128,6 +1185,28 @@ internal static class Program
         public uint ProcessId;
         public uint ThreadId;
     }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool InitializeProcThreadAttributeList(
+        IntPtr attributeList,
+        int attributeCount,
+        uint flags,
+        ref IntPtr size);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UpdateProcThreadAttribute(
+        IntPtr attributeList,
+        uint flags,
+        IntPtr attribute,
+        IntPtr value,
+        IntPtr size,
+        IntPtr previousValue,
+        IntPtr returnSize);
+
+    [DllImport("kernel32.dll")]
+    private static extern void DeleteProcThreadAttributeList(IntPtr attributeList);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -1140,7 +1219,7 @@ internal static class Program
         uint creationFlags,
         IntPtr environment,
         string? currentDirectory,
-        ref StartupInfo startupInfo,
+        ref StartupInfoEx startupInfo,
         out ProcessInformation processInformation);
 
     [DllImport("kernel32.dll", SetLastError = true)]
@@ -1164,7 +1243,4 @@ internal static class Program
         ref JobObjectExtendedLimitInformation jobObjectInformation,
         uint jobObjectInformationLength);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool AssignProcessToJobObject(SafeFileHandle job, IntPtr process);
 }
