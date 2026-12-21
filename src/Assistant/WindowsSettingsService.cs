@@ -7601,10 +7601,6 @@ $display = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07
                 actual.DisplayAcSeconds != backup[2] || actual.DisplayDcSeconds != backup[3])
                 throw new InvalidOperationException("Windows не подтвердила восстановление всех сохранённых таймеров.");
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
         catch (Exception applyException)
         {
             try
