@@ -6845,10 +6845,11 @@ if ($null -ne $value) {
 
 # powercfg /a reports that hibernation has not been enabled when no hiberfile exists.
 $hiberFile = Join-Path $env:SystemDrive 'hiberfil.sys'
-$file = Get-Item -LiteralPath $hiberFile -Force -ErrorAction SilentlyContinue
-if ($null -ne $file) {
+try {
+    Get-Item -LiteralPath $hiberFile -Force -ErrorAction Stop | Out-Null
     $true
-} else {
+}
+catch [System.Management.Automation.ItemNotFoundException] {
     $false
 }
 ";
