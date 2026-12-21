@@ -6387,6 +6387,7 @@ catch {{
             (Path: @"Control Panel\Accessibility\Keyboard Response", Name: "Keyboard Response")
         };
 
+        var anyEnabled = false;
         foreach (var feature in features)
         {
             using var key = Registry.CurrentUser.OpenSubKey(feature.Path, writable: false);
@@ -6398,11 +6399,13 @@ catch {{
                 throw new InvalidOperationException(
                     $"Не удалось распознать {feature.Name}\\Flags: ожидается строковое или целочисленное значение.");
 
+            // Read every member before returning a group state. A malformed later
+            // value must not be hidden by an earlier enabled feature.
             if ((flags & 4) == 0)
-                return Task.FromResult(true);
+                anyEnabled = true;
         }
 
-        return Task.FromResult(false);
+        return Task.FromResult(anyEnabled);
     }
 
     public Task SetStickyKeysEnabledAsync(bool enabled)
