@@ -7,6 +7,33 @@ namespace Assistant.Tests;
 
 public sealed class XrayConfigIntegrationTests
 {
+    [Theory]
+    [InlineData("cloudflare", "1.1.1.1", "1.0.0.1")]
+    [InlineData("google", "8.8.8.8", "8.8.4.4")]
+    [InlineData("quad9", "9.9.9.9", "149.112.112.112")]
+    [InlineData("system", "localhost", null)]
+    public void DnsProfileIsAppliedToXrayTun(string profile, string primary, string? secondary)
+    {
+        const string link = "vless://d4c3b2a1-1111-2222-3333-0123456789ab@example.com:443?encryption=none&security=tls&sni=example.com&type=tcp";
+        using var document = JsonDocument.Parse(new XrayConfigBuilder().BuildTunnelConfig("VLESS", link, profile));
+        var dns = document.RootElement.GetProperty("inbounds")[0]
+            .GetProperty("settings").GetProperty("dns");
+
+        Assert.Equal(primary, dns[0].GetString());
+        if (secondary is not null)
+            Assert.Equal(secondary, dns[1].GetString());
+        else
+            Assert.Single(dns.EnumerateArray());
+    }
+
+    [Fact]
+    public void UnknownDnsProfileIsRejectedByXrayBuilder()
+    {
+        const string link = "vless://d4c3b2a1-1111-2222-3333-0123456789ab@example.com:443?encryption=none&security=tls&sni=example.com&type=tcp";
+        Assert.Throws<InvalidOperationException>(() =>
+            new XrayConfigBuilder().BuildTunnelConfig("VLESS", link, "custom"));
+    }
+
     [Fact]
     public async Task GeneratedTunnelConfigPassesPinnedXrayValidatorWhenAvailable()
     {
