@@ -20,6 +20,7 @@ public sealed class VpnEngineService : IVpnEngine
     private readonly SemaphoreSlim _operationGate = new(1, 1);
     private readonly SemaphoreSlim _cleanupGate = new(1, 1);
     private readonly SemaphoreSlim _reconnectGate = new(1, 1);
+    private readonly SemaphoreSlim _disposeGate = new(1, 1);
     private readonly VpnNetworkRecoveryGracePeriod _networkRecoveryGrace = new();
 
     private Process? _brokerProcess;
@@ -577,14 +578,31 @@ public sealed class VpnEngineService : IVpnEngine
 
     public async ValueTask DisposeAsync()
     {
-        if (_disposed)
-            return;
+        await _disposeGate.WaitAsync();
+        try
+        {
+            if (_disposed)
+                return;
 
-        await DisconnectAsync();
-        _disposed = true;
-        NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
-        NetworkChange.NetworkAvailabilityChanged -= OnNetworkAvailabilityChanged;
-        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+            // Mark disposal before disconnecting so broker-monitor continuations cannot
+            // schedule a new reconnect while application shutdown is in progress.
+            _disposed = true;
+            try
+            {
+                await DisconnectAsync();
+            }
+            finally
+            {
+                NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
+                NetworkChange.NetworkAvailabilityChanged -= OnNetworkAvailabilityChanged;
+                SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+            }
+        }
+        finally
+        {
+            _disposeGate.Release();
+        }
+
         // These gates may still be observed by completion continuations from monitor tasks.
         // Keep them alive for the lifetime of this service instance.
     }
