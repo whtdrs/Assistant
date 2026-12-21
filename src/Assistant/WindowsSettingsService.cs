@@ -7241,21 +7241,18 @@ catch {
         return Task.FromResult(registered);
     }
 
-    public async Task<bool> GetDirectPlayEnabledAsync()
+    public Task<bool> GetDirectPlayEnabledAsync()
     {
-        const string script = @"
-$feature = Get-WindowsOptionalFeature -Online -FeatureName DirectPlay -ErrorAction Stop
-switch ([string]$feature.State) {
-    'Enabled' { 'True' }
-    'EnablePending' { 'True' }
-    'Disabled' { 'False' }
-    'DisabledWithPayloadRemoved' { 'False' }
-    'NotPresent' { 'False' }
-    'DisablePending' { 'False' }
-    default { throw ('Неизвестное состояние DirectPlay: ' + [string]$feature.State) }
-}
-";
-        return ParseBooleanOutput(await RunElevatedPowerShellWithOutputAsync(script), "DirectPlay");
+        using var searcher = new ManagementObjectSearcher(
+            "SELECT InstallState FROM Win32_OptionalFeature WHERE Name='DirectPlay'");
+        using var features = searcher.Get();
+        foreach (ManagementObject feature in features)
+        {
+            using (feature)
+                return Task.FromResult(Convert.ToInt32(feature["InstallState"] ?? 0) == 1);
+        }
+
+        return Task.FromResult(false);
     }
 
     public Task InstallDirectPlayAsync() => RunElevatedPowerShellAsync(@"
