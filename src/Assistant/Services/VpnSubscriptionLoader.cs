@@ -29,6 +29,9 @@ public sealed class VpnSubscriptionLoader
         VpnSubscription subscription,
         CancellationToken cancellationToken = default)
     {
+        if (subscription.Address.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("VPN-подписки можно загружать только по HTTPS.");
+
         string text;
         if (Uri.TryCreate(subscription.Address, UriKind.Absolute, out var source) &&
             source.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
