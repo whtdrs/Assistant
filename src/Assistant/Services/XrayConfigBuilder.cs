@@ -290,7 +290,7 @@ public sealed class XrayConfigBuilder
             if (!string.IsNullOrWhiteSpace(fingerprint))
                 reality["fingerprint"] = fingerprint;
             if (!string.IsNullOrWhiteSpace(publicKey))
-                reality["publicKey"] = publicKey;
+                reality["password"] = publicKey;
             if (!string.IsNullOrWhiteSpace(shortId))
                 reality["shortId"] = shortId;
             if (!string.IsNullOrWhiteSpace(spiderX))
