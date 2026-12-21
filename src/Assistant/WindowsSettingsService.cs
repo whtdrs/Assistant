@@ -1763,7 +1763,7 @@ foreach ($entry in $manifest) {
     }
 }
 Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
-");
+";
         await RunElevatedPowerShellAsync(script);
         if (DirectoryExistsStrict(HideNonRemovableFoldersBackupDirectory))
             throw new InvalidOperationException("Резервная копия не удалена после восстановления.");
