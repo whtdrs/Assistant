@@ -9,6 +9,9 @@ namespace Assistant.Services;
 public sealed class VpnSubscriptionLoader
 {
     private const int MaximumResponseBytes = 2 * 1024 * 1024;
+    private const int MaximumContentBytes = 2 * 1024 * 1024;
+    private const int MaximumInputBytes = 3 * 1024 * 1024;
+    private const int MaximumServers = 64;
     private const int MaximumRedirects = 3;
     private static readonly HttpClient Http = new(new HttpClientHandler
     {
@@ -25,10 +28,20 @@ public sealed class VpnSubscriptionLoader
             "vless", "vmess", "trojan", "ss", "hysteria2", "hy2", "tuic"
         };
 
+    public static void ValidateInputSize(string content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (Encoding.UTF8.GetByteCount(content) > MaximumInputBytes)
+            throw new InvalidOperationException("Ввод VPN-подписки превышает допустимый размер 3 МБ.");
+    }
+
     public async Task<IReadOnlyList<VpnServer>> LoadAsync(
         VpnSubscription subscription,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(subscription);
+        ValidateInputSize(subscription.Address);
+
         if (subscription.Address.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("VPN-подписки можно загружать только по HTTPS.");
 
@@ -103,6 +116,35 @@ public sealed class VpnSubscriptionLoader
         if (candidate.Length == 0)
             throw new InvalidOperationException("Подписка пуста.");
 
+        var inputBytes = Encoding.UTF8.GetByteCount(candidate);
+        if (inputBytes > MaximumInputBytes)
+            throw new InvalidOperationException("Ввод VPN-подписки превышает допустимый размер 3 МБ.");
+
+        // Large inputs are accepted only as Base64 wrappers around a bounded payload.
+        // Raw link lists and structured configs use the same 2 MB content limit.
+        if (inputBytes > MaximumContentBytes)
+        {
+            var oversizedDecoded = TryDecodeBase64(candidate);
+            if (oversizedDecoded is null)
+                throw new InvalidOperationException("Содержимое VPN-подписки превышает допустимый размер 2 МБ.");
+            return ParseDecodedContent(oversizedDecoded, sourceId);
+        }
+
+        return ParseDecodedContent(candidate, sourceId, allowBase64: true);
+    }
+
+    private static IReadOnlyList<VpnServer> ParseDecodedContent(
+        string content,
+        string sourceId,
+        bool allowBase64 = false)
+    {
+        var candidate = content.Trim().Trim('\uFEFF');
+        if (candidate.Length == 0)
+            throw new InvalidOperationException("Подписка пуста.");
+
+        if (Encoding.UTF8.GetByteCount(candidate) > MaximumContentBytes)
+            throw new InvalidOperationException("Содержимое VPN-подписки превышает допустимый размер 2 МБ.");
+
         if (candidate.StartsWith("{", StringComparison.Ordinal))
             return SingBoxJsonImporter.Parse(candidate, sourceId);
         if (LooksLikeClashYaml(candidate))
@@ -115,20 +157,11 @@ public sealed class VpnSubscriptionLoader
         if (parsed.Count > 0)
             return parsed;
 
-        var decoded = TryDecodeBase64(candidate);
-        if (decoded is not null)
+        if (allowBase64)
         {
-            var decodedContent = decoded.Trim().Trim('\uFEFF');
-            if (decodedContent.StartsWith("{", StringComparison.Ordinal))
-                return SingBoxJsonImporter.Parse(decodedContent, sourceId);
-            if (LooksLikeClashYaml(decodedContent))
-                return ClashYamlImporter.Parse(decodedContent, sourceId);
-
-            lines = decodedContent.Split(new[] { '\r', '\n' },
-                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            parsed = ParseLines(lines, sourceId);
-            if (parsed.Count > 0)
-                return parsed;
+            var decoded = TryDecodeBase64(candidate);
+            if (decoded is not null)
+                return ParseDecodedContent(decoded, sourceId);
         }
 
         throw new InvalidOperationException(
@@ -167,6 +200,9 @@ public sealed class VpnSubscriptionLoader
 
             if (string.IsNullOrWhiteSpace(name))
                 name = GetServerLabel(uri, scheme);
+
+            if (result.Count >= MaximumServers)
+                throw new InvalidOperationException("Подписка содержит более 64 серверов.");
 
             result.Add(new VpnServer(name, value, scheme.ToUpperInvariant(), sourceId));
         }

@@ -283,6 +283,16 @@ public partial class VpnPanel : UserControl
             return;
         }
 
+        try
+        {
+            VpnSubscriptionLoader.ValidateInputSize(value);
+        }
+        catch (InvalidOperationException exception)
+        {
+            SubscriptionStatusText.Text = exception.Message;
+            return;
+        }
+
         var isInlineConfig = LooksLikeConfigContent(value);
         Uri? uri = null;
         var hasUri = !isInlineConfig && Uri.TryCreate(value, UriKind.Absolute, out uri);
