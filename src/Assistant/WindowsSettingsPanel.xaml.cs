@@ -345,9 +345,28 @@ public partial class WindowsSettingsPanel : UserControl
         await ApplyWindowsUpdateToggleAsync("UpdateDisabled", desired: true);
     }
 
+    private bool TryReadWindowsUpdateDisableBackup(out bool hasBackup)
+    {
+        try
+        {
+            hasBackup = _service.HasWindowsUpdateDisableBackup();
+            return true;
+        }
+        catch (Exception exception)
+        {
+            hasBackup = false;
+            DisableWindowsUpdateToggle.IsChecked = null;
+            DisableWindowsUpdateToggle.IsEnabled = false;
+            WindowsSettingsStatusText.Text = "Не удалось проверить резервную копию Windows Update; изменение отменено: " + exception.Message;
+            return false;
+        }
+    }
+
     private async Task ApplyWindowsUpdateToggleAsync(string setting, bool desired)
     {
-        var hadDisableBackup = setting == "UpdateDisabled" && _service.HasWindowsUpdateDisableBackup();
+        var hadDisableBackup = false;
+        if (setting == "UpdateDisabled" && !TryReadWindowsUpdateDisableBackup(out hadDisableBackup))
+            return;
         var restoredOriginalRestrictions = false;
         var operationSucceeded = await RunOperationAsync(
             "Применяем настройку Windows Update...",
@@ -4169,7 +4188,19 @@ public partial class WindowsSettingsPanel : UserControl
 
     private Task RefreshEdgeUpdateStateAsync()
     {
-        var hasBackup = _service.HasEdgeUpdateDisableBackup();
+        bool hasBackup;
+        try
+        {
+            hasBackup = _service.HasEdgeUpdateDisableBackup();
+        }
+        catch (Exception exception)
+        {
+            DisableEdgeUpdatesButton.IsEnabled = false;
+            RestoreEdgeUpdatesButton.IsEnabled = false;
+            EdgeUpdateStatusText.Text = "Не удалось проверить резервную копию обновлений Edge: " + exception.Message;
+            return Task.CompletedTask;
+        }
+
         DisableEdgeUpdatesButton.IsEnabled = !_operationInProgress && !hasBackup;
         RestoreEdgeUpdatesButton.IsEnabled = !_operationInProgress && hasBackup;
         EdgeUpdateStatusText.Text = hasBackup
