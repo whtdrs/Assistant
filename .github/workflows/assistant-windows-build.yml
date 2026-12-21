@@ -56,5 +56,25 @@ jobs:
           }
           "ASSISTANT_SINGBOX_EXE=$($executable.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
+      - name: Download pinned Xray validator
+        shell: pwsh
+        run: |
+          $version = "26.11.9"
+          $url = "https://github.com/XTLS/Xray-core/releases/download/v$version/Xray-windows-64.zip"
+          $expectedSha256 = "1262522266337b824f07beb8e1375786b437683b3890105469088f8e17e0a69d"
+          $archive = Join-Path $env:RUNNER_TEMP "Xray-windows-64.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "assistant-xray-validator"
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          $actualSha256 = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualSha256 -ne $expectedSha256) {
+            throw "Pinned Xray archive SHA-256 mismatch."
+          }
+          Expand-Archive -Path $archive -DestinationPath $extract -Force
+          $executable = Join-Path $extract "xray.exe"
+          if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
+            throw "Pinned Xray executable was not found in the release archive."
+          }
+          "ASSISTANT_XRAY_EXE=$executable" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
       - name: Test VPN integration
         run: dotnet test .\src\Assistant.Tests\Assistant.Tests.csproj --configuration Release
