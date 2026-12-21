@@ -41,6 +41,7 @@ public sealed class XrayConfigBuilder
                         ["name"] = "AssistantVPN",
                         ["desc"] = "Assistant VPN",
                         ["mtu"] = 1500,
+                        ["gateway"] = new JsonArray("172.19.0.1/30", "fdfe:dcba:9876::1/126"),
                         ["dns"] = new JsonArray(dnsAddresses.Select(value => (JsonNode?)JsonValue.Create(value)).ToArray()),
                         ["autoSystemRoutingTable"] = new JsonArray(JsonValue.Create("0.0.0.0/0"), JsonValue.Create("::/0")),
                         ["autoOutboundsInterface"] = "auto",
