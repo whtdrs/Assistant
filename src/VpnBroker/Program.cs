@@ -68,7 +68,12 @@ internal static class Program
                 return;
 
             var command = JsonSerializer.Deserialize<BrokerCommand>(commandLine, JsonOptions);
-            if (command is null || command.Command != "start")
+            if (command is null || command.Command != "start" ||
+                string.IsNullOrWhiteSpace(command.ArchivePath) ||
+                string.IsNullOrWhiteSpace(command.ArchiveSha256) ||
+                string.IsNullOrWhiteSpace(command.Version) ||
+                string.IsNullOrWhiteSpace(command.Architecture) ||
+                string.IsNullOrWhiteSpace(command.ConfigPath))
             {
                 await SendAsync(writer, "error", "Invalid start request.");
                 return;
