@@ -106,6 +106,9 @@ public sealed class VpnSubscriptionLoader
         if (candidate.Length == 0)
             throw new InvalidOperationException("Подписка пуста.");
 
+        if (candidate.StartsWith("{", StringComparison.Ordinal))
+            return SingBoxJsonImporter.Parse(candidate, sourceId);
+
         var lines = candidate.Split(new[] { '\r', '\n' },
             StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
@@ -116,7 +119,11 @@ public sealed class VpnSubscriptionLoader
         var decoded = TryDecodeBase64(candidate);
         if (decoded is not null)
         {
-            lines = decoded.Split(new[] { '\r', '\n' },
+            var decodedContent = decoded.Trim().Trim('\uFEFF');
+            if (decodedContent.StartsWith("{", StringComparison.Ordinal))
+                return SingBoxJsonImporter.Parse(decodedContent, sourceId);
+
+            lines = decodedContent.Split(new[] { '\r', '\n' },
                 StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             parsed = ParseLines(lines, sourceId);
             if (parsed.Count > 0)
