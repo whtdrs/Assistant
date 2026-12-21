@@ -107,6 +107,10 @@ public sealed class XrayConfigBuilder
 
         var host = RequiredHost(uri);
         var security = Query(uri, "security") ?? "tls";
+        if (!security.Equals("tls", StringComparison.OrdinalIgnoreCase) &&
+            !security.Equals("none", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Для Trojan поддерживаются только TLS и доверенные приватные подключения.");
+
         if (security.Equals("none", StringComparison.OrdinalIgnoreCase) && !IsPrivateHost(host))
             throw new InvalidOperationException(
                 "Публичный Trojan-сервер без TLS отклонён: соединение было бы незащищённым.");
