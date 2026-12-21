@@ -1914,7 +1914,14 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
     {
         const string script = @"
 $hyperVFeature = Get-CimInstance -ClassName Win32_OptionalFeature -Filter ""Name='Microsoft-Hyper-V-All'"" -ErrorAction Stop
-$hyperV = ($null -ne $hyperVFeature -and $hyperVFeature.InstallState -eq 1)
+$hyperV = $false
+if ($null -ne $hyperVFeature) {
+    $hyperVInstallState = [int]$hyperVFeature.InstallState
+    if ($hyperVInstallState -notin @(1, 2, 3)) {
+        throw ('Windows вернула неизвестное состояние компонента Hyper-V: ' + $hyperVInstallState)
+    }
+    $hyperV = $hyperVInstallState -eq 1
+}
 $deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
 if ($null -eq $deviceGuard) { throw 'Windows не вернула состояние Device Guard / VBS.' }
 $vbsStatus = [int]$deviceGuard.VirtualizationBasedSecurityStatus
@@ -3880,7 +3887,7 @@ $json = ConvertTo-Json -InputObject @($results) -Compress
         return entries.OrderBy(item => item.DisplayName, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
-    public Task<bool> IsHyperVFeatureAvailableAsync()
+    public Task<bool> IsHyperVFeatureAvailableAsync() => Task.Run(() =>
     {
         using var searcher = new ManagementObjectSearcher(
             "SELECT Name FROM Win32_OptionalFeature WHERE Name='Microsoft-Hyper-V-All'");
@@ -3888,11 +3895,11 @@ $json = ConvertTo-Json -InputObject @($results) -Compress
         foreach (ManagementObject feature in features)
         {
             using (feature)
-                return Task.FromResult(true);
+                return true;
         }
 
-        return Task.FromResult(false);
-    }
+        return false;
+    });
 
     public async Task SetHyperVAsync(bool enabled)
     {
