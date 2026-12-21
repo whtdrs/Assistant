@@ -2100,10 +2100,11 @@ public partial class WindowsSettingsPanel : UserControl
     {
         if (_operationInProgress)
             return;
+
         _operationInProgress = true;
-        await RefreshSnapshotAsync();
         try
         {
+            await RefreshSnapshotAsync();
             await _service.RestoreVbsConfigurationAsync();
             WindowsSettingsStatusText.Text = "Исходная конфигурация VBS, связанных параметров защиты и hypervisorlaunchtype восстановлена.";
         }
@@ -2114,7 +2115,14 @@ public partial class WindowsSettingsPanel : UserControl
         finally
         {
             _operationInProgress = false;
-            await RefreshSnapshotAsync();
+            try
+            {
+                await RefreshSnapshotAsync();
+            }
+            catch (Exception exception)
+            {
+                VbsStatusText.Text = "Не удалось обновить состояние VBS после операции: " + exception.Message;
+            }
         }
     }
 
