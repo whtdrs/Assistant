@@ -135,7 +135,7 @@ internal static class Program
                 enginePath = await EnsureTrustedSingBoxAsync(command.ArchivePath, userLocalAppData);
                 try
                 {
-                    configJson = new SingBoxConfigBuilder().BuildTunnelConfig(command.Protocol, command.Address);
+                    configJson = new SingBoxConfigBuilder().BuildTunnelConfig(command.Protocol, command.Address, command.DnsProfile ?? "cloudflare");
                 }
                 catch (Exception exception) when (
                     exception is InvalidOperationException or NotSupportedException)
