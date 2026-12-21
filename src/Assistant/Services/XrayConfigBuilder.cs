@@ -202,7 +202,7 @@ public sealed class XrayConfigBuilder
                 uri = legacy;
         }
 
-        if (uri is null || string.IsNullOrWhiteSpace(uri.Host))
+        if (uri is null || string.IsNullOrWhiteSpace(uri.DnsSafeHost))
             throw new InvalidOperationException("Не удалось разобрать Shadowsocks-ссылку.");
 
         var credentials = Uri.UnescapeDataString(uri.UserInfo);
@@ -260,7 +260,7 @@ public sealed class XrayConfigBuilder
         var serverName = Query(uri, "sni");
         if (security.Equals("tls", StringComparison.OrdinalIgnoreCase) &&
             string.IsNullOrWhiteSpace(serverName))
-            serverName = uri.Host;
+            serverName = uri.DnsSafeHost;
 
         return BuildStreamSettings(
             Query(uri, "type") ?? "tcp",
