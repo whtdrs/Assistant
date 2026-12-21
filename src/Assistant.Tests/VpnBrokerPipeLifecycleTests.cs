@@ -1,0 +1,58 @@
+extern alias VpnBrokerAssembly;
+using System.IO.Pipes;
+using System.Security.Principal;
+using BrokerProgram = VpnBrokerAssembly::VpnBroker.Program;
+using Xunit;
+
+namespace Assistant.Tests;
+
+public sealed class VpnBrokerPipeLifecycleTests
+{
+    [Fact]
+    public async Task OverlappedBrokerPipeAcceptsLocalClientAndTransfersCommands()
+    {
+        Assert.True(OperatingSystem.IsWindows());
+
+        var pipeName = "AssistantVpn_Test_" + Guid.NewGuid().ToString("N");
+        var userSid = new SecurityIdentifier(WindowsIdentity.GetCurrent().User!.Value);
+
+        var serverTask = Task.Run(() => BrokerProgram.CreateConnectedPipe(pipeName, userSid));
+        using var client = new NamedPipeClientStream(
+            ".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+
+        try
+        {
+            await client.ConnectAsync(5_000);
+            using var server = await serverTask.WaitAsync(TimeSpan.FromSeconds(5));
+
+            var command = System.Text.Encoding.UTF8.GetBytes("start\n");
+            await client.WriteAsync(command);
+            await client.FlushAsync();
+
+            var received = new byte[command.Length];
+            var read = await server.ReadAsync(received).AsTask()
+                .WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal(command.Length, read);
+            Assert.Equal(command, received);
+
+            var response = System.Text.Encoding.UTF8.GetBytes("started\n");
+            await server.WriteAsync(response);
+            await server.FlushAsync();
+
+            var reply = new byte[response.Length];
+            var replyRead = await client.ReadAsync(reply)
+                .WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal(response.Length, replyRead);
+            Assert.Equal(response, reply);
+        }
+        finally
+        {
+            if (serverTask.IsCompletedSuccessfully)
+                serverTask.Result.Dispose();
+            else if (serverTask.IsFaulted)
+                _ = serverTask.Exception;
+        }
+    }
+}
