@@ -31,7 +31,6 @@ public partial class VpnPanel : UserControl
         _isInitializingSettings = false;
         _engine.StatusChanged += Engine_StatusChanged;
         _connectionTimer.Tick += (_, _) => UpdateConnectionTimer();
-        Loaded += VpnPanel_Loaded;
         LoadSubscriptions();
     }
 
@@ -94,7 +93,7 @@ public partial class VpnPanel : UserControl
         }
     }
 
-    private async void VpnPanel_Loaded(object sender, RoutedEventArgs e)
+    public async Task StartupAsync()
     {
         if (_autoConnectAttempted)
             return;

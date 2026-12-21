@@ -630,7 +630,11 @@ public partial class HomeWindow : Window
             BeginTime = TimeSpan.FromMilliseconds(2750),
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         };
-        overlayFade.Completed += (_, _) => WelcomeOverlay.Visibility = Visibility.Collapsed;
+        overlayFade.Completed += async (_, _) =>
+        {
+            WelcomeOverlay.Visibility = Visibility.Collapsed;
+            await VpnPanelView.StartupAsync();
+        };
         WelcomeOverlay.BeginAnimation(OpacityProperty, overlayFade);
     }
 

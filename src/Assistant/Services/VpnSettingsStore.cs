@@ -47,6 +47,12 @@ public static class VpnSettingsStore
         if (!IsSupportedDnsProfile(settings.DnsProfile))
             throw new ArgumentOutOfRangeException(nameof(settings), "Unsupported DNS profile.");
 
+        if ((settings.LastServerSubscriptionId is null) !=
+            (settings.LastServerFingerprint is null) ||
+            (settings.LastServerFingerprint is { } fingerprint &&
+             (fingerprint.Length != 64 || fingerprint.Any(character => !Uri.IsHexDigit(character)))))
+            throw new ArgumentException("Invalid saved VPN server reference.", nameof(settings));
+
         var directory = Path.GetDirectoryName(SettingsPath)!;
         Directory.CreateDirectory(directory);
         var temporaryPath = SettingsPath + ".tmp";
