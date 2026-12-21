@@ -8234,7 +8234,8 @@ if ($verify | Where-Object { $_ -match '^\s*hypervisorlaunchtype\s+' }) {
         var script = "$backupPath = '" + backupPath + @"'
 $document = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
 $backupProperties = @($document.PSObject.Properties.Name | Sort-Object)
-if ($backupProperties.Count -ne 2 -or $backupProperties[0] -ne 'BcdHadExplicitValue' -or $backupProperties[1] -ne 'BcdPreviousValue' -or
+if ($backupProperties.Count -notin @(2, 3) -or $backupProperties[0] -ne 'BcdHadExplicitValue' -or $backupProperties[1] -ne 'BcdPreviousValue' -or
+    ($backupProperties.Count -eq 3 -and $backupProperties[2] -ne 'FeatureState') -or
     $document.BcdHadExplicitValue -isnot [bool] -or
     ($document.BcdHadExplicitValue -and $document.BcdPreviousValue -isnot [string]) -or
     (-not $document.BcdHadExplicitValue -and $null -ne $document.BcdPreviousValue)) {
