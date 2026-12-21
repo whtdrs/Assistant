@@ -7247,7 +7247,7 @@ catch {
             }
         }
 
-        return Task.FromResult(false);
+        throw new InvalidOperationException("Win32_OptionalFeature не вернул запись NetFx3; состояние компонента неизвестно.");
     }
 
     public Task<bool> IsGroupPolicyEditorInstalledAsync()
@@ -7342,7 +7342,7 @@ catch {
             }
         }
 
-        return Task.FromResult(false);
+        throw new InvalidOperationException("Win32_OptionalFeature не вернул запись DirectPlay; состояние компонента неизвестно.");
     }
 
     public Task InstallDirectPlayAsync() => RunElevatedPowerShellAsync(@"
