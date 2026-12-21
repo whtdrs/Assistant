@@ -5130,8 +5130,20 @@ foreach ($item in $items) {
     $exists = $null -ne $key -and $key.GetValueNames() -contains $item.Name
     $before[$item.Path + '|' + $item.Name] = @{
         Exists = $exists
-        Value = if ($exists) { $key.GetValue($item.Name) } else { $null }
+        Value = if ($exists) { $key.GetValue($item.Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) } else { $null }
         Kind = if ($exists) { [string]$key.GetValueKind($item.Name) } else { $null }
+    }
+    if ($exists) {
+        $kind = [string]$key.GetValueKind($item.Name)
+        $value = $key.GetValue($item.Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        if ($item.Kind -eq 'DWord') {
+            if ($kind -ne 'DWord' -or $value -isnot [int] -or $value -notin @(0, 1)) {
+                throw ('Исходный параметр SmartScreen ' + $item.Name + ' имеет неизвестный тип или значение; изменение отменено.')
+            }
+        } elseif ($kind -ne 'String' -or $value -isnot [string] -or
+            $value -cnotin @('Warn', 'Block', 'RequireAdmin', 'On', 'Off')) {
+            throw ('Исходный параметр SmartScreen ' + $item.Name + ' имеет неизвестный тип или значение; изменение отменено.')
+        }
     }
 }
 try {
