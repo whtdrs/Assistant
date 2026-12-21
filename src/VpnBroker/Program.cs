@@ -81,7 +81,7 @@ internal static class Program
         };
 
         string? configPath = null;
-        Process? xrayProcess = null;
+        Process? engineProcess = null;
         SafeFileHandle? jobHandle = null;
         FileStream? vpnLock = null;
 
@@ -178,21 +178,21 @@ internal static class Program
             startInfo.ArgumentList.Add("-c");
             startInfo.ArgumentList.Add(configPath);
 
-            xrayProcess = Process.Start(startInfo)
+            engineProcess = Process.Start(startInfo)
                 ?? throw new InvalidOperationException("VPN engine process could not be started.");
 
-            xrayProcess.OutputDataReceived += static (_, _) => { };
-            xrayProcess.ErrorDataReceived += static (_, _) => { };
-            xrayProcess.BeginOutputReadLine();
-            xrayProcess.BeginErrorReadLine();
+            engineProcess.OutputDataReceived += static (_, _) => { };
+            engineProcess.ErrorDataReceived += static (_, _) => { };
+            engineProcess.BeginOutputReadLine();
+            engineProcess.BeginErrorReadLine();
 
             jobHandle = CreateKillOnCloseJob();
-            if (!AssignProcessToJobObject(jobHandle, xrayProcess.Handle))
+            if (!AssignProcessToJobObject(jobHandle, engineProcess.Handle))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
 
             await SendAsync(writer, "started", null);
 
-            var processExit = xrayProcess.WaitForExitAsync();
+            var processExit = engineProcess.WaitForExitAsync();
             while (true)
             {
                 var readCommand = Task.Run(reader.ReadLine);
@@ -213,10 +213,10 @@ internal static class Program
                 if (nextCommand?.Command != "stop")
                     continue;
 
-                if (!xrayProcess.HasExited)
-                    xrayProcess.Kill(entireProcessTree: true);
+                if (!engineProcess.HasExited)
+                    engineProcess.Kill(entireProcessTree: true);
 
-                await xrayProcess.WaitForExitAsync();
+                await engineProcess.WaitForExitAsync();
                 await SendAsync(writer, "stopped", null);
                 break;
             }
@@ -233,19 +233,19 @@ internal static class Program
         }
         finally
         {
-            if (xrayProcess is not null)
+            if (engineProcess is not null)
             {
                 try
                 {
-                    if (!xrayProcess.HasExited)
-                        xrayProcess.Kill(entireProcessTree: true);
-                    await xrayProcess.WaitForExitAsync();
+                    if (!engineProcess.HasExited)
+                        engineProcess.Kill(entireProcessTree: true);
+                    await engineProcess.WaitForExitAsync();
                 }
                 catch
                 {
                 }
 
-                xrayProcess.Dispose();
+                engineProcess.Dispose();
             }
 
             jobHandle?.Dispose();
