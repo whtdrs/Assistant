@@ -2606,6 +2606,130 @@ foreach ($item in $items) {
         var backupPath = WindowsUpdateDisableBackupPath.Replace("'", "''");
         var script = "$backupPath = '" + backupPath + @"'
 $document = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+$expectedRegistry = @(
+    'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate|DoNotConnectToWindowsUpdateInternetLocations',
+    'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate|DisableWindowsUpdateAccess',
+    'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate|DisableDualScan',
+    'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU|NoAutoUpdate'
+)
+if ($null -eq $document.Registry -or @($document.Registry).Count -ne $expectedRegistry.Count) {
+    throw 'Резервная копия Windows Update содержит неверный набор политик.'
+}
+$seenRegistry = @{}
+foreach ($item in $document.Registry) {
+    if ($item.Path -isnot [string] -or $item.Name -isnot [string] -or $item.Exists -isnot [bool] -or
+        $item.Kind -isnot [string]) {
+        throw 'Резервная копия Windows Update содержит некорректную запись реестра.'
+    }
+    $identity = $item.Path + '|' + $item.Name
+    if ($identity -cnotin $expectedRegistry -or $seenRegistry.ContainsKey($identity)) {
+        throw ('Резервная копия Windows Update содержит неизвестную или повторную политику: ' + $identity)
+    }
+    $seenRegistry[$identity] = $true
+    if ($item.Exists) {
+        switch ($item.Kind) {
+            'DWord' {
+                if ($item.Value -isnot [int]) { throw ('Некорректное DWORD-значение политики: ' + $item.Name) }
+            }
+            'QWord' {
+                if ($item.Value -isnot [long] -and $item.Value -isnot [int]) { throw ('Некорректное QWORD-значение политики: ' + $item.Name) }
+            }
+            'String' { if ($item.Value -isnot [string]) { throw ('Некорректное строковое значение политики: ' + $item.Name) } }
+            'ExpandString' { if ($item.Value -isnot [string]) { throw ('Некорректное строковое значение политики: ' + $item.Name) } }
+            'MultiString' {
+                if ($item.Value -isnot [array] -or @($item.Value | Where-Object { $_ -isnot [string] }).Count -gt 0) {
+                    throw ('Некорректное многострочное значение политики: ' + $item.Name)
+                }
+            }
+            'Binary' {
+                if ($item.Value -isnot [array] -or @($item.Value | Where-Object { $_ -isnot [int] -or $_ -lt 0 -or $_ -gt 255 }).Count -gt 0) {
+                    throw ('Некорректное бинарное значение политики: ' + $item.Name)
+                }
+            }
+            default { throw ('Недопустимый тип политики Windows Update: ' + $item.Kind) }
+        }
+    }
+}
+foreach ($identity in $expectedRegistry) {
+    if (-not $seenRegistry.ContainsKey($identity)) { throw ('В резервной копии отсутствует политика: ' + $identity) }
+}
+$allowedServices = @('wuauserv', 'UsoSvc', 'WaaSMedicSvc', 'DoSvc', 'BITS')
+if ($null -ne $document.PSObject.Properties['Services']) {
+    if (@($document.Services).Count -lt 1 -or @($document.Services).Count -gt $allowedServices.Count) {
+        throw 'Резервная копия содержит неверное количество служб Windows Update.'
+    }
+    $seenServices = @{}
+    foreach ($entry in $document.Services) {
+        if ($entry.Name -isnot [string] -or $entry.Name -cnotin $allowedServices -or $seenServices.ContainsKey($entry.Name) -or
+            $entry.StartMode -isnot [string] -or $entry.StartMode -notin @('Auto', 'Manual', 'Disabled') -or
+            $entry.State -isnot [string] -or $entry.State -notin @('Running', 'Stopped')) {
+            throw 'Резервная копия содержит неизвестную или некорректную службу Windows Update.'
+        }
+        foreach ($flagName in @('StartExists', 'DelayedAutoStartExists')) {
+            if ($null -ne $entry.PSObject.Properties[$flagName] -and $entry.$flagName -isnot [bool]) {
+                throw ('Некорректный признак наличия параметра службы: ' + $flagName)
+            }
+        }
+        if (($null -ne $entry.StartValue -and ($entry.StartValue -isnot [int] -or $entry.StartValue -notin @(0, 1, 2, 3, 4))) -or
+            ($null -ne $entry.DelayedAutoStart -and ($entry.DelayedAutoStart -isnot [int] -or $entry.DelayedAutoStart -notin @(0, 1)))) {
+            throw ('Некорректные значения параметров службы: ' + $entry.Name)
+        }
+        $seenServices[$entry.Name] = $true
+    }
+    if (-not $seenServices.ContainsKey('wuauserv')) { throw 'Резервная копия не содержит службу wuauserv.' }
+} else {
+    if ($document.ServiceStartMode -isnot [string] -or $document.ServiceStartMode -notin @('Auto', 'Manual', 'Disabled') -or
+        $document.ServiceState -isnot [string] -or $document.ServiceState -notin @('Running', 'Stopped')) {
+        throw 'Старая резервная копия Windows Update содержит некорректное состояние службы.'
+    }
+}
+$allowedTaskPaths = @(
+    '\Microsoft\Windows\WindowsUpdate\',
+    '\Microsoft\Windows\UpdateOrchestrator\',
+    '\Microsoft\Windows\WaaSMedic\',
+    '\Microsoft\Windows\Filler\',
+    '\Microsoft\Windows\Setup\'
+)
+if ($null -ne $document.PSObject.Properties['Tasks']) {
+    if (@($document.Tasks).Count -gt 1000) { throw 'Резервная копия содержит слишком много задач.' }
+    $seenTasks = @{}
+    foreach ($entry in $document.Tasks) {
+        if ($entry.TaskPath -isnot [string] -or $entry.TaskPath -cnotin $allowedTaskPaths -or
+            $entry.TaskName -isnot [string] -or [string]::IsNullOrWhiteSpace($entry.TaskName) -or
+            $entry.TaskName.Length -gt 256 -or $entry.TaskName -match '[\\/:*?"<>|]' -or
+            $entry.Enabled -isnot [bool]) {
+            throw 'Резервная копия содержит неизвестную или некорректную задачу Windows Update.'
+        }
+        $taskIdentity = $entry.TaskPath + '|' + $entry.TaskName
+        if ($seenTasks.ContainsKey($taskIdentity)) { throw ('Повторная задача в резервной копии: ' + $taskIdentity) }
+        $seenTasks[$taskIdentity] = $true
+    }
+}
+if ($null -ne $document.PSObject.Properties['RegistryKeys']) {
+    $expectedKeys = @(
+        'HKLM:\SOFTWARE\Policies',
+        'HKLM:\SOFTWARE\Policies\Microsoft',
+        'HKLM:\SOFTWARE\Policies\Microsoft\Windows',
+        'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate',
+        'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
+    )
+    if (@($document.RegistryKeys).Count -ne $expectedKeys.Count) {
+        throw 'Резервная копия содержит неверное количество разделов Windows Update.'
+    }
+    $seenKeys = @{}
+    foreach ($entry in $document.RegistryKeys) {
+        if ($entry.Path -isnot [string] -or $entry.Path -cnotin $expectedKeys -or
+            $seenKeys.ContainsKey($entry.Path) -or $entry.Exists -isnot [bool]) {
+            throw 'Резервная копия содержит неизвестный раздел реестра Windows Update.'
+        }
+        $seenKeys[$entry.Path] = $true
+    }
+}
+foreach ($flagName in @('HostsFileExisted', 'HostsHadContent', 'HostsHadTrailingNewline')) {
+    if ($null -ne $document.PSObject.Properties[$flagName] -and $document.$flagName -isnot [bool]) {
+        throw ('Некорректный признак файла hosts в резервной копии: ' + $flagName)
+    }
+}
 foreach ($item in $document.Registry) {
     if ($item.Exists) {
         New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null
