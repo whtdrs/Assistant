@@ -110,11 +110,8 @@ public partial class VpnPanel : UserControl
             return;
         }
 
-        var subscription = _subscriptions.FirstOrDefault(item => item.Id == subscriptionId);
-        var server = subscription?.Servers?.FirstOrDefault(item =>
-            string.Equals(item.SourceSubscriptionId, subscriptionId.ToString("D"), StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(item.Address is null ? string.Empty : VpnServerIdentity.CreateFingerprint(item.Address),
-                settings.LastServerFingerprint, StringComparison.Ordinal));
+        var server = VpnServerIdentity.FindServer(
+            _subscriptions, subscriptionId, settings.LastServerFingerprint);
 
         if (server is null)
         {
@@ -122,7 +119,7 @@ public partial class VpnPanel : UserControl
             return;
         }
 
-        SubscriptionsList.SelectedItem = subscription;
+        SubscriptionsList.SelectedItem = _subscriptions.First(item => item.Id == subscriptionId);
         ServersList.SelectedItem = server;
         await ConnectToServerAsync(server);
     }
@@ -146,7 +143,9 @@ public partial class VpnPanel : UserControl
         }
         catch
         {
-            DnsSettingsStatusText.Text = "Не удалось сохранить DNS-настройку.";
+            // Keep the control aligned with the persisted value when a write fails.
+            DnsProfileCombo.SelectedValue = VpnSettingsStore.Load().DnsProfile;
+            DnsSettingsStatusText.Text = "Не удалось сохранить DNS-настройку. Восстановлено предыдущее значение.";
         }
     }
 

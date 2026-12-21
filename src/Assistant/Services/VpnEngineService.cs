@@ -194,16 +194,27 @@ public sealed class VpnEngineService : IVpnEngine
             _brokerExit = brokerExit;
             var activeReader = _reader
                 ?? throw new InvalidOperationException("Не удалось открыть канал состояния VPN.");
-            _monitorTask = MonitorBrokerAsync(sessionId, activeReader, brokerExit);
-            _tunnelMonitorCancellation = new CancellationTokenSource();
+
+            // Publish all session resources before starting the broker monitor. An immediate
+            // EOF can otherwise race with creation of the tunnel monitor and leave stale state.
+            var tunnelMonitorCancellation = new CancellationTokenSource();
+            _tunnelMonitorCancellation = tunnelMonitorCancellation;
             _tunnelMonitorTask = MonitorTunnelAsync(
-                sessionId, _tunnelMonitorCancellation.Token, connectivityVerified);
+                sessionId, tunnelMonitorCancellation.Token, connectivityVerified);
+            _monitorTask = MonitorBrokerAsync(sessionId, activeReader, brokerExit);
+
+            if (!IsConnected || sessionId != Volatile.Read(ref _sessionGeneration) ||
+                _pipe is null || _brokerProcess is null || _brokerProcess.HasExited)
+                throw new InvalidOperationException("VPN-помощник завершил работу сразу после подключения.");
+
             StatusChanged?.Invoke(connectivityVerified
                 ? "VPN подключён. Доступность внешней сети подтверждена."
                 : "VPN-туннель активен, но доступность внешней сети пока не подтверждена.");
         }
         catch
         {
+            // Never leave the UI-facing state connected after a partially failed startup.
+            IsConnected = false;
             if (sessionId != 0)
                 await CloseBrokerPipeAsync(sessionId);
             throw;

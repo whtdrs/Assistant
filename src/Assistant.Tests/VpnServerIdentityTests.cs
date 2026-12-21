@@ -33,4 +33,48 @@ public sealed class VpnServerIdentityTests
     {
         Assert.Throws<ArgumentException>(() => VpnServerIdentity.CreateFingerprint(" "));
     }
+
+    [Fact]
+    public void SavedServerIsResolvedOnlyWithinTheOriginalSubscription()
+    {
+        var subscriptionId = Guid.NewGuid();
+        const string address = "vless://d4c3b2a1-1111-2222-3333-0123456789ab@example.com:443";
+        var server = new VpnServer("Primary", address, "VLESS", subscriptionId.ToString("D"));
+        var subscription = new VpnSubscription(
+            subscriptionId, "Primary feed", "https://feed.example/sub", "HTTPS",
+            DateTimeOffset.UtcNow, Servers: [server]);
+
+        var result = VpnServerIdentity.FindServer(
+            [subscription], subscriptionId, VpnServerIdentity.CreateFingerprint(address));
+
+        Assert.Equal(server, result);
+    }
+
+    [Fact]
+    public void SavedServerIsNotResolvedWhenSubscriptionChanges()
+    {
+        var subscriptionId = Guid.NewGuid();
+        var differentSubscriptionId = Guid.NewGuid();
+        const string address = "vless://d4c3b2a1-1111-2222-3333-0123456789ab@example.com:443";
+        var server = new VpnServer("Primary", address, "VLESS", differentSubscriptionId.ToString("D"));
+        var subscription = new VpnSubscription(
+            subscriptionId, "Primary feed", "https://feed.example/sub", "HTTPS",
+            DateTimeOffset.UtcNow, Servers: [server]);
+
+        var result = VpnServerIdentity.FindServer(
+            [subscription], subscriptionId, VpnServerIdentity.CreateFingerprint(address));
+
+        Assert.Null(result);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not-a-fingerprint")]
+    [InlineData("000000000000000000000000000000000000000000000000000000000000000g")]
+    public void InvalidFingerprintDoesNotResolveServer(string fingerprint)
+    {
+        var result = VpnServerIdentity.FindServer([], Guid.NewGuid(), fingerprint);
+
+        Assert.Null(result);
+    }
 }
