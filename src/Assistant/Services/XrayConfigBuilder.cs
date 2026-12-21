@@ -37,10 +37,10 @@ public sealed class XrayConfigBuilder
                         ["name"] = "AssistantVPN",
                         ["desc"] = "Assistant VPN",
                         ["mtu"] = 1500,
-                        ["dns"] = new JsonArray("1.1.1.1", "1.0.0.1"),
-                        ["autoSystemRoutingTable"] = new JsonArray("0.0.0.0/0", "::/0"),
+                        ["dns"] = new JsonArray(JsonValue.Create("1.1.1.1"), JsonValue.Create("1.0.0.1")),
+                        ["autoSystemRoutingTable"] = new JsonArray(JsonValue.Create("0.0.0.0/0"), JsonValue.Create("::/0")),
                         ["autoOutboundsInterface"] = "auto",
-                        ["autoSystemWfpBlockLeak"] = new JsonArray("dns", "misconfigtun")
+                        ["autoSystemWfpBlockLeak"] = new JsonArray(JsonValue.Create("dns"), JsonValue.Create("misconfigtun"))
                     }
                 }
             },
@@ -75,7 +75,7 @@ public sealed class XrayConfigBuilder
         if (!string.IsNullOrWhiteSpace(flow))
             settings["flow"] = flow;
 
-        return CreateOutbound("vless", settings, BuildStreamSettings(uri, null));
+        return CreateOutbound("vless", settings, BuildStreamSettings(uri));
     }
 
     private static JsonObject BuildTrojan(string link)
@@ -185,7 +185,7 @@ public sealed class XrayConfigBuilder
         return outbound;
     }
 
-    private static JsonObject BuildStreamSettings(Uri uri, JsonElement? vmess)
+    private static JsonObject BuildStreamSettings(Uri uri)
     {
         return BuildStreamSettings(
             Query(uri, "type") ?? "tcp",
