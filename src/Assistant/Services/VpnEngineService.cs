@@ -15,7 +15,6 @@ public sealed class VpnEngineService : IVpnEngine
         new(JsonSerializerDefaults.Web);
 
     private readonly XrayCoreInstaller _installer = new();
-    private readonly XrayConfigBuilder _configBuilder = new();
     private readonly SemaphoreSlim _operationGate = new(1, 1);
 
     private Process? _brokerProcess;
@@ -24,7 +23,6 @@ public sealed class VpnEngineService : IVpnEngine
     private StreamWriter? _writer;
     private Task? _monitorTask;
     private TaskCompletionSource<string>? _brokerExit;
-    private string? _runtimeConfigPath;
     private bool _disposed;
 
     public bool IsConnected { get; private set; }
@@ -45,23 +43,6 @@ public sealed class VpnEngineService : IVpnEngine
             StatusChanged?.Invoke("Подготавливаю VPN-движок…");
             await _installer.EnsurePackageAvailableAsync(cancellationToken);
             var package = _installer.GetPackageDescriptor();
-
-            var config = _configBuilder.BuildTunnelConfig(server);
-            var runtimeDirectory = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Assistant", "Vpn", "Runtime");
-            Directory.CreateDirectory(runtimeDirectory);
-            CleanupStaleConfigs(runtimeDirectory);
-
-            _runtimeConfigPath = Path.Combine(
-                runtimeDirectory,
-                $"config-{Environment.ProcessId}-{Guid.NewGuid():N}.json");
-
-            await File.WriteAllTextAsync(
-                _runtimeConfigPath,
-                config,
-                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
-                cancellationToken);
 
             var brokerPath = Path.Combine(AppContext.BaseDirectory, "VpnBroker.exe");
             if (!File.Exists(brokerPath))
@@ -108,10 +89,8 @@ public sealed class VpnEngineService : IVpnEngine
             var command = new BrokerCommand(
                 "start",
                 package.ArchivePath,
-                package.Sha256,
-                package.Version,
-                package.Architecture,
-                _runtimeConfigPath);
+                server.Protocol,
+                server.Address);
 
             await _writer.WriteLineAsync(JsonSerializer.Serialize(command, JsonOptions));
 
@@ -141,7 +120,6 @@ public sealed class VpnEngineService : IVpnEngine
         catch
         {
             await CloseBrokerPipeAsync();
-            DeleteRuntimeConfig();
             throw;
         }
         finally
@@ -157,7 +135,6 @@ public sealed class VpnEngineService : IVpnEngine
         {
             if (_writer is null || _pipe is null)
             {
-                DeleteRuntimeConfig();
                 IsConnected = false;
                 return;
             }
@@ -181,7 +158,6 @@ public sealed class VpnEngineService : IVpnEngine
             finally
             {
                 await CloseBrokerPipeAsync();
-                DeleteRuntimeConfig();
                 IsConnected = false;
                 StatusChanged?.Invoke("VPN отключён.");
             }
@@ -258,7 +234,6 @@ public sealed class VpnEngineService : IVpnEngine
             if (unexpectedEnd)
             {
                 IsConnected = false;
-                DeleteRuntimeConfig();
                 await CloseBrokerPipeAsync();
                 StatusChanged?.Invoke("VPN-соединение завершено.");
             }
@@ -299,57 +274,6 @@ public sealed class VpnEngineService : IVpnEngine
         _brokerExit = null;
     }
 
-    private static void CleanupStaleConfigs(string runtimeDirectory)
-    {
-        foreach (var path in Directory.EnumerateFiles(runtimeDirectory, "config-*.json"))
-        {
-            var fileName = Path.GetFileNameWithoutExtension(path);
-            var parts = fileName.Split('-', 3);
-            if (parts.Length == 3 &&
-                int.TryParse(parts[1], out var processId) &&
-                IsProcessRunning(processId))
-                continue;
-
-            try
-            {
-                File.Delete(path);
-            }
-            catch
-            {
-            }
-        }
-    }
-
-    private static bool IsProcessRunning(int processId)
-    {
-        try
-        {
-            using var process = Process.GetProcessById(processId);
-            return !process.HasExited;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private void DeleteRuntimeConfig()
-    {
-        if (string.IsNullOrWhiteSpace(_runtimeConfigPath))
-            return;
-
-        try
-        {
-            if (File.Exists(_runtimeConfigPath))
-                File.Delete(_runtimeConfigPath);
-        }
-        catch
-        {
-        }
-
-        _runtimeConfigPath = null;
-    }
-
     public async ValueTask DisposeAsync()
     {
         if (_disposed)
@@ -363,10 +287,8 @@ public sealed class VpnEngineService : IVpnEngine
     private sealed record BrokerCommand(
         string Command,
         string? ArchivePath = null,
-        string? ArchiveSha256 = null,
-        string? Version = null,
-        string? Architecture = null,
-        string? ConfigPath = null);
+        string? Protocol = null,
+        string? Address = null);
 
     private sealed record BrokerResponse(string Status, string? Message);
 }
