@@ -31,6 +31,7 @@
       <VpnBrokerFiles Include="$(MSBuildProjectDirectory)\..\VpnBroker\bin\$(Configuration)\net10.0-windows\VpnBroker.*" />
     </ItemGroup>
     <Copy SourceFiles="@(VpnBrokerFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Error Condition="!Exists('$(OutDir)VpnBroker.exe')" Text="VpnBroker.exe was not copied to the Assistant build output." />
   </Target>
 
   <Target Name="CopyVpnBrokerToPublishOutput" AfterTargets="Publish">
@@ -38,6 +39,7 @@
       <VpnBrokerPublishFiles Include="$(MSBuildProjectDirectory)\..\VpnBroker\bin\$(Configuration)\net10.0-windows\VpnBroker.*" />
     </ItemGroup>
     <Copy SourceFiles="@(VpnBrokerPublishFiles)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+    <Error Condition="!Exists('$(PublishDir)VpnBroker.exe')" Text="VpnBroker.exe was not copied to the Assistant publish output." />
   </Target>
 
   <ItemGroup>
