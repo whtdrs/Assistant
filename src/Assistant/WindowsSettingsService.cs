@@ -1585,7 +1585,7 @@ if ($remaining.Count -gt 0) { throw ('Не удалось скрыть все п
                 if (DirectoryExistsStrict(HideNonRemovableFoldersBackupDirectory))
                 {
                     var manifestPath = Path.Combine(HideNonRemovableFoldersBackupDirectory, "manifest.json");
-                    if (File.Exists(manifestPath))
+                    if (FileExistsStrict(manifestPath))
                         await RestoreNonRemovableFoldersAsync();
                     else
                         Directory.Delete(HideNonRemovableFoldersBackupDirectory, recursive: true);
