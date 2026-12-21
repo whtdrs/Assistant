@@ -1,5 +1,6 @@
 using System.Diagnostics;
-using VpnBroker;
+extern alias VpnBrokerAssembly;
+using BrokerProgram = VpnBrokerAssembly::VpnBroker.Program;
 using Xunit;
 
 namespace Assistant.Tests;
@@ -14,8 +15,8 @@ public sealed class VpnBrokerProcessLifecycleTests
         var pingPath = Path.Combine(Environment.SystemDirectory, "ping.exe");
         Assert.True(File.Exists(pingPath));
 
-        using var job = Program.CreateKillOnCloseJob();
-        using var process = Program.StartEngineInKillOnCloseJob(
+        using var job = BrokerProgram.CreateKillOnCloseJob();
+        using var process = BrokerProgram.StartEngineInKillOnCloseJob(
             pingPath,
             new[] { "-n", "30", "-w", "1000", "127.0.0.1" },
             job);
@@ -42,8 +43,8 @@ public sealed class VpnBrokerProcessLifecycleTests
         Assert.True(OperatingSystem.IsWindows());
 
         var commandPath = Path.Combine(Environment.SystemDirectory, "cmd.exe");
-        using var job = Program.CreateKillOnCloseJob();
-        using var process = Program.StartEngineInKillOnCloseJob(
+        using var job = BrokerProgram.CreateKillOnCloseJob();
+        using var process = BrokerProgram.StartEngineInKillOnCloseJob(
             commandPath,
             new[] { "/c", "exit 0" },
             job);
