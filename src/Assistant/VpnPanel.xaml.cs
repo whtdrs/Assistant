@@ -49,10 +49,12 @@ public partial class VpnPanel : UserControl
         }
 
         var scheme = uri.Scheme.ToLowerInvariant();
-        var supportedSchemes = new[] { "https", "http", "vless", "vmess", "trojan", "ss" };
-        if (!supportedSchemes.Contains(scheme, StringComparer.Ordinal))
+        var supportedSchemes = new[] { "https", "vless", "vmess", "trojan", "ss" };
+        if (!supportedSchemes.Contains(scheme, StringComparer.Ordinal) ||
+            (scheme == "https" && string.IsNullOrWhiteSpace(uri.Host)) ||
+            (scheme != "https" && string.IsNullOrWhiteSpace(uri.Host)))
         {
-            SubscriptionStatusText.Text = "Пока поддерживаются ссылки HTTPS, HTTP, VLESS, VMess, Trojan и Shadowsocks.";
+            SubscriptionStatusText.Text = "Поддерживаются HTTPS-ссылки подписок и серверы VLESS, VMess, Trojan или Shadowsocks. Обычный HTTP не принимается из-за риска перехвата учётных данных.";
             return;
         }
 
@@ -72,9 +74,9 @@ public partial class VpnPanel : UserControl
             _ => "URL подписки · обновление серверов будет добавлено следующим этапом"
         };
 
-        var name = scheme is "http" or "https"
+        var name = scheme == "https"
             ? "VPN-подписка " + (_subscriptions.Count + 1)
-            : scheme.ToUpperInvariant() + " · " + (uri.Host.Length > 0 ? uri.Host : "Сервер");
+            : scheme.ToUpperInvariant() + " · " + uri.Host;
 
         _subscriptions.Add(new VpnSubscription(
             Guid.NewGuid(), name, value, format, DateTimeOffset.UtcNow));
