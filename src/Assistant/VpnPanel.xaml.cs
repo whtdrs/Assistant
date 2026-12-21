@@ -75,7 +75,7 @@ public partial class VpnPanel : UserControl
     private void ServersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (ServersList.SelectedItem is VpnServer server)
-            SelectedServerText.Text = $"Выбран сервер: {server.Name}. Подключение будет добавлено после интеграции VPN-движка.";
+            SelectedServerText.Text = $"Выбран сервер: {server.Name}. Нажмите «Подключить», чтобы запустить системный туннель.";
         else
             SelectedServerText.Text = string.Empty;
 
