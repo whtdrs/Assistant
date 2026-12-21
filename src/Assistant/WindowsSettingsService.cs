@@ -2606,6 +2606,15 @@ foreach ($item in $items) {
         var backupPath = WindowsUpdateDisableBackupPath.Replace("'", "''");
         var script = "$backupPath = '" + backupPath + @"'
 $document = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+$hasModernMetadata = $null -ne $document.PSObject.Properties['RegistryKeys'] -or
+    $null -ne $document.PSObject.Properties['Tasks'] -or
+    $null -ne $document.PSObject.Properties['HostsFileExisted']
+if ($hasModernMetadata -and
+    ($null -eq $document.PSObject.Properties['Services'] -or
+     $null -eq $document.PSObject.Properties['Tasks'] -or
+     $null -eq $document.PSObject.Properties['RegistryKeys'])) {
+    throw 'Резервная копия Windows Update содержит неполную современную структуру.'
+}
 $expectedRegistry = @(
     'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate|DoNotConnectToWindowsUpdateInternetLocations',
     'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate|DisableWindowsUpdateAccess',
