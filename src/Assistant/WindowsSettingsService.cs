@@ -2765,7 +2765,7 @@ if ($null -ne $document.PSObject.Properties['Tasks']) {
     foreach ($entry in $document.Tasks) {
         if ($entry.TaskPath -isnot [string] -or $entry.TaskPath -cnotin $allowedTaskPaths -or
             $entry.TaskName -isnot [string] -or [string]::IsNullOrWhiteSpace($entry.TaskName) -or
-            $entry.TaskName.Length -gt 256 -or $entry.TaskName -match '[\\/:*?"<>|]' -or
+            $entry.TaskName.Length -gt 256 -or $entry.TaskName -match '[\\/:*?""<>|]' -or
             $entry.Enabled -isnot [bool]) {
             throw 'Резервная копия содержит неизвестную или некорректную задачу Windows Update.'
         }
