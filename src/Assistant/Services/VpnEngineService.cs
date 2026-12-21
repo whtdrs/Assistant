@@ -139,7 +139,7 @@ public sealed class VpnEngineService : IVpnEngine
 
             if (!await WaitForTunnelAsync(cancellationToken))
                 throw new InvalidOperationException(
-                    "VPN-движок запустился, но Windows не направила IPv4 и IPv6 через VPN-адаптер. Подключение остановлено.");
+                    "VPN-движок запустился, но проверочные маршруты IPv4/IPv6 не выбрали VPN-адаптер. Подключение остановлено.");
 
             IsConnected = true;
             var brokerExit = new TaskCompletionSource<string>(
@@ -303,7 +303,7 @@ public sealed class VpnEngineService : IVpnEngine
                     continue;
 
                 IsConnected = false;
-                StatusChanged?.Invoke("VPN-маршрут потерян: IPv4 или IPv6 больше не идут через VPN-адаптер.");
+                StatusChanged?.Invoke("Проверочный маршрут IPv4/IPv6 больше не проходит через VPN-адаптер.");
                 await CloseBrokerPipeAsync(sessionId);
                 return;
             }
