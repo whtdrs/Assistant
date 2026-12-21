@@ -7940,7 +7940,7 @@ catch {
 
     public Task<bool> IsPhotoViewerRegisteredAsync()
     {
-        const string expectedCommand = @"%SystemRoot%\System32\rundll32.exe ""%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll"", ImageView_Fullscreen %1";
+        const string expectedCommand = @"%SystemRoot%\System32\rundll32.exe ""%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll"", ImageViewer_Fullscreen %1";
         using var applicationKey = Registry.LocalMachine.OpenSubKey(
             @"SOFTWARE\Classes\Applications\photoviewer.dll\shell\open", writable: false);
         if (applicationKey is null ||
@@ -8089,7 +8089,7 @@ try {
     New-Item -Path $applicationKey -Force -ErrorAction Stop | Out-Null
     New-ItemProperty -LiteralPath $applicationKey -Name 'MuiVerb' -Value '@photoviewer.dll,-3043' -PropertyType String -Force -ErrorAction Stop | Out-Null
     New-Item -Path $commandKey -Force -ErrorAction Stop | Out-Null
-    $command = '%SystemRoot%\System32\rundll32.exe ""%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll"", ImageView_Fullscreen %1'
+    $command = '%SystemRoot%\System32\rundll32.exe ""%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll"", ImageViewer_Fullscreen %1'
     $commandRegistryKey = Get-Item -LiteralPath $commandKey -ErrorAction Stop
     $commandRegistryKey.SetValue('', $command, [Microsoft.Win32.RegistryValueKind]::ExpandString)
     $actualCommand = $commandRegistryKey.GetValue('', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
