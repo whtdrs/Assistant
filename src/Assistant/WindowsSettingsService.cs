@@ -692,8 +692,10 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
                 using (hypervisor)
                 {
                     foundHypervisorState = true;
-                    entries.Add(new PcInfoEntry("Гипервизор",
-                        Convert.ToBoolean(hypervisor["HypervisorPresent"] ?? false) ? "Обнаружен" : "Не обнаружен"));
+                    var hypervisorPresent = hypervisor["HypervisorPresent"] is bool present
+                        ? present ? "Обнаружен" : "Не обнаружен"
+                        : "Не удалось определить";
+                    entries.Add(new PcInfoEntry("Гипервизор", hypervisorPresent));
                     break;
                 }
             }
@@ -764,9 +766,18 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
                 using (item)
                 {
                     found = true;
-                    entries.Add(new PcInfoEntry("Microsoft Defender — антивирус", Convert.ToBoolean(item["AntivirusEnabled"] ?? false) ? "Включён" : "Выключен"));
-                    entries.Add(new PcInfoEntry("Microsoft Defender — защита в реальном времени", Convert.ToBoolean(item["RealTimeProtectionEnabled"] ?? false) ? "Включена" : "Выключена"));
-                    entries.Add(new PcInfoEntry("Microsoft Defender — служба", Convert.ToBoolean(item["AMServiceEnabled"] ?? false) ? "Работает" : "Не активна"));
+                    var antivirusState = item["AntivirusEnabled"] is bool antivirusEnabled
+                        ? antivirusEnabled ? "Включён" : "Выключен"
+                        : "Не удалось определить";
+                    var realtimeProtectionState = item["RealTimeProtectionEnabled"] is bool realtimeProtectionEnabled
+                        ? realtimeProtectionEnabled ? "Включена" : "Выключена"
+                        : "Не удалось определить";
+                    var defenderServiceState = item["AMServiceEnabled"] is bool defenderServiceEnabled
+                        ? defenderServiceEnabled ? "Работает" : "Не активна"
+                        : "Не удалось определить";
+                    entries.Add(new PcInfoEntry("Microsoft Defender — антивирус", antivirusState));
+                    entries.Add(new PcInfoEntry("Microsoft Defender — защита в реальном времени", realtimeProtectionState));
+                    entries.Add(new PcInfoEntry("Microsoft Defender — служба", defenderServiceState));
                     var signature = item["AntivirusSignatureLastUpdated"]?.ToString() ?? string.Empty;
                     if (signature.Length >= 8)
                     {
