@@ -158,7 +158,7 @@ public sealed class XrayConfigBuilder
             throw new InvalidOperationException("VMess содержит неизвестный TLS-режим.");
 
         if (tls.Equals("none", StringComparison.OrdinalIgnoreCase) &&
-            vmessSecurity is "none" or "zero" && !IsPrivateHost(address))
+            (vmessSecurity is "none" or "zero") && !IsPrivateHost(address))
             throw new InvalidOperationException("Публичный VMess-сервер без шифрования отклонён.");
 
         var settings = new JsonObject
@@ -343,7 +343,11 @@ public sealed class XrayConfigBuilder
             if (!string.IsNullOrWhiteSpace(serverName))
                 tls["serverName"] = serverName;
             if (!string.IsNullOrWhiteSpace(fingerprint))
+            {
+                if (!IsSupportedFingerprint(fingerprint))
+                    throw new InvalidOperationException("Указан неподдерживаемый TLS fingerprint.");
                 tls["fingerprint"] = fingerprint;
+            }
             if (!string.IsNullOrWhiteSpace(alpn))
                 tls["alpn"] = new JsonArray(alpn.Split(',',
                     StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -449,21 +453,31 @@ public sealed class XrayConfigBuilder
 
     private static bool IsValidSpiderX(string value)
     {
-        if (value.Length is 0 or > 2048 || !value.StartsWith("/", StringComparison.Ordinal) ||
+        if (value.Length is 0 or > 2048 ||
+            !value.StartsWith("/", StringComparison.Ordinal) ||
+            value.StartsWith("//", StringComparison.Ordinal) ||
             value.Any(char.IsControl))
             return false;
 
+        const string allowedPunctuation = "/?&=%-_.~:@+,;";
         for (var index = 0; index < value.Length; index++)
         {
-            if (value[index] != '%')
+            var character = value[index];
+            if (char.IsLetterOrDigit(character) || allowedPunctuation.Contains(character))
+            {
+                if (character != '%')
+                    continue;
+
+                if (index + 2 >= value.Length ||
+                    !Uri.IsHexDigit(value[index + 1]) ||
+                    !Uri.IsHexDigit(value[index + 2]))
+                    return false;
+
+                index += 2;
                 continue;
+            }
 
-            if (index + 2 >= value.Length ||
-                !Uri.IsHexDigit(value[index + 1]) ||
-                !Uri.IsHexDigit(value[index + 2]))
-                return false;
-
-            index += 2;
+            return false;
         }
 
         return true;
