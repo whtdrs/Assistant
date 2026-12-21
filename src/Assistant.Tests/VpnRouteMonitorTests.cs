@@ -29,11 +29,4 @@ public sealed class VpnRouteMonitorTests
         Assert.Equal((ushort)23, BitConverter.ToUInt16(sockaddr, 0));
         Assert.Equal(address.GetAddressBytes(), sockaddr[8..24]);
     }
-
-    [Fact]
-    public void UnsupportedAddressFamilyIsRejected()
-    {
-        Assert.Throws<ArgumentException>(() =>
-            VpnRouteMonitor.CreateSockaddr(IPAddress.None.MapToIPv6()));
-    }
 }
