@@ -317,11 +317,10 @@ public sealed class VpnEngineService : IVpnEngine
     {
         try
         {
-            var tunnel = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(network =>
-                network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
-                network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase));
-
-            return tunnel is not null && VpnRouteMonitor.IsTrafficRoutedThrough(tunnel);
+            return NetworkInterface.GetAllNetworkInterfaces().Any(network =>
+                (network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
+                 network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase)) &&
+                VpnRouteMonitor.IsTrafficRoutedThrough(network));
         }
         catch (NetworkInformationException)
         {
