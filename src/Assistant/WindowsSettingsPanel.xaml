@@ -676,6 +676,7 @@
          <StackPanel>
           <TextBlock Text="SYSTEM TELEMETRY" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
           <TextBlock Text="Ограничить системную телеметрию" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
+          <TextBlock Text="Исходные значения сохраняются при первом включении. Отключение ограничения восстанавливает их; если они уже ограничивали телеметрию, состояние останется включённым." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
           <TextBlock Text="Применяет политики Windows для ограничения диагностических данных и совместимости приложений. Фактический объём передаваемых данных этим параметром не измеряется." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
           <TextBlock x:Name="TelemetryStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" Margin="0,9,0,0"/>
          </StackPanel>
