@@ -236,7 +236,7 @@
                       Focusable="False" Background="Transparent" BorderThickness="0"
                       Foreground="{TemplateBinding Foreground}" Padding="{TemplateBinding Padding}"
                       HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                      HorizontalAlignment="Stretch" Width="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
+                      HorizontalAlignment="Stretch">
          <ToggleButton.Template>
           <ControlTemplate TargetType="{x:Type ToggleButton}">
            <Grid>
