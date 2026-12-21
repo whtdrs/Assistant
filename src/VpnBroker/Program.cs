@@ -1,0 +1,452 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO.Compression;
+using System.IO.Pipes;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Win32.SafeHandles;
+
+namespace VpnBroker;
+
+internal static class Program
+{
+    private const int MaximumArchiveBytes = 50 * 1024 * 1024;
+    private const uint JobObjectLimitKillOnJobClose = 0x00002000;
+    private const int JobObjectExtendedLimitInformation = 9;
+
+    private static readonly JsonSerializerOptions JsonOptions =
+        new(JsonSerializerDefaults.Web);
+
+    [STAThread]
+    private static async Task<int> Main(string[] args)
+    {
+        if (!OperatingSystem.IsWindows() ||
+            args.Length != 2 ||
+            args[0] != "--vpn-broker" ||
+            !args[1].StartsWith("AssistantVpn_", StringComparison.Ordinal) ||
+            !Guid.TryParseExact(args[1]["AssistantVpn_".Length..], "N", out _))
+            return 2;
+
+        try
+        {
+            await RunBrokerAsync(args[1]);
+            return 0;
+        }
+        catch
+        {
+            return 1;
+        }
+    }
+
+    private static async Task RunBrokerAsync(string pipeName)
+    {
+        await using var pipe = new NamedPipeServerStream(
+            pipeName,
+            PipeDirection.InOut,
+            1,
+            PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+
+        await pipe.WaitForConnectionAsync();
+
+        using var reader = new StreamReader(pipe, new UTF8Encoding(false), false, 4096, leaveOpen: true);
+        using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 4096, leaveOpen: true)
+        {
+            AutoFlush = true
+        };
+
+        string? configPath = null;
+        Process? xrayProcess = null;
+        SafeFileHandle? jobHandle = null;
+
+        try
+        {
+            var commandLine = await reader.ReadLineAsync();
+            if (string.IsNullOrWhiteSpace(commandLine))
+                return;
+
+            var command = JsonSerializer.Deserialize<BrokerCommand>(commandLine, JsonOptions);
+            if (command is null || command.Command != "start")
+            {
+                await SendAsync(writer, "error", "Invalid start request.");
+                return;
+            }
+
+            configPath = ValidateConfigPath(command.ConfigPath);
+            var xrayPath = await EnsureTrustedXrayAsync(
+                command.ArchivePath,
+                command.ArchiveSha256,
+                command.Version,
+                command.Architecture);
+
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = xrayPath,
+                WorkingDirectory = Path.GetDirectoryName(xrayPath)!,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            startInfo.ArgumentList.Add("run");
+            startInfo.ArgumentList.Add("-c");
+            startInfo.ArgumentList.Add(configPath);
+
+            xrayProcess = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("Xray process could not be started.");
+
+            xrayProcess.OutputDataReceived += static (_, _) => { };
+            xrayProcess.ErrorDataReceived += static (_, _) => { };
+            xrayProcess.BeginOutputReadLine();
+            xrayProcess.BeginErrorReadLine();
+
+            jobHandle = CreateKillOnCloseJob();
+            if (!AssignProcessToJobObject(jobHandle, xrayProcess.Handle))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            await SendAsync(writer, "started", null);
+
+            var processExit = xrayProcess.WaitForExitAsync();
+            while (true)
+            {
+                var readCommand = reader.ReadLineAsync();
+                var completed = await Task.WhenAny(processExit, readCommand);
+
+                if (completed == processExit)
+                {
+                    await processExit;
+                    await SendAsync(writer, "exited", null);
+                    break;
+                }
+
+                var nextLine = await readCommand;
+                if (nextLine is null)
+                    break;
+
+                var nextCommand = JsonSerializer.Deserialize<BrokerCommand>(nextLine, JsonOptions);
+                if (nextCommand?.Command != "stop")
+                    continue;
+
+                if (!xrayProcess.HasExited)
+                    xrayProcess.Kill(entireProcessTree: true);
+
+                await xrayProcess.WaitForExitAsync();
+                await SendAsync(writer, "stopped", null);
+                break;
+            }
+        }
+        catch
+        {
+            try
+            {
+                await SendAsync(writer, "error", "VPN engine could not be started or stopped safely.");
+            }
+            catch
+            {
+            }
+        }
+        finally
+        {
+            if (xrayProcess is not null)
+            {
+                try
+                {
+                    if (!xrayProcess.HasExited)
+                        xrayProcess.Kill(entireProcessTree: true);
+                    await xrayProcess.WaitForExitAsync();
+                }
+                catch
+                {
+                }
+
+                xrayProcess.Dispose();
+            }
+
+            jobHandle?.Dispose();
+
+            if (!string.IsNullOrWhiteSpace(configPath))
+            {
+                try
+                {
+                    if (File.Exists(configPath))
+                        File.Delete(configPath);
+                }
+                catch
+                {
+                }
+            }
+        }
+    }
+
+    private static string ValidateConfigPath(string suppliedPath)
+    {
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var runtimeRoot = Path.GetFullPath(Path.Combine(localAppData, "Assistant", "Vpn", "Runtime"))
+            .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var fullPath = Path.GetFullPath(suppliedPath);
+
+        if (!fullPath.StartsWith(runtimeRoot, StringComparison.OrdinalIgnoreCase) ||
+            !fullPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ||
+            !File.Exists(fullPath))
+            throw new InvalidOperationException("VPN configuration path is not allowed.");
+
+        return fullPath;
+    }
+
+    private static async Task<string> EnsureTrustedXrayAsync(
+        string archivePath,
+        string expectedSha256,
+        string version,
+        string architecture)
+    {
+        if (expectedSha256.Length != 64 ||
+            !expectedSha256.All(Uri.IsHexDigit) ||
+            !version.All(character => char.IsAsciiDigit(character) || character == '.') ||
+            architecture is not ("X64" or "X86" or "Arm64"))
+            throw new InvalidOperationException("Invalid Xray package descriptor.");
+
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var packageRoot = Path.GetFullPath(Path.Combine(
+            localAppData, "Assistant", "Vpn", "Engine", "Packages"))
+            .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var fullArchivePath = Path.GetFullPath(archivePath);
+
+        if (!fullArchivePath.StartsWith(packageRoot, StringComparison.OrdinalIgnoreCase) ||
+            !File.Exists(fullArchivePath))
+            throw new InvalidOperationException("Xray package path is not allowed.");
+
+        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        var engineRoot = Path.Combine(programFiles, "Assistant", "Vpn", "Engine");
+        var installPath = Path.Combine(engineRoot, version, architecture);
+        var markerPath = Path.Combine(installPath, ".assistant-xray-install");
+        var xrayPath = Path.Combine(installPath, "xray.exe");
+        var wintunPath = Path.Combine(installPath, "wintun.dll");
+
+        if (IsTrustedInstall(markerPath, xrayPath, wintunPath, version, expectedSha256))
+            return xrayPath;
+
+        var archiveBytes = await File.ReadAllBytesAsync(fullArchivePath);
+        try
+        {
+            if (archiveBytes.Length is <= 0 or > MaximumArchiveBytes ||
+                !HasExpectedHash(archiveBytes, expectedSha256))
+                throw new CryptographicException("Xray package checksum validation failed.");
+
+            Directory.CreateDirectory(engineRoot);
+            var stagingPath = Path.Combine(engineRoot, ".install-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(stagingPath);
+
+            try
+            {
+                ExtractRequiredFiles(archiveBytes, stagingPath);
+
+                if (!File.Exists(Path.Combine(stagingPath, "xray.exe")) ||
+                    !File.Exists(Path.Combine(stagingPath, "wintun.dll")))
+                    throw new InvalidOperationException("Required Xray runtime files are missing.");
+
+                await File.WriteAllTextAsync(
+                    Path.Combine(stagingPath, ".assistant-xray-install"),
+                    $"{version}\n{expectedSha256}\n",
+                    new UTF8Encoding(false));
+
+                var backupPath = installPath + ".old-" + Guid.NewGuid().ToString("N");
+                Directory.CreateDirectory(Path.GetDirectoryName(installPath)!);
+
+                if (Directory.Exists(installPath))
+                    Directory.Move(installPath, backupPath);
+
+                try
+                {
+                    Directory.Move(stagingPath, installPath);
+                    if (Directory.Exists(backupPath))
+                        Directory.Delete(backupPath, recursive: true);
+                }
+                catch
+                {
+                    if (Directory.Exists(installPath))
+                        Directory.Delete(installPath, recursive: true);
+                    if (Directory.Exists(backupPath))
+                        Directory.Move(backupPath, installPath);
+                    throw;
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(stagingPath))
+                    Directory.Delete(stagingPath, recursive: true);
+            }
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(archiveBytes);
+        }
+
+        if (!IsTrustedInstall(markerPath, xrayPath, wintunPath, version, expectedSha256))
+            throw new InvalidOperationException("Xray runtime installation did not complete.");
+
+        return xrayPath;
+    }
+
+    private static bool IsTrustedInstall(
+        string markerPath,
+        string xrayPath,
+        string wintunPath,
+        string version,
+        string expectedSha256)
+    {
+        if (!File.Exists(markerPath) || !File.Exists(xrayPath) || !File.Exists(wintunPath))
+            return false;
+
+        try
+        {
+            var lines = File.ReadAllLines(markerPath);
+            return lines.Length >= 2 &&
+                   lines[0] == version &&
+                   lines[1].Equals(expectedSha256, StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool HasExpectedHash(byte[] bytes, string expectedHash)
+    {
+        var actualHash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        return CryptographicOperations.FixedTimeEquals(
+            Encoding.ASCII.GetBytes(actualHash),
+            Encoding.ASCII.GetBytes(expectedHash));
+    }
+
+    private static void ExtractRequiredFiles(byte[] archiveBytes, string destination)
+    {
+        var allowedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "xray.exe", "wintun.dll", "geoip.dat", "geosite.dat"
+        };
+
+        using var archiveStream = new MemoryStream(archiveBytes, writable: false);
+        using var archive = new ZipArchive(archiveStream, ZipArchiveMode.Read);
+
+        foreach (var entry in archive.Entries)
+        {
+            var normalizedName = entry.FullName.Replace('\\', '/');
+            var fileName = normalizedName[(normalizedName.LastIndexOf('/') + 1)..];
+
+            if (string.IsNullOrWhiteSpace(fileName) ||
+                (!allowedFiles.Contains(fileName) &&
+                 !fileName.StartsWith("LICENSE", StringComparison.OrdinalIgnoreCase) &&
+                 !fileName.StartsWith("COPYING", StringComparison.OrdinalIgnoreCase)))
+                continue;
+
+            if (entry.Length > MaximumArchiveBytes)
+                throw new InvalidOperationException("An Xray archive entry is too large.");
+
+            var targetPath = Path.GetFullPath(Path.Combine(destination, fileName));
+            var destinationRoot = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
+            if (!targetPath.StartsWith(destinationRoot, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Unsafe path in Xray archive.");
+
+            using var input = entry.Open();
+            using var output = new FileStream(targetPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            input.CopyTo(output);
+        }
+    }
+
+    private static SafeFileHandle CreateKillOnCloseJob()
+    {
+        var job = CreateJobObject(IntPtr.Zero, null);
+        if (job.IsInvalid)
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+
+        var info = new JobObjectExtendedLimitInformation
+        {
+            BasicLimitInformation = new JobObjectBasicLimitInformation
+            {
+                LimitFlags = JobObjectLimitKillOnJobClose
+            }
+        };
+
+        if (!SetInformationJobObject(
+                job,
+                JobObjectExtendedLimitInformation,
+                ref info,
+                (uint)Marshal.SizeOf<JobObjectExtendedLimitInformation>()))
+        {
+            var error = Marshal.GetLastWin32Error();
+            job.Dispose();
+            throw new Win32Exception(error);
+        }
+
+        return job;
+    }
+
+    private static Task SendAsync(StreamWriter writer, string status, string? message)
+    {
+        var response = new BrokerResponse(status, message);
+        return writer.WriteLineAsync(JsonSerializer.Serialize(response, JsonOptions));
+    }
+
+    private sealed record BrokerCommand(
+        string Command,
+        string? ArchivePath = null,
+        string? ArchiveSha256 = null,
+        string? Version = null,
+        string? Architecture = null,
+        string? ConfigPath = null);
+
+    private sealed record BrokerResponse(string Status, string? Message);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct JobObjectBasicLimitInformation
+    {
+        public long PerProcessUserTimeLimit;
+        public long PerJobUserTimeLimit;
+        public uint LimitFlags;
+        public UIntPtr MinimumWorkingSetSize;
+        public UIntPtr MaximumWorkingSetSize;
+        public uint ActiveProcessLimit;
+        public UIntPtr Affinity;
+        public uint PriorityClass;
+        public uint SchedulingClass;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct IoCounters
+    {
+        public ulong ReadOperationCount;
+        public ulong WriteOperationCount;
+        public ulong OtherOperationCount;
+        public ulong ReadTransferCount;
+        public ulong WriteTransferCount;
+        public ulong OtherTransferCount;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct JobObjectExtendedLimitInformation
+    {
+        public JobObjectBasicLimitInformation BasicLimitInformation;
+        public IoCounters IoInfo;
+        public UIntPtr ProcessMemoryLimit;
+        public UIntPtr JobMemoryLimit;
+        public UIntPtr PeakProcessMemoryUsed;
+        public UIntPtr PeakJobMemoryUsed;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SafeFileHandle CreateJobObject(IntPtr jobAttributes, string? name);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetInformationJobObject(
+        SafeFileHandle job,
+        int jobObjectInformationClass,
+        ref JobObjectExtendedLimitInformation jobObjectInformation,
+        uint jobObjectInformationLength);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AssignProcessToJobObject(SafeFileHandle job, IntPtr process);
+}
