@@ -94,8 +94,18 @@ internal static class Program
             }
 
             var xrayPath = await EnsureTrustedXrayAsync(command.ArchivePath, userLocalAppData);
-            var configJson = new XrayConfigBuilder().BuildTunnelConfig(
-                command.Protocol, command.Address);
+            string configJson;
+            try
+            {
+                configJson = new XrayConfigBuilder().BuildTunnelConfig(
+                    command.Protocol, command.Address);
+            }
+            catch (InvalidOperationException exception)
+            {
+                await SendAsync(writer, "error", exception.Message);
+                return;
+            }
+
             configPath = WriteProtectedConfig(
                 Path.GetDirectoryName(xrayPath)!, userSid, configJson);
 
