@@ -9052,8 +9052,15 @@ foreach ($domain in $domains) {
             using var parent = Registry.CurrentUser.CreateSubKey(DisallowRunPolicyPath, writable: true)
                 ?? throw new InvalidOperationException("Не удалось открыть пользовательскую политику Проводника.");
             var policyValue = parent.GetValue(DisallowRunSubKeyName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
-            var markerValue = parent.GetValue(AssistantDisallowRunMarker, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
-            var createdPolicy = markerValue is int marker && marker == 1;
+            var markerExists = parent.GetValueNames().Contains(AssistantDisallowRunMarker, StringComparer.OrdinalIgnoreCase);
+            var markerValue = markerExists
+                ? parent.GetValue(AssistantDisallowRunMarker, null, RegistryValueOptions.DoNotExpandEnvironmentNames)
+                : null;
+            if (markerExists &&
+                (parent.GetValueKind(AssistantDisallowRunMarker) != RegistryValueKind.DWord ||
+                 markerValue is not int marker || marker != 1))
+                throw new InvalidOperationException("Маркер политики Assistant имеет неизвестный формат; изменение DisallowRun отменено.");
+            var createdPolicy = markerValue is int createdMarker && createdMarker == 1;
 
             if (requested.Length > 0)
             {
@@ -9074,9 +9081,19 @@ foreach ($domain in $domains) {
             if (rules is null)
                 throw new InvalidOperationException("Не удалось открыть список DisallowRun.");
 
-            var previous = rules.GetValueNames()
+            var assistantValueNames = rules.GetValueNames()
                 .Where(name => name.StartsWith(AssistantDisallowRunPrefix, StringComparison.OrdinalIgnoreCase))
-                .ToDictionary(name => name, name => Convert.ToString(rules.GetValue(name)) ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+                .ToArray();
+            var previous = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var name in assistantValueNames)
+            {
+                var value = rules.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+                if (rules.GetValueKind(name) != RegistryValueKind.String ||
+                    value is not string processName ||
+                    !Regex.IsMatch(processName, @"^[A-Za-z0-9][A-Za-z0-9._-]{0,126}\.exe$", RegexOptions.IgnoreCase))
+                    throw new InvalidOperationException("Существующая запись блокировки Assistant имеет неизвестный формат; изменение отменено.");
+                previous.Add(name, processName);
+            }
 
             try
             {
