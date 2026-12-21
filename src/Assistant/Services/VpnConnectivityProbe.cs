@@ -82,7 +82,9 @@ internal static class VpnConnectivityProbe
                 ? SocketOptionLevel.IP
                 : SocketOptionLevel.IPv6;
 
-            socket.SetSocketOption(optionLevel, SocketOptionName.UnicastInterface, optionValue);
+            // Winsock defines IP_UNICAST_IF and IPV6_UNICAST_IF as option number 31.
+            // .NET does not expose a named SocketOptionName member for this Windows option.
+            socket.SetSocketOption(optionLevel, (SocketOptionName)31, optionValue);
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(ConnectTimeout);
