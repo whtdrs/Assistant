@@ -41,6 +41,14 @@ internal static class VpnRouteMonitor
         {
             return false;
         }
+        catch (DllNotFoundException)
+        {
+            return false;
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return false;
+        }
     }
 
     private static bool UsesInterface(IPAddress destination, int expectedInterfaceIndex)
