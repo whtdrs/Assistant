@@ -480,7 +480,7 @@
                             <TextBlock Text="Выбор DNS будет применяться непосредственно к конфигурации туннеля."
                                        Foreground="{StaticResource VpnMuted}" FontSize="11"
                                        TextWrapping="Wrap" Margin="0,4,0,10"/>
-                            <ComboBox x:Name="DnsProfileCombo" Height="38" SelectedIndex="1"
+                            <ComboBox x:Name="DnsProfileCombo" Height="38" SelectedValuePath="Tag" SelectedIndex="1"
                                       SelectionChanged="DnsProfileCombo_SelectionChanged"
                                       Background="#100B18" Foreground="#D8B4FE"
                                       BorderBrush="#39264B">
