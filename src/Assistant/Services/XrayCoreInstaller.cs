@@ -64,7 +64,7 @@ public sealed class XrayCoreInstaller
             await File.WriteAllTextAsync(
                 Path.Combine(stagingPath, ".assistant-xray-install"),
                 $"{Version}\n{package.Sha256}\n",
-                Encoding.UTF8,
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
                 cancellationToken);
 
             var parent = Path.GetDirectoryName(installPath)!;
@@ -163,38 +163,43 @@ public sealed class XrayCoreInstaller
 
     private static void ExtractRequiredFiles(byte[] archiveBytes, string destination)
     {
-        var allowedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        try
         {
-            "xray.exe", "wintun.dll", "geoip.dat", "geosite.dat"
-        };
+            var allowedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "xray.exe", "wintun.dll", "geoip.dat", "geosite.dat"
+            };
 
-        using var archiveStream = new MemoryStream(archiveBytes, writable: false);
-        using var archive = new ZipArchive(archiveStream, ZipArchiveMode.Read);
+            using var archiveStream = new MemoryStream(archiveBytes, writable: false);
+            using var archive = new ZipArchive(archiveStream, ZipArchiveMode.Read);
 
-        foreach (var entry in archive.Entries)
-        {
-            var normalizedName = entry.FullName.Replace('\\', '/');
-            var fileName = normalizedName[(normalizedName.LastIndexOf('/') + 1)..];
+            foreach (var entry in archive.Entries)
+            {
+                var normalizedName = entry.FullName.Replace('\\', '/');
+                var fileName = normalizedName[(normalizedName.LastIndexOf('/') + 1)..];
 
-            if (string.IsNullOrWhiteSpace(fileName) ||
-                (!allowedFiles.Contains(fileName) &&
-                 !fileName.StartsWith("LICENSE", StringComparison.OrdinalIgnoreCase) &&
-                 !fileName.StartsWith("COPYING", StringComparison.OrdinalIgnoreCase)))
-                continue;
+                if (string.IsNullOrWhiteSpace(fileName) ||
+                    (!allowedFiles.Contains(fileName) &&
+                     !fileName.StartsWith("LICENSE", StringComparison.OrdinalIgnoreCase) &&
+                     !fileName.StartsWith("COPYING", StringComparison.OrdinalIgnoreCase)))
+                    continue;
 
-            if (entry.Length > MaximumArchiveBytes)
-                throw new InvalidOperationException("Файл внутри архива Xray превышает допустимый размер.");
+                if (entry.Length > MaximumArchiveBytes)
+                    throw new InvalidOperationException("Файл внутри архива Xray превышает допустимый размер.");
 
-            var targetPath = Path.GetFullPath(Path.Combine(destination, fileName));
-            var destinationRoot = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
-            if (!targetPath.StartsWith(destinationRoot, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Обнаружен недопустимый путь внутри архива Xray.");
+                var targetPath = Path.GetFullPath(Path.Combine(destination, fileName));
+                var destinationRoot = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
+                if (!targetPath.StartsWith(destinationRoot, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Обнаружен недопустимый путь внутри архива Xray.");
 
-            using var input = entry.Open();
-            using var output = new FileStream(targetPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            input.CopyTo(output);
+                using var input = entry.Open();
+                using var output = new FileStream(targetPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                input.CopyTo(output);
+            }
         }
-
-        CryptographicOperations.ZeroMemory(archiveBytes);
+        finally
+        {
+            CryptographicOperations.ZeroMemory(archiveBytes);
+        }
     }
 }
