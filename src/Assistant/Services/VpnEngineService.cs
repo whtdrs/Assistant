@@ -17,6 +17,7 @@ public sealed class VpnEngineService : IVpnEngine
     private readonly XrayCoreInstaller _installer = new();
     private readonly SingBoxCoreInstaller _singBoxInstaller = new();
     private readonly SemaphoreSlim _operationGate = new(1, 1);
+    private readonly SemaphoreSlim _cleanupGate = new(1, 1);
 
     private Process? _brokerProcess;
     private NamedPipeClientStream? _pipe;
@@ -258,36 +259,45 @@ public sealed class VpnEngineService : IVpnEngine
 
     private async Task CloseBrokerPipeAsync()
     {
+        await _cleanupGate.WaitAsync();
         try
-        {
-            _writer?.Dispose();
-            _reader?.Dispose();
-            _pipe?.Dispose();
-        }
-        catch
-        {
-        }
-
-        _writer = null;
-        _reader = null;
-        _pipe = null;
-
-        if (_brokerProcess is not null)
         {
             try
             {
-                await _brokerProcess.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+                _writer?.Dispose();
+                _reader?.Dispose();
+                _pipe?.Dispose();
             }
             catch
             {
             }
 
-            _brokerProcess.Dispose();
-            _brokerProcess = null;
-        }
+            _writer = null;
+            _reader = null;
+            _pipe = null;
 
-        _monitorTask = null;
-        _brokerExit = null;
+            var brokerProcess = _brokerProcess;
+            _brokerProcess = null;
+            if (brokerProcess is not null)
+            {
+                try
+                {
+                    await brokerProcess.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+                }
+                catch
+                {
+                }
+
+                brokerProcess.Dispose();
+            }
+
+            _monitorTask = null;
+            _brokerExit = null;
+        }
+        finally
+        {
+            _cleanupGate.Release();
+        }
     }
 
     public async ValueTask DisposeAsync()
