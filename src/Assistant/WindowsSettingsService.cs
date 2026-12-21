@@ -3728,11 +3728,22 @@ $results = foreach ($package in $packages) {
         IconPath = $iconPath
     }
 }
-$results | ConvertTo-Json -Compress
+$json = ConvertTo-Json -InputObject @($results) -Compress
+[Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes([string]$json))
 ";
-        var output = await RunPowerShellAsync(script);
-        if (string.IsNullOrWhiteSpace(output))
+        var encodedOutput = await RunPowerShellAsync(script);
+        if (string.IsNullOrWhiteSpace(encodedOutput))
             return Array.Empty<UwpAppEntry>();
+
+        string output;
+        try
+        {
+            output = Encoding.UTF8.GetString(Convert.FromBase64String(encodedOutput.Trim()));
+        }
+        catch (FormatException exception)
+        {
+            throw new InvalidOperationException("Не удалось безопасно декодировать список UWP-приложений.", exception);
+        }
 
         using var document = JsonDocument.Parse(output);
         if (document.RootElement.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
