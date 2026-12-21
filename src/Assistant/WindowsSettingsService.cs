@@ -1985,8 +1985,11 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         const string script = @"
 $feature = Get-CimInstance -ClassName Win32_OptionalFeature -Filter ""Name='Microsoft-Hyper-V-All'"" -ErrorAction Stop
 if ($null -eq $feature) { throw 'WMI не вернула запись Microsoft-Hyper-V-All; состояние Hyper-V неизвестно.' }
-$state = [int]$feature.InstallState
-if ($state -notin @(1, 2, 3)) { throw ('Неизвестное состояние компонента Hyper-V: ' + $state) }
+$installState = $feature.InstallState
+if ($installState -isnot [uint32] -or $installState -notin @([uint32]1, [uint32]2, [uint32]3)) {
+    throw 'Windows вернула неизвестный тип или значение InstallState для Hyper-V.'
+}
+$state = [int]$installState
 [bool]($state -eq 1)
 ";
         return ParseBooleanOutput(await RunPowerShellAsync(script), "Hyper-V");
@@ -2072,10 +2075,12 @@ $hyperVFeature = Get-CimInstance -ClassName Win32_OptionalFeature -Filter ""Name
 if ($null -eq $hyperVFeature) {
     throw 'WMI не вернула запись Microsoft-Hyper-V-All; состояние Hyper-V неизвестно.'
 }
-$hyperVInstallState = [int]$hyperVFeature.InstallState
-if ($hyperVInstallState -notin @(1, 2, 3)) {
-    throw ('Windows вернула неизвестное состояние компонента Hyper-V: ' + $hyperVInstallState)
+$hyperVInstallStateValue = $hyperVFeature.InstallState
+if ($hyperVInstallStateValue -isnot [uint32] -or
+    $hyperVInstallStateValue -notin @([uint32]1, [uint32]2, [uint32]3)) {
+    throw 'Windows вернула неизвестный тип или значение InstallState для Hyper-V.'
 }
+$hyperVInstallState = [int]$hyperVInstallStateValue
 $hyperV = $hyperVInstallState -eq 1
 $deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
 if ($null -eq $deviceGuard) { throw 'Windows не вернула состояние Device Guard / VBS.' }
