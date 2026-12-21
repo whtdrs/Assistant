@@ -51,7 +51,7 @@
                         <TextBlock x:Name="ConnectionStatusText" Text="Не подключено"
                                    Foreground="#D8B4FE" FontSize="25"
                                    FontWeight="SemiBold" Margin="0,10,0,5"/>
-                        <TextBlock Text="Движок VPN ещё не подключён. Сейчас доступно управление подписками."
+                        <TextBlock Text="Выберите сервер и нажмите «Подключить». Windows запросит подтверждение для создания системного туннеля."
                                    Foreground="#9D91A8" FontSize="12" TextWrapping="Wrap"/>
                         <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
                             <Button x:Name="ConnectVpnButton" Content="Подключить"
