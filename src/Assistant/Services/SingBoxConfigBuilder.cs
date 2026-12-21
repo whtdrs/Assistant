@@ -166,7 +166,7 @@ public sealed class SingBoxConfigBuilder
         if (query.TryGetValue("alpn", out var alpn) && !string.IsNullOrWhiteSpace(alpn))
             tls["alpn"] = new JsonArray(alpn.Split(',',
                 StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(JsonValue.Create).ToArray());
+                .Select(value => (JsonNode?)JsonValue.Create(value)).ToArray());
 
         return tls;
     }
