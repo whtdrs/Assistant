@@ -6378,71 +6378,112 @@ catch {{
 
     public Task<bool> GetStickyKeysEnabledAsync()
     {
-        const string path = @"Control Panel\Accessibility\StickyKeys";
-        using var key = Registry.CurrentUser.OpenSubKey(path, writable: false);
-        if (key is null || !key.GetValueNames().Contains("Flags", StringComparer.OrdinalIgnoreCase))
-            return Task.FromResult(false);
+        // Keep the single switch in sync with MakuTweaker: it controls all three
+        // legacy keyboard accessibility features as one group.
+        var features = new[]
+        {
+            (Path: @"Control Panel\\Accessibility\\StickyKeys", Name: "StickyKeys"),
+            (Path: @"Control Panel\\Accessibility\\ToggleKeys", Name: "ToggleKeys"),
+            (Path: @"Control Panel\\Accessibility\\Keyboard Response", Name: "Keyboard Response")
+        };
 
-        var raw = key.GetValue("Flags", null, RegistryValueOptions.DoNotExpandEnvironmentNames);
-        if (!TryParseStickyKeysFlags(raw, out var flags))
-            throw new InvalidOperationException(
-                "Не удалось распознать StickyKeys\\Flags: ожидается строковое или целочисленное значение.");
+        foreach (var feature in features)
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(feature.Path, writable: false);
+            if (key is null || !key.GetValueNames().Contains("Flags", StringComparer.OrdinalIgnoreCase))
+                continue;
 
-        // MakuTweaker and Windows defaults use Flags=506 for enabled and Flags=510 for disabled.
-        // Their difference is bit 2; preserve every unrelated flag.
-        return Task.FromResult((flags & 4) == 0);
+            var raw = key.GetValue("Flags", null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            if (!TryParseStickyKeysFlags(raw, out var flags))
+                throw new InvalidOperationException(
+                    $"Не удалось распознать {feature.Name}\\Flags: ожидается строковое или целочисленное значение.");
+
+            if ((flags & 4) == 0)
+                return Task.FromResult(true);
+        }
+
+        return Task.FromResult(false);
     }
 
     public Task SetStickyKeysEnabledAsync(bool enabled)
     {
-        const string path = @"Control Panel\Accessibility\StickyKeys";
         const string valueName = "Flags";
-        const int defaultFlags = 510; // Windows default: Sticky Keys off, Shift shortcut preserved.
+        const int disabledDefaultFlags = 510;
+        var features = new[]
+        {
+            (Path: @"Control Panel\\Accessibility\\StickyKeys", Name: "StickyKeys", DefaultFlags: disabledDefaultFlags),
+            (Path: @"Control Panel\\Accessibility\\ToggleKeys", Name: "ToggleKeys", DefaultFlags: 62),
+            (Path: @"Control Panel\\Accessibility\\Keyboard Response", Name: "Keyboard Response", DefaultFlags: 126)
+        };
 
-        using var existingKey = Registry.CurrentUser.OpenSubKey(path, writable: false);
-        var existed = existingKey is not null &&
-            existingKey.GetValueNames().Contains(valueName, StringComparer.OrdinalIgnoreCase);
-        var previousValue = existed
-            ? existingKey!.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames)
-            : null;
-        var previousKind = existed ? existingKey!.GetValueKind(valueName) : RegistryValueKind.String;
+        var snapshots = new List<(string Path, string Name, bool Existed, object? PreviousValue,
+            RegistryValueKind PreviousKind, int CurrentFlags)>();
 
-        var currentFlags = defaultFlags;
-        if (existed && !TryParseStickyKeysFlags(previousValue, out currentFlags))
-            throw new InvalidOperationException(
-                "Не удалось распознать StickyKeys\\Flags: ожидается строковое или целочисленное значение.");
+        foreach (var feature in features)
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(feature.Path, writable: false);
+            var existed = key is not null &&
+                key.GetValueNames().Contains(valueName, StringComparer.OrdinalIgnoreCase);
+            var previousValue = existed
+                ? key!.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames)
+                : null;
+            var previousKind = existed ? key!.GetValueKind(valueName) : RegistryValueKind.String;
+            var currentFlags = feature.DefaultFlags;
 
-        var desiredFlags = enabled ? currentFlags & ~4 : currentFlags | 4;
-        var desiredValue = desiredFlags.ToString(CultureInfo.InvariantCulture);
+            if (existed && !TryParseStickyKeysFlags(previousValue, out currentFlags))
+                throw new InvalidOperationException(
+                    $"Не удалось распознать {feature.Name}\\Flags: ожидается строковое или целочисленное значение.");
+
+            snapshots.Add((feature.Path, feature.Name, existed, previousValue, previousKind, currentFlags));
+        }
+
         try
         {
-            using var key = Registry.CurrentUser.CreateSubKey(path, writable: true)
-                ?? throw new InvalidOperationException("Не удалось открыть настройки Sticky Keys.");
-            key.SetValue(valueName, desiredValue, RegistryValueKind.String);
-            if (!string.Equals(key.GetValue(valueName) as string, desiredValue, StringComparison.Ordinal))
-                throw new InvalidOperationException("Windows не подтвердила изменение Sticky Keys.");
+            foreach (var snapshot in snapshots)
+            {
+                var desiredFlags = enabled ? snapshot.CurrentFlags & ~4 : snapshot.CurrentFlags | 4;
+                var desiredValue = desiredFlags.ToString(CultureInfo.InvariantCulture);
+                using var key = Registry.CurrentUser.CreateSubKey(snapshot.Path, writable: true)
+                    ?? throw new InvalidOperationException($"Не удалось открыть настройки {snapshot.Name}.");
+
+                key.SetValue(valueName, desiredValue, RegistryValueKind.String);
+                if (!string.Equals(key.GetValue(valueName) as string, desiredValue, StringComparison.Ordinal))
+                    throw new InvalidOperationException($"Windows не подтвердила изменение {snapshot.Name}.");
+            }
         }
         catch (Exception applyException)
         {
-            try
+            var rollbackErrors = new List<Exception>();
+            foreach (var snapshot in snapshots)
             {
-                using var rollbackKey = Registry.CurrentUser.CreateSubKey(path, writable: true)
-                    ?? throw new InvalidOperationException("Не удалось открыть Sticky Keys для отката.");
-                if (existed)
-                    rollbackKey.SetValue(valueName, previousValue!, previousKind);
-                else
-                    rollbackKey.DeleteValue(valueName, throwOnMissingValue: false);
+                try
+                {
+                    using var key = Registry.CurrentUser.CreateSubKey(snapshot.Path, writable: true)
+                        ?? throw new InvalidOperationException($"Не удалось открыть {snapshot.Name} для отката.");
 
-                var existsAfterRollback = rollbackKey.GetValueNames().Contains(valueName, StringComparer.OrdinalIgnoreCase);
-                if (existsAfterRollback != existed ||
-                    (existed && (rollbackKey.GetValueKind(valueName) != previousKind ||
-                        !Equals(rollbackKey.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames), previousValue))))
-                    throw new InvalidOperationException("Не подтверждено восстановление исходного значения StickyKeys.");
+                    if (snapshot.Existed)
+                        key.SetValue(valueName, snapshot.PreviousValue!, snapshot.PreviousKind);
+                    else
+                        key.DeleteValue(valueName, throwOnMissingValue: false);
+
+                    var existsAfterRollback = key.GetValueNames().Contains(valueName, StringComparer.OrdinalIgnoreCase);
+                    if (existsAfterRollback != snapshot.Existed ||
+                        (snapshot.Existed && (key.GetValueKind(valueName) != snapshot.PreviousKind ||
+                            !Equals(key.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames), snapshot.PreviousValue))))
+                        throw new InvalidOperationException($"Не подтверждено восстановление исходного значения {snapshot.Name}.");
+                }
+                catch (Exception rollbackException)
+                {
+                    rollbackErrors.Add(new InvalidOperationException(
+                        $"Не удалось восстановить {snapshot.Name}.", rollbackException));
+                }
             }
-            catch (Exception rollbackException)
-            {
-                throw new AggregateException("Не удалось изменить Sticky Keys и подтвердить откат.", applyException, rollbackException);
-            }
+
+            if (rollbackErrors.Count > 0)
+                throw new AggregateException(
+                    "Не удалось изменить параметры клавиатуры и полностью подтвердить откат.",
+                    new[] { applyException }.Concat(rollbackErrors));
+
             throw;
         }
 
