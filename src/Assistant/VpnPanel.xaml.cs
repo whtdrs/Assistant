@@ -35,11 +35,43 @@ public partial class VpnPanel : UserControl
 
     private void RefreshList()
     {
+        var selectedId = (SubscriptionsList.SelectedItem as VpnSubscription)?.Id;
         SubscriptionsList.ItemsSource = null;
         SubscriptionsList.ItemsSource = _subscriptions.ToList();
         EmptySubscriptionsText.Visibility = _subscriptions.Count == 0
             ? Visibility.Visible
             : Visibility.Collapsed;
+
+        if (selectedId is { } id)
+            SubscriptionsList.SelectedItem = _subscriptions.FirstOrDefault(item => item.Id == id);
+        if (SubscriptionsList.SelectedItem is null)
+        {
+            ServersList.ItemsSource = null;
+            EmptyServersText.Visibility = Visibility.Visible;
+            SelectedServerText.Text = string.Empty;
+        }
+    }
+
+    private void SubscriptionsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var subscription = SubscriptionsList.SelectedItem as VpnSubscription;
+        var servers = subscription?.Servers ?? Array.Empty<VpnServer>();
+        ServersList.ItemsSource = servers;
+        EmptyServersText.Visibility = servers.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        EmptyServersText.Text = subscription is null
+            ? "Выберите подписку выше."
+            : "Для этой подписки серверы пока не загружены.";
+        SelectedServerText.Text = string.Empty;
+    }
+
+    private void ServersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ServersList.SelectedItem is VpnServer server)
+            SelectedServerText.Text = $"Выбран сервер: {server.Name}. Подключение будет добавлено после интеграции VPN-движка.";
+        else
+            SelectedServerText.Text = string.Empty;
     }
 
     private async void AddSubscription_Click(object sender, RoutedEventArgs e)
