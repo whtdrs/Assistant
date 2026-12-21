@@ -9087,6 +9087,12 @@ foreach ($domain in $domains) {
 
             if (requested.Length > 0 && policyValue is null)
             {
+                var foreignRules = rules.GetValueNames()
+                    .Where(name => !name.StartsWith(AssistantDisallowRunPrefix, StringComparison.OrdinalIgnoreCase))
+                    .ToArray();
+                if (foreignRules.Length > 0)
+                    throw new InvalidOperationException("В DisallowRun уже есть чужие правила. Assistant не будет включать политику, которая активирует их.");
+
                 var policyCreated = false;
                 try
                 {
