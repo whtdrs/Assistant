@@ -1988,7 +1988,8 @@ public partial class WindowsSettingsPanel : UserControl
         {
             HyperVToggleButton.Content = "Недоступно";
             VbsToggleButton.Content = "Недоступно";
-            RestoreVbsConfigurationButton.IsEnabled = false;
+            RestoreVbsConfigurationButton.IsEnabled =
+                !_operationInProgress && _service.HasVbsConfigurationBackup();
             IndexingToggleButton.Content = "Недоступно";
             HyperVStatusText.Text = "Не удалось определить состояние";
             VbsStatusText.Text = "Не удалось определить состояние";
