@@ -336,7 +336,7 @@ public partial class VpnPanel : UserControl
         if (candidate.StartsWith("{", StringComparison.Ordinal))
             return true;
 
-        return candidate.Split(new[] { '\\r', '\\n' },
+        return candidate.Split(new[] { '\r', '\n' },
                 StringSplitOptions.RemoveEmptyEntries)
             .Any(line => !char.IsWhiteSpace(line[0]) &&
                          line.StartsWith("proxies:", StringComparison.Ordinal));
