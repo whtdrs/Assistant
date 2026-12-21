@@ -2400,8 +2400,7 @@ public partial class WindowsSettingsPanel : UserControl
         {
             hasBackup = false;
             ForceDisableHyperVButton.IsEnabled = false;
-            RestoreHyperVButton.IsEnabled = false;
-            RestoreHyperVButton.Content = "Недоступно";
+            ForceDisableHyperVButton.Content = "Недоступно";
             ForceHyperVStatusText.Text = "Не удалось проверить резервную копию BCD: " + exception.Message;
             return false;
         }
@@ -4395,93 +4394,6 @@ public partial class WindowsSettingsPanel : UserControl
         EdgeUpdateStatusText.Text = changed
             ? "Обновления Edge отключены. Их можно включить этой же кнопкой."
             : "Отключение обновлений Edge не подтверждено.";
-        await RefreshEdgeUpdateStateAsync();
-    }
-
-    private async void CheckBootLog_Click(object sender, RoutedEventArgs e)
-    {
-        BootLogStatusText.Text = "Запрашиваем права для проверки BCD...";
-        try
-        {
-            var enabled = await _service.ReadBootLogEnabledAsync();
-            BootLogStatusText.Text = enabled
-                ? "Журнал загрузки включён в BCD."
-                : "Журнал загрузки отключён в BCD.";
-        }
-        catch (Exception exception)
-        {
-            BootLogStatusText.Text = "Не удалось проверить BCD: " + exception.Message;
-        }
-    }
-
-    private async Task SetBootLogAsync(bool enabled)
-    {
-        var changed = await RunOperationAsync(
-            enabled ? "Включаем журнал загрузки Windows..." : "Отключаем журнал загрузки Windows...",
-            () => _service.SetBootLogEnabledAsync(enabled),
-            false);
-        BootLogStatusText.Text = changed
-            ? (enabled
-                ? "Журнал загрузки включён; значение проверено внутри операции BCD."
-                : "Журнал загрузки отключён; значение проверено внутри операции BCD.")
-            : "Состояние не изменено или не подтверждено. Проверьте сообщение операции.";
-    }
-
-    private async void EnableBootLog_Click(object sender, RoutedEventArgs e) => await SetBootLogAsync(true);
-    private async void DisableBootLog_Click(object sender, RoutedEventArgs e) => await SetBootLogAsync(false);
-
-    private Task RefreshEdgeUpdateStateAsync()
-    {
-        bool hasBackup;
-        try
-        {
-            hasBackup = _service.HasEdgeUpdateDisableBackup();
-        }
-        catch (Exception exception)
-        {
-            DisableEdgeUpdatesButton.IsEnabled = false;
-            RestoreEdgeUpdatesButton.IsEnabled = false;
-            EdgeUpdateStatusText.Text = "Не удалось проверить резервную копию обновлений Edge: " + exception.Message;
-            return Task.CompletedTask;
-        }
-
-        DisableEdgeUpdatesButton.IsEnabled = !_operationInProgress && !hasBackup;
-        RestoreEdgeUpdatesButton.IsEnabled = !_operationInProgress && hasBackup;
-        EdgeUpdateStatusText.Text = hasBackup
-            ? "Обновления Edge отключены Assistant. Исходные параметры служб, задач и реестра сохранены."
-            : "Assistant не отключала обновления Edge. Внешние изменения этим переключателем не управляются.";
-        return Task.CompletedTask;
-    }
-
-    private async void DisableEdgeUpdates_Click(object sender, RoutedEventArgs e)
-    {
-        var confirmation = MessageBox.Show(
-            "Будут остановлены и отключены службы Edge Update, задачи автоматического обновления и политики автообновления. Браузер, WebView2 и пользовательские данные не удаляются. Исходные параметры сохраняются для восстановления. Продолжить?",
-            "Assistant — отключение обновлений Edge",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-        if (confirmation != MessageBoxResult.Yes)
-            return;
-
-        var changed = await RunOperationAsync(
-            "Отключаем службы и задачи обновления Microsoft Edge...",
-            _service.DisableEdgeUpdatesAsync,
-            false);
-        EdgeUpdateStatusText.Text = changed
-            ? "Службы, задачи и политики обновления Edge отключены; исходные параметры сохранены."
-            : "Отключение обновлений Edge не подтверждено. Проверьте сообщение операции.";
-        await RefreshEdgeUpdateStateAsync();
-    }
-
-    private async void RestoreEdgeUpdates_Click(object sender, RoutedEventArgs e)
-    {
-        var restored = await RunOperationAsync(
-            "Восстанавливаем исходные параметры обновлений Microsoft Edge...",
-            _service.RestoreEdgeUpdatesAsync,
-            false);
-        EdgeUpdateStatusText.Text = restored
-            ? "Исходные режимы служб, состояния задач и политики обновлений Edge восстановлены."
-            : "Восстановление обновлений Edge не подтверждено. Резервная копия сохранена для повторной попытки.";
         await RefreshEdgeUpdateStateAsync();
     }
 
