@@ -16,5 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Assistant\Assistant.csproj" />
+    <ProjectReference Include="..\VpnBroker\VpnBroker.csproj" />
   </ItemGroup>
 </Project>

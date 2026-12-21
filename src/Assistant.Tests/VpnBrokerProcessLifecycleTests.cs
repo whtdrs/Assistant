@@ -1,0 +1,55 @@
+using System.Diagnostics;
+using VpnBroker;
+using Xunit;
+
+namespace Assistant.Tests;
+
+public sealed class VpnBrokerProcessLifecycleTests
+{
+    [Fact]
+    public async Task ClosingJobTerminatesProcessStartedThroughSuspendedLaunchPath()
+    {
+        Assert.True(OperatingSystem.IsWindows());
+
+        var pingPath = Path.Combine(Environment.SystemDirectory, "ping.exe");
+        Assert.True(File.Exists(pingPath));
+
+        using var job = Program.CreateKillOnCloseJob();
+        using var process = Program.StartEngineInKillOnCloseJob(
+            pingPath,
+            new[] { "-n", "30", "-w", "1000", "127.0.0.1" },
+            job);
+
+        Assert.False(process.HasExited);
+
+        job.Dispose();
+        try
+        {
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            if (!process.HasExited)
+                process.Kill(entireProcessTree: true);
+        }
+
+        Assert.True(process.HasExited);
+    }
+
+    [Fact]
+    public async Task SuspendedLaunchPathResumesSuccessfullyAssignedProcess()
+    {
+        Assert.True(OperatingSystem.IsWindows());
+
+        var commandPath = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+        using var job = Program.CreateKillOnCloseJob();
+        using var process = Program.StartEngineInKillOnCloseJob(
+            commandPath,
+            new[] { "/c", "exit 0" },
+            job);
+
+        await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(0, process.ExitCode);
+    }
+}

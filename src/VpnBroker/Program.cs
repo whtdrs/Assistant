@@ -168,7 +168,7 @@ internal static class Program
             // Create the process suspended, assign it to the kill-on-close job, and only
             // then resume its primary thread. This removes the unprotected startup window.
             jobHandle = CreateKillOnCloseJob();
-            engineProcess = StartEngineInKillOnCloseJob(enginePath, configPath, jobHandle);
+            engineProcess = StartEngineInKillOnCloseJob(enginePath, new[] { "run", "-c", configPath }, jobHandle);
 
             await SendAsync(writer, "started", null);
 
@@ -839,17 +839,21 @@ internal static class Program
         }
     }
 
-    private static Process StartEngineInKillOnCloseJob(
+    internal static Process StartEngineInKillOnCloseJob(
         string enginePath,
-        string configPath,
+        IReadOnlyList<string> arguments,
         SafeFileHandle jobHandle)
     {
         var startupInfo = new StartupInfo
         {
             Size = Marshal.SizeOf<StartupInfo>()
         };
-        var commandLine = new StringBuilder(
-            $"{QuoteWindowsArgument(enginePath)} run -c {QuoteWindowsArgument(configPath)}");
+        var commandLine = new StringBuilder(QuoteWindowsArgument(enginePath));
+        foreach (var argument in arguments)
+        {
+            commandLine.Append(' ');
+            commandLine.Append(QuoteWindowsArgument(argument));
+        }
 
         const uint createSuspended = 0x00000004;
         const uint createNoWindow = 0x08000000;
@@ -924,7 +928,7 @@ internal static class Program
         return result.ToString();
     }
 
-    private static SafeFileHandle CreateKillOnCloseJob()
+    internal static SafeFileHandle CreateKillOnCloseJob()
     {
         var job = CreateJobObject(IntPtr.Zero, null);
         if (job.IsInvalid)
