@@ -9573,6 +9573,11 @@ if ($null -ne $document.PSObject.Properties['RegistryKeys']) {
         }
         $seenKeys[$entry.Path] = $true
     }
+    foreach ($expectedKey in $expectedKeys) {
+        if (-not $seenKeys.ContainsKey($expectedKey)) {
+            throw ('В резервной копии Edge отсутствует состояние раздела реестра: ' + $expectedKey)
+        }
+    }
 }
 foreach ($entry in $document.Registry) {
     if ($entry.Exists) {
