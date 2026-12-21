@@ -8149,6 +8149,11 @@ $previousKind = $null
 if ($exists) {
     $previousValue = $key.GetValue('ExecutionPolicy', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
     $previousKind = $key.GetValueKind('ExecutionPolicy')
+    if ($previousKind -ne [Microsoft.Win32.RegistryValueKind]::String -or
+        $previousValue -isnot [string] -or
+        $previousValue -notin @('Restricted', 'AllSigned', 'RemoteSigned', 'Unrestricted', 'Bypass', 'Undefined')) {
+        throw 'Исходная ExecutionPolicy имеет неизвестный тип или значение; изменение отменено.'
+    }
 }
 try {
     Set-ExecutionPolicy -Scope LocalMachine -ExecutionPolicy RemoteSigned -Force -ErrorAction Stop
