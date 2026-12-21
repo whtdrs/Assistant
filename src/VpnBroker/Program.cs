@@ -120,7 +120,8 @@ internal static class Program
                 configJson = new XrayConfigBuilder().BuildTunnelConfig(
                     command.Protocol, command.Address);
             }
-            catch (InvalidOperationException exception)
+            catch (Exception exception) when (
+                exception is InvalidOperationException or NotSupportedException)
             {
                 await SendAsync(writer, "error", exception.Message);
                 return;
