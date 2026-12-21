@@ -140,6 +140,9 @@ public static class ClashYamlImporter
             ["tls"] = GetBool(proxy, "tls") ? "tls" : "none",
             ["sni"] = GetString(proxy, "servername") ?? host
         };
+        var alpn = GetAlpn(proxy);
+        if (alpn is not null)
+            payload["alpn"] = alpn;
 
         if (GetString(proxy, "client-fingerprint") is { } fingerprint)
             payload["fp"] = fingerprint;
@@ -198,6 +201,8 @@ public static class ClashYamlImporter
             "obfs", "obfs-password", "udp");
         EnsureUdp(proxy);
         EnsureTlsVerification(proxy);
+        if (GetNode(proxy, "tls") is not null && !GetBool(proxy, "tls"))
+            throw new InvalidOperationException("Clash Hysteria2 не может отключать TLS.");
 
         var host = Required(proxy, "server");
         var port = RequiredPort(proxy);
@@ -225,6 +230,8 @@ public static class ClashYamlImporter
             "congestion-controller", "udp-relay-mode", "udp");
         EnsureUdp(proxy);
         EnsureTlsVerification(proxy);
+        if (GetNode(proxy, "tls") is not null && !GetBool(proxy, "tls"))
+            throw new InvalidOperationException("Clash TUIC не может отключать TLS.");
 
         var host = Required(proxy, "server");
         var port = RequiredPort(proxy);
@@ -317,17 +324,19 @@ public static class ClashYamlImporter
 
     private static void EnsureUdp(YamlMappingNode proxy)
     {
-        if (GetNode(proxy, "udp") is YamlScalarNode node &&
-            bool.TryParse(node.Value, out var enabled) && !enabled)
+        if (GetNode(proxy, "udp") is not null && !GetBool(proxy, "udp", true))
             throw new NotSupportedException("Прокси с отключённым UDP не поддерживается VPN-туннелем Assistant.");
     }
 
-    private static void AddAlpn(List<string> query, YamlMappingNode proxy)
+    private static void AddAlpn(List<string> query, YamlMappingNode proxy) =>
+        AddQuery(query, "alpn", GetAlpn(proxy));
+
+    private static string? GetAlpn(YamlMappingNode proxy)
     {
         var node = GetNode(proxy, "alpn");
-        if (node is YamlScalarNode scalar && !string.IsNullOrWhiteSpace(scalar.Value))
-            AddQuery(query, "alpn", scalar.Value);
-        else if (node is YamlSequenceNode sequence)
+        if (node is YamlScalarNode scalar)
+            return string.IsNullOrWhiteSpace(scalar.Value) ? null : scalar.Value;
+        if (node is YamlSequenceNode sequence)
         {
             var values = sequence.Children.OfType<YamlScalarNode>()
                 .Select(x => x.Value)
@@ -335,8 +344,11 @@ public static class ClashYamlImporter
                 .ToArray();
             if (values.Length != sequence.Children.Count)
                 throw new InvalidOperationException("В Clash ALPN указан некорректный список.");
-            AddQuery(query, "alpn", string.Join(",", values!));
+            return values.Length == 0 ? null : string.Join(",", values!);
         }
+        if (node is not null)
+            throw new InvalidOperationException("В Clash ALPN указан некорректный формат.");
+        return null;
     }
 
     private static void AddQuery(List<string> query, string key, string? value)
