@@ -1746,57 +1746,49 @@ public partial class WindowsSettingsPanel : UserControl
     private async Task RefreshUltimatePerformanceStateAsync()
     {
         UltimatePerformanceStatusText.Text = "Читаем активную схему электропитания...";
-        UltimatePerformanceEnableButton.IsEnabled = false;
-        UltimatePerformanceRestoreButton.IsEnabled = false;
+        UltimatePerformanceToggleButton.IsEnabled = false;
         try
         {
             var state = await _service.ReadUltimatePerformancePlanStateAsync();
             UltimatePerformanceStatusText.Text = state.IsActive
                 ? "Схема «Максимальная производительность» активна."
                 : "Схема «Максимальная производительность» не активна.";
-            UltimatePerformanceEnableButton.IsEnabled = !_operationInProgress && !state.IsActive && !state.HasPreviousPlanBackup;
-            UltimatePerformanceRestoreButton.IsEnabled = !_operationInProgress && state.HasPreviousPlanBackup;
             if (state.HasPreviousPlanBackup)
-                UltimatePerformanceStatusText.Text += " Сохранена предыдущая схема; её можно восстановить.";
+            {
+                UltimatePerformanceToggleButton.Content = "Восстановить прежнюю схему";
+                UltimatePerformanceToggleButton.IsEnabled = !_operationInProgress;
+                UltimatePerformanceStatusText.Text += " Сохранена предыдущая схема питания.";
+            }
+            else
+            {
+                UltimatePerformanceToggleButton.Content = state.IsActive
+                    ? "Схема уже включена"
+                    : "Включить максимальную производительность";
+                UltimatePerformanceToggleButton.IsEnabled = !_operationInProgress && !state.IsActive;
+            }
         }
         catch (Exception exception)
         {
+            UltimatePerformanceToggleButton.Content = "Недоступно";
             UltimatePerformanceStatusText.Text = "Не удалось прочитать схему электропитания: " + exception.Message;
         }
     }
 
-    private async void EnableUltimatePerformance_Click(object sender, RoutedEventArgs e)
+    private async void ToggleUltimatePerformance_Click(object sender, RoutedEventArgs e)
     {
         if (_operationInProgress) return;
+        var state = await _service.ReadUltimatePerformancePlanStateAsync();
         _operationInProgress = true;
         try
         {
-            await _service.EnableUltimatePerformancePlanAsync();
-            UltimatePerformanceStatusText.Text = "Windows подтвердила включение схемы максимальной производительности.";
+            if (state.HasPreviousPlanBackup)
+                await _service.RestorePreviousPowerPlanAsync();
+            else
+                await _service.EnableUltimatePerformancePlanAsync();
         }
         catch (Exception exception)
         {
-            UltimatePerformanceStatusText.Text = "Не удалось включить схему: " + exception.Message;
-        }
-        finally
-        {
-            _operationInProgress = false;
-            await RefreshUltimatePerformanceStateAsync();
-        }
-    }
-
-    private async void RestorePreviousPowerPlan_Click(object sender, RoutedEventArgs e)
-    {
-        if (_operationInProgress) return;
-        _operationInProgress = true;
-        try
-        {
-            await _service.RestorePreviousPowerPlanAsync();
-            UltimatePerformanceStatusText.Text = "Предыдущая схема электропитания восстановлена.";
-        }
-        catch (Exception exception)
-        {
-            UltimatePerformanceStatusText.Text = "Не удалось восстановить схему: " + exception.Message;
+            UltimatePerformanceStatusText.Text = "Не удалось изменить схему электропитания: " + exception.Message;
         }
         finally
         {
@@ -1827,27 +1819,41 @@ public partial class WindowsSettingsPanel : UserControl
     private async Task RefreshAdvancedBootOptionsStateAsync()
     {
         AdvancedBootOptionsStatusText.Text = "Читаем параметр BCD...";
-        AdvancedBootEnableButton.IsEnabled = false;
-        AdvancedBootDisableButton.IsEnabled = false;
+        AdvancedBootToggleButton.IsEnabled = false;
         AdvancedBootRestoreButton.IsEnabled = false;
         try
         {
             var state = await _service.ReadAdvancedBootOptionsStateAsync();
             AdvancedBootOptionsStatusText.Text = state.Enabled switch
             {
-                true => "Расширенные параметры загрузки включены.",
-                false => "Расширенные параметры загрузки выключены.",
-                null => "Параметр не задан явно в BCD."
+                true => "Дополнительные параметры загрузки включены.",
+                false => "Дополнительные параметры загрузки выключены.",
+                null => "Windows использует значение по умолчанию."
             };
-            AdvancedBootEnableButton.IsEnabled = !_operationInProgress && state.Enabled != true;
-            AdvancedBootDisableButton.IsEnabled = !_operationInProgress && state.Enabled != false;
+            AdvancedBootToggleButton.Content = state.Enabled == true ? "Отключить" : "Включить";
+            AdvancedBootToggleButton.IsEnabled = !_operationInProgress;
             AdvancedBootRestoreButton.IsEnabled = !_operationInProgress && state.HasBackup;
             if (state.HasBackup)
                 AdvancedBootOptionsStatusText.Text += " Исходное значение сохранено; после изменения может потребоваться перезагрузка.";
         }
         catch (Exception exception)
         {
+            AdvancedBootToggleButton.Content = "Недоступно";
             AdvancedBootOptionsStatusText.Text = "Не удалось прочитать BCD: " + exception.Message;
+        }
+    }
+
+    private async void ToggleAdvancedBootOptions_Click(object sender, RoutedEventArgs e)
+    {
+        if (_operationInProgress) return;
+        try
+        {
+            var state = await _service.ReadAdvancedBootOptionsStateAsync();
+            await SetAdvancedBootOptionsFromUiAsync(state.Enabled != true);
+        }
+        catch (Exception exception)
+        {
+            AdvancedBootOptionsStatusText.Text = "Не удалось определить состояние BCD: " + exception.Message;
         }
     }
 
@@ -1859,8 +1865,8 @@ public partial class WindowsSettingsPanel : UserControl
         {
             await _service.SetAdvancedBootOptionsAsync(enabled);
             AdvancedBootOptionsStatusText.Text = enabled
-                ? "Расширенные параметры загрузки включены. Для применения может потребоваться перезагрузка."
-                : "Расширенные параметры загрузки выключены. Для применения может потребоваться перезагрузка.";
+                ? "Дополнительные параметры загрузки включены. Для применения может потребоваться перезагрузка."
+                : "Дополнительные параметры загрузки отключены. Для применения может потребоваться перезагрузка.";
         }
         catch (Exception exception)
         {
@@ -1873,12 +1879,6 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
-    private async void EnableAdvancedBootOptions_Click(object sender, RoutedEventArgs e) =>
-        await SetAdvancedBootOptionsFromUiAsync(true);
-
-    private async void DisableAdvancedBootOptions_Click(object sender, RoutedEventArgs e) =>
-        await SetAdvancedBootOptionsFromUiAsync(false);
-
     private async void RestoreAdvancedBootOptions_Click(object sender, RoutedEventArgs e)
     {
         if (_operationInProgress) return;
@@ -1886,7 +1886,7 @@ public partial class WindowsSettingsPanel : UserControl
         try
         {
             await _service.RestoreAdvancedBootOptionsAsync();
-            AdvancedBootOptionsStatusText.Text = "Исходное значение advancedoptions восстановлено.";
+            AdvancedBootOptionsStatusText.Text = "Исходное значение восстановлено.";
         }
         catch (Exception exception)
         {
@@ -2428,20 +2428,34 @@ public partial class WindowsSettingsPanel : UserControl
         if (!TryReadHyperVForceDisableBackup(out var hasBackup))
             return;
 
-        ForceDisableHyperVButton.IsEnabled = !hasBackup && !_operationInProgress;
-        RestoreHyperVButton.IsEnabled = !_operationInProgress;
-        RestoreHyperVButton.Content = hasBackup ? "Восстановить исходные параметры" : "Сбросить параметр BCD";
+        ForceDisableHyperVButton.Content = hasBackup
+            ? "Восстановить запуск гипервизора"
+            : "Отключить запуск гипервизора";
+        ForceDisableHyperVButton.IsEnabled = !_operationInProgress;
         if (ForceHyperVStatusText.Text == "Состояние не проверено.")
             ForceHyperVStatusText.Text = hasBackup
-                ? "Исходное значение BCD сохранено; доступно восстановление."
-                : "Резервная копия отсутствует. Можно сбросить явный параметр BCD.";
+                ? "Запуск гипервизора отключён Assistant. Исходная настройка сохранена."
+                : "Запуск гипервизора не изменён Assistant.";
     }
 
-    private void ForceDisableHyperV_Click(object sender, RoutedEventArgs e)
+    private void ToggleHyperVStartup_Click(object sender, RoutedEventArgs e)
     {
-        if (_operationInProgress || !TryReadHyperVForceDisableBackup(out var hasBackup) || hasBackup)
+        if (_operationInProgress || !TryReadHyperVForceDisableBackup(out var hasBackup))
             return;
-        ForceHyperVConfirmationPanel.Visibility = Visibility.Visible;
+        if (hasBackup)
+            _ = RestoreHyperVStartupFromUiAsync();
+        else
+            ForceDisableHyperVConfirmationPanel.Visibility = Visibility.Visible;
+    }
+
+    private async Task RestoreHyperVStartupFromUiAsync()
+    {
+        await RunComponentActionAsync(
+            "Восстанавливаем исходное состояние запуска гипервизора...",
+            _service.RestoreHyperVStartupAsync,
+            ForceHyperVStatusText,
+            "Исходное значение запуска гипервизора восстановлено. Для применения может потребоваться перезагрузка.");
+        RefreshHyperVForceState();
     }
 
     private void CancelForceDisableHyperV_Click(object sender, RoutedEventArgs e) =>
@@ -2457,20 +2471,6 @@ public partial class WindowsSettingsPanel : UserControl
             _service.ForceDisableHyperVAsync,
             ForceHyperVStatusText,
             "Запуск гипервизора отключён через BCD. Компонент Hyper-V не удалялся. Требуется перезагрузка.");
-        RefreshHyperVForceState();
-    }
-
-    private async void RestoreHyperV_Click(object sender, RoutedEventArgs e)
-    {
-        if (_operationInProgress || !TryReadHyperVForceDisableBackup(out var hasBackup))
-            return;
-        await RunComponentActionAsync(
-            "Восстанавливаем исходное состояние Hyper-V и BCD...",
-            _service.RestoreHyperVStartupAsync,
-            ForceHyperVStatusText,
-            hasBackup
-                ? "Исходное значение hypervisorlaunchtype восстановлено."
-                : "Явный параметр hypervisorlaunchtype удалён из BCD.");
         RefreshHyperVForceState();
     }
 
@@ -4201,8 +4201,7 @@ public partial class WindowsSettingsPanel : UserControl
     private async Task RefreshPagingFileStateAsync()
     {
         PagingFileStatusText.Text = "Читаем конфигурацию файла подкачки...";
-        DisablePagingFileButton.IsEnabled = false;
-        RestorePagingFileButton.IsEnabled = false;
+        PagingFileToggleButton.IsEnabled = false;
         try
         {
             var state = await _service.ReadPagingFileStateAsync();
@@ -4210,51 +4209,193 @@ public partial class WindowsSettingsPanel : UserControl
             PagingFileStatusText.Text = state switch
             {
                 "AUTOMATIC" => "Файл подкачки управляется Windows автоматически.",
-                "DISABLED" => "Автоматическое управление выключено, настроенные файлы подкачки отсутствуют.",
+                "DISABLED" => "Файл подкачки отключён.",
                 "CUSTOM" => "Используется пользовательская конфигурация файла подкачки.",
                 _ => "Неизвестное состояние файла подкачки: " + state
             };
             if (hasBackup)
-                PagingFileStatusText.Text += " Резервная копия исходной конфигурации Assistant доступна.";
-            DisablePagingFileButton.IsEnabled = !_operationInProgress && !hasBackup && (state is "AUTOMATIC" or "CUSTOM");
-            RestorePagingFileButton.IsEnabled = !_operationInProgress && hasBackup;
+            {
+                PagingFileStatusText.Text += " Исходная конфигурация сохранена в Assistant.";
+                PagingFileToggleButton.Content = "Восстановить файл подкачки";
+                PagingFileToggleButton.IsEnabled = !_operationInProgress;
+            }
+            else if (state is "AUTOMATIC" or "CUSTOM")
+            {
+                PagingFileToggleButton.Content = "Отключить файл подкачки";
+                PagingFileToggleButton.IsEnabled = !_operationInProgress;
+            }
+            else
+            {
+                PagingFileToggleButton.Content = "Отключено вне Assistant";
+                PagingFileToggleButton.IsEnabled = false;
+            }
         }
         catch (Exception exception)
         {
+            PagingFileToggleButton.Content = "Недоступно";
             PagingFileStatusText.Text = "Не удалось прочитать состояние файла подкачки: " + exception.Message;
-            DisablePagingFileButton.IsEnabled = false;
-            RestorePagingFileButton.IsEnabled = false;
         }
     }
 
-    private async void DisablePagingFile_Click(object sender, RoutedEventArgs e)
+    private async void TogglePagingFile_Click(object sender, RoutedEventArgs e)
     {
+        if (_operationInProgress) return;
+        bool hasBackup;
+        string state;
+        try
+        {
+            state = await _service.ReadPagingFileStateAsync();
+            hasBackup = _service.HasPagingFileBackup;
+        }
+        catch (Exception exception)
+        {
+            PagingFileStatusText.Text = "Не удалось проверить файл подкачки: " + exception.Message;
+            return;
+        }
+
+        if (hasBackup)
+        {
+            var restored = await RunOperationAsync(
+                "Восстанавливаем сохранённую конфигурацию файла подкачки...",
+                _service.RestorePagingFileAsync,
+                false);
+            await RefreshPagingFileStateAsync();
+            if (restored) PagingFileStatusText.Text += " Исходная конфигурация восстановлена; требуется перезагрузка.";
+            return;
+        }
+
+        if (state is not ("AUTOMATIC" or "CUSTOM"))
+        {
+            await RefreshPagingFileStateAsync();
+            return;
+        }
+
         var confirmation = MessageBox.Show(
-            "Отключение файла подкачки может привести к нехватке виртуальной памяти, аварийному завершению приложений и невозможности создать полный дамп сбоя Windows. Продолжить? Assistant сохранит текущую конфигурацию для восстановления.",
+            "Отключение файла подкачки может привести к нехватке виртуальной памяти, аварийному завершению приложений и невозможности создать полный дамп сбоя Windows. Assistant сохранит исходную конфигурацию для восстановления. Продолжить?",
             "Assistant — отключение файла подкачки",
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning);
-        if (confirmation != MessageBoxResult.Yes)
-            return;
+        if (confirmation != MessageBoxResult.Yes) return;
 
         var changed = await RunOperationAsync(
             "Сохраняем конфигурацию и отключаем файл подкачки...",
             _service.DisablePagingFileAsync,
             false);
         await RefreshPagingFileStateAsync();
-        if (changed)
-            PagingFileStatusText.Text += " Изменение сохранено; для применения требуется перезагрузка.";
+        if (changed) PagingFileStatusText.Text += " Изменение сохранено; для применения требуется перезагрузка.";
     }
 
-    private async void RestorePagingFile_Click(object sender, RoutedEventArgs e)
+    private async Task RefreshBootLogStateAsync()
+    {
+        BootLogToggleButton.IsEnabled = false;
+        BootLogToggleButton.Content = "Проверка...";
+        try
+        {
+            var enabled = await _service.ReadBootLogEnabledAsync();
+            BootLogToggleButton.Content = enabled ? "Отключить журнал" : "Включить журнал";
+            BootLogToggleButton.IsEnabled = !_operationInProgress;
+            BootLogStatusText.Text = enabled
+                ? "Журнал загрузки включён в BCD."
+                : "Журнал загрузки отключён в BCD.";
+        }
+        catch (Exception exception)
+        {
+            BootLogToggleButton.Content = "Недоступно";
+            BootLogStatusText.Text = "Не удалось проверить BCD: " + exception.Message;
+        }
+    }
+
+    private async void CheckBootLog_Click(object sender, RoutedEventArgs e) =>
+        await RefreshBootLogStateAsync();
+
+    private async void ToggleBootLog_Click(object sender, RoutedEventArgs e)
+    {
+        if (_operationInProgress) return;
+        try
+        {
+            var enabled = await _service.ReadBootLogEnabledAsync();
+            await SetBootLogAsync(!enabled);
+            await RefreshBootLogStateAsync();
+        }
+        catch (Exception exception)
+        {
+            BootLogStatusText.Text = "Не удалось изменить журнал загрузки: " + exception.Message;
+            await RefreshBootLogStateAsync();
+        }
+    }
+
+    private async Task SetBootLogAsync(bool enabled)
     {
         var changed = await RunOperationAsync(
-            "Восстанавливаем сохранённую конфигурацию файла подкачки...",
-            _service.RestorePagingFileAsync,
+            enabled ? "Включаем журнал загрузки Windows..." : "Отключаем журнал загрузки Windows...",
+            () => _service.SetBootLogEnabledAsync(enabled),
             false);
-        await RefreshPagingFileStateAsync();
-        if (changed)
-            PagingFileStatusText.Text += " Исходная конфигурация восстановлена; для применения требуется перезагрузка.";
+        BootLogStatusText.Text = changed
+            ? (enabled
+                ? "Журнал загрузки включён; значение проверено в BCD."
+                : "Журнал загрузки отключён; значение проверено в BCD.")
+            : "Состояние не изменено или не подтверждено. Проверьте сообщение операции.";
+    }
+
+    private async Task RefreshEdgeUpdateStateAsync()
+    {
+        try
+        {
+            var hasBackup = _service.HasEdgeUpdateDisableBackup();
+            EdgeUpdatesToggleButton.Content = hasBackup ? "Включить обновления Edge" : "Отключить обновления Edge";
+            EdgeUpdatesToggleButton.IsEnabled = !_operationInProgress;
+            EdgeUpdateStatusText.Text = hasBackup
+                ? "Обновления Edge отключены Assistant. Исходные параметры сохранены."
+                : "Обновления Edge не отключены Assistant.";
+        }
+        catch (Exception exception)
+        {
+            EdgeUpdatesToggleButton.Content = "Недоступно";
+            EdgeUpdatesToggleButton.IsEnabled = false;
+            EdgeUpdateStatusText.Text = "Не удалось проверить состояние обновлений Edge: " + exception.Message;
+        }
+    }
+
+    private async void ToggleEdgeUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        if (_operationInProgress) return;
+        bool hasBackup;
+        try { hasBackup = _service.HasEdgeUpdateDisableBackup(); }
+        catch (Exception exception)
+        {
+            EdgeUpdateStatusText.Text = "Не удалось проверить состояние обновлений Edge: " + exception.Message;
+            await RefreshEdgeUpdateStateAsync();
+            return;
+        }
+
+        if (hasBackup)
+        {
+            var restored = await RunOperationAsync(
+                "Восстанавливаем исходные параметры обновлений Microsoft Edge...",
+                _service.RestoreEdgeUpdatesAsync,
+                false);
+            EdgeUpdateStatusText.Text = restored
+                ? "Исходные параметры обновлений Edge восстановлены."
+                : "Восстановление не подтверждено. Резервная копия сохранена.";
+            await RefreshEdgeUpdateStateAsync();
+            return;
+        }
+
+        var confirmation = MessageBox.Show(
+            "Будут отключены службы, задачи и политики автоматического обновления Microsoft Edge. Браузер и WebView2 не удаляются. Исходные параметры сохраняются для обратного включения. Продолжить?",
+            "Assistant — отключение обновлений Edge",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (confirmation != MessageBoxResult.Yes) return;
+
+        var changed = await RunOperationAsync(
+            "Отключаем службы и задачи обновления Microsoft Edge...",
+            _service.DisableEdgeUpdatesAsync,
+            false);
+        EdgeUpdateStatusText.Text = changed
+            ? "Обновления Edge отключены. Их можно включить этой же кнопкой."
+            : "Отключение обновлений Edge не подтверждено.";
+        await RefreshEdgeUpdateStateAsync();
     }
 
     private async void CheckBootLog_Click(object sender, RoutedEventArgs e)
