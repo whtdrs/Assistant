@@ -1045,11 +1045,17 @@ return entries;
                         }
                         catch (Exception itemException)
                         {
+                            var error = "Не удалось прочитать запись " +
+                                itemNumber.ToString(System.Globalization.CultureInfo.InvariantCulture) + ": " +
+                                itemException.Message;
                             if (separateItems)
                             {
-                                entries.Add(new PcInfoEntry(
-                                    title + " · " + itemNumber.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                                    "Не удалось прочитать сведения об устройстве: " + itemException.Message));
+                                entries.Add(new PcInfoEntry(title + " · " +
+                                    itemNumber.ToString(System.Globalization.CultureInfo.InvariantCulture), error));
+                            }
+                            else
+                            {
+                                values.Add(error);
                             }
                         }
                     }
