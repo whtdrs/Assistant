@@ -768,7 +768,8 @@ internal static class Program
         }
         catch
         {
-            return true;
+            // An unreadable or malformed install marker must never be treated as trusted.
+            return false;
         }
     }
 
