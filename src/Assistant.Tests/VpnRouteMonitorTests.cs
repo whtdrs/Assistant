@@ -27,6 +27,19 @@ public sealed class VpnRouteMonitorTests
         Assert.NotEqual(0u, interfaceIndex);
     }
 
+    [Theory]
+    [InlineData("2606:4700:4700::1111", true)]
+    [InlineData("2001:4860:4860::8888", true)]
+    [InlineData("fe80::1", false)]
+    [InlineData("fd00::1", false)]
+    [InlineData("::1", false)]
+    [InlineData("ff02::1", false)]
+    [InlineData("192.0.2.1", false)]
+    public void GlobalIpv6AvailabilityRequiresGlobalUnicastAddress(string value, bool expected)
+    {
+        Assert.Equal(expected, VpnRouteMonitor.IsGlobalUnicastIpv6(IPAddress.Parse(value)));
+    }
+
     [Fact]
     public void Ipv4SockaddrUsesWindowsAfInetLayout()
     {
