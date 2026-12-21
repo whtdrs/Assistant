@@ -197,7 +197,8 @@
                                        FontSize="10" FontWeight="SemiBold"/>
                             <TextBlock x:Name="ConnectionStatusText" Text="Не подключено"
                                        Foreground="#D8B4FE" FontSize="24"
-                                       FontWeight="SemiBold" Margin="0,9,0,5"/>
+                                       FontWeight="SemiBold" Margin="0,9,0,5"
+                                       TextWrapping="Wrap" MaxWidth="230"/>
                             <TextBlock Text="Выберите сервер и нажмите кнопку питания, чтобы подключиться."
                                        Foreground="{StaticResource VpnMuted}" FontSize="12"
                                        TextWrapping="Wrap" MaxWidth="260"/>
