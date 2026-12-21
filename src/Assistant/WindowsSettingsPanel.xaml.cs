@@ -2221,6 +2221,7 @@ public partial class WindowsSettingsPanel : UserControl
         catch (Exception exception)
         {
             DirectPlayStatusText.Text = "Не удалось определить или изменить состояние DirectPlay: " + exception.Message;
+            DirectPlayActionButton.Content = "Недоступно";
             DirectPlayActionButton.IsEnabled = false;
         }
     }
@@ -2244,6 +2245,7 @@ public partial class WindowsSettingsPanel : UserControl
         catch (Exception exception)
         {
             NetFx3StatusText.Text = "Не удалось определить или изменить состояние .NET Framework 3.5: " + exception.Message;
+            NetFx3ActionButton.Content = "Недоступно";
             NetFx3ActionButton.IsEnabled = false;
         }
     }
@@ -2342,6 +2344,7 @@ public partial class WindowsSettingsPanel : UserControl
         catch (Exception exception)
         {
             DirectPlayStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+            DirectPlayActionButton.Content = "Недоступно";
             DirectPlayActionButton.IsEnabled = false;
         }
 
@@ -2355,6 +2358,7 @@ public partial class WindowsSettingsPanel : UserControl
         catch (Exception exception)
         {
             NetFx3StatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+            NetFx3ActionButton.Content = "Недоступно";
             NetFx3ActionButton.IsEnabled = false;
         }
 
