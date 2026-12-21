@@ -5364,9 +5364,14 @@ catch {
     public Task<int> GetContextMenuDelayAsync()
     {
         using var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop", writable: false);
-        var raw = key?.GetValue("MenuShowDelay")?.ToString();
-        if (string.IsNullOrWhiteSpace(raw))
+        if (key is null || !key.GetValueNames().Contains("MenuShowDelay", StringComparer.OrdinalIgnoreCase))
             return Task.FromResult(400);
+
+        if (key.GetValueKind("MenuShowDelay") != RegistryValueKind.String ||
+            key.GetValue("MenuShowDelay", null, RegistryValueOptions.DoNotExpandEnvironmentNames) is not string raw)
+        {
+            throw new InvalidOperationException("Параметр MenuShowDelay имеет неверный тип; ожидался REG_SZ.");
+        }
 
         if (!int.TryParse(raw, System.Globalization.NumberStyles.Integer,
             System.Globalization.CultureInfo.InvariantCulture, out var delay) || delay < 0)
