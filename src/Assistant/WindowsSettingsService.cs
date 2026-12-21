@@ -7347,7 +7347,7 @@ catch {
 }
 ");
 
-    public Task<bool> GetNetFx3EnabledAsync()
+    public Task<bool> GetNetFx3EnabledAsync() => Task.Run(() =>
     {
         using var searcher = new ManagementObjectSearcher(
             "SELECT InstallState FROM Win32_OptionalFeature WHERE Name='NetFx3'");
@@ -7368,8 +7368,7 @@ catch {
         }
 
         throw new InvalidOperationException("Win32_OptionalFeature не вернул запись NetFx3; состояние компонента неизвестно.");
-    }
-
+    });
     public Task<bool> IsGroupPolicyEditorInstalledAsync()
     {
         var path = Path.Combine(
@@ -7442,7 +7441,7 @@ catch {
         return Task.FromResult(registered);
     }
 
-    public Task<bool> GetDirectPlayEnabledAsync()
+    public Task<bool> GetDirectPlayEnabledAsync() => Task.Run(() =>
     {
         using var searcher = new ManagementObjectSearcher(
             "SELECT InstallState FROM Win32_OptionalFeature WHERE Name='DirectPlay'");
@@ -7463,8 +7462,7 @@ catch {
         }
 
         throw new InvalidOperationException("Win32_OptionalFeature не вернул запись DirectPlay; состояние компонента неизвестно.");
-    }
-
+    });
     public Task InstallDirectPlayAsync() => RunElevatedPowerShellAsync(@"
 $result = Enable-WindowsOptionalFeature -Online -FeatureName DirectPlay -All -NoRestart -ErrorAction Stop
 $state = [string](Get-WindowsOptionalFeature -Online -FeatureName DirectPlay -ErrorAction Stop).State
