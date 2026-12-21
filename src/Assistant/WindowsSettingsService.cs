@@ -4920,7 +4920,7 @@ catch {{
         return Task.FromResult(appValue == 0);
     }
 
-    public Task SetDarkThemeEnabledAsync(bool enabled)
+    public async Task SetDarkThemeEnabledAsync(bool enabled)
     {
         using var key = Registry.CurrentUser.CreateSubKey(
             @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", writable: true)
@@ -4931,8 +4931,9 @@ catch {{
             ["AppsUseLightTheme"] = (value, RegistryValueKind.DWord),
             ["SystemUsesLightTheme"] = (value, RegistryValueKind.DWord)
         });
+        if (await GetDarkThemeEnabledAsync() != enabled)
+            throw new InvalidOperationException("Windows не подтвердила единое состояние тёмной темы.");
         NotifyPersonalizationChanged();
-        return Task.CompletedTask;
     }
 
     public Task<bool> IsSmallTaskbarSupportedAsync()
@@ -4957,7 +4958,7 @@ catch {{
         return Task.FromResult<bool?>(null);
     }
 
-    public Task SetCompactWindowTitleBarsAsync(bool compact)
+    public async Task SetCompactWindowTitleBarsAsync(bool compact)
     {
         using var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\Desktop\WindowMetrics", writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть параметры размеров окон.");
@@ -4967,7 +4968,8 @@ catch {{
             ["CaptionHeight"] = (value, RegistryValueKind.String),
             ["CaptionWidth"] = (value, RegistryValueKind.String)
         });
-        return Task.CompletedTask;
+        if (await ReadCompactWindowTitleBarsAsync() != compact)
+            throw new InvalidOperationException("Windows не подтвердила размер заголовков окон.");
     }
 
     public Task<bool> GetSmallTaskbarEnabledAsync()
@@ -5372,7 +5374,7 @@ catch {
         return Task.FromResult(taskViewValue == 0);
     }
 
-    public Task SetTaskViewAndWidgetsHiddenAsync(bool hidden)
+    public async Task SetTaskViewAndWidgetsHiddenAsync(bool hidden)
     {
         const string path = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
         using var key = Registry.CurrentUser.CreateSubKey(path, writable: true)
@@ -5384,7 +5386,8 @@ catch {
             ["TaskbarDa"] = (value, RegistryValueKind.DWord),
             ["TaskbarMn"] = (value, RegistryValueKind.DWord)
         });
-        return Task.CompletedTask;
+        if (await GetTaskViewAndWidgetsHiddenAsync() != hidden)
+            throw new InvalidOperationException("Windows не подтвердила единое состояние кнопок панели задач.");
     }
 
     public Task<bool> GetSearchAdsDisabledAsync()
@@ -5397,13 +5400,18 @@ catch {
         return Task.FromResult(number == 0);
     }
 
-    public Task SetSearchAdsDisabledAsync(bool disabled)
+    public async Task SetSearchAdsDisabledAsync(bool disabled)
     {
         const string path = @"Software\Microsoft\Windows\CurrentVersion\SearchSettings";
         using var key = Registry.CurrentUser.CreateSubKey(path, writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть настройки поиска Windows.");
-        key.SetValue("IsDynamicSearchBoxEnabled", disabled ? 0 : 1, RegistryValueKind.DWord);
-        return Task.CompletedTask;
+        var expected = disabled ? 0 : 1;
+        SetRegistryValuesTransactionally(key, new Dictionary<string, (object Value, RegistryValueKind Kind)>
+        {
+            ["IsDynamicSearchBoxEnabled"] = (expected, RegistryValueKind.DWord)
+        });
+        if (await GetSearchAdsDisabledAsync() != disabled)
+            throw new InvalidOperationException("Windows не подтвердила состояние рекламы в поиске.");
     }
 
     public Task<bool> GetClipboardHistoryEnabledAsync()
@@ -5416,13 +5424,18 @@ catch {
         return Task.FromResult(number == 1);
     }
 
-    public Task SetClipboardHistoryEnabledAsync(bool enabled)
+    public async Task SetClipboardHistoryEnabledAsync(bool enabled)
     {
         const string path = @"Software\Microsoft\Clipboard";
         using var key = Registry.CurrentUser.CreateSubKey(path, writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть настройки буфера обмена.");
-        key.SetValue("EnableClipboardHistory", enabled ? 1 : 0, RegistryValueKind.DWord);
-        return Task.CompletedTask;
+        var expected = enabled ? 1 : 0;
+        SetRegistryValuesTransactionally(key, new Dictionary<string, (object Value, RegistryValueKind Kind)>
+        {
+            ["EnableClipboardHistory"] = (expected, RegistryValueKind.DWord)
+        });
+        if (await GetClipboardHistoryEnabledAsync() != enabled)
+            throw new InvalidOperationException("Windows не подтвердила состояние истории буфера обмена.");
     }
 
     public Task SetBingSearchDisabledAsync(bool disabled)
