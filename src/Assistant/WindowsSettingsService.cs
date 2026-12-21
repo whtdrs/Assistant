@@ -497,28 +497,28 @@ $statePath = Join-Path $backupDirectory 'state.json'
 if (-not (Test-Path -LiteralPath $statePath -ErrorAction Stop)) {
     throw 'Резервная копия исправления дублирования дисков не найдена.'
 }
-$state = @(Get-Content -LiteralPath $statePath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop)
 $expectedPaths = @(
     'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace\DelegateFolders\{F5FB2C77-0E2F-4A16-A381-3E560C68BC83}',
     'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace\DelegateFolders\{F5FB2C77-0E2F-4A16-A381-3E560C68BC83}'
 )
+$state = @(Get-Content -LiteralPath $statePath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop)
 if ($state.Count -ne $expectedPaths.Count) {
     throw 'Резервная копия содержит неожиданное количество записей.'
 }
 $seenPaths = @{}
 foreach ($entry in $state) {
-    $entryPath = [string]$entry.Path
+    if ($entry.Path -isnot [string] -or $entry.File -isnot [string] -or $entry.Existed -isnot [bool]) {
+        throw 'Резервная копия содержит запись с некорректными типами данных.'
+    }
+    $entryPath = $entry.Path
     if ($entryPath -cnotin $expectedPaths) {
         throw ('Резервная копия содержит неизвестный путь реестра: ' + $entryPath)
     }
     if ($seenPaths.ContainsKey($entryPath)) {
         throw ('Резервная копия содержит повторный путь реестра: ' + $entryPath)
     }
-    if ($entry.Existed -isnot [bool]) {
-        throw ('Резервная копия содержит некорректный признак существования: ' + $entryPath)
-    }
     $expectedFile = if ($entryPath -ceq $expectedPaths[0]) { 'native.reg' } else { 'wow6432.reg' }
-    if ([string]$entry.File -cne $expectedFile) {
+    if ($entry.File -cne $expectedFile) {
         throw ('Резервная копия содержит недопустимое имя файла для: ' + $entryPath)
     }
     $seenPaths[$entryPath] = $true
@@ -529,9 +529,9 @@ foreach ($expectedPath in $expectedPaths) {
     }
 }
 foreach ($entry in $state) {
-    $entryPath = [string]$entry.Path
+    $entryPath = $entry.Path
     if ($entry.Existed) {
-        $backupFile = Join-Path $backupDirectory ([string]$entry.File)
+        $backupFile = Join-Path $backupDirectory $entry.File
         if (-not (Test-Path -LiteralPath $backupFile -PathType Leaf -ErrorAction Stop)) {
             throw ('Файл резервной копии отсутствует: ' + $backupFile)
         }
@@ -541,17 +541,30 @@ foreach ($entry in $state) {
         }
         $backupText = Get-Content -LiteralPath $backupFile -Raw -ErrorAction Stop
         $allowedRoot = $entryPath -replace '^HKLM:\\', 'HKEY_LOCAL_MACHINE\'
-        $sections = [regex]::Matches($backupText, '(?m)^\[(.+)\]        if ($LASTEXITCODE -ne 0) { throw ('Не удалось восстановить запись реестра: ' + $entryPath) }
+        $sections = [regex]::Matches($backupText, '(?m)^\[(.+)\]$')
+        if ($sections.Count -eq 0) {
+            throw ('Файл резервной копии не содержит разделов реестра: ' + $backupFile)
+        }
+        foreach ($sectionMatch in $sections) {
+            $sectionPath = $sectionMatch.Groups[1].Value
+            if ($sectionPath.StartsWith('-') -or
+                ($sectionPath -ine $allowedRoot -and
+                    -not $sectionPath.StartsWith($allowedRoot + '\', [StringComparison]::OrdinalIgnoreCase)) -or
+                $sectionPath -match '(^|\\)\.{1,2}(\\|$)') {
+                throw ('Файл резервной копии содержит раздел вне разрешённого дерева: ' + $sectionPath)
+            }
+        }
+        & reg.exe import $backupFile | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw ('Не удалось восстановить запись реестра: ' + $entryPath) }
     }
     elseif (Test-Path -LiteralPath $entryPath -ErrorAction Stop) {
         Remove-Item -LiteralPath $entryPath -Recurse -Force -ErrorAction Stop
     }
 }
 foreach ($entry in $state) {
-    $entryPath = [string]$entry.Path
-    $exists = Test-Path -LiteralPath $entryPath -ErrorAction Stop
+    $exists = Test-Path -LiteralPath $entry.Path -ErrorAction Stop
     if ([bool]$entry.Existed -ne $exists) {
-        throw ('Windows не подтвердила восстановление исходного состояния: ' + $entryPath)
+        throw ('Windows не подтвердила восстановление исходного состояния: ' + $entry.Path)
     }
 }
 Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
