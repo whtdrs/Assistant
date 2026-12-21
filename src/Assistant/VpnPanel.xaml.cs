@@ -205,19 +205,30 @@ public partial class VpnPanel : UserControl
         if (_isRefreshing)
             return;
 
-        var value = SubscriptionInput.Text.Trim();
-        var hasUri = Uri.TryCreate(value, UriKind.Absolute, out var uri);
-        var scheme = hasUri ? uri!.Scheme.ToLowerInvariant() : string.Empty;
-        var isBase64Feed = !hasUri && IsBase64Feed(value);
+        var value = SubscriptionInput.Text.Trim().Trim('\uFEFF');
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            SubscriptionStatusText.Text = "Вставьте ссылку или конфигурацию VPN.";
+            return;
+        }
 
-        var supportedSchemes = new[] { "https", "vless", "vmess", "trojan", "ss" };
-        if ((!isBase64Feed && (!hasUri ||
-             !supportedSchemes.Contains(scheme, StringComparer.Ordinal) ||
-             string.IsNullOrWhiteSpace(uri!.Host))) ||
-            (hasUri && scheme == "http"))
+        var isInlineConfig = LooksLikeConfigContent(value);
+        var hasUri = !isInlineConfig && Uri.TryCreate(value, UriKind.Absolute, out var uri);
+        var scheme = hasUri ? uri!.Scheme.ToLowerInvariant() : string.Empty;
+        var isBase64Feed = !hasUri && !isInlineConfig && IsBase64Feed(value);
+
+        var supportedSchemes = new[]
+        {
+            "https", "vless", "vmess", "trojan", "ss",
+            "hysteria2", "hy2", "tuic"
+        };
+
+        if (!isInlineConfig && !isBase64Feed &&
+            (!hasUri || !supportedSchemes.Contains(scheme, StringComparer.Ordinal) ||
+             string.IsNullOrWhiteSpace(uri!.Host) || scheme == "http"))
         {
             SubscriptionStatusText.Text =
-                "Вставьте HTTPS-ссылку, VLESS/VMess/Trojan/Shadowsocks URI или содержимое подписки в Base64.";
+                "Поддерживаются HTTPS-подписки, VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC, sing-box JSON и Clash YAML.";
             return;
         }
 
@@ -229,15 +240,24 @@ public partial class VpnPanel : UserControl
         }
 
         var isUrl = scheme == "https";
-        var format = isBase64Feed ? "Base64 · подписка" : scheme switch
-        {
-            "vless" => "VLESS · отдельный сервер",
-            "vmess" => "VMess · отдельный сервер",
-            "trojan" => "Trojan · отдельный сервер",
-            "ss" => "Shadowsocks · отдельный сервер",
-            _ => "HTTPS · подписка"
-        };
-        var name = isUrl || isBase64Feed
+        var format = isInlineConfig
+            ? value.TrimStart().StartsWith("{", StringComparison.Ordinal)
+                ? "sing-box JSON"
+                : "Clash YAML"
+            : isBase64Feed
+                ? "Base64 · подписка"
+                : scheme switch
+                {
+                    "vless" => "VLESS · отдельный сервер",
+                    "vmess" => "VMess · отдельный сервер",
+                    "trojan" => "Trojan · отдельный сервер",
+                    "ss" => "Shadowsocks · отдельный сервер",
+                    "hysteria2" or "hy2" => "Hysteria2 · отдельный сервер",
+                    "tuic" => "TUIC · отдельный сервер",
+                    _ => "HTTPS · подписка"
+                };
+
+        var name = isUrl || isBase64Feed || isInlineConfig
             ? "VPN-подписка " + (_subscriptions.Count + 1)
             : scheme is "vmess" or "ss"
                 ? scheme.ToUpperInvariant() + " сервер"
@@ -263,7 +283,9 @@ public partial class VpnPanel : UserControl
         SubscriptionsList.SelectedItem = subscription;
 
         _isRefreshing = true;
-        SetBusy(true, isUrl || isBase64Feed ? "Обрабатываю подписку…" : "Проверяю сервер…");
+        SetBusy(true, isUrl || isBase64Feed || isInlineConfig
+            ? "Обрабатываю конфигурацию…"
+            : "Проверяю сервер…");
         try
         {
             var servers = await _loader.LoadAsync(subscription);
@@ -290,6 +312,10 @@ public partial class VpnPanel : UserControl
         {
             SubscriptionStatusText.Text = "Подписка сохранена. " + exception.Message;
         }
+        catch (NotSupportedException exception)
+        {
+            SubscriptionStatusText.Text = "Подписка сохранена. " + exception.Message;
+        }
         catch
         {
             SubscriptionStatusText.Text =
@@ -301,6 +327,18 @@ public partial class VpnPanel : UserControl
             SetBusy(false, string.Empty);
             RefreshList();
         }
+    }
+
+    private static bool LooksLikeConfigContent(string value)
+    {
+        var candidate = value.Trim().Trim('\uFEFF');
+        if (candidate.StartsWith("{", StringComparison.Ordinal))
+            return true;
+
+        return candidate.Split(new[] { '\\r', '\\n' },
+                StringSplitOptions.RemoveEmptyEntries)
+            .Any(line => !char.IsWhiteSpace(line[0]) &&
+                         line.StartsWith("proxies:", StringComparison.Ordinal));
     }
 
     private static bool IsBase64Feed(string value)
@@ -315,10 +353,12 @@ public partial class VpnPanel : UserControl
             normalized = normalized.PadRight(
                 normalized.Length + ((4 - normalized.Length % 4) % 4), '=');
             var decoded = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(normalized));
-            return decoded.Contains("vless://", StringComparison.OrdinalIgnoreCase) ||
-                   decoded.Contains("vmess://", StringComparison.OrdinalIgnoreCase) ||
-                   decoded.Contains("trojan://", StringComparison.OrdinalIgnoreCase) ||
-                   decoded.Contains("ss://", StringComparison.OrdinalIgnoreCase);
+            return LooksLikeConfigContent(decoded) ||
+                   new[]
+                   {
+                       "vless://", "vmess://", "trojan://", "ss://",
+                       "hysteria2://", "hy2://", "tuic://"
+                   }.Any(prefix => decoded.Contains(prefix, StringComparison.OrdinalIgnoreCase));
         }
         catch (FormatException)
         {
