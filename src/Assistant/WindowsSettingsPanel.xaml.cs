@@ -3246,22 +3246,32 @@ public partial class WindowsSettingsPanel : UserControl
         ChkdskTimeoutToggle.IsEnabled = false;
         BingSearchToggle.IsChecked = null;
         ChkdskTimeoutToggle.IsChecked = null;
+
         try
         {
             var bingDisabled = await _service.GetBingSearchDisabledAsync();
-            var timeoutIs60 = await _service.GetChkdskTimeoutIs60Async();
             BingSearchToggle.IsChecked = bingDisabled;
             BingSearchStatusText.Text = bingDisabled ? "Веб-поиск отключён" : "Веб-поиск включён";
-            ChkdskTimeoutToggle.IsChecked = timeoutIs60;
-            ChkdskTimeoutStatusText.Text = timeoutIs60 ? "Таймаут: 60 секунд" : "Другое значение или не задан";
             BingSearchToggle.IsEnabled = !_operationInProgress;
-            ChkdskTimeoutToggle.IsEnabled = !_operationInProgress;
         }
         catch (Exception exception)
         {
             BingSearchToggle.IsChecked = null;
-            ChkdskTimeoutToggle.IsChecked = null;
+            BingSearchToggle.IsEnabled = false;
             BingSearchStatusText.Text = "Не удалось достоверно прочитать состояние: " + exception.Message;
+        }
+
+        try
+        {
+            var timeoutIs60 = await _service.GetChkdskTimeoutIs60Async();
+            ChkdskTimeoutToggle.IsChecked = timeoutIs60;
+            ChkdskTimeoutStatusText.Text = timeoutIs60 ? "Таймаут: 60 секунд" : "Таймаут: значение Windows по умолчанию или другое значение";
+            ChkdskTimeoutToggle.IsEnabled = !_operationInProgress;
+        }
+        catch (Exception exception)
+        {
+            ChkdskTimeoutToggle.IsChecked = null;
+            ChkdskTimeoutToggle.IsEnabled = false;
             ChkdskTimeoutStatusText.Text = "Не удалось достоверно прочитать состояние: " + exception.Message;
         }
     }
