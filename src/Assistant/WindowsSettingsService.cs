@@ -2118,7 +2118,7 @@ $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue
     public Task<WindowsUpdatePauseState> ReadWindowsUpdatePauseStateAsync()
     {
         DateTimeOffset? pauseUntil = null;
-        using (var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings", writable: false))
+        using (var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings", writable: false))
         {
             if (key is not null)
             {
