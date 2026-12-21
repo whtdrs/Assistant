@@ -15,6 +15,7 @@ public sealed class VpnEngineService : IVpnEngine
         new(JsonSerializerDefaults.Web);
 
     private readonly XrayCoreInstaller _installer = new();
+    private readonly SingBoxCoreInstaller _singBoxInstaller = new();
     private readonly SemaphoreSlim _operationGate = new(1, 1);
 
     private Process? _brokerProcess;
@@ -40,9 +41,23 @@ public sealed class VpnEngineService : IVpnEngine
             if (IsConnected || _pipe is not null)
                 throw new InvalidOperationException("VPN уже подключается или подключён.");
 
+            var useSingBox = server.Protocol.Equals("hysteria2", StringComparison.OrdinalIgnoreCase) ||
+                             server.Protocol.Equals("hy2", StringComparison.OrdinalIgnoreCase) ||
+                             server.Protocol.Equals("tuic", StringComparison.OrdinalIgnoreCase);
+            var engine = useSingBox ? "sing-box" : "xray";
+
             StatusChanged?.Invoke("Подготавливаю VPN-движок…");
-            await _installer.EnsurePackageAvailableAsync(cancellationToken);
-            var package = _installer.GetPackageDescriptor();
+            string archivePath;
+            if (useSingBox)
+            {
+                await _singBoxInstaller.EnsurePackageAvailableAsync(cancellationToken);
+                archivePath = _singBoxInstaller.GetArchivePath();
+            }
+            else
+            {
+                await _installer.EnsurePackageAvailableAsync(cancellationToken);
+                archivePath = _installer.GetPackageDescriptor().ArchivePath;
+            }
 
             var brokerPath = Path.Combine(AppContext.BaseDirectory, "VpnBroker.exe");
             if (!File.Exists(brokerPath))
@@ -88,9 +103,10 @@ public sealed class VpnEngineService : IVpnEngine
 
             var command = new BrokerCommand(
                 "start",
-                package.ArchivePath,
+                archivePath,
                 server.Protocol,
-                server.Address);
+                server.Address,
+                engine);
 
             await _writer.WriteLineAsync(JsonSerializer.Serialize(command, JsonOptions));
 
@@ -288,7 +304,8 @@ public sealed class VpnEngineService : IVpnEngine
         string Command,
         string? ArchivePath = null,
         string? Protocol = null,
-        string? Address = null);
+        string? Address = null,
+        string? Engine = null);
 
     private sealed record BrokerResponse(string Status, string? Message);
 }
