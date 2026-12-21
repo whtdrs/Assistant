@@ -11,12 +11,12 @@ public sealed class VpnBrokerPathPolicyTests
         var root = CreateTemporaryDirectory();
         try
         {
-            var appDirectory = Path.Combine(root, "Assistant");
-            Directory.CreateDirectory(appDirectory);
-            var broker = Path.Combine(appDirectory, "VpnBroker.exe");
+            var brokerDirectory = Path.Combine(root, "Assistant", "VpnBroker");
+            Directory.CreateDirectory(brokerDirectory);
+            var broker = Path.Combine(brokerDirectory, "VpnBroker.exe");
             File.WriteAllBytes(broker, [0x4D, 0x5A]);
 
-            var result = VpnBrokerPathPolicy.GetTrustedBrokerPath(appDirectory, [root]);
+            var result = VpnBrokerPathPolicy.GetTrustedBrokerPath([broker], [root]);
 
             Assert.Equal(Path.GetFullPath(broker), result);
         }
@@ -32,11 +32,10 @@ public sealed class VpnBrokerPathPolicyTests
         var root = CreateTemporaryDirectory();
         try
         {
-            var appDirectory = Path.Combine(root, "Assistant");
-            Directory.CreateDirectory(appDirectory);
-            File.WriteAllBytes(Path.Combine(appDirectory, "VpnBroker.exe"), [0x4D, 0x5A]);
+            var broker = Path.Combine(root, "VpnBroker.exe");
+            File.WriteAllBytes(broker, [0x4D, 0x5A]);
 
-            Assert.Null(VpnBrokerPathPolicy.GetTrustedBrokerPath(appDirectory, []));
+            Assert.Null(VpnBrokerPathPolicy.GetTrustedBrokerPath([broker], []));
         }
         finally
         {
@@ -51,11 +50,12 @@ public sealed class VpnBrokerPathPolicyTests
         try
         {
             var trustedRoot = Path.Combine(root, "Program Files");
-            var lookalike = Path.Combine(root, "Program Files-Evil", "Assistant");
+            var lookalike = Path.Combine(root, "Program Files-Evil", "Assistant", "VpnBroker");
             Directory.CreateDirectory(lookalike);
-            File.WriteAllBytes(Path.Combine(lookalike, "VpnBroker.exe"), [0x4D, 0x5A]);
+            var broker = Path.Combine(lookalike, "VpnBroker.exe");
+            File.WriteAllBytes(broker, [0x4D, 0x5A]);
 
-            Assert.Null(VpnBrokerPathPolicy.GetTrustedBrokerPath(lookalike, [trustedRoot]));
+            Assert.Null(VpnBrokerPathPolicy.GetTrustedBrokerPath([broker], [trustedRoot]));
         }
         finally
         {
@@ -64,14 +64,14 @@ public sealed class VpnBrokerPathPolicyTests
     }
 
     [Fact]
-    public void RejectsApplicationDirectoryEqualToTrustedRoot()
+    public void RejectsMissingBroker()
     {
         var root = CreateTemporaryDirectory();
         try
         {
-            File.WriteAllBytes(Path.Combine(root, "VpnBroker.exe"), [0x4D, 0x5A]);
+            var broker = Path.Combine(root, "Assistant", "VpnBroker", "VpnBroker.exe");
 
-            Assert.Null(VpnBrokerPathPolicy.GetTrustedBrokerPath(root, [root]));
+            Assert.Null(VpnBrokerPathPolicy.GetTrustedBrokerPath([broker], [root]));
         }
         finally
         {

@@ -10,31 +10,32 @@ namespace Assistant.Services;
 internal static class VpnBrokerPathPolicy
 {
     internal static string? GetTrustedBrokerPath(
-        string applicationBaseDirectory,
+        IEnumerable<string> candidatePaths,
         IEnumerable<string> trustedProgramFilesRoots)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(applicationBaseDirectory);
+        ArgumentNullException.ThrowIfNull(candidatePaths);
         ArgumentNullException.ThrowIfNull(trustedProgramFilesRoots);
 
-        var appDirectory = Path.GetFullPath(applicationBaseDirectory);
-        var brokerPath = Path.GetFullPath(Path.Combine(appDirectory, "VpnBroker.exe"));
-        if (!File.Exists(brokerPath))
-            return null;
+        var roots = trustedProgramFilesRoots
+            .Where(root => !string.IsNullOrWhiteSpace(root))
+            .Select(Path.GetFullPath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
 
-        foreach (var rootValue in trustedProgramFilesRoots)
+        foreach (var candidateValue in candidatePaths)
         {
-            if (string.IsNullOrWhiteSpace(rootValue))
+            if (string.IsNullOrWhiteSpace(candidateValue))
                 continue;
 
-            var root = Path.GetFullPath(rootValue);
-            if (!IsWithinRoot(appDirectory, root) ||
-                !IsWithinRoot(brokerPath, root) ||
-                HasReparsePointBetween(brokerPath, root))
+            var candidate = Path.GetFullPath(candidateValue);
+            if (!File.Exists(candidate))
+                continue;
+
+            foreach (var root in roots)
             {
-                continue;
+                if (IsWithinRoot(candidate, root) && !HasReparsePointBetween(candidate, root))
+                    return candidate;
             }
-
-            return brokerPath;
         }
 
         return null;

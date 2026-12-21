@@ -74,7 +74,7 @@ public sealed class VpnEngineService : IVpnEngine
 
             sessionId = Interlocked.Increment(ref _sessionGeneration);
             _intentionalDisconnect = false;
-            _lastServer = server;
+            Volatile.Write(ref _lastServer, server);
 
             var useSingBox = server.Protocol.Equals("hysteria2", StringComparison.OrdinalIgnoreCase) ||
                              server.Protocol.Equals("hy2", StringComparison.OrdinalIgnoreCase) ||
@@ -94,18 +94,22 @@ public sealed class VpnEngineService : IVpnEngine
                 archivePath = _installer.GetPackageDescriptor().ArchivePath;
             }
 
+            var programFilesRoots = new[]
+            {
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)
+            };
+            var brokerCandidates = programFilesRoots
+                .Where(root => !string.IsNullOrWhiteSpace(root))
+                .Select(root => Path.Combine(root, "Assistant", "VpnBroker", "VpnBroker.exe"));
+
             var brokerPath = VpnBrokerPathPolicy.GetTrustedBrokerPath(
-                AppContext.BaseDirectory,
-                new[]
-                {
-                    Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-                    Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)
-                });
+                brokerCandidates, programFilesRoots);
 
             if (brokerPath is null)
                 throw new InvalidOperationException(
-                    "Запуск VPN заблокирован: защищённый VPN-помощник должен находиться в Program Files. " +
-                    "Запуск из папки пользователя или рабочей копии небезопасен и не будет повышен до администратора.");
+                    "Защищённый VPN-помощник не установлен. Соберите Assistant и выполните " +
+                    "scripts\\install-vpn-broker.ps1 с правами администратора, указав папку сборки.");
 
             var pipeName = "AssistantVpn_" + Guid.NewGuid().ToString("N");
             var userSid = WindowsIdentity.GetCurrent().User?.Value
@@ -248,7 +252,10 @@ public sealed class VpnEngineService : IVpnEngine
         // Removing a subscription must also remove its in-memory reconnect target.
         // The active tunnel may continue until the user disconnects, but it cannot
         // silently reconnect with credentials from a deleted profile.
-        Interlocked.CompareExchange(ref _lastServer, null, server);
+        var removed = Interlocked.CompareExchange(ref _lastServer, null, server);
+        if (!ReferenceEquals(removed, server))
+            return;
+
         try { _reconnectCancellation?.Cancel(); } catch { }
     }
 
@@ -362,10 +369,11 @@ public sealed class VpnEngineService : IVpnEngine
                 IsConnected = false;
                 await CloseBrokerPipeAsync(sessionId);
                 StatusChanged?.Invoke("VPN-соединение завершено.");
+                var reconnectTarget = Volatile.Read(ref _lastServer);
                 if (!_intentionalDisconnect && VpnSettingsStore.Load().AutoReconnect &&
-                    _lastServer is not null && !_disposed)
+                    reconnectTarget is not null && !_disposed)
                 {
-                    await AttemptReconnectAsync(_lastServer);
+                    await AttemptReconnectAsync(reconnectTarget);
                 }
             }
         }
@@ -500,6 +508,7 @@ public sealed class VpnEngineService : IVpnEngine
             for (var attempt = 0; attempt < delays.Length; attempt++)
             {
                 if (_intentionalDisconnect || cancellation.IsCancellationRequested ||
+                    !ReferenceEquals(Volatile.Read(ref _lastServer), server) ||
                     !VpnSettingsStore.Load().AutoReconnect || _disposed)
                 {
                     return;
@@ -510,6 +519,7 @@ public sealed class VpnEngineService : IVpnEngine
 
                 // The user can disable auto-reconnect while the backoff delay is running.
                 if (_intentionalDisconnect || cancellation.IsCancellationRequested ||
+                    !ReferenceEquals(Volatile.Read(ref _lastServer), server) ||
                     !VpnSettingsStore.Load().AutoReconnect || _disposed)
                 {
                     return;

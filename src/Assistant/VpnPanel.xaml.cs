@@ -588,11 +588,12 @@ public partial class VpnPanel : UserControl
         try
         {
             _store.Save(_subscriptions);
+            // Clear the in-memory reconnect target even if saving its preference previously failed.
+            _engine.ForgetSubscription(id);
 
             var settings = VpnSettingsStore.Load();
             if (settings.LastServerSubscriptionId == id)
             {
-                _engine.ForgetSubscription(id);
                 try
                 {
                     VpnSettingsStore.Save(settings with
