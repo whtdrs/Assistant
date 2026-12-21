@@ -135,6 +135,7 @@ public partial class VpnPanel : UserControl
 
         SubscriptionInput.Clear();
         RefreshList();
+        SubscriptionsList.SelectedItem = subscription;
 
         _isRefreshing = true;
         SetBusy(true, isUrl ? "Загружаю подписку…" : "Проверяю сервер…");
