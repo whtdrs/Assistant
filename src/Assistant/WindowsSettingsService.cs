@@ -4209,6 +4209,9 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
             if ($item.Value -notin $allowed) { throw ('Недопустимое сохранённое значение VBS: ' + $item.Name) }
         }
     }
+    foreach ($identity in $expectedRegistry) {
+        if ($identity -notin $seenRegistry) { throw ('В резервной копии VBS отсутствует параметр: ' + $identity) }
+    }
     if ($document.BcdExists -and [string]$document.BcdValue -notin @('Auto', 'Off')) {
         throw 'Существующая резервная копия VBS содержит неизвестное значение BCD. Изменение не выполнено.'
     }
@@ -4313,6 +4316,9 @@ foreach ($item in $document.Registry) {
         }
         if ($item.Value -notin $allowed) { throw ('Недопустимое сохранённое значение VBS: ' + $item.Name) }
     }
+}
+foreach ($identity in $expectedRegistry) {
+    if ($identity -notin $seenRegistry) { throw ('В резервной копии VBS отсутствует параметр: ' + $identity) }
 }
 if ($document.BcdExists -and [string]$document.BcdValue -notin @('Auto', 'Off')) {
     throw 'Резервная копия VBS содержит неизвестное значение hypervisorlaunchtype. Она сохранена без изменений.'
