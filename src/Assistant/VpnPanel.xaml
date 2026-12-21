@@ -53,10 +53,17 @@
                                    FontWeight="SemiBold" Margin="0,10,0,5"/>
                         <TextBlock Text="Движок VPN ещё не подключён. Сейчас доступно управление подписками."
                                    Foreground="#9D91A8" FontSize="12" TextWrapping="Wrap"/>
-                        <Button Content="Подключение будет доступно после настройки VPN-движка"
-                                IsEnabled="False" Height="40" Margin="0,18,0,0"
-                                Background="#21172A" Foreground="#9D91A8"
-                                BorderThickness="0" FontSize="12"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+                            <Button x:Name="ConnectVpnButton" Content="Подключить"
+                                    Style="{StaticResource VpnActionButton}"
+                                    IsEnabled="False" Click="ConnectVpn_Click"
+                                    Margin="0,0,10,0"/>
+                            <Button x:Name="DisconnectVpnButton" Content="Отключить"
+                                    Height="40" Padding="16,0"
+                                    Background="#21172A" Foreground="#D8B4FE"
+                                    BorderBrush="#352044" BorderThickness="1"
+                                    IsEnabled="False" Click="DisconnectVpn_Click"/>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 
