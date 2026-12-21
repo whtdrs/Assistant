@@ -5646,8 +5646,9 @@ catch {
         return Task.FromResult(delay);
     }
 
-    public Task SetContextMenuDelayAsync(bool removeDelay)
+    public async Task SetContextMenuDelayAsync(bool removeDelay)
     {
+        _ = await GetContextMenuDelayAsync();
         using var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\Desktop", writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть настройки рабочего стола Windows.");
         var expected = removeDelay ? "50" : "400";
@@ -5657,7 +5658,6 @@ catch {
         });
         if (!string.Equals(key.GetValue("MenuShowDelay") as string, expected, StringComparison.Ordinal))
             throw new InvalidOperationException("Windows не подтвердила задержку контекстного меню.");
-        return Task.CompletedTask;
     }
 
     public Task<bool> IsWindows11OrLaterAsync()
@@ -5703,6 +5703,7 @@ catch {
         if (!await IsTaskbarEndTaskSupportedAsync())
             throw new NotSupportedException("Команда «Завершить задачу» не поддерживается этой сборкой Windows.");
 
+        _ = await GetTaskbarEndTaskEnabledAsync();
         const string subKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings";
         using var key = Registry.CurrentUser.CreateSubKey(subKeyPath, writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть настройки панели задач Windows.");
@@ -5797,8 +5798,9 @@ catch {{
         return Task.FromResult(number == 1);
     }
 
-    public Task SetTransparencyEnabledAsync(bool enabled)
+    public async Task SetTransparencyEnabledAsync(bool enabled)
     {
+        _ = await GetTransparencyEnabledAsync();
         using var key = Registry.CurrentUser.CreateSubKey(
             @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть параметры визуальных эффектов Windows.");
@@ -5810,7 +5812,6 @@ catch {{
         if (key.GetValue("EnableTransparency") is not int actual || actual != expected)
             throw new InvalidOperationException("Windows не подтвердила состояние прозрачности.");
         NotifyPersonalizationChanged();
-        return Task.CompletedTask;
     }
 
     public Task<bool> GetDarkThemeEnabledAsync()
@@ -5832,6 +5833,7 @@ catch {{
 
     public async Task SetDarkThemeEnabledAsync(bool enabled)
     {
+        _ = await GetDarkThemeEnabledAsync();
         using var key = Registry.CurrentUser.CreateSubKey(
             @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть параметры темы Windows.");
