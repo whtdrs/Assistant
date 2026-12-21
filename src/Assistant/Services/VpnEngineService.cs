@@ -219,6 +219,7 @@ public sealed class VpnEngineService : IAsyncDisposable
 
     private async Task MonitorBrokerAsync()
     {
+        var unexpectedEnd = true;
         try
         {
             while (_reader is not null)
@@ -231,6 +232,7 @@ public sealed class VpnEngineService : IAsyncDisposable
                 if (response?.Status == "stopped")
                 {
                     _brokerExit?.TrySetResult("stopped");
+                    unexpectedEnd = false;
                     break;
                 }
 
@@ -239,7 +241,6 @@ public sealed class VpnEngineService : IAsyncDisposable
                     _brokerExit?.TrySetResult(response.Status);
                     IsConnected = false;
                     StatusChanged?.Invoke("VPN-соединение прервано.");
-                    DeleteRuntimeConfig();
                     break;
                 }
             }
@@ -249,10 +250,11 @@ public sealed class VpnEngineService : IAsyncDisposable
         }
         finally
         {
-            if (IsConnected && (_brokerProcess is null || _brokerProcess.HasExited))
+            if (unexpectedEnd)
             {
                 IsConnected = false;
                 DeleteRuntimeConfig();
+                await CloseBrokerPipeAsync();
                 StatusChanged?.Invoke("VPN-соединение завершено.");
             }
         }
