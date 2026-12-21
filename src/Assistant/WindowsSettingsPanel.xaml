@@ -731,14 +731,6 @@
          <Button Grid.Column="1" Content="Очистить TEMP" Style="{StaticResource ProfileActionButtonStyle}" VerticalAlignment="Center" Click="CleanupTemp_Click"/>
         </Grid>
        </Border>
-       <Expander IsExpanded="False" Background="#0B0810" Foreground="#F5EFFA" BorderBrush="#352044" BorderThickness="1" Padding="15" Margin="0,14,0,0">
-        <Expander.Header><TextBlock Text="Инструкции по активации Windows" Foreground="#F5EFFA" FontSize="14" FontWeight="SemiBold"/></Expander.Header>
-        <StackPanel Margin="0,10,0,2">
-         <TextBlock Text="ТЕСТ АКТИВАЦИИ ВИНДОВ" Foreground="#D8B4FE" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,8"/>
-         <TextBlock Text="1. Откройте Параметры Windows.&#10;2. Перейдите в раздел Система → Активация.&#10;3. Проверьте состояние активации и сведения о цифровой лицензии.&#10;4. При наличии действительного ключа используйте штатный пункт «Изменить ключ продукта»." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap" LineHeight="22"/>
-         <TextBlock Text="Assistant не запускает сторонние активаторы и не изменяет состояние лицензии автоматически." Foreground="#74687D" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
-        </StackPanel>
-       </Expander>
       <StackPanel Margin="0,18,0,0">
        <TextBlock Text="Очистка и обслуживание" Foreground="#F5EFFA" FontSize="21" FontWeight="SemiBold"/>
        <TextBlock Text="Инструменты обслуживания из MakuTweaker. Перед удалением Assistant показывает размер кэша; системные и пользовательские данные вне указанных каталогов не затрагиваются." Foreground="#9D91A8" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,18"/>
