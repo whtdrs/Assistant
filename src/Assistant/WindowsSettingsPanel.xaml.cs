@@ -3310,6 +3310,7 @@ public partial class WindowsSettingsPanel : UserControl
         SmartScreenToggle.IsEnabled = false;
         MemoryIntegrityToggle.IsEnabled = false;
         BitLockerAutoToggle.IsEnabled = false;
+
         try
         {
             var uacEnabled = await _service.GetUacEnabledAsync();
@@ -3318,14 +3319,32 @@ public partial class WindowsSettingsPanel : UserControl
                 ? "UAC включён в конфигурации."
                 : "UAC отключён в конфигурации; для применения перезагрузите Windows.";
             UacToggle.IsEnabled = !_operationInProgress;
+        }
+        catch (Exception exception)
+        {
+            UacToggle.IsChecked = null;
+            UacToggle.IsEnabled = false;
+            UacStatusText.Text = "Не удалось достоверно прочитать состояние UAC: " + exception.Message;
+        }
 
+        try
+        {
             var smartScreenEnabled = await _service.GetSmartScreenEnabledAsync();
             SmartScreenToggle.IsChecked = !smartScreenEnabled;
             SmartScreenStatusText.Text = smartScreenEnabled
                 ? "Политика SmartScreen включена в конфигурации Windows."
                 : "Политика SmartScreen отключена в конфигурации Windows. Активность механизма отдельно не подтверждается.";
             SmartScreenToggle.IsEnabled = !_operationInProgress;
+        }
+        catch (Exception exception)
+        {
+            SmartScreenToggle.IsChecked = null;
+            SmartScreenToggle.IsEnabled = false;
+            SmartScreenStatusText.Text = "Не удалось достоверно прочитать состояние SmartScreen: " + exception.Message;
+        }
 
+        try
+        {
             var memoryIntegrity = await _service.GetMemoryIntegrityStateAsync();
             MemoryIntegrityToggle.IsChecked = !memoryIntegrity.Configured;
             var runningText = memoryIntegrity.Running switch
@@ -3348,30 +3367,28 @@ public partial class WindowsSettingsPanel : UserControl
                 MemoryIntegrityToggle.IsEnabled = false;
                 MemoryIntegrityStatusText.Text += " Не удалось проверить резервную копию VBS: " + vbsBackupError;
             }
+        }
+        catch (Exception exception)
+        {
+            MemoryIntegrityToggle.IsChecked = null;
+            MemoryIntegrityToggle.IsEnabled = false;
+            MemoryIntegrityStatusText.Text = "Не удалось достоверно прочитать состояние целостности памяти: " + exception.Message;
+        }
 
+        try
+        {
             var autoEncryptionPrevented = await _service.GetAutomaticDeviceEncryptionPreventedAsync();
             BitLockerAutoToggle.IsChecked = autoEncryptionPrevented;
             BitLockerAutoStatusText.Text = autoEncryptionPrevented
                 ? "Политика запрещает автоматическое шифрование; уже зашифрованные диски не затрагиваются"
                 : "Политика запрета автоматического шифрования не установлена";
             BitLockerAutoToggle.IsEnabled = !_operationInProgress;
-
         }
         catch (Exception exception)
         {
-            UacToggle.IsChecked = null;
-            SmartScreenToggle.IsChecked = null;
-            MemoryIntegrityToggle.IsChecked = null;
             BitLockerAutoToggle.IsChecked = null;
-            UacToggle.IsEnabled = false;
-            SmartScreenToggle.IsEnabled = false;
-            MemoryIntegrityToggle.IsEnabled = false;
             BitLockerAutoToggle.IsEnabled = false;
-            var message = "Не удалось достоверно прочитать состояние: " + exception.Message;
-            UacStatusText.Text = message;
-            SmartScreenStatusText.Text = message;
-            MemoryIntegrityStatusText.Text = message;
-            BitLockerAutoStatusText.Text = message;
+            BitLockerAutoStatusText.Text = "Не удалось достоверно прочитать состояние автоматического шифрования: " + exception.Message;
         }
 
         TelemetryToggle.IsEnabled = false;
