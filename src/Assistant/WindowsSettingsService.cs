@@ -10058,6 +10058,9 @@ $currentText = $current -join [Environment]::NewLine
 $match = [regex]::Match($currentText, '(?im)^\s*bootmenupolicy\s+(\S+)')
 $hadValue = $match.Success
 $previous = if ($hadValue) { $match.Groups[1].Value } else { $null }
+if ($hadValue -and $previous -notin @('Legacy', 'Standard')) {
+    throw ('Неизвестное исходное значение bootmenupolicy: ' + $previous + '. Изменение отменено.')
+}
 try {
     & bcdedit.exe /set '{current}' bootmenupolicy $desired
     if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не применил bootmenupolicy.' }
