@@ -634,9 +634,10 @@ internal static class Program
     {
         CleanupStaleConfigFiles(engineDirectory);
 
+        var brokerStartTicks = Process.GetCurrentProcess().StartTime.ToUniversalTime().Ticks;
         var configPath = Path.Combine(
             engineDirectory,
-            $"active-{Environment.ProcessId}-{Guid.NewGuid():N}.json");
+            $"active-{Environment.ProcessId}-{brokerStartTicks}-{Guid.NewGuid():N}.json");
         var sddl = $"D:P(A;;GR;;;{userSid.Value})(A;;GA;;;SY)(A;;GA;;;BA)";
 
         if (!ConvertStringSecurityDescriptorToSecurityDescriptor(
@@ -689,10 +690,11 @@ internal static class Program
     {
         foreach (var path in Directory.EnumerateFiles(engineDirectory, "active-*.json"))
         {
-            var parts = Path.GetFileNameWithoutExtension(path).Split('-', 3);
-            if (parts.Length == 3 &&
+            var parts = Path.GetFileNameWithoutExtension(path).Split('-', 4);
+            if (parts.Length == 4 &&
                 int.TryParse(parts[1], out var processId) &&
-                IsConfigOwnerProcessRunning(processId, path))
+                long.TryParse(parts[2], out var processStartTicks) &&
+                IsConfigOwnerProcessRunning(processId, processStartTicks))
                 continue;
 
             try
@@ -705,7 +707,7 @@ internal static class Program
         }
     }
 
-    internal static bool IsConfigOwnerProcessRunning(int processId, string configPath)
+    internal static bool IsConfigOwnerProcessRunning(int processId, long expectedStartTicks)
     {
         try
         {
@@ -713,11 +715,10 @@ internal static class Program
             if (process.HasExited)
                 return false;
 
-            // A PID can be reused after the original broker exits. Keep the config
-            // only when the current process instance predates the file it supposedly owns.
-            var processStartedUtc = process.StartTime.ToUniversalTime();
-            var configCreatedUtc = File.GetCreationTimeUtc(configPath);
-            return processStartedUtc <= configCreatedUtc;
+            // A PID can be reused. Match the process creation timestamp recorded in
+            // the filename instead of trusting the PID alone.
+            var actualStartTicks = process.StartTime.ToUniversalTime().Ticks;
+            return actualStartTicks == expectedStartTicks;
         }
         catch (ArgumentException)
         {
