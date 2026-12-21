@@ -30,7 +30,7 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Restore
-        run: dotnet restore .\\src\\Assistant\\Assistant.csproj
+        run: dotnet restore .\src\Assistant\Assistant.csproj
 
       - name: Build Release
-        run: dotnet build .\\src\\Assistant\\Assistant.csproj --configuration Release --no-restore
+        run: dotnet build .\src\Assistant\Assistant.csproj --configuration Release --no-restore
