@@ -8,9 +8,20 @@ namespace Assistant.Services;
 
 public sealed class VpnSubscriptionStore
 {
-    private static readonly string StorePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "Vpn", "subscriptions.dat");
+    private readonly string _storePath;
+
+    public VpnSubscriptionStore()
+        : this(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Assistant", "Vpn", "subscriptions.dat"))
+    {
+    }
+
+    internal VpnSubscriptionStore(string storePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(storePath);
+        _storePath = Path.GetFullPath(storePath);
+    }
 
     private const int MaximumStoreBytes = 32 * 1024 * 1024;
     private const int MaximumEncryptedStoreBytes = MaximumStoreBytes + 64 * 1024;
@@ -24,16 +35,16 @@ public sealed class VpnSubscriptionStore
 
     public IReadOnlyList<VpnSubscription> Load()
     {
-        if (!File.Exists(StorePath))
+        if (!File.Exists(_storePath))
             return Array.Empty<VpnSubscription>();
 
         try
         {
-            var fileLength = new FileInfo(StorePath).Length;
+            var fileLength = new FileInfo(_storePath).Length;
             if (fileLength is <= 0 or > MaximumEncryptedStoreBytes)
                 throw new InvalidOperationException("Локальное хранилище VPN превышает допустимый размер.");
 
-            var encrypted = File.ReadAllBytes(StorePath);
+            var encrypted = File.ReadAllBytes(_storePath);
             var decrypted = Unprotect(encrypted);
             try
             {
@@ -61,13 +72,14 @@ public sealed class VpnSubscriptionStore
 
     public void Save(IEnumerable<VpnSubscription> subscriptions)
     {
-        var directory = Path.GetDirectoryName(StorePath)!;
+        var directory = Path.GetDirectoryName(_storePath)!;
         Directory.CreateDirectory(directory);
 
         var items = subscriptions.ToList();
         var plainBytes = JsonSerializer.SerializeToUtf8Bytes(items, JsonOptions);
         byte[]? encrypted = null;
-        var temporaryPath = StorePath + ".tmp";
+        // A unique sibling temp file avoids collisions between concurrent app instances.
+        var temporaryPath = _storePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
 
         try
         {
@@ -77,7 +89,7 @@ public sealed class VpnSubscriptionStore
                 throw new InvalidOperationException("Зашифрованное хранилище VPN превышает допустимый размер.");
 
             File.WriteAllBytes(temporaryPath, encrypted);
-            File.Move(temporaryPath, StorePath, true);
+            File.Move(temporaryPath, _storePath, true);
         }
         finally
         {
