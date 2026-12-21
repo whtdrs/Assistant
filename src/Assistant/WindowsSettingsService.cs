@@ -5251,6 +5251,21 @@ catch {
                     Kind: exists ? key.GetValueKind(name) : RegistryValueKind.String);
             });
 
+        foreach (var name in names)
+        {
+            var saved = previous[name];
+            if (!saved.Exists)
+                continue;
+            if (saved.Kind != RegistryValueKind.String || saved.Value is not string raw ||
+                !Regex.IsMatch(raw, @"^\s*\d{1,3}\s+\d{1,3}\s+\d{1,3}\s*$") ||
+                raw.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+                    .Any(part => !byte.TryParse(part, out _)))
+            {
+                throw new InvalidOperationException(
+                    $"Исходный параметр цвета {name} имеет неизвестный формат; изменение отменено.");
+            }
+        }
+
         try
         {
             key.SetValue("Hilight", highlight, RegistryValueKind.String);
