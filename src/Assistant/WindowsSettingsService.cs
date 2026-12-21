@@ -321,8 +321,9 @@ public sealed class WindowsSettingsService
         var value = key?.GetValue("NoDrives", null, RegistryValueOptions.DoNotExpandEnvironmentNames);
         if (value is null)
             return string.Empty;
-        if (key!.GetValueKind("NoDrives") != RegistryValueKind.DWord || value is not int mask || mask < 0)
-            throw new InvalidOperationException("Политика NoDrives имеет неизвестный тип или значение.");
+        if (key!.GetValueKind("NoDrives") != RegistryValueKind.DWord || value is not int mask ||
+            mask < 0 || (mask & ~((1 << 26) - 1)) != 0)
+            throw new InvalidOperationException("Политика NoDrives имеет неизвестный тип или содержит зарезервированные биты.");
 
         var letters = new StringBuilder();
         for (var index = 0; index < 26; index++)
@@ -343,6 +344,9 @@ public sealed class WindowsSettingsService
                 throw new ArgumentException("Допустимы только буквы дисков от A до Z.", nameof(driveLetters));
             mask |= 1 << (letter - 'A');
         }
+
+        // Do not overwrite a policy whose current state cannot be interpreted safely.
+        _ = await ReadHiddenDriveLettersAsync();
 
         using var key = Registry.CurrentUser.CreateSubKey(ExplorerPolicyPath, writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть пользовательскую политику Проводника.");
