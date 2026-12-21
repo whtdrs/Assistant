@@ -1147,6 +1147,8 @@ public partial class WindowsSettingsPanel : UserControl
             _ = RefreshPagingFileStateAsync();
             _ = RefreshBlockedProcessesAsync();
             _ = RefreshLegacyBootMenuStateAsync();
+            _ = RefreshAdvancedBootOptionsStateAsync();
+            _ = RefreshBootLogStateAsync();
             _ = RefreshEdgeUpdateStateAsync();
         }
 
@@ -1777,7 +1779,18 @@ public partial class WindowsSettingsPanel : UserControl
     private async void ToggleUltimatePerformance_Click(object sender, RoutedEventArgs e)
     {
         if (_operationInProgress) return;
-        var state = await _service.ReadUltimatePerformancePlanStateAsync();
+        UltimatePerformanceToggleButton.IsEnabled = false;
+        UltimatePerformancePlanState state;
+        try
+        {
+            state = await _service.ReadUltimatePerformancePlanStateAsync();
+        }
+        catch (Exception exception)
+        {
+            UltimatePerformanceStatusText.Text = "Не удалось определить состояние схемы питания: " + exception.Message;
+            await RefreshUltimatePerformanceStateAsync();
+            return;
+        }
         _operationInProgress = true;
         try
         {
