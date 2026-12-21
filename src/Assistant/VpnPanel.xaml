@@ -447,12 +447,15 @@
                                 <StackPanel>
                                     <TextBlock Text="Автоматическое подключение"
                                                Style="{StaticResource VpnSectionTitle}"/>
-                                    <TextBlock Text="Подключение при запуске Assistant пока не включено: сначала нужно безопасно сохранять и восстанавливать выбранный профиль."
+                                    <TextBlock Text="При запуске Assistant восстановить последний выбранный сервер и запросить подключение. Нужна сохранённая подписка."
                                                Foreground="{StaticResource VpnMuted}" FontSize="11"
                                                TextWrapping="Wrap" Margin="0,4,0,0"/>
                                 </StackPanel>
-                                <TextBlock Text="Позже" Grid.Column="1" Foreground="#8B7B98"
-                                           FontSize="10" VerticalAlignment="Center"/>
+                                <CheckBox x:Name="AutoConnectCheckBox" Grid.Column="1"
+                                          VerticalAlignment="Center" IsChecked="False"
+                                          Checked="AutoConnect_Changed" Unchecked="AutoConnect_Changed"
+                                          Foreground="#D8B4FE"
+                                          ToolTip="Подключаться к последнему выбранному серверу при запуске Assistant"/>
                             </Grid>
                             <Border Height="1" Background="#2B1D38" Margin="0,0,0,14"/>
                             <Grid>

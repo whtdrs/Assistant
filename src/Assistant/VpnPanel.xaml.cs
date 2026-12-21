@@ -15,6 +15,7 @@ public partial class VpnPanel : UserControl
     private bool _isRefreshing;
     private bool _isConnecting;
     private bool _isInitializingSettings = true;
+    private bool _autoConnectAttempted;
     private DateTimeOffset? _connectedAt;
     private readonly DispatcherTimer _connectionTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
@@ -24,11 +25,13 @@ public partial class VpnPanel : UserControl
         var vpnSettings = VpnSettingsStore.Load();
         DnsProfileCombo.SelectedValue = vpnSettings.DnsProfile;
         AutoReconnectCheckBox.IsChecked = vpnSettings.AutoReconnect;
+        AutoConnectCheckBox.IsChecked = vpnSettings.AutoConnect;
         if (DnsProfileCombo.SelectedValue is null)
             DnsProfileCombo.SelectedIndex = 1;
         _isInitializingSettings = false;
         _engine.StatusChanged += Engine_StatusChanged;
         _connectionTimer.Tick += (_, _) => UpdateConnectionTimer();
+        Loaded += VpnPanel_Loaded;
         LoadSubscriptions();
     }
 
@@ -71,6 +74,60 @@ public partial class VpnPanel : UserControl
             DnsSettingsStatusText.Text = "Не удалось сохранить настройку автоподключения.";
         }
     }
+    private void AutoConnect_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isInitializingSettings)
+            return;
+
+        try
+        {
+            var current = VpnSettingsStore.Load();
+            VpnSettingsStore.Save(current with { AutoConnect = AutoConnectCheckBox.IsChecked == true });
+            DnsSettingsStatusText.Text = AutoConnectCheckBox.IsChecked == true
+                ? "Автоподключение включено. При запуске будет восстановлен последний выбранный сервер."
+                : "Автоподключение отключено.";
+        }
+        catch
+        {
+            AutoConnectCheckBox.IsChecked = VpnSettingsStore.Load().AutoConnect;
+            DnsSettingsStatusText.Text = "Не удалось сохранить настройку автоподключения.";
+        }
+    }
+
+    private async void VpnPanel_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (_autoConnectAttempted)
+            return;
+
+        _autoConnectAttempted = true;
+        var settings = VpnSettingsStore.Load();
+        if (!settings.AutoConnect)
+            return;
+
+        if (settings.LastServerSubscriptionId is not { } subscriptionId ||
+            string.IsNullOrWhiteSpace(settings.LastServerFingerprint))
+        {
+            ConnectionStatusText.Text = "Автоподключение включено. Сначала выберите сервер на экране VPN.";
+            return;
+        }
+
+        var subscription = _subscriptions.FirstOrDefault(item => item.Id == subscriptionId);
+        var server = subscription?.Servers?.FirstOrDefault(item =>
+            string.Equals(item.SourceSubscriptionId, subscriptionId.ToString("D"), StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(item.Address is null ? string.Empty : VpnServerIdentity.CreateFingerprint(item.Address),
+                settings.LastServerFingerprint, StringComparison.Ordinal));
+
+        if (server is null)
+        {
+            ConnectionStatusText.Text = "Последний VPN-сервер больше не найден. Выберите сервер заново.";
+            return;
+        }
+
+        SubscriptionsList.SelectedItem = subscription;
+        ServersList.SelectedItem = server;
+        await ConnectToServerAsync(server);
+    }
+
 
     private void DnsProfileCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -150,6 +207,22 @@ public partial class VpnPanel : UserControl
         {
             SelectedServerText.Text = $"Выбран сервер: {server.Name}.";
             SelectedServerSummaryText.Text = server.Name;
+            try
+            {
+                if (Guid.TryParse(server.SourceSubscriptionId, out var subscriptionId))
+                {
+                    var current = VpnSettingsStore.Load();
+                    VpnSettingsStore.Save(current with
+                    {
+                        LastServerSubscriptionId = subscriptionId,
+                        LastServerFingerprint = VpnServerIdentity.CreateFingerprint(server.Address)
+                    });
+                }
+            }
+            catch
+            {
+                DnsSettingsStatusText.Text = "Не удалось сохранить выбранный VPN-сервер.";
+            }
         }
         else
         {
@@ -169,6 +242,14 @@ public partial class VpnPanel : UserControl
         }
 
         if (_isConnecting || ServersList.SelectedItem is not VpnServer server)
+            return;
+
+        await ConnectToServerAsync(server);
+    }
+
+    private async Task ConnectToServerAsync(VpnServer server)
+    {
+        if (_isConnecting || _engine.IsConnected)
             return;
 
         _isConnecting = true;

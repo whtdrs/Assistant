@@ -6,7 +6,12 @@ namespace Assistant.Services;
 /// <summary>
 /// Stores non-secret VPN preferences. Credentials and subscription links remain in the DPAPI-protected store.
 /// </summary>
-public sealed record VpnSettings(string DnsProfile = "cloudflare", bool AutoReconnect = false);
+public sealed record VpnSettings(
+    string DnsProfile = "cloudflare",
+    bool AutoReconnect = false,
+    bool AutoConnect = false,
+    Guid? LastServerSubscriptionId = null,
+    string? LastServerFingerprint = null);
 
 public static class VpnSettingsStore
 {
