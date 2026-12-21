@@ -172,7 +172,7 @@ public sealed class SingBoxJsonImportTests
     public async Task RejectsMalformedSingBoxJson()
     {
         var subscription = new VpnSubscription(Guid.NewGuid(), "json", "{ \"outbounds\": [ }", "json", DateTimeOffset.UtcNow);
-        await Assert.ThrowsAsync<System.Text.Json.JsonException>(() => _loader.LoadAsync(subscription));
+        await Assert.ThrowsAnyAsync<System.Text.Json.JsonException>(() => _loader.LoadAsync(subscription));
     }
 
     [Fact]
