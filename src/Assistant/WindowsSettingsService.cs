@@ -5931,6 +5931,7 @@ catch {{
         if (!await IsSmallTaskbarSupportedAsync())
             throw new NotSupportedException("Текущая сборка Windows не поддерживает новую настройку размера панели задач.");
 
+        _ = await GetSmallTaskbarEnabledAsync();
         using var key = Registry.CurrentUser.CreateSubKey(
             @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть настройки панели задач.");
