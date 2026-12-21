@@ -7888,8 +7888,17 @@ catch {
     {
         using var key = Registry.LocalMachine.OpenSubKey(
             @"SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell", writable: false);
-        var policy = key?.GetValue("ExecutionPolicy")?.ToString();
-        return Task.FromResult(string.IsNullOrWhiteSpace(policy) ? "Не задана" : policy);
+        if (key is null || !key.GetValueNames().Contains("ExecutionPolicy", StringComparer.OrdinalIgnoreCase))
+            return Task.FromResult("Не задана");
+
+        if (key.GetValueKind("ExecutionPolicy") != RegistryValueKind.String ||
+            key.GetValue("ExecutionPolicy", null, RegistryValueOptions.DoNotExpandEnvironmentNames) is not string policy ||
+            policy is not ("Restricted" or "AllSigned" or "RemoteSigned" or "Unrestricted" or "Bypass" or "Undefined"))
+        {
+            throw new InvalidOperationException("Windows вернула неизвестный формат машинной ExecutionPolicy.");
+        }
+
+        return Task.FromResult(policy);
     }
 
     public Task<bool> GetXboxDvrDisabledAsync()
