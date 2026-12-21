@@ -5629,10 +5629,52 @@ else { throw 'Некорректное значение VerboseStatus.' }
         const string path = @"HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System";
         var value = enabled ? 1 : 0;
         var script = $@"
-New-Item -Path '{path}' -Force -ErrorAction Stop | Out-Null
-New-ItemProperty -Path '{path}' -Name VerboseStatus -PropertyType DWord -Value {value} -Force -ErrorAction Stop | Out-Null
-$actual = (Get-ItemProperty -LiteralPath '{path}' -Name VerboseStatus -ErrorAction Stop).VerboseStatus
-if ($actual -ne {value}) {{ throw 'Windows не подтвердила состояние подробных системных сообщений.' }}
+$keyExisted = Test-Path -LiteralPath '{path}' -ErrorAction Stop
+$key = if ($keyExisted) {{ Get-Item -LiteralPath '{path}' -ErrorAction Stop }} else {{ $null }}
+$hadValue = $null -ne $key -and $key.GetValueNames() -contains 'VerboseStatus'
+$previousValue = if ($hadValue) {{ $key.GetValue('VerboseStatus', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) }} else {{ $null }}
+$previousKind = if ($hadValue) {{ $key.GetValueKind('VerboseStatus') }} else {{ [Microsoft.Win32.RegistryValueKind]::DWord }}
+try {{
+    New-Item -Path '{path}' -Force -ErrorAction Stop | Out-Null
+    New-ItemProperty -LiteralPath '{path}' -Name VerboseStatus -PropertyType DWord -Value {value} -Force -ErrorAction Stop | Out-Null
+    $verify = Get-Item -LiteralPath '{path}' -ErrorAction Stop
+    if ($verify.GetValueKind('VerboseStatus') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+        $verify.GetValue('VerboseStatus') -isnot [int] -or $verify.GetValue('VerboseStatus') -ne {value}) {{
+        throw 'Windows не подтвердила состояние подробных системных сообщений.'
+    }}
+}}
+catch {{
+    $applyError = $_.Exception.Message
+    try {{
+        $restore = Get-Item -LiteralPath '{path}' -ErrorAction Stop
+        if ($hadValue) {{
+            $restore.SetValue('VerboseStatus', $previousValue, $previousKind)
+        }} else {{
+            $restore.DeleteValue('VerboseStatus', $false)
+        }}
+        $restored = Get-Item -LiteralPath '{path}' -ErrorAction Stop
+        $stillExists = $restored.GetValueNames() -contains 'VerboseStatus'
+        if ($hadValue) {{
+            if (-not $stillExists -or $restored.GetValueKind('VerboseStatus') -ne $previousKind -or
+                $restored.GetValue('VerboseStatus', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -ne $previousValue) {{
+                throw 'Исходное значение VerboseStatus не восстановлено.'
+            }}
+        }} elseif ($stillExists) {{
+            throw 'Временное значение VerboseStatus осталось после отката.'
+        }}
+        if (-not $keyExisted -and $restored.ValueCount -eq 0 -and $restored.SubKeyCount -eq 0) {{
+            $restored.Close()
+            Remove-Item -LiteralPath '{path}' -Force -ErrorAction Stop
+            if (Test-Path -LiteralPath '{path}' -ErrorAction Stop) {{
+                throw 'Пустой раздел VerboseStatus не удалён после отката.'
+            }}
+        }}
+    }}
+    catch {{
+        throw ('Не удалось применить VerboseStatus: ' + $applyError + '. Откат не подтверждён: ' + $_.Exception.Message)
+    }}
+    throw $applyError
+}}
 ";
         return RunElevatedPowerShellAsync(script);
     }
