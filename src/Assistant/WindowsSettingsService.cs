@@ -1989,6 +1989,7 @@ if ($null -eq $driver) {
 } else {
     throw 'Windows вернула некорректное значение политики обновления драйверов.'
 }
+Import-Module Dism -ErrorAction Stop
 $reserved = Get-WindowsReservedStorageState -ErrorAction Stop
 if ($null -eq $reserved -or $null -eq $reserved.ReservedStorageState) { throw 'Windows не вернула состояние Reserved Storage.' }
 $reservedText = [string]$reserved.ReservedStorageState
@@ -3320,6 +3321,7 @@ catch {
 
     public Task SetReservedStorageDisabledAsync(bool disabled) => RunElevatedPowerShellAsync(@"
 $requestedState = '" + (disabled ? "Disabled" : "Enabled") + @"'
+Import-Module Dism -ErrorAction Stop
 $before = Get-WindowsReservedStorageState -ErrorAction Stop
 if ($null -eq $before -or [string]$before.ReservedStorageState -notin @('Enabled', 'Disabled')) {
     throw 'Не удалось надёжно определить исходное состояние Reserved Storage.'
@@ -3687,6 +3689,23 @@ $results = foreach ($package in $packages) {
                             Select-Object -First 1
                         if ($null -ne $variant) { $iconPath = $variant.FullName }
                     }
+                }
+            }
+        }
+
+        if ([string]::IsNullOrWhiteSpace($iconPath) -and $package.InstallLocation) {
+            $assetRoots = @(
+                [string]$package.InstallLocation,
+                (Join-Path ([string]$package.InstallLocation) 'Assets')
+            )
+            foreach ($assetRoot in $assetRoots) {
+                if (-not (Test-Path -LiteralPath $assetRoot -PathType Container -ErrorAction SilentlyContinue)) { continue }
+                $logoFile = Get-ChildItem -LiteralPath $assetRoot -File -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Name -match '^(StoreLogo|Square44x44Logo|Square150x150Logo|Logo)($|\.)' } |
+                    Select-Object -First 1
+                if ($null -ne $logoFile) {
+                    $iconPath = $logoFile.FullName
+                    break
                 }
             }
         }
@@ -8710,15 +8729,17 @@ if (Get-Process -Name OneDrive -ErrorAction SilentlyContinue) {
 
     private static async Task<string> RunPowerShellAsync(string script)
     {
-        script = "$ErrorActionPreference = 'Stop'; " + script;
+        script = "$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [Console]::OutputEncoding; " + script;
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
         var startInfo = new ProcessStartInfo
         {
             FileName = "powershell.exe",
-            Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}",
+            Arguments = $"-NoProfile -NonInteractive -OutputFormat Text -ExecutionPolicy Bypass -EncodedCommand {encoded}",
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            StandardOutputEncoding = new UTF8Encoding(false),
+            StandardErrorEncoding = new UTF8Encoding(false),
             CreateNoWindow = true
         };
 
