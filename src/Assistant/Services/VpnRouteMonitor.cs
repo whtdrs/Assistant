@@ -6,8 +6,8 @@ using System.Net.Sockets;
 namespace Assistant.Services;
 
 /// <summary>
-/// Verifies that Windows selects the VPN interface for both IPv4 and IPv6 traffic.
-/// This is a route-selection check, not an end-to-end connectivity or kill-switch guarantee.
+/// Verifies Windows route selection for representative public IPv4 and IPv6 probe addresses.
+/// It does not inspect every destination or prove end-to-end connectivity or kill-switch protection.
 /// </summary>
 internal static class VpnRouteMonitor
 {
