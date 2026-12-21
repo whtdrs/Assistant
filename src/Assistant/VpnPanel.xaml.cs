@@ -20,6 +20,10 @@ public partial class VpnPanel : UserControl
     public VpnPanel()
     {
         InitializeComponent();
+        var vpnSettings = VpnSettingsStore.Load();
+        DnsProfileCombo.SelectedValue = vpnSettings.DnsProfile;
+        if (DnsProfileCombo.SelectedValue is null)
+            DnsProfileCombo.SelectedIndex = 1;
         _engine.StatusChanged += Engine_StatusChanged;
         _connectionTimer.Tick += (_, _) => UpdateConnectionTimer();
         LoadSubscriptions();
@@ -46,6 +50,23 @@ public partial class VpnPanel : UserControl
     private void CloseVpnSettings_Click(object sender, RoutedEventArgs e)
     {
         VpnSettingsView.Visibility = Visibility.Collapsed;
+    }
+
+    private void DnsProfileCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (DnsProfileCombo.SelectedItem is not ComboBoxItem { Tag: string profile })
+            return;
+
+        try
+        {
+            VpnSettingsStore.Save(new VpnSettings(profile));
+            if (_engine.IsConnected)
+                SubscriptionStatusText.Text = "DNS сохранён. Новая настройка применится после переподключения.";
+        }
+        catch
+        {
+            SubscriptionStatusText.Text = "Не удалось сохранить DNS-настройку.";
+        }
     }
 
     private void LoadSubscriptions()
