@@ -49,7 +49,8 @@ internal static class Program
             PipeTransmissionMode.Byte,
             PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 
-        await pipe.WaitForConnectionAsync();
+        using (var connectionTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
+            await pipe.WaitForConnectionAsync(connectionTimeout.Token);
 
         using var reader = new StreamReader(pipe, new UTF8Encoding(false), false, 4096, leaveOpen: true);
         using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 4096, leaveOpen: true)
