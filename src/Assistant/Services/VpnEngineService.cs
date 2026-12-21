@@ -29,7 +29,7 @@ public sealed class VpnEngineService : IVpnEngine
     private CancellationTokenSource? _tunnelMonitorCancellation;
     private TaskCompletionSource<string>? _brokerExit;
     private int _sessionGeneration;
-    private bool _disposed;
+    private volatile bool _disposed;
     private volatile bool _intentionalDisconnect;
     private VpnServer? _lastServer;
     private CancellationTokenSource? _reconnectCancellation;
@@ -142,11 +142,12 @@ public sealed class VpnEngineService : IVpnEngine
                     "VPN-движок запустился, но сетевой адаптер не появился. Проверьте настройки Windows и сервер.");
 
             IsConnected = true;
-            _brokerExit = new TaskCompletionSource<string>(
+            var brokerExit = new TaskCompletionSource<string>(
                 TaskCreationOptions.RunContinuationsAsynchronously);
+            _brokerExit = brokerExit;
             var activeReader = _reader
                 ?? throw new InvalidOperationException("Не удалось открыть канал состояния VPN.");
-            _monitorTask = MonitorBrokerAsync(sessionId, activeReader);
+            _monitorTask = MonitorBrokerAsync(sessionId, activeReader, brokerExit);
             _tunnelMonitorCancellation = new CancellationTokenSource();
             _tunnelMonitorTask = MonitorTunnelAsync(sessionId, _tunnelMonitorCancellation.Token);
             StatusChanged?.Invoke("VPN подключён.");
@@ -232,7 +233,7 @@ public sealed class VpnEngineService : IVpnEngine
         return false;
     }
 
-    private async Task MonitorBrokerAsync(int sessionId, StreamReader reader)
+    private async Task MonitorBrokerAsync(int sessionId, StreamReader reader, TaskCompletionSource<string> brokerExit)
     {
         var unexpectedEnd = true;
         try
@@ -246,14 +247,14 @@ public sealed class VpnEngineService : IVpnEngine
                 var response = JsonSerializer.Deserialize<BrokerResponse>(line, JsonOptions);
                 if (response?.Status == "stopped")
                 {
-                    _brokerExit?.TrySetResult("stopped");
+                    brokerExit.TrySetResult("stopped");
                     unexpectedEnd = false;
                     break;
                 }
 
                 if (response?.Status == "exited" || response?.Status == "error")
                 {
-                    _brokerExit?.TrySetResult(response.Status);
+                    brokerExit.TrySetResult(response.Status);
                     IsConnected = false;
                     StatusChanged?.Invoke("VPN-соединение прервано.");
                     break;
@@ -356,6 +357,10 @@ public sealed class VpnEngineService : IVpnEngine
                     return;
                 }
                 catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (InvalidOperationException) when (IsConnected)
                 {
                     return;
                 }
