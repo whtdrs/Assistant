@@ -267,7 +267,7 @@ internal static class Program
         }
     }
 
-    private static FileStream CreateConnectedPipe(string pipeName, SecurityIdentifier userSid)
+    internal static FileStream CreateConnectedPipe(string pipeName, SecurityIdentifier userSid)
     {
         var securityDescriptorText =
             $"D:P(A;;GRGW;;;{userSid.Value})(A;;GA;;;SY)(A;;GA;;;BA)";
@@ -289,7 +289,7 @@ internal static class Program
             pipeHandle = CreateNamedPipe(
                 @"\\.\pipe\" + pipeName,
                 0x00080003,
-                0x00000009,
+                0x00000008,
                 1,
                 4096,
                 4096,
