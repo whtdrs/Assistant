@@ -1827,7 +1827,7 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         using var desktopIconsKey = Registry.CurrentUser.OpenSubKey(desktopIconsPath);
         using var namingTemplatesKey = Registry.CurrentUser.OpenSubKey(namingTemplatesPath);
 
-        static int ReadDwordOrDefault(RegistryKey? registryKey, string name, int defaultValue)
+        static int ReadDwordOrDefault(RegistryKey? registryKey, string name, int defaultValue, params int[] allowedValues)
         {
             if (registryKey is null ||
                 !registryKey.GetValueNames().Contains(name, StringComparer.OrdinalIgnoreCase))
@@ -1838,6 +1838,12 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
             {
                 throw new InvalidOperationException(
                     $"Параметр {registryKey.Name}\\{name} имеет неверный тип; ожидался REG_DWORD.");
+            }
+
+            if (allowedValues.Length > 0 && !allowedValues.Contains(value))
+            {
+                throw new InvalidOperationException(
+                    $"Параметр {registryKey.Name}\\{name} содержит неизвестное значение {value}.");
             }
 
             return value;
@@ -1859,19 +1865,19 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
             return value;
         }
 
-        var hidden = ReadDwordOrDefault(key, "Hidden", 2) == 1;
-        var hideExtensions = ReadDwordOrDefault(key, "HideFileExt", 1) == 0;
-        var launchTo = ReadDwordOrDefault(key, "LaunchTo", 2) == 1;
-        var hideGallery = ReadDwordOrDefault(galleryKey, "System.IsPinnedToNameSpaceTree", 1) == 0;
+        var hidden = ReadDwordOrDefault(key, "Hidden", 2, 1, 2) == 1;
+        var hideExtensions = ReadDwordOrDefault(key, "HideFileExt", 1, 0, 1) == 0;
+        var launchTo = ReadDwordOrDefault(key, "LaunchTo", 2, 1, 2) == 1;
+        var hideGallery = ReadDwordOrDefault(galleryKey, "System.IsPinnedToNameSpaceTree", 1, 0, 1) == 0;
         const string thisPcClsid = "{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
         // A missing value follows the Windows default: the This PC desktop icon is hidden.
-        var showThisPc = ReadDwordOrDefault(desktopIconsKey, thisPcClsid, 1) == 0;
+        var showThisPc = ReadDwordOrDefault(desktopIconsKey, thisPcClsid, 1, 0, 1) == 0;
         var shortcutTemplate = ReadOptionalString(namingTemplatesKey, "ShortcutNameTemplate");
         var removeShortcutSuffix = string.Equals(shortcutTemplate?.Trim('"'), "%s.lnk", StringComparison.OrdinalIgnoreCase);
-        var hideFrequent = ReadDwordOrDefault(explorerKey, "ShowFrequent", 1) == 0;
-        var hideRecent = ReadDwordOrDefault(policiesKey, "NoRecentDocsHistory", 0) == 1;
-        var checkBoxes = ReadDwordOrDefault(key, "AutoCheckSelect", 0) == 1;
-        var confirmDelete = ReadDwordOrDefault(policiesKey, "ConfirmFileDelete", 0) == 1;
+        var hideFrequent = ReadDwordOrDefault(explorerKey, "ShowFrequent", 1, 0, 1) == 0;
+        var hideRecent = ReadDwordOrDefault(policiesKey, "NoRecentDocsHistory", 0, 0, 1) == 1;
+        var checkBoxes = ReadDwordOrDefault(key, "AutoCheckSelect", 0, 0, 1) == 1;
+        var confirmDelete = ReadDwordOrDefault(policiesKey, "ConfirmFileDelete", 0, 0, 1) == 1;
 
         return new ExplorerTweakState(hidden, hideExtensions, launchTo, hideGallery, showThisPc,
             removeShortcutSuffix, hideFrequent, hideRecent, checkBoxes, confirmDelete,
