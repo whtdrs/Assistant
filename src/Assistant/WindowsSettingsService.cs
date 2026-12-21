@@ -5653,6 +5653,11 @@ function Validate-TelemetryState($state) {
     }
 }
 function Restore-TelemetryState($state) {
+    foreach ($entry in @($state.RegistryKeys | Where-Object { $_.Exists })) {
+        if ($null -eq (Get-RegistryKeyOrNull $entry.Path)) {
+            New-Item -Path $entry.Path -Force -ErrorAction Stop | Out-Null
+        }
+    }
     foreach ($item in $state.Registry) {
         if ($item.Exists) {
             New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null
