@@ -149,7 +149,7 @@ internal static class Program
                 enginePath = await EnsureTrustedXrayAsync(command.ArchivePath, userLocalAppData);
                 try
                 {
-                    configJson = new XrayConfigBuilder().BuildTunnelConfig(command.Protocol, command.Address);
+                    configJson = new XrayConfigBuilder().BuildTunnelConfig(command.Protocol, command.Address, command.DnsProfile ?? "cloudflare");
                 }
                 catch (Exception exception) when (
                     exception is InvalidOperationException or NotSupportedException)
@@ -900,7 +900,8 @@ internal static class Program
         string? ArchivePath = null,
         string? Protocol = null,
         string? Address = null,
-        string? Engine = null);
+        string? Engine = null,
+        string? DnsProfile = null);
 
     private sealed record BrokerResponse(string Status, string? Message);
 
