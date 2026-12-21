@@ -102,9 +102,30 @@ public sealed class HardwareMonitorService
     {
         try
         {
+            // GPU Engine counters do not reliably identify the physical adapter in this query.
+            // Do not attribute an aggregate value when Windows reports multiple display adapters.
+            using (var adapterSearcher = new ManagementObjectSearcher(
+                "SELECT PNPDeviceID FROM Win32_VideoController"))
+            using (var adapters = adapterSearcher.Get())
+            {
+                var adapterCount = 0;
+                foreach (ManagementObject adapter in adapters)
+                {
+                    using (adapter)
+                    {
+                        adapterCount++;
+                        if (adapterCount > 1)
+                            return null;
+                    }
+                }
+
+                if (adapterCount != 1)
+                    return null;
+            }
+
             using var searcher = new ManagementObjectSearcher(
                 "SELECT Name, UtilizationPercentage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine");
-            var total = 0d;
+            var busiestEngine = 0d;
             var found = false;
             foreach (ManagementObject item in searcher.Get())
             {
@@ -117,12 +138,15 @@ public sealed class HardwareMonitorService
                     if (double.TryParse(Convert.ToString(item["UtilizationPercentage"], CultureInfo.InvariantCulture),
                         NumberStyles.Any, CultureInfo.InvariantCulture, out var value))
                     {
-                        total += Math.Max(0, value);
+                        busiestEngine = Math.Max(busiestEngine, value);
                         found = true;
                     }
                 }
             }
-            return found ? Math.Clamp(total, 0, 100) : null;
+
+            // Counters are emitted per process/engine instance. Summing them double-counts
+            // concurrent work; the busiest 3D engine is the safer aggregate estimate.
+            return found ? Math.Clamp(busiestEngine, 0, 100) : null;
         }
         catch { return null; }
     }
@@ -147,18 +171,30 @@ public sealed class HardwareMonitorService
         try
         {
             using var searcher = new ManagementObjectSearcher(
-                "SELECT Name, AdapterRAM FROM Win32_VideoController WHERE Name IS NOT NULL");
+                "SELECT Name, AdapterRAM, PNPDeviceID FROM Win32_VideoController WHERE Name IS NOT NULL");
             var adapters = new List<(string Name, ulong? MemoryBytes)>();
+            var seenDeviceIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenFallbackNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (ManagementObject item in searcher.Get())
             {
                 using (item)
                 {
                     var name = Convert.ToString(item["Name"], CultureInfo.InvariantCulture)?.Trim();
-                    if (string.IsNullOrWhiteSpace(name) ||
-                        adapters.Any(adapter => string.Equals(adapter.Name, name, StringComparison.OrdinalIgnoreCase)))
+                    if (string.IsNullOrWhiteSpace(name))
                         continue;
 
-                    ulong? memoryBytes = ReadRegistryVideoMemory(name);
+                    var pnpDeviceId = Convert.ToString(item["PNPDeviceID"], CultureInfo.InvariantCulture)?.Trim() ?? string.Empty;
+                    if (pnpDeviceId.Length > 0)
+                    {
+                        if (!seenDeviceIds.Add(pnpDeviceId))
+                            continue;
+                    }
+                    else if (!seenFallbackNames.Add(name))
+                    {
+                        continue;
+                    }
+
+                    ulong? memoryBytes = ReadRegistryVideoMemory(name, pnpDeviceId);
                     if (!memoryBytes.HasValue && item["AdapterRAM"] != null &&
                         ulong.TryParse(Convert.ToString(item["AdapterRAM"], CultureInfo.InvariantCulture),
                             NumberStyles.Any, CultureInfo.InvariantCulture, out var adapterRam) &&
@@ -184,45 +220,65 @@ public sealed class HardwareMonitorService
         }
     }
 
-    // WMI AdapterRAM is 32-bit; prefer the driver's 64-bit registry value for GPUs above 4 GB.
-    private static ulong? ReadRegistryVideoMemory(string adapterName)
+    // WMI AdapterRAM is 32-bit; prefer a uniquely matched driver's 64-bit value.
+    private static ulong? ReadRegistryVideoMemory(string adapterName, string pnpDeviceId)
     {
         try
         {
-            using var videoRoot = Registry.LocalMachine.OpenSubKey(
-                @"SYSTEM\CurrentControlSet\Control\Video");
-            if (videoRoot is null) return null;
+            const string adaptersPath = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+            using var adapters = Registry.LocalMachine.OpenSubKey(adaptersPath, writable: false);
+            if (adapters is null)
+                return null;
 
-            foreach (var adapterKeyName in videoRoot.GetSubKeyNames())
+            var deviceIdMatches = new List<ulong>();
+            var descriptionMatches = new List<ulong>();
+            foreach (var subKeyName in adapters.GetSubKeyNames())
             {
-                using var adapterKey = videoRoot.OpenSubKey(adapterKeyName);
-                if (adapterKey is null) continue;
+                if (subKeyName.Length != 4 || !subKeyName.All(char.IsAsciiHexDigit))
+                    continue;
 
-                foreach (var instanceName in adapterKey.GetSubKeyNames())
+                using var adapter = adapters.OpenSubKey(subKeyName, writable: false);
+                if (adapter is null)
+                    continue;
+
+                var raw = adapter.GetValue("HardwareInformation.qwMemorySize");
+                var bytes = raw switch
                 {
-                    using var instance = adapterKey.OpenSubKey(instanceName);
-                    if (instance is null) continue;
+                    ulong unsignedValue => unsignedValue,
+                    long signedValue when signedValue > 0 => (ulong)signedValue,
+                    int dwordValue when dwordValue > 0 => (ulong)dwordValue,
+                    byte[] binaryValue when binaryValue.Length >= sizeof(ulong) => BitConverter.ToUInt64(binaryValue, 0),
+                    string text when ulong.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedValue) => parsedValue,
+                    _ => 0UL
+                };
+                if (bytes == 0)
+                    continue;
 
-                    var registryName = Convert.ToString(
-                        instance.GetValue("HardwareInformation.AdapterString"), CultureInfo.InvariantCulture);
-                    if (string.IsNullOrWhiteSpace(registryName) ||
-                        (!adapterName.Contains(registryName, StringComparison.OrdinalIgnoreCase) &&
-                         !registryName.Contains(adapterName, StringComparison.OrdinalIgnoreCase)))
-                        continue;
-
-                    var raw = instance.GetValue("HardwareInformation.qwMemorySize");
-                    if (raw is ulong qword && qword > 0) return qword;
-                    if (raw is long signed && signed > 0) return (ulong)signed;
-                    if (raw is int dword && dword > 0) return (ulong)dword;
-                    if (raw is byte[] bytes && bytes.Length >= 8)
-                    {
-                        var parsed = BitConverter.ToUInt64(bytes, 0);
-                        if (parsed > 0) return parsed;
-                    }
+                var matchingDeviceId = Convert.ToString(adapter.GetValue("MatchingDeviceId"), CultureInfo.InvariantCulture) ?? string.Empty;
+                if (!string.IsNullOrWhiteSpace(pnpDeviceId) &&
+                    !string.IsNullOrWhiteSpace(matchingDeviceId) &&
+                    pnpDeviceId.StartsWith(matchingDeviceId, StringComparison.OrdinalIgnoreCase))
+                {
+                    deviceIdMatches.Add(bytes);
+                    continue;
                 }
+
+                var description = Convert.ToString(adapter.GetValue("DriverDesc"), CultureInfo.InvariantCulture) ?? string.Empty;
+                if (!string.IsNullOrWhiteSpace(adapterName) &&
+                    string.Equals(description, adapterName, StringComparison.OrdinalIgnoreCase))
+                    descriptionMatches.Add(bytes);
             }
+
+            if (deviceIdMatches.Count == 1)
+                return deviceIdMatches[0];
+            if (deviceIdMatches.Count > 1)
+                return null;
+            return descriptionMatches.Count == 1 ? descriptionMatches[0] : null;
         }
-        catch { }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            // Registry access is optional; the WMI value remains available as a fallback.
+        }
 
         return null;
     }
@@ -235,24 +291,91 @@ public sealed class HardwareMonitorService
         try
         {
             using var searcher = new ManagementObjectSearcher(
-                "SELECT SMBIOSMemoryType FROM Win32_PhysicalMemory");
-            var types = new HashSet<ushort>();
+                "SELECT SMBIOSMemoryType, MemoryType, ConfiguredClockSpeed, Speed FROM Win32_PhysicalMemory");
+            var smbiosTypes = new HashSet<ushort>();
+            var legacyTypes = new HashSet<ushort>();
+            var effectiveSpeeds = new List<uint>();
+
             foreach (ManagementObject item in searcher.Get())
             {
                 using (item)
                 {
-                    if (item["SMBIOSMemoryType"] != null &&
-                        ushort.TryParse(Convert.ToString(item["SMBIOSMemoryType"], CultureInfo.InvariantCulture), out var type) &&
-                        type != 0)
-                        types.Add(type);
+                    if (ushort.TryParse(Convert.ToString(item["SMBIOSMemoryType"], CultureInfo.InvariantCulture),
+                        NumberStyles.Integer, CultureInfo.InvariantCulture, out var smbiosType) && smbiosType > 0)
+                        smbiosTypes.Add(smbiosType);
+
+                    if (ushort.TryParse(Convert.ToString(item["MemoryType"], CultureInfo.InvariantCulture),
+                        NumberStyles.Integer, CultureInfo.InvariantCulture, out var legacyType) && legacyType > 0)
+                        legacyTypes.Add(legacyType);
+
+                    var configuredSpeed = uint.TryParse(Convert.ToString(item["ConfiguredClockSpeed"], CultureInfo.InvariantCulture),
+                        NumberStyles.Integer, CultureInfo.InvariantCulture, out var configured) ? configured : 0;
+                    var ratedSpeed = uint.TryParse(Convert.ToString(item["Speed"], CultureInfo.InvariantCulture),
+                        NumberStyles.Integer, CultureInfo.InvariantCulture, out var rated) ? rated : 0;
+                    var effectiveSpeed = configuredSpeed > 0 ? configuredSpeed : ratedSpeed;
+                    if (effectiveSpeed > 0)
+                        effectiveSpeeds.Add(effectiveSpeed);
                 }
             }
 
-            if (types.Contains(34)) return "DDR5";
-            if (types.Contains(26)) return "DDR4";
-            if (types.Contains(24)) return "DDR3";
-            if (types.Contains(35)) return "LPDDR5";
-            if (types.Contains(30)) return "LPDDR4";
+            static string? MapSmbiosType(ushort type) => type switch
+            {
+                18 => "DDR",
+                19 => "DDR2",
+                20 => "DDR2 FB-DIMM",
+                24 => "DDR3",
+                25 => "FBD2",
+                26 => "DDR4",
+                27 => "LPDDR",
+                28 => "LPDDR2",
+                29 => "LPDDR3",
+                30 => "LPDDR4",
+                31 => "NVDIMM-N",
+                32 => "HBM",
+                33 => "HBM2",
+                34 => "DDR5",
+                35 => "LPDDR5",
+                36 => "HBM3",
+                37 => "MRDIMM",
+                38 => "LPDDR6",
+                _ => null
+            };
+
+            var detectedSmbios = smbiosTypes.Select(MapSmbiosType)
+                .Where(type => type is not null)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            if (detectedSmbios.Length > 0)
+                return string.Join(" / ", detectedSmbios!);
+
+            static string? MapLegacyType(ushort type) => type switch
+            {
+                20 => "DDR",
+                21 => "DDR2",
+                22 => "DDR2 FB-DIMM",
+                24 => "DDR3",
+                25 => "FBD2",
+                26 => "DDR4",
+                _ => null
+            };
+
+            var detectedLegacy = legacyTypes.Select(MapLegacyType)
+                .Where(type => type is not null)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            if (detectedLegacy.Length > 0)
+                return string.Join(" / ", detectedLegacy!);
+
+            if (effectiveSpeeds.Count > 0)
+            {
+                var averageSpeed = effectiveSpeeds.Average(speed => (double)speed);
+                if (averageSpeed >= 4800) return "DDR5 (по частоте)";
+                if (averageSpeed >= 2133) return "DDR4 (по частоте)";
+                if (averageSpeed >= 800) return "DDR3 (по частоте)";
+                if (averageSpeed >= 400) return "DDR2 (по частоте)";
+                return "DDR (по частоте)";
+            }
+
             return "тип не определён";
         }
         catch { return "тип не определён"; }
@@ -269,7 +392,7 @@ public sealed class HardwareMonitorService
                     continue;
 
                 var total = ToGb((ulong)drive.TotalSize);
-                var free = ToGb((ulong)drive.AvailableFreeSpace);
+                var free = ToGb((ulong)drive.TotalFreeSpace);
                 disks.Add(new DiskSensor(drive.Name.TrimEnd('\\'), drive.VolumeLabel, total, free));
             }
             catch { }
