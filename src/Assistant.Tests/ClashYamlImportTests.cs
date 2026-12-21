@@ -1,0 +1,150 @@
+using System.Text;
+using Assistant.Services;
+using Xunit;
+
+namespace Assistant.Tests;
+
+public sealed class ClashYamlImportTests
+{
+    private readonly VpnSubscriptionLoader _loader = new();
+
+    [Fact]
+    public async Task ImportsSupportedClashProxyTypes()
+    {
+        const string yaml = """
+        proxies:
+          - name: VLESS WS
+            type: vless
+            server: vless.example
+            port: 443
+            uuid: d4c3b2a1-1111-2222-3333-0123456789ab
+            tls: true
+            servername: vless.example
+            network: ws
+            ws-opts:
+              path: /edge
+              headers:
+                Host: cdn.example
+          - name: VMess TCP
+            type: vmess
+            server: vmess.example
+            port: 443
+            uuid: d4c3b2a1-1111-2222-3333-0123456789ab
+            alterId: 0
+            cipher: auto
+            tls: true
+          - name: Trojan
+            type: trojan
+            server: trojan.example
+            port: 443
+            password: dummy-password
+            tls: true
+          - name: Shadowsocks
+            type: ss
+            server: ss.example
+            port: 8388
+            cipher: aes-256-gcm
+            password: dummy-password
+          - name: Hysteria2
+            type: hysteria2
+            server: hy.example
+            port: 443
+            password: dummy-password
+            sni: hy.example
+            obfs: salamander
+            obfs-password: dummy-obfs
+          - name: TUIC
+            type: tuic
+            server: tuic.example
+            port: 443
+            uuid: d4c3b2a1-1111-2222-3333-0123456789ab
+            password: dummy-password
+            sni: tuic.example
+            congestion-controller: bbr
+            udp-relay-mode: native
+        """;
+
+        var subscription = new VpnSubscription(Guid.NewGuid(), "clash", yaml, "yaml", DateTimeOffset.UtcNow);
+        var servers = await _loader.LoadAsync(subscription);
+
+        Assert.Equal(6, servers.Count);
+        Assert.Contains(servers, server => server.Protocol == "VLESS" && server.Address.Contains("type=ws"));
+        Assert.Contains(servers, server => server.Protocol == "VMESS");
+        Assert.Contains(servers, server => server.Protocol == "TROJAN");
+        Assert.Contains(servers, server => server.Protocol == "SS");
+        Assert.Contains(servers, server => server.Protocol == "HYSTERIA2");
+        Assert.Contains(servers, server => server.Protocol == "TUIC");
+    }
+
+    [Fact]
+    public async Task ImportsBase64EncodedClashYaml()
+    {
+        const string yaml = """
+        proxies:
+          - name: Trojan
+            type: trojan
+            server: trojan.example
+            port: 443
+            password: dummy-password
+            tls: true
+        """;
+        var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(yaml));
+        var subscription = new VpnSubscription(Guid.NewGuid(), "clash", encoded, "base64", DateTimeOffset.UtcNow);
+
+        var server = Assert.Single(await _loader.LoadAsync(subscription));
+        Assert.Equal("TROJAN", server.Protocol);
+    }
+
+    [Fact]
+    public async Task RejectsClashWithTlsVerificationDisabled()
+    {
+        const string yaml = """
+        proxies:
+          - name: Trojan
+            type: trojan
+            server: trojan.example
+            port: 443
+            password: dummy-password
+            tls: true
+            skip-cert-verify: true
+        """;
+        var subscription = new VpnSubscription(Guid.NewGuid(), "clash", yaml, "yaml", DateTimeOffset.UtcNow);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _loader.LoadAsync(subscription));
+    }
+
+    [Fact]
+    public async Task RejectsUnsupportedClashProxyOptions()
+    {
+        const string yaml = """
+        proxies:
+          - name: Trojan
+            type: trojan
+            server: trojan.example
+            port: 443
+            password: dummy-password
+            tls: true
+            plugin: custom-plugin
+        """;
+        var subscription = new VpnSubscription(Guid.NewGuid(), "clash", yaml, "yaml", DateTimeOffset.UtcNow);
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => _loader.LoadAsync(subscription));
+    }
+
+    [Fact]
+    public async Task RejectsInvalidClashProxyAddress()
+    {
+        const string yaml = """
+        proxies:
+          - name: Trojan
+            type: trojan
+            server: attacker.example/path@host
+            port: 443
+            password: dummy-password
+            tls: true
+        """;
+        var subscription = new VpnSubscription(Guid.NewGuid(), "clash", yaml, "yaml", DateTimeOffset.UtcNow);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _loader.LoadAsync(subscription));
+    }
+}
