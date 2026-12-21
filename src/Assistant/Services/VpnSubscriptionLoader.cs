@@ -108,6 +108,8 @@ public sealed class VpnSubscriptionLoader
 
         if (candidate.StartsWith("{", StringComparison.Ordinal))
             return SingBoxJsonImporter.Parse(candidate, sourceId);
+        if (LooksLikeClashYaml(candidate))
+            return ClashYamlImporter.Parse(candidate, sourceId);
 
         var lines = candidate.Split(new[] { '\r', '\n' },
             StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -122,6 +124,8 @@ public sealed class VpnSubscriptionLoader
             var decodedContent = decoded.Trim().Trim('\uFEFF');
             if (decodedContent.StartsWith("{", StringComparison.Ordinal))
                 return SingBoxJsonImporter.Parse(decodedContent, sourceId);
+            if (LooksLikeClashYaml(decodedContent))
+                return ClashYamlImporter.Parse(decodedContent, sourceId);
 
             lines = decodedContent.Split(new[] { '\r', '\n' },
                 StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -133,6 +137,11 @@ public sealed class VpnSubscriptionLoader
         throw new InvalidOperationException(
             "В подписке не найдено поддерживаемых серверов (VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC).");
     }
+
+    private static bool LooksLikeClashYaml(string content) =>
+        content.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries)
+            .Any(line => !char.IsWhiteSpace(line[0]) &&
+                         line.StartsWith("proxies:", StringComparison.Ordinal));
 
     private static List<VpnServer> ParseLines(IEnumerable<string> lines, string sourceId)
     {
