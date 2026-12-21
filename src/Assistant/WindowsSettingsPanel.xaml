@@ -313,6 +313,7 @@
      <ControlTemplate TargetType="{x:Type ScrollBar}">
       <Grid Background="Transparent">
        <Track x:Name="PART_Track" Orientation="{TemplateBinding Orientation}"
+              IsDirectionReversed="{TemplateBinding IsDirectionReversed}"
               Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
               Value="{TemplateBinding Value}" ViewportSize="{TemplateBinding ViewportSize}">
         <Track.DecreaseRepeatButton>
