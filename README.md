@@ -17,3 +17,7 @@ The first milestone is the desktop shell and the login/registration interface. A
 ```powershell
 dotnet build .\src\Assistant\Assistant.csproj --configuration Release
 ```
+
+## License
+
+Assistant is licensed under the **GNU General Public License v3.0 only**. See [LICENSE](LICENSE) for the full license text.
