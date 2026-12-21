@@ -279,7 +279,6 @@
        <Button x:Name="SystemCategoryButton" Tag="System" Content="🖥️   Система и восстановление" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
        <Button x:Name="PersonalizationCategoryButton" Tag="Personalization" Content="🎨   Персонализация" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
        <Button x:Name="UwpCategoryButton" Tag="Uwp" Content="🗑️   Удаление UWP-приложений" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
-       <Button x:Name="QuickCategoryButton" Tag="Quick" Content="⚙️   Быстрая настройка Windows" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
        <Button x:Name="AdvancedCategoryButton" Tag="Advanced" Content="☰   Продвинутые настройки" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
        <Button x:Name="ComponentsCategoryButton" Tag="Components" Content="🧩   Компоненты Windows" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
        <Button x:Name="PerformanceCategoryButton" Tag="Performance" Content="🚀   Производительность" Style="{StaticResource CategoryButtonStyle}" Click="CategoryButton_Click"/>
@@ -1236,7 +1235,7 @@
          <TextBlock Text="Установить DirectPlay" Foreground="#F5EFFA" FontSize="14" FontWeight="SemiBold"/>
          <TextBlock Text="Добавляет устаревший компонент DirectPlay для совместимости со старыми играми." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,10"/>
          <StackPanel Orientation="Horizontal">
-          <Button Content="Установить" Style="{StaticResource ProfileActionButtonStyle}" Click="InstallDirectPlay_Click" Margin="0,0,10,0"/>
+          <Button x:Name="DirectPlayActionButton" Content="Установить" Style="{StaticResource ProfileActionButtonStyle}" Click="InstallDirectPlay_Click" Margin="0,0,10,0"/>
           <TextBlock x:Name="DirectPlayStatusText" Text="Состояние не проверено." Foreground="#A99EAF" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap"/>
          </StackPanel>
         </StackPanel>
@@ -1246,7 +1245,7 @@
          <TextBlock Text="Установить .NET Framework 2.0, 3.0, 3.5" Foreground="#F5EFFA" FontSize="14" FontWeight="SemiBold"/>
          <TextBlock Text="Включает компонент .NET Framework 3.5, в который входят версии 2.0 и 3.0. Может потребоваться доступ к Windows Update или установочному источнику." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,10"/>
          <StackPanel Orientation="Horizontal">
-          <Button Content="Установить" Style="{StaticResource ProfileActionButtonStyle}" Click="InstallNetFx3_Click" Margin="0,0,10,0"/>
+          <Button x:Name="NetFx3ActionButton" Content="Установить" Style="{StaticResource ProfileActionButtonStyle}" Click="InstallNetFx3_Click" Margin="0,0,10,0"/>
           <TextBlock x:Name="NetFx3StatusText" Text="Состояние не проверено." Foreground="#A99EAF" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap"/>
          </StackPanel>
         </StackPanel>
