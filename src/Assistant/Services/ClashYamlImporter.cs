@@ -31,6 +31,9 @@ public static class ClashYamlImporter
             stream.Documents[0].RootNode is not YamlMappingNode root)
             throw new InvalidOperationException("Clash YAML должен содержать один корневой объект.");
 
+        var nodeCount = 0;
+        EnsureSafeYamlStructure(root, depth: 0, ref nodeCount);
+
         if (GetNode(root, "proxies") is not YamlSequenceNode proxies)
             throw new InvalidOperationException("В Clash YAML отсутствует массив proxies.");
 
@@ -459,6 +462,34 @@ public static class ClashYamlImporter
                 string.Equals(scalar.Value, key, StringComparison.Ordinal))
                 return pair.Value;
         return null;
+    }
+
+    private const int MaximumYamlDepth = 32;
+    private const int MaximumYamlNodes = 20_000;
+
+    private static void EnsureSafeYamlStructure(YamlNode node, int depth, ref int nodeCount)
+    {
+        if (depth > MaximumYamlDepth || ++nodeCount > MaximumYamlNodes)
+            throw new InvalidOperationException("Clash YAML превышает допустимую сложность структуры.");
+
+        if (node is YamlMappingNode mapping)
+        {
+            var keys = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var pair in mapping.Children)
+            {
+                if (pair.Key is not YamlScalarNode key || key.Value is null)
+                    throw new NotSupportedException("Clash YAML поддерживает только простые строковые ключи.");
+                if (!keys.Add(key.Value))
+                    throw new InvalidOperationException($"Clash YAML содержит повторяющийся ключ «{key.Value}».");
+
+                EnsureSafeYamlStructure(pair.Value, depth + 1, ref nodeCount);
+            }
+        }
+        else if (node is YamlSequenceNode sequence)
+        {
+            foreach (var child in sequence.Children)
+                EnsureSafeYamlStructure(child, depth + 1, ref nodeCount);
+        }
     }
 
     private static void EnsureAllowed(YamlMappingNode node, params string[] allowed)
