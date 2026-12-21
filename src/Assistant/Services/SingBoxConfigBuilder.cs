@@ -97,6 +97,9 @@ public sealed class SingBoxConfigBuilder
             ["tls"] = tls
         };
 
+        if (!query.ContainsKey("obfs") && query.ContainsKey("obfs-password"))
+            throw new InvalidOperationException("Для obfs-password необходимо указать obfs.");
+
         if (query.TryGetValue("obfs", out var obfsType) &&
             !string.IsNullOrWhiteSpace(obfsType))
         {
