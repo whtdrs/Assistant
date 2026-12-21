@@ -41,15 +41,30 @@ public sealed class VpnBrokerProcessLifecycleTests
     {
         Assert.True(OperatingSystem.IsWindows());
 
-        var commandPath = Path.Combine(Environment.SystemDirectory, "cmd.exe");
-        using var job = BrokerProgram.CreateKillOnCloseJob();
-        using var process = BrokerProgram.StartEngineInKillOnCloseJob(
-            commandPath,
-            new[] { "/c", "exit 0" },
-            job);
+        var sourcePath = Path.Combine(Environment.SystemDirectory, "whoami.exe");
+        var testDirectory = Path.Combine(
+            Path.GetTempPath(), $"Assistant VPN Process Test {Guid.NewGuid():N}");
+        Directory.CreateDirectory(testDirectory);
 
-        await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        try
+        {
+            var executablePath = Path.Combine(testDirectory, "whoami.exe");
+            File.Copy(sourcePath, executablePath);
 
-        Assert.Equal(0, process.ExitCode);
+            using var job = BrokerProgram.CreateKillOnCloseJob();
+            using var process = BrokerProgram.StartEngineInKillOnCloseJob(
+                executablePath,
+                new[] { "/user" },
+                job);
+
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal(0, process.ExitCode);
+        }
+        finally
+        {
+            if (Directory.Exists(testDirectory))
+                Directory.Delete(testDirectory, recursive: true);
+        }
     }
 }
