@@ -255,7 +255,10 @@ public static class ClashYamlImporter
                 EnsureAllowed(ws, "path", "headers", "max-early-data", "early-data-header-name");
                 AddQuery(query, "path", GetString(ws, "path"));
                 if (GetNode(ws, "headers") is YamlMappingNode headers)
+                {
+                    EnsureAllowed(headers, "Host", "host");
                     AddQuery(query, "host", GetString(headers, "Host") ?? GetString(headers, "host"));
+                }
             }
             return;
         }
@@ -287,6 +290,8 @@ public static class ClashYamlImporter
         {
             EnsureAllowed(ws, "path", "headers", "max-early-data", "early-data-header-name");
             var headers = GetNode(ws, "headers") as YamlMappingNode;
+            if (headers is not null)
+                EnsureAllowed(headers, "Host", "host");
             return (headers is null ? null : GetString(headers, "Host") ?? GetString(headers, "host"),
                 GetString(ws, "path"), null, null);
         }
@@ -348,8 +353,16 @@ public static class ClashYamlImporter
     private static string? GetString(YamlMappingNode node, string key) =>
         GetNode(node, key) is YamlScalarNode scalar ? scalar.Value : null;
 
-    private static bool GetBool(YamlMappingNode node, string key, bool fallback = false) =>
-        bool.TryParse(GetString(node, key), out var value) ? value : fallback;
+    private static bool GetBool(YamlMappingNode node, string key, bool fallback = false)
+    {
+        var scalar = GetNode(node, key);
+        if (scalar is null)
+            return fallback;
+        if (scalar is not YamlScalarNode value ||
+            !bool.TryParse(value.Value, out var parsed))
+            throw new InvalidOperationException($"В Clash-поле {key} должно быть логическое значение.");
+        return parsed;
+    }
 
     private static int GetInt(YamlMappingNode node, string key, int fallback) =>
         int.TryParse(GetString(node, key), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
@@ -386,9 +399,16 @@ public static class ClashYamlImporter
 
     private static string Escape(string value) => Uri.EscapeDataString(value);
 
-    private static string FormatHost(string host) =>
-        System.Net.IPAddress.TryParse(host, out var address) &&
-        address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6
+    private static string FormatHost(string host)
+    {
+        if (host.Length > 253 || host.Any(char.IsWhiteSpace) || host.Any(char.IsControl) ||
+            (!System.Net.IPAddress.TryParse(host, out _) &&
+             Uri.CheckHostName(host) != UriHostNameType.Dns))
+            throw new InvalidOperationException("В Clash proxy указан некорректный адрес сервера.");
+
+        return System.Net.IPAddress.TryParse(host, out var address) &&
+               address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6
             ? $"[{host}]"
             : host;
+    }
 }
