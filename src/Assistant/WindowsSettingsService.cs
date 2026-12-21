@@ -4056,6 +4056,10 @@ $json = ConvertTo-Json -InputObject @($results) -Compress
         var guardScript = enabled ? string.Empty : @"
 $deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
 if ($null -eq $deviceGuard) { throw 'Не удалось определить состояние VBS перед отключением компонента Hyper-V.' }
+$vbsStatus = $deviceGuard.VirtualizationBasedSecurityStatus
+if ($vbsStatus -isnot [uint32] -or $vbsStatus -notin @(0, 1, 2)) {
+    throw 'Windows вернула неизвестное состояние VirtualizationBasedSecurityStatus; отключение Hyper-V отменено.'
+}
 $localGuardPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'
 $policyGuardPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard'
 $localGuard = if (Test-Path -LiteralPath $localGuardPath -ErrorAction Stop) { Get-Item -LiteralPath $localGuardPath -ErrorAction Stop } else { $null }
@@ -4093,7 +4097,7 @@ $hvciPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\Hyperv
 $hvciKey = if (Test-Path -LiteralPath $hvciPath -ErrorAction Stop) { Get-Item -LiteralPath $hvciPath -ErrorAction Stop } else { $null }
 $hvciConfigured = $null -ne $hvciKey -and $hvciKey.GetValueNames() -contains 'Enabled' -and $hvciKey.GetValue('Enabled') -in @(1, 2)
 $hvciPolicyConfigured = $null -ne $policyGuard -and $policyGuard.GetValueNames() -contains 'HypervisorEnforcedCodeIntegrity' -and $policyGuard.GetValue('HypervisorEnforcedCodeIntegrity') -in @(1, 2)
-if ($vbsConfigured -or $hvciConfigured -or $hvciPolicyConfigured -or [int]$deviceGuard.VirtualizationBasedSecurityStatus -gt 0 -or $credentialGuardConfigured) {
+if ($vbsConfigured -or $hvciConfigured -or $hvciPolicyConfigured -or $vbsStatus -gt 0 -or $credentialGuardConfigured) {
     throw 'Нельзя отключить компонент Hyper-V, пока VBS, целостность памяти или Credential Guard настроены/активны. Сначала отключите защиту штатным способом и восстановите её резервную копию.'
 }
 ";
@@ -8137,6 +8141,10 @@ catch {
 if (Test-Path -LiteralPath $backupPath) { throw 'Резервная копия BCD уже существует.' }
 $deviceGuard = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
 if ($null -eq $deviceGuard) { throw 'Не удалось определить состояние VBS перед изменением BCD.' }
+$vbsStatus = $deviceGuard.VirtualizationBasedSecurityStatus
+if ($vbsStatus -isnot [uint32] -or $vbsStatus -notin @(0, 1, 2)) {
+    throw 'Windows вернула неизвестное состояние VirtualizationBasedSecurityStatus; изменение BCD отменено.'
+}
 $localGuardPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'
 $policyGuardPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard'
 $localGuard = if (Test-Path -LiteralPath $localGuardPath -ErrorAction Stop) { Get-Item -LiteralPath $localGuardPath -ErrorAction Stop } else { $null }
@@ -8174,7 +8182,7 @@ $hvciPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\Hyperv
 $hvciKey = if (Test-Path -LiteralPath $hvciPath -ErrorAction Stop) { Get-Item -LiteralPath $hvciPath -ErrorAction Stop } else { $null }
 $hvciConfigured = $null -ne $hvciKey -and $hvciKey.GetValueNames() -contains 'Enabled' -and $hvciKey.GetValue('Enabled') -in @(1, 2)
 $hvciPolicyConfigured = $null -ne $policyGuard -and $policyGuard.GetValueNames() -contains 'HypervisorEnforcedCodeIntegrity' -and $policyGuard.GetValue('HypervisorEnforcedCodeIntegrity') -in @(1, 2)
-if ($vbsConfigured -or $hvciConfigured -or $hvciPolicyConfigured -or [int]$deviceGuard.VirtualizationBasedSecurityStatus -gt 0 -or $credentialGuardConfigured) {
+if ($vbsConfigured -or $hvciConfigured -or $hvciPolicyConfigured -or $vbsStatus -gt 0 -or $credentialGuardConfigured) {
     throw 'Нельзя принудительно отключить запуск гипервизора, пока VBS, целостность памяти или Credential Guard настроены/активны. Сначала используйте штатное управление защитой и восстановите её резервную копию.'
 }
 $bcdBeforeOutput = & bcdedit.exe /enum '{current}' 2>&1
