@@ -92,7 +92,7 @@ public sealed class XrayConfigBuilder
             ["password"] = password
         };
 
-        return CreateOutbound("trojan", settings, BuildStreamSettings(uri));
+        return CreateOutbound("trojan", settings, BuildStreamSettings(uri, "tls"));
     }
 
     private static JsonObject BuildVmess(string link)
@@ -189,11 +189,11 @@ public sealed class XrayConfigBuilder
         return outbound;
     }
 
-    private static JsonObject BuildStreamSettings(Uri uri)
+    private static JsonObject BuildStreamSettings(Uri uri, string defaultSecurity = "none")
     {
         return BuildStreamSettings(
             Query(uri, "type") ?? "tcp",
-            Query(uri, "security") ?? "none",
+            Query(uri, "security") ?? defaultSecurity,
             Query(uri, "sni"),
             Query(uri, "fp"),
             Query(uri, "host"),
