@@ -191,7 +191,12 @@ public partial class WindowsSettingsPanel : UserControl
             DisableReservedStorageToggle.IsChecked = state.ReservedStorageDisabled;
             DisableWindowsUpdateToggle.IsEnabled = !_operationInProgress && !state.UpdateServicePending;
             DisableDriverUpdatesToggle.IsEnabled = !_operationInProgress;
-            DisableReservedStorageToggle.IsEnabled = !_operationInProgress;
+            DisableReservedStorageToggle.IsEnabled = !_operationInProgress && state.ReservedStorageDisabled.HasValue;
+            ReservedStorageStatusText.Text = state.ReservedStorageDisabled.HasValue
+                ? state.ReservedStorageDisabled.Value
+                    ? "Зарезервированное хранилище отключено."
+                    : "Зарезервированное хранилище включено."
+                : "Не удалось прочитать состояние Reserved Storage. Остальные параметры обновлений доступны.";
             TargetWindowsVersionCombo.IsEnabled = !_operationInProgress;
             ApplyTargetWindowsVersionButton.IsEnabled = !_operationInProgress;
             ClearTargetWindowsVersionButton.IsEnabled = !_operationInProgress;
@@ -249,6 +254,7 @@ public partial class WindowsSettingsPanel : UserControl
             DisableWindowsUpdateToggle.IsChecked = null;
             DisableDriverUpdatesToggle.IsChecked = null;
             DisableReservedStorageToggle.IsChecked = null;
+            ReservedStorageStatusText.Text = "Не удалось прочитать состояние Reserved Storage вместе с остальными параметрами.";
             TargetWindowsVersionCombo.SelectedIndex = -1;
             TargetWindowsVersionCombo.IsEnabled = false;
             ApplyTargetWindowsVersionButton.IsEnabled = false;
