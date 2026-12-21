@@ -407,15 +407,50 @@ foreach ($target in $targets) {
     $state += [pscustomobject]@{ Path = $target.Path; File = $target.File; Existed = $exists }
 }
 $state | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $statePath -Encoding UTF8 -ErrorAction Stop
-foreach ($target in $targets) {
-    if (Test-Path -LiteralPath $target.Path -ErrorAction Stop) {
-        Remove-Item -LiteralPath $target.Path -Recurse -Force -ErrorAction Stop
+$operationError = $null
+try {
+    foreach ($target in $targets) {
+        if (Test-Path -LiteralPath $target.Path -ErrorAction Stop) {
+            Remove-Item -LiteralPath $target.Path -Recurse -Force -ErrorAction Stop
+        }
+    }
+    foreach ($target in $targets) {
+        if (Test-Path -LiteralPath $target.Path -ErrorAction Stop) {
+            throw ('Windows не подтвердила удаление дублирующей записи: ' + $target.Path)
+        }
     }
 }
-foreach ($target in $targets) {
-    if (Test-Path -LiteralPath $target.Path -ErrorAction Stop) {
-        throw ('Windows не подтвердила удаление дублирующей записи: ' + $target.Path)
+catch {
+    $operationError = $_.Exception.Message
+    $rollbackErrors = @()
+    foreach ($entry in $state) {
+        try {
+            if ($entry.Existed) {
+                $backupFile = Join-Path $backupDirectory $entry.File
+                if (-not (Test-Path -LiteralPath $backupFile -PathType Leaf -ErrorAction Stop)) {
+                    throw ('Не найдена резервная копия: ' + $backupFile)
+                }
+                & reg.exe import $backupFile | Out-Null
+                if ($LASTEXITCODE -ne 0) {
+                    throw ('reg.exe import завершился с кодом ' + $LASTEXITCODE + ': ' + $entry.Path)
+                }
+            }
+            $restoredExists = Test-Path -LiteralPath $entry.Path -ErrorAction Stop
+            if ($restoredExists -ne [bool]$entry.Existed) {
+                throw ('Не подтверждено восстановление исходного состояния: ' + $entry.Path)
+            }
+        }
+        catch {
+            $rollbackErrors += $_.Exception.Message
+        }
     }
+    if ($rollbackErrors.Count -gt 0) {
+        throw ('Не удалось применить исправление дублирующих дисков: ' + $operationError +
+            '. Откат не подтверждён: ' + ($rollbackErrors -join '; ') +
+            '. Резервная копия сохранена: ' + $backupDirectory)
+    }
+    Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
+    throw ('Исправление отменено; исходные записи реестра восстановлены. Причина: ' + $operationError)
 }
 ");
     }
