@@ -32,10 +32,12 @@ public sealed class XrayConfigIntegrationTests
         const string link = "vless://d4c3b2a1-1111-2222-3333-0123456789ab@example.com:443?encryption=none&security=tls&sni=example.com&type=tcp";
         var systemDns = new[]
         {
-            IPAddress.Parse("192.168.1.1"),
+            IPAddress.Parse("9.9.9.9"),
             IPAddress.Parse("2606:4700:4700::1111"),
             IPAddress.Parse("fe80::1"),
             IPAddress.Parse("192.168.1.1"),
+            IPAddress.Parse("10.0.0.53"),
+            IPAddress.Parse("fd00::1"),
             IPAddress.Parse("224.0.0.1"),
             IPAddress.Any
         };
@@ -46,7 +48,7 @@ public sealed class XrayConfigIntegrationTests
             .GetProperty("settings").GetProperty("dns")
             .EnumerateArray().Select(value => value.GetString()).ToArray();
 
-        Assert.Equal(new[] { "192.168.1.1", "2606:4700:4700::1111" }, dns);
+        Assert.Equal(new[] { "9.9.9.9", "2606:4700:4700::1111" }, dns);
         Assert.All(dns, address => Assert.True(IPAddress.TryParse(address, out _)));
     }
 
@@ -54,7 +56,13 @@ public sealed class XrayConfigIntegrationTests
     public void SystemDnsProfileRejectsWhenNoUsableResolverExists()
     {
         const string link = "vless://d4c3b2a1-1111-2222-3333-0123456789ab@example.com:443?encryption=none&security=tls&sni=example.com&type=tcp";
-        var unusableDns = new[] { IPAddress.Any, IPAddress.IPv6Any, IPAddress.Parse("fe80::1"), IPAddress.Parse("224.0.0.1") };
+        var unusableDns = new[]
+        {
+            IPAddress.Any, IPAddress.IPv6Any, IPAddress.Parse("fe80::1"),
+            IPAddress.Parse("fd00::1"), IPAddress.Parse("192.168.1.1"),
+            IPAddress.Parse("10.0.0.53"), IPAddress.Parse("127.0.0.1"),
+            IPAddress.Parse("224.0.0.1")
+        };
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
             new XrayConfigBuilder().BuildTunnelConfig("VLESS", link, "system", unusableDns));

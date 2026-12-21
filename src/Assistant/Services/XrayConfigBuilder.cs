@@ -105,22 +105,37 @@ public sealed class XrayConfigBuilder
 
     private static bool IsUsableSystemDnsAddress(IPAddress address)
     {
-        if (address.AddressFamily is not (AddressFamily.InterNetwork or AddressFamily.InterNetworkV6) ||
-            address.Equals(IPAddress.Any) ||
-            address.Equals(IPAddress.IPv6Any) ||
-            address.IsIPv6LinkLocal ||
-            address.IsIPv6Multicast)
-            return false;
-
-        var bytes = address.GetAddressBytes();
         if (address.AddressFamily == AddressFamily.InterNetwork)
         {
-            return !(bytes[0] == 169 && bytes[1] == 254) &&
-                   !(bytes[0] >= 224 && bytes[0] <= 239) &&
-                   !(bytes[0] == 255 && bytes[1] == 255 && bytes[2] == 255 && bytes[3] == 255);
+            var bytes = address.GetAddressBytes();
+            var first = bytes[0];
+            var second = bytes[1];
+
+            // A DNS server in a private LAN (commonly the Wi-Fi router) cannot
+            // be assumed reachable through a remote VPN exit. Sending its queries
+            // into the tunnel would leave the adapter configured but DNS unusable.
+            return first is not (0 or 10 or 127) &&
+                   !(first == 100 && second is >= 64 and <= 127) &&
+                   !(first == 169 && second == 254) &&
+                   !(first == 172 && second is >= 16 and <= 31) &&
+                   !(first == 192 && second == 0) &&
+                   !(first == 192 && second == 0 && bytes[2] == 2) &&
+                   !(first == 192 && second == 168) &&
+                   !(first == 198 && second is 18 or 19) &&
+                   !(first == 198 && second == 51 && bytes[2] == 100) &&
+                   !(first == 203 && second == 0 && bytes[2] == 113) &&
+                   first < 224;
         }
 
-        return true;
+        if (address.AddressFamily != AddressFamily.InterNetworkV6)
+            return false;
+
+        var ipv6 = address.GetAddressBytes();
+        // Only global-unicast IPv6 (2000::/3) is suitable as a remote resolver.
+        // Exclude the documentation prefix, which is not globally routable.
+        return (ipv6[0] & 0xE0) == 0x20 &&
+               !(ipv6[0] == 0x20 && ipv6[1] == 0x01 &&
+                 ipv6[2] == 0x0D && ipv6[3] == 0xB8);
     }
 
     private static IReadOnlyList<IPAddress> GetWindowsSystemDnsAddresses()
