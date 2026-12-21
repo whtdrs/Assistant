@@ -268,25 +268,22 @@ internal static class Program
     private static async Task<string?> ReadBoundedLineAsync(StreamReader reader, int maximumCharacters)
     {
         var line = new StringBuilder(Math.Min(maximumCharacters, 4096));
-        var buffer = new char[4096];
+        var characterBuffer = new char[1];
 
         while (true)
         {
-            var count = await reader.ReadAsync(buffer.AsMemory(0, buffer.Length));
+            var count = await reader.ReadAsync(characterBuffer.AsMemory(0, 1));
             if (count == 0)
                 return line.Length == 0 ? null : line.ToString();
 
-            for (var index = 0; index < count; index++)
-            {
-                var character = buffer[index];
-                if (character == '\\n')
-                    return line.ToString().TrimEnd('\\r');
+            var character = characterBuffer[0];
+            if (character == '\n')
+                return line.ToString().TrimEnd('\r');
 
-                if (line.Length >= maximumCharacters)
-                    throw new InvalidDataException("VPN broker request exceeds the allowed size.");
+            if (line.Length >= maximumCharacters)
+                throw new InvalidDataException("VPN broker request exceeds the allowed size.");
 
-                line.Append(character);
-            }
+            line.Append(character);
         }
     }
 
