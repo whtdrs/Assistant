@@ -79,11 +79,16 @@ public sealed class XrayCoreInstaller
 
         if (File.Exists(archivePath))
         {
-            var cached = await File.ReadAllBytesAsync(archivePath, cancellationToken);
-            if (HasExpectedHash(cached, expectedHash))
-                return cached;
+            var cachedInfo = new FileInfo(archivePath);
+            if (cachedInfo.Length is > 0 and <= MaximumArchiveBytes)
+            {
+                var cached = await File.ReadAllBytesAsync(archivePath, cancellationToken);
+                if (HasExpectedHash(cached, expectedHash))
+                    return cached;
 
-            CryptographicOperations.ZeroMemory(cached);
+                CryptographicOperations.ZeroMemory(cached);
+            }
+
             File.Delete(archivePath);
         }
 
