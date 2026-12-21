@@ -257,7 +257,7 @@ public sealed class WindowsSettingsService
 
     private static void EnsureVbsBackupDoesNotConflict(string operation)
     {
-        if (File.Exists(VbsConfigurationBackupPath))
+        if (FileExistsStrict(VbsConfigurationBackupPath))
             throw new InvalidOperationException(
                 $"Нельзя {operation}, пока существует резервная копия VBS. Сначала восстановите исходную конфигурацию VBS.");
     }
@@ -268,7 +268,7 @@ public sealed class WindowsSettingsService
         string currentName,
         string otherName)
     {
-        if (!File.Exists(currentBackupPath) || !File.Exists(otherBackupPath))
+        if (!FileExistsStrict(currentBackupPath) || !FileExistsStrict(otherBackupPath))
             return;
 
         var currentTime = File.GetLastWriteTimeUtc(currentBackupPath);
@@ -1569,7 +1569,7 @@ if ($remaining.Count -gt 0) { throw ('Не удалось скрыть все п
         try
         {
             await RunElevatedPowerShellAsync(script);
-            if (!Directory.Exists(HideNonRemovableFoldersBackupDirectory))
+            if (!DirectoryExistsStrict(HideNonRemovableFoldersBackupDirectory))
                 throw new InvalidOperationException("Резервная копия папок Проводника не создана.");
             foreach (var registryPath in GetNonRemovableFolderRegistryPaths())
             {
@@ -1582,7 +1582,7 @@ if ($remaining.Count -gt 0) { throw ('Не удалось скрыть все п
         {
             try
             {
-                if (Directory.Exists(HideNonRemovableFoldersBackupDirectory))
+                if (DirectoryExistsStrict(HideNonRemovableFoldersBackupDirectory))
                 {
                     var manifestPath = Path.Combine(HideNonRemovableFoldersBackupDirectory, "manifest.json");
                     if (File.Exists(manifestPath))
@@ -1629,7 +1629,7 @@ if ($remaining.Count -gt 0) { throw ('Не удалось скрыть все п
 
     private async Task RestoreNonRemovableFoldersAsync()
     {
-        if (!Directory.Exists(HideNonRemovableFoldersBackupDirectory))
+        if (!DirectoryExistsStrict(HideNonRemovableFoldersBackupDirectory))
             throw new InvalidOperationException("Резервная копия системных папок не найдена.");
         var backupDirectory = HideNonRemovableFoldersBackupDirectory.Replace("'", "''");
         var script = "$backupDirectory = '" + backupDirectory + @"'
@@ -1650,7 +1650,7 @@ if ($null -ne $manifest) {
 Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
 ";
         await RunElevatedPowerShellAsync(script);
-        if (Directory.Exists(HideNonRemovableFoldersBackupDirectory))
+        if (DirectoryExistsStrict(HideNonRemovableFoldersBackupDirectory))
             throw new InvalidOperationException("Резервная копия не удалена после восстановления.");
     }
 
@@ -2036,12 +2036,12 @@ $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue
                 pauseUntil = pauseDates["PauseUpdatesExpiryTime"];
         }
 
-        return Task.FromResult(new WindowsUpdatePauseState(pauseUntil, File.Exists(WindowsUpdatePauseBackupPath)));
+        return Task.FromResult(new WindowsUpdatePauseState(pauseUntil, FileExistsStrict(WindowsUpdatePauseBackupPath)));
     }
 
     public async Task PauseWindowsUpdateAsync()
     {
-        if (File.Exists(WindowsUpdatePauseBackupPath))
+        if (FileExistsStrict(WindowsUpdatePauseBackupPath))
             throw new InvalidOperationException("Сначала восстановите предыдущие параметры приостановки Windows Update.");
 
         var previous = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
@@ -2130,7 +2130,7 @@ New-ItemProperty -Path $path -Name ActiveHoursEnd -PropertyType DWord -Value 2 -
         {
             try
             {
-                if (File.Exists(WindowsUpdatePauseBackupPath))
+                if (FileExistsStrict(WindowsUpdatePauseBackupPath))
                     await RestoreWindowsUpdatePauseAsync();
             }
             catch (Exception rollbackException)
@@ -2155,7 +2155,7 @@ New-ItemProperty -Path $path -Name ActiveHoursEnd -PropertyType DWord -Value 2 -
 
     public async Task RestoreWindowsUpdatePauseAsync()
     {
-        if (!File.Exists(WindowsUpdatePauseBackupPath))
+        if (!FileExistsStrict(WindowsUpdatePauseBackupPath))
             throw new InvalidOperationException("Резервная копия параметров Windows Update не найдена.");
         var backupJson = await File.ReadAllTextAsync(WindowsUpdatePauseBackupPath);
         var backup = JsonSerializer.Deserialize<Dictionary<string, string?>>(backupJson)
@@ -2236,13 +2236,13 @@ if (-not $originalKeyExists -and (Test-Path -LiteralPath $path -ErrorAction Stop
     }
 
 
-    public bool HasWindowsUpdateDisableBackup() => File.Exists(WindowsUpdateDisableBackupPath);
+    public bool HasWindowsUpdateDisableBackup() => FileExistsStrict(WindowsUpdateDisableBackupPath);
 
     public async Task SetWindowsUpdateDisabledAsync(bool disabled)
     {
         if (!disabled)
         {
-            if (File.Exists(WindowsUpdateDisableBackupPath))
+            if (FileExistsStrict(WindowsUpdateDisableBackupPath))
             {
                 await RestoreWindowsUpdateDisabledAsync();
                 return;
@@ -2264,7 +2264,7 @@ if ($service.State -ne 'Running' -or $service.StartMode -ne 'Manual') { throw 'W
             return;
         }
 
-        if (File.Exists(WindowsUpdateDisableBackupPath))
+        if (FileExistsStrict(WindowsUpdateDisableBackupPath))
             throw new InvalidOperationException("Windows Update уже отключена Assistant. Сначала восстановите исходные параметры.");
 
         var backupPath = WindowsUpdateDisableBackupPath.Replace("'", "''");
@@ -2515,7 +2515,7 @@ foreach ($item in $items) {
         try
         {
             await RunElevatedPowerShellAsync(script);
-            if (!File.Exists(WindowsUpdateDisableBackupPath))
+            if (!FileExistsStrict(WindowsUpdateDisableBackupPath))
                 throw new InvalidOperationException("Резервная копия Windows Update не найдена после применения настроек.");
             var snapshot = await ReadWindowsUpdateSnapshotAsync();
             if (!snapshot.UpdateDisabled || snapshot.UpdateServiceRunning || snapshot.UpdateServiceStartMode != "Disabled")
@@ -2525,7 +2525,7 @@ foreach ($item in $items) {
         {
             try
             {
-                if (File.Exists(WindowsUpdateDisableBackupPath))
+                if (FileExistsStrict(WindowsUpdateDisableBackupPath))
                     await RestoreWindowsUpdateDisabledAsync();
             }
             catch (Exception rollbackException)
@@ -2538,7 +2538,7 @@ foreach ($item in $items) {
         {
             try
             {
-                if (File.Exists(WindowsUpdateDisableBackupPath))
+                if (FileExistsStrict(WindowsUpdateDisableBackupPath))
                     await RestoreWindowsUpdateDisabledAsync();
             }
             catch (Exception rollbackException)
@@ -2551,7 +2551,7 @@ foreach ($item in $items) {
 
     private async Task RestoreWindowsUpdateDisabledAsync()
     {
-        if (!File.Exists(WindowsUpdateDisableBackupPath))
+        if (!FileExistsStrict(WindowsUpdateDisableBackupPath))
             throw new InvalidOperationException("Резервная копия Windows Update не найдена.");
         var backupPath = WindowsUpdateDisableBackupPath.Replace("'", "''");
         var script = "$backupPath = '" + backupPath + @"'
@@ -2800,7 +2800,7 @@ if ($null -ne $document.RegistryKeys) {
 Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
 ";
         await RunElevatedPowerShellAsync(script);
-        if (File.Exists(WindowsUpdateDisableBackupPath))
+        if (FileExistsStrict(WindowsUpdateDisableBackupPath))
             throw new InvalidOperationException("Резервная копия Windows Update не удалена после восстановления.");
     }
 
@@ -3467,15 +3467,15 @@ if (" + (enabled ? "$true" : "$false") + @") {
     }
 
 
-    public bool HasVbsConfigurationBackup() => File.Exists(VbsConfigurationBackupPath);
+    public bool HasVbsConfigurationBackup() => FileExistsStrict(VbsConfigurationBackupPath);
 
     public async Task SetVbsAsync(bool enabled)
     {
-        if (File.Exists(HyperVForceDisableBackupPath))
+        if (FileExistsStrict(HyperVForceDisableBackupPath))
             throw new InvalidOperationException(
                 "Нельзя менять VBS, пока существует резервная копия принудительного изменения BCD. Сначала восстановите исходное состояние запуска гипервизора.");
 
-        if (File.Exists(VbsConfigurationBackupPath))
+        if (FileExistsStrict(VbsConfigurationBackupPath))
             throw new InvalidOperationException("Для VBS уже сохранена исходная конфигурация. Сначала восстановите её отдельной кнопкой; повторное изменение поверх резервной копии запрещено.");
 
         var backupPath = VbsConfigurationBackupPath.Replace("'", "''");
@@ -3622,7 +3622,7 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
         {
             try
             {
-                if (File.Exists(VbsConfigurationBackupPath))
+                if (FileExistsStrict(VbsConfigurationBackupPath))
                     await RestoreVbsConfigurationAsync();
             }
             catch (Exception rollbackException)
@@ -3637,7 +3637,7 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
         {
             try
             {
-                if (File.Exists(VbsConfigurationBackupPath))
+                if (FileExistsStrict(VbsConfigurationBackupPath))
                     await RestoreVbsConfigurationAsync();
             }
             catch (Exception rollbackException)
@@ -3656,7 +3656,7 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
             "VBS",
             "принудительного изменения BCD");
 
-        if (!File.Exists(VbsConfigurationBackupPath))
+        if (!FileExistsStrict(VbsConfigurationBackupPath))
             throw new InvalidOperationException("Резервная копия конфигурации VBS не найдена.");
         var backupPath = VbsConfigurationBackupPath.Replace("'", "''");
         var script = "$backupPath = '" + backupPath + @"'
@@ -3733,7 +3733,7 @@ foreach ($item in $document.Registry) {
 Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
 ";
         await RunElevatedPowerShellAsync(script);
-        if (File.Exists(VbsConfigurationBackupPath))
+        if (FileExistsStrict(VbsConfigurationBackupPath))
             throw new InvalidOperationException("Резервная копия VBS не удалена после восстановления.");
     }
 
@@ -6336,12 +6336,12 @@ if ($failures.Count -gt 0) {
     {
         var active = ParsePowerCfgGuid(await RunPowerCfgAsync("/getactivescheme"), "активная схема");
         var target = FindUltimatePerformanceGuid(await RunPowerCfgAsync("/list"));
-        return new UltimatePerformancePlanState(target.HasValue && active == target.Value, File.Exists(UltimatePerformanceBackupPath));
+        return new UltimatePerformancePlanState(target.HasValue && active == target.Value, FileExistsStrict(UltimatePerformanceBackupPath));
     }
 
     public async Task EnableUltimatePerformancePlanAsync()
     {
-        if (File.Exists(UltimatePerformanceBackupPath)) throw new InvalidOperationException("Сначала восстановите предыдущую схему питания.");
+        if (FileExistsStrict(UltimatePerformanceBackupPath)) throw new InvalidOperationException("Сначала восстановите предыдущую схему питания.");
         var previous = ParsePowerCfgGuid(await RunPowerCfgAsync("/getactivescheme"), "активная схема");
         var target = FindUltimatePerformanceGuid(await RunPowerCfgAsync("/list"));
         if (!target.HasValue) target = ParsePowerCfgGuid(await RunPowerCfgAsync("/duplicatescheme", "e9a42b02-d5df-448d-aa00-03f14749eb61"), "созданная схема");
@@ -6373,7 +6373,7 @@ if ($failures.Count -gt 0) {
 
     public async Task RestorePreviousPowerPlanAsync()
     {
-        if (!File.Exists(UltimatePerformanceBackupPath)) throw new InvalidOperationException("Резервная копия предыдущей схемы не найдена.");
+        if (!FileExistsStrict(UltimatePerformanceBackupPath)) throw new InvalidOperationException("Резервная копия предыдущей схемы не найдена.");
         var value = (await File.ReadAllTextAsync(UltimatePerformanceBackupPath)).Trim();
         if (!Guid.TryParse(value, out var previous)) throw new InvalidOperationException("Резервная копия схемы повреждена.");
         await RunPowerCfgAsync("/setactive", previous.ToString("D"));
@@ -6395,7 +6395,7 @@ if (-not $match.Success) { 'Absent' } else { $match.Groups[1].Value }
             value.Equals("No", StringComparison.OrdinalIgnoreCase) || value.Equals("false", StringComparison.OrdinalIgnoreCase) ? false :
             value.Equals("Absent", StringComparison.OrdinalIgnoreCase) ? null :
             throw new InvalidOperationException("Не удалось распознать advancedoptions.");
-        return new AdvancedBootOptionsState(enabled, File.Exists(AdvancedBootOptionsBackupPath));
+        return new AdvancedBootOptionsState(enabled, FileExistsStrict(AdvancedBootOptionsBackupPath));
     }
 
     private async Task ApplyAdvancedBootValueAsync(string value)
@@ -6424,7 +6424,7 @@ if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить advance
     public async Task SetAdvancedBootOptionsAsync(bool enabled)
     {
         var previous = await ReadAdvancedBootOptionsStateAsync();
-        var hadBackup = File.Exists(AdvancedBootOptionsBackupPath);
+        var hadBackup = FileExistsStrict(AdvancedBootOptionsBackupPath);
         if (hadBackup)
         {
             var existingBackup = (await File.ReadAllTextAsync(AdvancedBootOptionsBackupPath)).Trim();
@@ -6459,7 +6459,7 @@ if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить advance
             {
                 var rollbackValue = previous.Enabled switch { true => "Yes", false => "No", null => "Absent" };
                 await ApplyAdvancedBootValueAsync(rollbackValue);
-                if (!hadBackup && File.Exists(AdvancedBootOptionsBackupPath))
+                if (!hadBackup && FileExistsStrict(AdvancedBootOptionsBackupPath))
                     File.Delete(AdvancedBootOptionsBackupPath);
             }
             catch (Exception rollbackException)
@@ -6472,7 +6472,7 @@ if ($LASTEXITCODE -ne 0) { throw 'BCDEdit не смог изменить advance
 
     public async Task RestoreAdvancedBootOptionsAsync()
     {
-        if (!File.Exists(AdvancedBootOptionsBackupPath)) throw new InvalidOperationException("Резервная копия advancedoptions не найдена.");
+        if (!FileExistsStrict(AdvancedBootOptionsBackupPath)) throw new InvalidOperationException("Резервная копия advancedoptions не найдена.");
         var saved = (await File.ReadAllTextAsync(AdvancedBootOptionsBackupPath)).Trim();
         await ApplyAdvancedBootValueAsync(saved);
         File.Delete(AdvancedBootOptionsBackupPath);
@@ -6509,7 +6509,7 @@ $display = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07
             throw new InvalidOperationException("Windows вернула некорректные значения схемы электропитания.");
 
         return new WindowsPerformanceSnapshot(numbers[0], numbers[1], numbers[2], numbers[3],
-            numbers[4], numbers[5], File.Exists(PowerTimerBackupPath));
+            numbers[4], numbers[5], FileExistsStrict(PowerTimerBackupPath));
     }
 
     public async Task SetProcessorLimitAsync(int percent)
@@ -6624,7 +6624,7 @@ $display = Read-Index '7516b95f-f776-4464-8c53-06167f40cc99' '3c0bc021-c8a8-4e07
 
     public async Task RestorePowerTimersAsync()
     {
-        if (!File.Exists(PowerTimerBackupPath))
+        if (!FileExistsStrict(PowerTimerBackupPath))
             throw new InvalidOperationException("Assistant не сохранял исходные таймеры. Чтобы не подменять ваши настройки значениями по умолчанию, автоматическое восстановление отменено.");
 
         var backup = JsonSerializer.Deserialize<int[]>(await File.ReadAllTextAsync(PowerTimerBackupPath));
@@ -7150,13 +7150,13 @@ catch {
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Assistant", "WindowsSettings", "hyperv-force-disable-backup.json");
 
-    public bool HasHyperVForceDisableBackup() => File.Exists(HyperVForceDisableBackupPath);
+    public bool HasHyperVForceDisableBackup() => FileExistsStrict(HyperVForceDisableBackupPath);
 
     public async Task ForceDisableHyperVAsync()
     {
         EnsureVbsBackupDoesNotConflict("изменить hypervisorlaunchtype через отдельную операцию Hyper-V");
 
-        if (File.Exists(HyperVForceDisableBackupPath))
+        if (FileExistsStrict(HyperVForceDisableBackupPath))
             throw new InvalidOperationException("Исходное значение BCD уже сохранено. Сначала восстановите его.");
 
         var backupPath = HyperVForceDisableBackupPath.Replace("'", "''");
@@ -7250,7 +7250,7 @@ catch {
 }
 ";
         await RunElevatedPowerShellAsync(script);
-        if (!File.Exists(HyperVForceDisableBackupPath))
+        if (!FileExistsStrict(HyperVForceDisableBackupPath))
             throw new InvalidOperationException("Резервная копия BCD не найдена после изменения.");
     }
 
@@ -7262,7 +7262,7 @@ catch {
             "принудительного изменения BCD",
             "VBS");
 
-        if (!File.Exists(HyperVForceDisableBackupPath))
+        if (!FileExistsStrict(HyperVForceDisableBackupPath))
         {
             EnsureVbsBackupDoesNotConflict("сбросить hypervisorlaunchtype");
             await RunElevatedPowerShellAsync(@"
@@ -7358,7 +7358,7 @@ elseif ($verifyMatch.Success) {
 Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
 ";
         await RunElevatedPowerShellAsync(script);
-        if (File.Exists(HyperVForceDisableBackupPath))
+        if (FileExistsStrict(HyperVForceDisableBackupPath))
             throw new InvalidOperationException("Резервная копия BCD не удалена после восстановления.");
     }
 
@@ -7369,7 +7369,7 @@ Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Assistant", "paging-file-backup.json");
 
-    public bool HasPagingFileBackup => File.Exists(PagingFileBackupPath);
+    public bool HasPagingFileBackup => FileExistsStrict(PagingFileBackupPath);
 
     public async Task<string> ReadPagingFileStateAsync()
     {
@@ -8402,11 +8402,11 @@ if (Get-Process -Name OneDrive -ErrorAction SilentlyContinue) {
         }
     }
 
-    public bool HasEdgeUpdateDisableBackup() => File.Exists(EdgeUpdateDisableBackupPath);
+    public bool HasEdgeUpdateDisableBackup() => FileExistsStrict(EdgeUpdateDisableBackupPath);
 
     public async Task DisableEdgeUpdatesAsync()
     {
-        if (File.Exists(EdgeUpdateDisableBackupPath))
+        if (FileExistsStrict(EdgeUpdateDisableBackupPath))
             throw new InvalidOperationException("Исходные параметры обновлений Edge уже сохранены. Сначала восстановите их.");
 
         var backupPath = EdgeUpdateDisableBackupPath.Replace("'", "''");
@@ -8584,14 +8584,14 @@ if ($edge.GetValueKind('DoNotUpdateToEdgeWithChromium') -ne [Microsoft.Win32.Reg
         try
         {
             await RunElevatedPowerShellAsync(script);
-            if (!File.Exists(EdgeUpdateDisableBackupPath))
+            if (!FileExistsStrict(EdgeUpdateDisableBackupPath))
                 throw new InvalidOperationException("Резервная копия обновлений Edge не найдена после применения.");
         }
         catch (Exception applyException)
         {
             try
             {
-                if (File.Exists(EdgeUpdateDisableBackupPath))
+                if (FileExistsStrict(EdgeUpdateDisableBackupPath))
                     await RestoreEdgeUpdatesAsync();
             }
             catch (Exception rollbackException)
@@ -8604,7 +8604,7 @@ if ($edge.GetValueKind('DoNotUpdateToEdgeWithChromium') -ne [Microsoft.Win32.Reg
 
     public async Task RestoreEdgeUpdatesAsync()
     {
-        if (!File.Exists(EdgeUpdateDisableBackupPath))
+        if (!FileExistsStrict(EdgeUpdateDisableBackupPath))
             throw new InvalidOperationException("Резервная копия обновлений Edge не найдена.");
         var backupPath = EdgeUpdateDisableBackupPath.Replace("'", "''");
         var script = "$backupPath = '" + backupPath + @"'
@@ -8761,7 +8761,7 @@ if ($null -ne $document.RegistryKeys) {
 Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
 ";
         await RunElevatedPowerShellAsync(script);
-        if (File.Exists(EdgeUpdateDisableBackupPath))
+        if (FileExistsStrict(EdgeUpdateDisableBackupPath))
             throw new InvalidOperationException("Резервная копия обновлений Edge не удалена после восстановления.");
     }
 
