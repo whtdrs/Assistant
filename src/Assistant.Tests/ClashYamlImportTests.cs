@@ -167,4 +167,42 @@ public sealed class ClashYamlImportTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => _loader.LoadAsync(subscription));
     }
+
+    [Fact]
+    public async Task RejectsDuplicateProxyKeys()
+    {
+        const string yaml = """
+        proxies:
+          - name: Trojan
+            type: trojan
+            server: first.example
+            server: second.example
+            port: 443
+            password: dummy-password
+            tls: true
+        """;
+        var subscription = new VpnSubscription(Guid.NewGuid(), "clash", yaml, "yaml", DateTimeOffset.UtcNow);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _loader.LoadAsync(subscription));
+    }
+
+    [Fact]
+    public async Task RejectsDuplicateNestedTransportKeys()
+    {
+        const string yaml = """
+        proxies:
+          - name: VLESS WS
+            type: vless
+            server: vless.example
+            port: 443
+            uuid: d4c3b2a1-1111-2222-3333-0123456789ab
+            network: ws
+            ws-opts:
+              path: /first
+              path: /second
+        """;
+        var subscription = new VpnSubscription(Guid.NewGuid(), "clash", yaml, "yaml", DateTimeOffset.UtcNow);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _loader.LoadAsync(subscription));
+    }
 }
