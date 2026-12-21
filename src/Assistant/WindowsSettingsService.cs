@@ -1944,8 +1944,17 @@ if (Test-Path -LiteralPath $managedVbsPath -ErrorAction Stop) {
 $vbs = if ($null -ne $managedVbsPolicy) { $managedVbsPolicy -eq 1 } elseif ($null -ne $vbsPolicy) { $vbsPolicy -eq 1 } else { $vbsStatus -gt 0 }
 $vbsRunning = $vbsStatus -eq 2
 $indexingService = Get-CimInstance Win32_Service -Filter ""Name='WSearch'"" -ErrorAction Stop
-$indexing = ($indexingService.StartMode -ne 'Disabled')
-$indexingRunning = ($indexingService.State -eq 'Running')
+if ($null -eq $indexingService) { throw 'Служба индексирования Windows Search (WSearch) не найдена; её состояние неизвестно.' }
+$indexingStartMode = [string]$indexingService.StartMode
+$indexingServiceState = [string]$indexingService.State
+if ($indexingStartMode -notin @('Boot', 'System', 'Auto', 'Manual', 'Disabled')) {
+    throw ('Неизвестный режим запуска службы индексирования Windows Search: ' + $indexingStartMode)
+}
+if ($indexingServiceState -notin @('Stopped', 'Start Pending', 'Stop Pending', 'Running', 'Continue Pending', 'Pause Pending', 'Paused')) {
+    throw ('Неизвестное состояние службы индексирования Windows Search: ' + $indexingServiceState)
+}
+$indexing = ($indexingStartMode -ne 'Disabled')
+$indexingRunning = ($indexingServiceState -eq 'Running')
 function Get-OptionalRegistryDword([string]$path, [string]$name, [int]$defaultValue, [int]$minimum, [int]$maximum) {
     if (-not (Test-Path -LiteralPath $path -ErrorAction Stop)) { return $defaultValue }
     $key = Get-Item -LiteralPath $path -ErrorAction Stop
