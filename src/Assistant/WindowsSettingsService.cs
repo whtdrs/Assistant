@@ -2859,7 +2859,7 @@ if ($null -ne $document.Services) {
 $serviceRestoreErrors = @()
 foreach ($entry in $savedServices) {
     try {
-        $current = Get-CimInstance Win32_Service -Filter ("Name='" + $entry.Name + "'") -ErrorAction Stop
+        $current = Get-CimInstance Win32_Service -Filter (""Name='"" + $entry.Name + ""'"") -ErrorAction Stop
         if ($null -eq $current) { throw ('Служба ' + $entry.Name + ' не найдена при восстановлении.') }
         if ([string]$current.StartMode -ne [string]$entry.StartMode) {
             $startupType = switch ([string]$entry.StartMode) {
@@ -2930,7 +2930,7 @@ foreach ($entry in $savedServices) {
 }
 foreach ($entry in $savedServices) {
     try {
-        $current = Get-CimInstance Win32_Service -Filter ("Name='" + $entry.Name + "'") -ErrorAction Stop
+        $current = Get-CimInstance Win32_Service -Filter (""Name='"" + $entry.Name + ""'"") -ErrorAction Stop
         if ($null -eq $current) { throw ('Служба ' + $entry.Name + ' не найдена при восстановлении состояния.') }
         if ($entry.State -eq 'Running' -and $current.State -ne 'Running') {
             Start-Service -Name $entry.Name -ErrorAction Stop
@@ -2947,7 +2947,7 @@ while ($pendingServices.Count -gt 0 -and (Get-Date) -lt $deadline) {
     $stillPending = @()
     foreach ($entry in $pendingServices) {
         try {
-            $current = Get-CimInstance Win32_Service -Filter ("Name='" + $entry.Name + "'") -ErrorAction Stop
+            $current = Get-CimInstance Win32_Service -Filter (""Name='"" + $entry.Name + ""'"") -ErrorAction Stop
             if ($null -eq $current) { throw ('Служба ' + $entry.Name + ' не найдена при проверке.') }
             $restored = [string]$current.State -eq [string]$entry.State -and
                 [string]$current.StartMode -eq [string]$entry.StartMode
