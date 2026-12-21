@@ -2204,24 +2204,48 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async void InstallDirectPlay_Click(object sender, RoutedEventArgs e)
     {
-        var enabled = await _service.GetDirectPlayEnabledAsync();
-        if (enabled)
-            await RunComponentActionAsync("Отключаем DirectPlay...", _service.RemoveDirectPlayAsync,
-                DirectPlayStatusText, "DirectPlay отключён.", async () => !await _service.GetDirectPlayEnabledAsync());
-        else
-            await RunComponentActionAsync("Устанавливаем DirectPlay...", _service.InstallDirectPlayAsync,
-                DirectPlayStatusText, "DirectPlay включён.", _service.GetDirectPlayEnabledAsync);
+        if (_operationInProgress)
+            return;
+
+        DirectPlayActionButton.IsEnabled = false;
+        try
+        {
+            var enabled = await _service.GetDirectPlayEnabledAsync();
+            if (enabled)
+                await RunComponentActionAsync("Отключаем DirectPlay...", _service.RemoveDirectPlayAsync,
+                    DirectPlayStatusText, "DirectPlay отключён.", async () => !await _service.GetDirectPlayEnabledAsync());
+            else
+                await RunComponentActionAsync("Устанавливаем DirectPlay...", _service.InstallDirectPlayAsync,
+                    DirectPlayStatusText, "DirectPlay включён.", _service.GetDirectPlayEnabledAsync);
+        }
+        catch (Exception exception)
+        {
+            DirectPlayStatusText.Text = "Не удалось определить или изменить состояние DirectPlay: " + exception.Message;
+            DirectPlayActionButton.IsEnabled = false;
+        }
     }
 
     private async void InstallNetFx3_Click(object sender, RoutedEventArgs e)
     {
-        var enabled = await _service.GetNetFx3EnabledAsync();
-        if (enabled)
-            await RunComponentActionAsync("Отключаем .NET Framework 3.5...", _service.RemoveNetFx3Async,
-                NetFx3StatusText, ".NET Framework 3.5 отключён.", async () => !await _service.GetNetFx3EnabledAsync());
-        else
-            await RunComponentActionAsync("Устанавливаем .NET Framework 3.5...", _service.InstallNetFx3Async,
-                NetFx3StatusText, ".NET Framework 3.5 включён.", _service.GetNetFx3EnabledAsync);
+        if (_operationInProgress)
+            return;
+
+        NetFx3ActionButton.IsEnabled = false;
+        try
+        {
+            var enabled = await _service.GetNetFx3EnabledAsync();
+            if (enabled)
+                await RunComponentActionAsync("Отключаем .NET Framework 3.5...", _service.RemoveNetFx3Async,
+                    NetFx3StatusText, ".NET Framework 3.5 отключён.", async () => !await _service.GetNetFx3EnabledAsync());
+            else
+                await RunComponentActionAsync("Устанавливаем .NET Framework 3.5...", _service.InstallNetFx3Async,
+                    NetFx3StatusText, ".NET Framework 3.5 включён.", _service.GetNetFx3EnabledAsync);
+        }
+        catch (Exception exception)
+        {
+            NetFx3StatusText.Text = "Не удалось определить или изменить состояние .NET Framework 3.5: " + exception.Message;
+            NetFx3ActionButton.IsEnabled = false;
+        }
     }
 
     private void CleanupComponents_Click(object sender, RoutedEventArgs e)
