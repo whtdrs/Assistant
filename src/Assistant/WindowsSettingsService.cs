@@ -338,22 +338,55 @@ public sealed class WindowsSettingsService
             mask |= 1 << (letter - 'A');
         }
 
-        using (var key = Registry.CurrentUser.CreateSubKey(ExplorerPolicyPath, writable: true)
-            ?? throw new InvalidOperationException("Не удалось открыть пользовательскую политику Проводника."))
+        using var key = Registry.CurrentUser.CreateSubKey(ExplorerPolicyPath, writable: true)
+            ?? throw new InvalidOperationException("Не удалось открыть пользовательскую политику Проводника.");
+        var previousExists = key.GetValueNames().Contains("NoDrives", StringComparer.OrdinalIgnoreCase);
+        var previousValue = previousExists
+            ? key.GetValue("NoDrives", null, RegistryValueOptions.DoNotExpandEnvironmentNames)
+            : null;
+        var previousKind = previousExists ? key.GetValueKind("NoDrives") : RegistryValueKind.DWord;
+
+        var expected = new StringBuilder();
+        for (var index = 0; index < 26; index++)
+            if ((mask & (1 << index)) != 0)
+                expected.Append((char)('A' + index));
+
+        try
         {
             if (mask == 0)
                 key.DeleteValue("NoDrives", throwOnMissingValue: false);
             else
                 key.SetValue("NoDrives", mask, RegistryValueKind.DWord);
-        }
 
-        var actual = await ReadHiddenDriveLettersAsync();
-        var expected = new StringBuilder();
-        for (var index = 0; index < 26; index++)
-            if ((mask & (1 << index)) != 0)
-                expected.Append((char)('A' + index));
-        if (!string.Equals(actual, expected.ToString(), StringComparison.Ordinal))
-            throw new InvalidOperationException("Windows не подтвердила применение политики NoDrives.");
+            var actual = await ReadHiddenDriveLettersAsync();
+            if (!string.Equals(actual, expected.ToString(), StringComparison.Ordinal))
+                throw new InvalidOperationException("Windows не подтвердила применение политики NoDrives.");
+        }
+        catch (Exception applyException)
+        {
+            try
+            {
+                if (previousExists)
+                    key.SetValue("NoDrives", previousValue!, previousKind);
+                else
+                    key.DeleteValue("NoDrives", throwOnMissingValue: false);
+
+                var restoredExists = key.GetValueNames().Contains("NoDrives", StringComparer.OrdinalIgnoreCase);
+                if (restoredExists != previousExists ||
+                    (previousExists &&
+                        (key.GetValueKind("NoDrives") != previousKind ||
+                         !Equals(key.GetValue("NoDrives", null, RegistryValueOptions.DoNotExpandEnvironmentNames), previousValue))))
+                    throw new InvalidOperationException("Исходное значение NoDrives не восстановлено.");
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException(
+                    "Не удалось изменить видимость дисков и подтвердить восстановление исходной политики NoDrives.",
+                    applyException, rollbackException);
+            }
+
+            throw;
+        }
     }
 
 
