@@ -1061,6 +1061,7 @@ public partial class WindowsSettingsPanel : UserControl
             _ = RefreshNewObjectNameTemplateAsync();
             _ = RefreshSelectionColorAsync();
             _ = RefreshTaskbarEndTaskAsync();
+            _ = RefreshCompactWindowTitleBarsAsync();
             _ = RefreshClassicContextMenuAsync();
             _ = RefreshContextMenuDelayAsync();
             _ = RefreshLockScreenBlurAsync();
