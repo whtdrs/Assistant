@@ -1,0 +1,195 @@
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+
+namespace Assistant.Services;
+
+public sealed class VpnSubscriptionLoader
+{
+    private const int MaximumResponseBytes = 2 * 1024 * 1024;
+    private const int MaximumRedirects = 3;
+    private static readonly HttpClient Http = new(new HttpClientHandler
+    {
+        AllowAutoRedirect = false,
+        AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
+    })
+    {
+        Timeout = TimeSpan.FromSeconds(20)
+    };
+
+    private static readonly HashSet<string> SupportedSchemes =
+        new(StringComparer.OrdinalIgnoreCase) { "vless", "vmess", "trojan", "ss" };
+
+    public async Task<IReadOnlyList<VpnServer>> LoadAsync(
+        VpnSubscription subscription,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Uri.TryCreate(subscription.Address, UriKind.Absolute, out var source))
+            throw new InvalidOperationException("Ссылка подписки имеет неверный формат.");
+
+        string text;
+        if (source.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase))
+        {
+            text = await DownloadAsync(source, cancellationToken);
+        }
+        else if (SupportedSchemes.Contains(source.Scheme))
+        {
+            text = subscription.Address;
+        }
+        else
+        {
+            throw new InvalidOperationException("Этот формат VPN-ссылки пока не поддерживается.");
+        }
+
+        return ParseContent(text, subscription.Id.ToString("D"));
+    }
+
+    private static async Task<string> DownloadAsync(Uri source, CancellationToken cancellationToken)
+    {
+        var current = source;
+        for (var redirect = 0; redirect <= MaximumRedirects; redirect++)
+        {
+            if (!current.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Перенаправление на незащищённый адрес заблокировано.");
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, current);
+            request.Headers.UserAgent.ParseAdd("Assistant-VPN/1.0");
+            using var response = await Http.SendAsync(
+                request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+
+            if ((int)response.StatusCode is >= 300 and < 400)
+            {
+                if (redirect == MaximumRedirects ||
+                    response.Headers.Location is not { } location)
+                    throw new InvalidOperationException("Слишком много перенаправлений при загрузке подписки.");
+
+                current = location.IsAbsoluteUri ? location : new Uri(current, location);
+                continue;
+            }
+
+            response.EnsureSuccessStatusCode();
+            if (response.Content.Headers.ContentLength > MaximumResponseBytes)
+                throw new InvalidOperationException("Файл подписки превышает допустимый размер 2 МБ.");
+
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            using var output = new MemoryStream();
+            var buffer = new byte[8192];
+            while (true)
+            {
+                var read = await stream.ReadAsync(buffer, cancellationToken);
+                if (read == 0) break;
+                if (output.Length + read > MaximumResponseBytes)
+                    throw new InvalidOperationException("Файл подписки превышает допустимый размер 2 МБ.");
+                output.Write(buffer, 0, read);
+            }
+
+            return Encoding.UTF8.GetString(output.ToArray()).Trim();
+        }
+
+        throw new InvalidOperationException("Не удалось загрузить подписку.");
+    }
+
+    private static IReadOnlyList<VpnServer> ParseContent(string content, string sourceId)
+    {
+        var candidate = content.Trim().Trim('\uFEFF');
+        if (candidate.Length == 0)
+            throw new InvalidOperationException("Подписка пуста.");
+
+        var lines = candidate.Split(new[] { '\r', '\n' },
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        var parsed = ParseLines(lines, sourceId);
+        if (parsed.Count > 0)
+            return parsed;
+
+        var decoded = TryDecodeBase64(candidate);
+        if (decoded is not null)
+        {
+            lines = decoded.Split(new[] { '\r', '\n' },
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            parsed = ParseLines(lines, sourceId);
+            if (parsed.Count > 0)
+                return parsed;
+        }
+
+        throw new InvalidOperationException(
+            "В подписке не найдено поддерживаемых серверов (VLESS, VMess, Trojan, Shadowsocks).");
+    }
+
+    private static List<VpnServer> ParseLines(IEnumerable<string> lines, string sourceId)
+    {
+        var result = new List<VpnServer>();
+        foreach (var line in lines)
+        {
+            var value = line.Trim();
+            var separator = value.IndexOf("://", StringComparison.Ordinal);
+            if (separator <= 0)
+                continue;
+
+            var scheme = value[..separator];
+            if (!SupportedSchemes.Contains(scheme))
+                continue;
+
+            if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
+                continue;
+
+            var name = Uri.UnescapeDataString(uri.Fragment.TrimStart('#'));
+            if (scheme.Equals("vmess", StringComparison.OrdinalIgnoreCase))
+            {
+                var vmess = ParseVmessName(value);
+                if (!string.IsNullOrWhiteSpace(vmess))
+                    name = vmess;
+            }
+
+            if (string.IsNullOrWhiteSpace(name))
+                name = GetServerLabel(uri, scheme);
+
+            result.Add(new VpnServer(name, value, scheme.ToUpperInvariant(), sourceId));
+        }
+
+        return result;
+    }
+
+    private static string? ParseVmessName(string link)
+    {
+        try
+        {
+            var payload = link["vmess://".Length..];
+            var jsonText = TryDecodeBase64(payload);
+            if (jsonText is null) return null;
+            using var document = JsonDocument.Parse(jsonText);
+            return document.RootElement.TryGetProperty("ps", out var ps)
+                ? ps.GetString()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string GetServerLabel(Uri uri, string scheme)
+    {
+        if (!string.IsNullOrWhiteSpace(uri.Host))
+            return $"{scheme.ToUpperInvariant()} · {uri.Host}";
+        return $"{scheme.ToUpperInvariant()} сервер";
+    }
+
+    private static string? TryDecodeBase64(string value)
+    {
+        var normalized = value.Trim().Replace('-', '+').Replace('_', '/');
+        normalized = normalized.TrimEnd('=');
+        normalized = normalized.PadRight(
+            normalized.Length + ((4 - normalized.Length % 4) % 4), '=');
+
+        try
+        {
+            return Encoding.UTF8.GetString(Convert.FromBase64String(normalized));
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+}
