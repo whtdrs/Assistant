@@ -90,6 +90,10 @@ public static class ClashYamlImporter
         var reality = realityNode as YamlMappingNode;
         if (reality is not null && !tls)
             throw new InvalidOperationException("VLESS REALITY требует tls: true.");
+        if (reality is not null &&
+            ((GetString(proxy, "network") ?? "tcp").Equals("ws", StringComparison.OrdinalIgnoreCase) ||
+             GetNode(proxy, "alpn") is not null))
+            throw new NotSupportedException("Clash VLESS REALITY не поддерживает WebSocket или ALPN в этом импорте.");
 
         var query = new List<string> { "encryption=none" };
         if (reality is not null)
@@ -225,6 +229,8 @@ public static class ClashYamlImporter
         AddAlpn(query, proxy);
 
         var obfs = GetString(proxy, "obfs");
+        if (string.IsNullOrWhiteSpace(obfs) && GetNode(proxy, "obfs-password") is not null)
+            throw new InvalidOperationException("Clash obfs-password указан без obfs.");
         if (!string.IsNullOrWhiteSpace(obfs))
         {
             if (!obfs.Equals("salamander", StringComparison.OrdinalIgnoreCase))
