@@ -2480,10 +2480,16 @@ public partial class WindowsSettingsPanel : UserControl
             GroupPolicyStatusText.Text = installed
                 ? "Редактор локальной групповой политики установлен."
                 : "Редактор локальной групповой политики не найден.";
+            OpenGroupPolicyEditorButton.IsEnabled = installed && !_operationInProgress;
+            GroupPolicyInstallButton.Content = installed ? "Уже установлен" : "Установить компоненты";
+            GroupPolicyInstallButton.IsEnabled = !installed && !_operationInProgress;
         }
         catch (Exception exception)
         {
             GroupPolicyStatusText.Text = "Не удалось проверить редактор: " + exception.Message;
+            OpenGroupPolicyEditorButton.IsEnabled = false;
+            GroupPolicyInstallButton.Content = "Недоступно";
+            GroupPolicyInstallButton.IsEnabled = false;
         }
     }
 
