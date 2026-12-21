@@ -14,7 +14,7 @@ public sealed class SingBoxConfigBuilder
         WriteIndented = false
     };
 
-    public string BuildTunnelConfig(string protocol, string address)
+    public string BuildTunnelConfig(string protocol, string address, string dnsProfile = "cloudflare")
     {
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri))
             throw new InvalidOperationException("Некорректная VPN-ссылка.");
@@ -23,6 +23,7 @@ public sealed class SingBoxConfigBuilder
         if (!uri.Scheme.Equals(normalizedProtocol, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Протокол сервера не совпадает со ссылкой.");
 
+        var dnsAddress = ResolveDnsAddress(dnsProfile);
         var outbound = normalizedProtocol switch
         {
             "hysteria2" or "hy2" => BuildHysteria2(uri),
@@ -42,7 +43,7 @@ public sealed class SingBoxConfigBuilder
                     {
                         ["type"] = "udp",
                         ["tag"] = "dns-remote",
-                        ["server"] = "1.1.1.1"
+                        ["server"] = dnsAddress
                     }
                 },
                 ["final"] = "dns-remote"
@@ -76,6 +77,15 @@ public sealed class SingBoxConfigBuilder
 
         return root.ToJsonString(JsonOptions);
     }
+
+    private static string ResolveDnsAddress(string profile) => profile switch
+    {
+        "system" => "local",
+        "cloudflare" => "1.1.1.1",
+        "google" => "8.8.8.8",
+        "quad9" => "9.9.9.9",
+        _ => throw new InvalidOperationException("Неизвестный DNS-профиль VPN.")
+    };
 
     private static JsonObject BuildHysteria2(Uri uri)
     {
