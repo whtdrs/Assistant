@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Text.Json;
 using Assistant.Services;
 using Xunit;
@@ -11,7 +12,6 @@ public sealed class XrayConfigIntegrationTests
     [InlineData("cloudflare", "1.1.1.1", "1.0.0.1")]
     [InlineData("google", "8.8.8.8", "8.8.4.4")]
     [InlineData("quad9", "9.9.9.9", "149.112.112.112")]
-    [InlineData("system", "localhost", null)]
     public void DnsProfileIsAppliedToXrayTun(string profile, string primary, string? secondary)
     {
         const string link = "vless://d4c3b2a1-1111-2222-3333-0123456789ab@example.com:443?encryption=none&security=tls&sni=example.com&type=tcp";
@@ -24,6 +24,42 @@ public sealed class XrayConfigIntegrationTests
             Assert.Equal(secondary, dns[1].GetString());
         else
             Assert.Single(dns.EnumerateArray());
+    }
+
+    [Fact]
+    public void SystemDnsProfileUsesNumericAddressesFromWindowsConfiguration()
+    {
+        const string link = "vless://d4c3b2a1-1111-2222-3333-0123456789ab@example.com:443?encryption=none&security=tls&sni=example.com&type=tcp";
+        var systemDns = new[]
+        {
+            IPAddress.Parse("192.168.1.1"),
+            IPAddress.Parse("2606:4700:4700::1111"),
+            IPAddress.Parse("fe80::1"),
+            IPAddress.Parse("192.168.1.1"),
+            IPAddress.Parse("224.0.0.1"),
+            IPAddress.Any
+        };
+
+        var config = new XrayConfigBuilder().BuildTunnelConfig("VLESS", link, "system", systemDns);
+        using var document = JsonDocument.Parse(config);
+        var dns = document.RootElement.GetProperty("inbounds")[0]
+            .GetProperty("settings").GetProperty("dns")
+            .EnumerateArray().Select(value => value.GetString()).ToArray();
+
+        Assert.Equal(new[] { "192.168.1.1", "2606:4700:4700::1111" }, dns);
+        Assert.All(dns, address => Assert.True(IPAddress.TryParse(address, out _)));
+    }
+
+    [Fact]
+    public void SystemDnsProfileRejectsWhenNoUsableResolverExists()
+    {
+        const string link = "vless://d4c3b2a1-1111-2222-3333-0123456789ab@example.com:443?encryption=none&security=tls&sni=example.com&type=tcp";
+        var unusableDns = new[] { IPAddress.Any, IPAddress.IPv6Any, IPAddress.Parse("fe80::1"), IPAddress.Parse("224.0.0.1") };
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            new XrayConfigBuilder().BuildTunnelConfig("VLESS", link, "system", unusableDns));
+
+        Assert.Contains("DNS", exception.Message);
     }
 
     [Fact]

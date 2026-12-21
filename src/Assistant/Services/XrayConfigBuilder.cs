@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -14,9 +17,16 @@ public sealed class XrayConfigBuilder
     public string BuildTunnelConfig(VpnServer server) =>
         BuildTunnelConfig(server.Protocol, server.Address);
 
-    public string BuildTunnelConfig(string serverProtocol, string serverAddress, string dnsProfile = "cloudflare")
+    public string BuildTunnelConfig(string serverProtocol, string serverAddress, string dnsProfile = "cloudflare") =>
+        BuildTunnelConfig(serverProtocol, serverAddress, dnsProfile, systemDnsAddresses: null);
+
+    internal string BuildTunnelConfig(
+        string serverProtocol,
+        string serverAddress,
+        string dnsProfile,
+        IReadOnlyList<IPAddress>? systemDnsAddresses)
     {
-        var dnsAddresses = ResolveDnsAddresses(dnsProfile);
+        var dnsAddresses = ResolveDnsAddresses(dnsProfile, systemDnsAddresses);
         var protocol = serverProtocol.ToUpperInvariant();
         var outbound = protocol switch
         {
@@ -61,14 +71,99 @@ public sealed class XrayConfigBuilder
         return config.ToJsonString(JsonOptions);
     }
 
-    private static string[] ResolveDnsAddresses(string profile) => profile switch
+    private static string[] ResolveDnsAddresses(
+        string profile,
+        IReadOnlyList<IPAddress>? systemDnsAddresses) => profile switch
     {
-        "system" => new[] { "localhost" },
+        "system" => ResolveSystemDnsAddresses(systemDnsAddresses ?? GetWindowsSystemDnsAddresses()),
         "cloudflare" => new[] { "1.1.1.1", "1.0.0.1" },
         "google" => new[] { "8.8.8.8", "8.8.4.4" },
         "quad9" => new[] { "9.9.9.9", "149.112.112.112" },
         _ => throw new InvalidOperationException("Неизвестный DNS-профиль VPN.")
     };
+
+    internal static string[] ResolveSystemDnsAddresses(IEnumerable<IPAddress> addresses)
+    {
+        ArgumentNullException.ThrowIfNull(addresses);
+
+        var resolved = addresses
+            .Where(IsUsableSystemDnsAddress)
+            .Select(address => address.AddressFamily == AddressFamily.InterNetworkV6
+                ? new IPAddress(address.GetAddressBytes())
+                : address)
+            .Distinct()
+            .Take(8)
+            .Select(address => address.ToString())
+            .ToArray();
+
+        if (resolved.Length == 0)
+            throw new InvalidOperationException(
+                "Windows не сообщил подходящие системные DNS-серверы. Выберите Cloudflare, Google или Quad9.");
+
+        return resolved;
+    }
+
+    private static bool IsUsableSystemDnsAddress(IPAddress address)
+    {
+        if (address.AddressFamily is not (AddressFamily.InterNetwork or AddressFamily.InterNetworkV6) ||
+            address.Equals(IPAddress.Any) ||
+            address.Equals(IPAddress.IPv6Any) ||
+            address.IsIPv6LinkLocal ||
+            address.IsIPv6Multicast)
+            return false;
+
+        var bytes = address.GetAddressBytes();
+        if (address.AddressFamily == AddressFamily.InterNetwork)
+        {
+            return !(bytes[0] == 169 && bytes[1] == 254) &&
+                   !(bytes[0] >= 224 && bytes[0] <= 239) &&
+                   !(bytes[0] == 255 && bytes[1] == 255 && bytes[2] == 255 && bytes[3] == 255);
+        }
+
+        return true;
+    }
+
+    private static IReadOnlyList<IPAddress> GetWindowsSystemDnsAddresses()
+    {
+        var addresses = new List<IPAddress>();
+        try
+        {
+            foreach (var network in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (network.OperationalStatus != OperationalStatus.Up ||
+                    network.NetworkInterfaceType == NetworkInterfaceType.Loopback ||
+                    network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
+                    network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                try
+                {
+                    var properties = network.GetIPProperties();
+                    var hasGateway = properties.GatewayAddresses.Any(gateway =>
+                        gateway.Address.AddressFamily switch
+                        {
+                            AddressFamily.InterNetwork => !gateway.Address.Equals(IPAddress.Any),
+                            AddressFamily.InterNetworkV6 => !gateway.Address.Equals(IPAddress.IPv6Any),
+                            _ => false
+                        });
+
+                    if (hasGateway)
+                        addresses.AddRange(properties.DnsAddresses);
+                }
+                catch (NetworkInformationException)
+                {
+                    // Ignore a transiently unavailable adapter and inspect the others.
+                }
+            }
+        }
+        catch (NetworkInformationException exception)
+        {
+            throw new InvalidOperationException(
+                "Не удалось получить системные DNS-настройки Windows.", exception);
+        }
+
+        return addresses;
+    }
 
     private static JsonObject BuildVless(string link)
     {
