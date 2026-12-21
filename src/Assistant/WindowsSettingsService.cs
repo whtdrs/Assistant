@@ -6741,9 +6741,13 @@ if (Test-Path -LiteralPath $path -ErrorAction Stop) {
     $key = Get-Item -LiteralPath $path -ErrorAction Stop
     if ($key.GetValueNames() -contains 'HibernateEnabled') { $value = $key.GetValue('HibernateEnabled') }
 }
-if ($null -eq $value) { 'False' }
-elseif ($value -is [int] -and $value -in @(0, 1)) { $value -eq 1 }
-else { throw 'Windows вернула некорректное значение HibernateEnabled.' }
+if ($null -eq $value) {
+    throw 'Параметр HibernateEnabled отсутствует; состояние гибернации неизвестно.'
+}
+if ($value -isnot [int] -or $value -notin @(0, 1)) {
+    throw 'Windows вернула некорректное значение HibernateEnabled.'
+}
+$value -eq 1
 ";
         return ParseBooleanOutput(await RunPowerShellAsync(script), "гибернация");
     }
