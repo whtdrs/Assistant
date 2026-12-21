@@ -5883,7 +5883,10 @@ $enabled = $false
 foreach ($line in $output) {
     $parts = @($line.Trim() -split ' +')
     if ($parts.Count -ge 2 -and $parts[0] -in $elements) {
-        if ($parts[-1] -notin @('No', 'Off', '0', 'False')) { $enabled = $true }
+        if ($parts[-1] -notin @('Yes', 'No', 'True', 'False', '1', '0')) {
+            throw ('Неизвестное значение BCD ' + $parts[0] + ': ' + $parts[-1])
+        }
+        if ($parts[-1] -notin @('No', '0', 'False')) { $enabled = $true }
     }
 }
 if ($enabled) { 'True' } else { 'False' }
@@ -5925,6 +5928,9 @@ foreach ($target in $targets) {
     foreach ($element in $target.Elements) {
         $key = $target.Id + '|' + $element
         $value = Get-BcdElementValue $output $element
+        if ($null -ne $value -and $value -notin @('Yes', 'No', 'True', 'False', '1', '0')) {
+            throw ('Неизвестное исходное значение BCD ' + $element + ': ' + $value + '. Изменение отменено.')
+        }
         $before[$key] = @{ Present = ($null -ne $value); Value = $value }
     }
 }
@@ -6031,7 +6037,10 @@ $enabled = $false
 foreach ($line in $globalOutput) {
     $parts = @($line.Trim() -split ' +')
     if ($parts.Count -ge 2 -and $parts[0] -in $elements) {
-        if ($parts[-1] -notin @('No', 'Off', '0', 'False')) { $enabled = $true }
+        if ($parts[-1] -notin @('Yes', 'No', 'True', 'False', '1', '0')) {
+            throw ('Неизвестное значение BCD ' + $parts[0] + ': ' + $parts[-1])
+        }
+        if ($parts[-1] -notin @('No', '0', 'False')) { $enabled = $true }
     }
 }
 if ($enabled) { 'True' } else { 'False' }
