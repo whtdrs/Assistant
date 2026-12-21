@@ -8228,6 +8228,19 @@ catch {
         var previousGameDvrEnabled = ReadUserValue(gameConfigPath, "GameDVR_Enabled");
         var previousAppCaptureEnabled = ReadUserValue(gameDvrPath, "AppCaptureEnabled");
 
+        static void ValidateUserValue(string name, (bool Exists, object? Value, RegistryValueKind Kind) snapshot)
+        {
+            if (snapshot.Exists &&
+                (snapshot.Kind != RegistryValueKind.DWord || snapshot.Value is not int value || value is not (0 or 1)))
+            {
+                throw new InvalidOperationException(
+                    $"Исходный параметр Game DVR {name} имеет неизвестный тип или значение; изменение отменено.");
+            }
+        }
+
+        ValidateUserValue("GameDVR_Enabled", previousGameDvrEnabled);
+        ValidateUserValue("AppCaptureEnabled", previousAppCaptureEnabled);
+
         try
         {
             // Apply per-user settings in the interactive user's hive before requesting elevation.
@@ -8256,6 +8269,10 @@ $previousKey = if ($keyExisted) { Get-Item -LiteralPath $gameDvrPolicy -ErrorAct
 $hadValue = $keyExisted -and $previousKey.GetValueNames() -contains 'AllowGameDVR'
 $previousValue = if ($hadValue) { $previousKey.GetValue('AllowGameDVR') } else { $null }
 $previousKind = if ($hadValue) { $previousKey.GetValueKind('AllowGameDVR') } else { [Microsoft.Win32.RegistryValueKind]::DWord }
+if ($hadValue -and ($previousKind -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+    $previousValue -isnot [int] -or $previousValue -notin @(0, 1))) {
+    throw 'Исходная политика AllowGameDVR имеет неизвестный тип или значение; изменение отменено.'
+}
 try {
     New-Item -Path $gameDvrPolicy -Force -ErrorAction Stop | Out-Null
     New-ItemProperty -LiteralPath $gameDvrPolicy -Name 'AllowGameDVR' -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
