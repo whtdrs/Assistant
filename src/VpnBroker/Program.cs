@@ -481,9 +481,10 @@ internal static class Program
             "Assistant", "Vpn", "SingBox");
         var installPath = Path.Combine(engineRoot, SingBoxVersion, architecture);
         var executablePath = Path.Combine(installPath, "sing-box.exe");
+        var cronetPath = Path.Combine(installPath, "libcronet.dll");
         var markerPath = Path.Combine(installPath, ".assistant-singbox-install");
 
-        if (File.Exists(markerPath) && File.Exists(executablePath))
+        if (File.Exists(markerPath) && File.Exists(executablePath) && File.Exists(cronetPath))
         {
             try
             {
@@ -523,6 +524,17 @@ internal static class Program
                     FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     await input.CopyToAsync(output);
 
+                var cronetEntry = archive.Entries.SingleOrDefault(entry =>
+                    entry.FullName.Replace('\\', '/').Equals("libcronet.dll", StringComparison.OrdinalIgnoreCase) ||
+                    entry.FullName.Replace('\\', '/').EndsWith("/libcronet.dll", StringComparison.OrdinalIgnoreCase));
+                if (cronetEntry is null || cronetEntry.Length is <= 0 or > MaximumArchiveBytes)
+                    throw new InvalidOperationException("Required sing-box runtime library libcronet.dll is missing.");
+
+                using (var input = cronetEntry.Open())
+                using (var output = new FileStream(Path.Combine(stagingPath, "libcronet.dll"),
+                    FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    await input.CopyToAsync(output);
+
                 await File.WriteAllTextAsync(Path.Combine(stagingPath, ".assistant-singbox-install"),
                     $"{SingBoxVersion}\n{package.Sha256}\n", new UTF8Encoding(false));
 
@@ -556,7 +568,7 @@ internal static class Program
             CryptographicOperations.ZeroMemory(archiveBytes);
         }
 
-        if (!File.Exists(markerPath) || !File.Exists(executablePath))
+        if (!File.Exists(markerPath) || !File.Exists(executablePath) || !File.Exists(cronetPath))
             throw new InvalidOperationException("sing-box runtime installation did not complete.");
         return executablePath;
     }
