@@ -46,9 +46,9 @@ public sealed class SingBoxIntegrationTests
     }
 
     [Theory]
-    [InlineData("hysteria2://secret@example.com:443#Fast server", "HYSTERIA2")]
-    [InlineData("hy2://secret@example.com:443#Fast server", "HY2")]
-    [InlineData("tuic://d4c3b2a1-1111-2222-3333-0123456789ab:secret@example.com:443#Fast server", "TUIC")]
+    [InlineData("hysteria2://secret@example.com:443#Fast-server", "HYSTERIA2")]
+    [InlineData("hy2://secret@example.com:443#Fast-server", "HY2")]
+    [InlineData("tuic://d4c3b2a1-1111-2222-3333-0123456789ab:secret@example.com:443#Fast-server", "TUIC")]
     public async Task SubscriptionLoaderAcceptsSingBoxShareLinks(string link, string expectedProtocol)
     {
         var subscription = new VpnSubscription(
@@ -63,7 +63,7 @@ public sealed class SingBoxIntegrationTests
     [Fact]
     public async Task SubscriptionLoaderAcceptsBase64EncodedSingBoxLinks()
     {
-        const string payload = "hysteria2://secret@example.com:443#Fast server";
+        const string payload = "hysteria2://secret@example.com:443#Fast-server";
         var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(payload));
         var subscription = new VpnSubscription(
             Guid.NewGuid(), "test", encoded, "base64", DateTimeOffset.UtcNow);
