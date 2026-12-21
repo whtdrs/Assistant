@@ -312,6 +312,7 @@ public static class ClashYamlImporter
         YamlMappingNode proxy)
     {
         var network = GetString(proxy, "network") ?? "tcp";
+        EnsureTransportOptions(proxy, network);
         if (network.Equals("tcp", StringComparison.OrdinalIgnoreCase))
             return (null, null, null, null);
 
