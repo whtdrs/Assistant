@@ -1,3 +1,4 @@
+using System.Diagnostics;
 extern alias VpnBrokerAssembly;
 using BrokerProgram = VpnBrokerAssembly::VpnBroker.Program;
 using Xunit;
@@ -67,4 +68,54 @@ public sealed class VpnBrokerProcessLifecycleTests
                 Directory.Delete(testDirectory, recursive: true);
         }
     }
+    [Fact]
+    public void ConfigCleanupRecognizesTheCurrentBrokerProcessInstance()
+    {
+        Assert.True(OperatingSystem.IsWindows());
+
+        var configPath = Path.Combine(
+            Path.GetTempPath(), $"active-{Environment.ProcessId}-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(configPath, "{}");
+            Assert.True(BrokerProgram.IsConfigOwnerProcessRunning(
+                Environment.ProcessId, configPath));
+        }
+        finally
+        {
+            if (File.Exists(configPath))
+                File.Delete(configPath);
+        }
+    }
+
+    [Fact]
+    public async Task ConfigCleanupDoesNotTrustAReusedProcessId()
+    {
+        Assert.True(OperatingSystem.IsWindows());
+
+        var configPath = Path.Combine(
+            Path.GetTempPath(), $"active-{Environment.ProcessId}-{Guid.NewGuid():N}.json");
+        File.WriteAllText(configPath, "{}");
+
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo
+            {
+                FileName = Path.Combine(Environment.SystemDirectory, "whoami.exe"),
+                UseShellExecute = false,
+                CreateNoWindow = true
+            }) ?? throw new InvalidOperationException("Could not start test process.");
+
+            Assert.False(BrokerProgram.IsConfigOwnerProcessRunning(
+                process.Id, configPath));
+
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            if (File.Exists(configPath))
+                File.Delete(configPath);
+        }
+    }
+
 }
