@@ -5890,6 +5890,17 @@ catch {{
 
     public async Task SetCompactWindowTitleBarsAsync(bool compact)
     {
+        var currentState = await ReadCompactWindowTitleBarsAsync();
+        if (currentState is null)
+        {
+            using var existingKey = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop\WindowMetrics", writable: false);
+            if (existingKey is not null &&
+                (existingKey.GetValueNames().Contains("CaptionHeight", StringComparer.OrdinalIgnoreCase) ||
+                 existingKey.GetValueNames().Contains("CaptionWidth", StringComparer.OrdinalIgnoreCase)))
+                throw new InvalidOperationException(
+                    "Исходные размеры заголовков окон имеют неизвестное или противоречивое состояние; изменение отменено.");
+        }
+
         using var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\Desktop\WindowMetrics", writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть параметры размеров окон.");
         var value = compact ? "-270" : "-330";
