@@ -2830,18 +2830,23 @@ foreach ($flagName in @('HostsFileExisted', 'HostsHadContent', 'HostsHadTrailing
         throw ('Некорректный признак файла hosts в резервной копии: ' + $flagName)
     }
 }
+$registryRestoreErrors = @()
 foreach ($item in $document.Registry) {
-    if ($item.Exists) {
-        New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null
-        $kind = if ($null -ne $item.PSObject.Properties['Kind']) { [Enum]::Parse([Microsoft.Win32.RegistryValueKind], [string]$item.Kind) } else { [Microsoft.Win32.RegistryValueKind]::DWord }
-        New-ItemProperty -Path $item.Path -Name $item.Name -PropertyType $kind -Value $item.Value -Force -ErrorAction Stop | Out-Null
-    } else {
-        if (Test-Path -LiteralPath $item.Path -ErrorAction Stop) {
-            $key = Get-Item -LiteralPath $item.Path -ErrorAction Stop
-            if ($key.GetValueNames() -contains $item.Name) {
-                Remove-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop
+    try {
+        if ($item.Exists) {
+            New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null
+            $kind = if ($null -ne $item.PSObject.Properties['Kind']) { [Enum]::Parse([Microsoft.Win32.RegistryValueKind], [string]$item.Kind) } else { [Microsoft.Win32.RegistryValueKind]::DWord }
+            New-ItemProperty -Path $item.Path -Name $item.Name -PropertyType $kind -Value $item.Value -Force -ErrorAction Stop | Out-Null
+        } else {
+            if (Test-Path -LiteralPath $item.Path -ErrorAction Stop) {
+                $key = Get-Item -LiteralPath $item.Path -ErrorAction Stop
+                if ($key.GetValueNames() -contains $item.Name) {
+                    Remove-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop
+                }
             }
         }
+    } catch {
+        $registryRestoreErrors += ('Не удалось восстановить политику ' + $item.Name + ': ' + $_.Exception.Message)
     }
 }
 $savedServices = @()
@@ -3013,6 +3018,8 @@ if ($null -ne $document.Tasks) {
         }
     }
 }
+$hostsRestoreErrors = @()
+try {
 $hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
 $hostsFileExistsNow = Test-Path -LiteralPath $hostsPath -ErrorAction Stop
 if ($null -ne $document.PSObject.Properties['HostsFileExisted'] -and
@@ -3075,41 +3082,57 @@ if ($hostsFileExistsNow) {
         throw 'Не удалось удалить собственный блок Assistant из hosts.'
     }
 }
+} catch {
+    $hostsRestoreErrors += ('Не удалось восстановить файл hosts: ' + $_.Exception.Message)
+}
 foreach ($item in $document.Registry) {
-    $key = if (Test-Path -LiteralPath $item.Path -ErrorAction Stop) {
-        Get-ItemProperty -LiteralPath $item.Path -ErrorAction Stop
-    } else {
-        $null
-    }
-    $property = if ($null -eq $key) { $null } else { $key.PSObject.Properties[$item.Name] }
-    if ($item.Exists) {
-        $expectedKind = if ($null -ne $item.PSObject.Properties['Kind']) { [string]$item.Kind } else { 'DWord' }
-        $actualKey = Get-Item -LiteralPath $item.Path -ErrorAction Stop
-        if ($null -eq $property -or $actualKey.GetValueKind($item.Name).ToString() -ne $expectedKind -or
-            $actualKey.GetValue($item.Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -ne $item.Value) {
-            throw ('Не восстановлена политика ' + $item.Name)
+    try {
+        $key = if (Test-Path -LiteralPath $item.Path -ErrorAction Stop) {
+            Get-ItemProperty -LiteralPath $item.Path -ErrorAction Stop
+        } else {
+            $null
         }
+        $property = if ($null -eq $key) { $null } else { $key.PSObject.Properties[$item.Name] }
+        if ($item.Exists) {
+            $expectedKind = if ($null -ne $item.PSObject.Properties['Kind']) { [string]$item.Kind } else { 'DWord' }
+            $actualKey = Get-Item -LiteralPath $item.Path -ErrorAction Stop
+            if ($null -eq $property -or $actualKey.GetValueKind($item.Name).ToString() -ne $expectedKind -or
+                $actualKey.GetValue($item.Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -ne $item.Value) {
+                throw ('Не восстановлена политика ' + $item.Name)
+            }
+        }
+        if (-not $item.Exists -and $null -ne $property) { throw ('Политика ' + $item.Name + ' должна отсутствовать после восстановления.') }
+    } catch {
+        $registryRestoreErrors += ('Не удалось проверить политику ' + $item.Name + ': ' + $_.Exception.Message)
     }
-    if (-not $item.Exists -and $null -ne $property) { throw ('Политика ' + $item.Name + ' должна отсутствовать после восстановления.') }
 }
 if ($null -ne $document.RegistryKeys) {
     foreach ($entry in @($document.RegistryKeys | Where-Object { -not $_.Exists } | Sort-Object { $_.Path.Length } -Descending)) {
-        if (Test-Path -LiteralPath $entry.Path -ErrorAction Stop) {
-            $key = Get-Item -LiteralPath $entry.Path -ErrorAction Stop
-            if ($key.ValueCount -eq 0 -and $key.SubKeyCount -eq 0) {
-                Remove-Item -LiteralPath $entry.Path -Force -ErrorAction Stop
+        try {
+            if (Test-Path -LiteralPath $entry.Path -ErrorAction Stop) {
+                $key = Get-Item -LiteralPath $entry.Path -ErrorAction Stop
+                if ($key.ValueCount -eq 0 -and $key.SubKeyCount -eq 0) {
+                    Remove-Item -LiteralPath $entry.Path -Force -ErrorAction Stop
+                }
             }
+        } catch {
+            $registryRestoreErrors += ('Не удалось восстановить раздел реестра ' + $entry.Path + ': ' + $_.Exception.Message)
         }
     }
     foreach ($entry in @($document.RegistryKeys)) {
-        $existsNow = Test-Path -LiteralPath $entry.Path -ErrorAction Stop
-        if ([bool]$entry.Exists -ne $existsNow) {
-            throw ('Не восстановлено исходное наличие раздела реестра ' + $entry.Path)
+        try {
+            $existsNow = Test-Path -LiteralPath $entry.Path -ErrorAction Stop
+            if ([bool]$entry.Exists -ne $existsNow) {
+                throw ('Не восстановлено исходное наличие раздела реестра ' + $entry.Path)
+            }
+        } catch {
+            $registryRestoreErrors += ('Не удалось проверить раздел реестра ' + $entry.Path + ': ' + $_.Exception.Message)
         }
     }
 }
-if ($serviceRestoreErrors.Count -gt 0 -or $taskRestoreErrors.Count -gt 0) {
-    $allRestoreErrors = @($serviceRestoreErrors) + @($taskRestoreErrors)
+if ($serviceRestoreErrors.Count -gt 0 -or $taskRestoreErrors.Count -gt 0 -or
+    $registryRestoreErrors.Count -gt 0 -or $hostsRestoreErrors.Count -gt 0) {
+    $allRestoreErrors = @($serviceRestoreErrors) + @($taskRestoreErrors) + @($registryRestoreErrors) + @($hostsRestoreErrors)
     throw ('Параметры Windows Update восстановлены не полностью. Резервная копия сохранена. ' + ($allRestoreErrors -join ' | '))
 }
 
