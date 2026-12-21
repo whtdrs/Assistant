@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
-using System.Security.AccessControl;
 using System.Security.Principal;
 using Microsoft.Win32;
 using System.Security.Cryptography;
@@ -55,10 +54,7 @@ internal static class Program
     private static async Task RunBrokerAsync(string pipeName, SecurityIdentifier userSid)
     {
         var userLocalAppData = ResolveUserLocalAppData(userSid);
-        await using var pipe = CreatePipe(pipeName, userSid);
-
-        using (var connectionTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
-            await pipe.WaitForConnectionAsync(connectionTimeout.Token);
+        using var pipe = CreateConnectedPipe(pipeName, userSid);
 
         using var reader = new StreamReader(pipe, new UTF8Encoding(false), false, 4096, leaveOpen: true);
         using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 4096, leaveOpen: true)
@@ -227,15 +223,22 @@ internal static class Program
             if (pipeHandle.IsInvalid)
                 throw new Win32Exception(Marshal.GetLastWin32Error());
 
+            var connected = false;
             var deadline = DateTime.UtcNow.AddSeconds(30);
             while (DateTime.UtcNow < deadline)
             {
                 if (ConnectNamedPipe(pipeHandle, IntPtr.Zero))
+                {
+                    connected = true;
                     break;
+                }
 
                 var error = Marshal.GetLastWin32Error();
                 if (error == 535)
+                {
+                    connected = true;
                     break;
+                }
 
                 if (error != 536)
                     throw new Win32Exception(error);
@@ -243,7 +246,11 @@ internal static class Program
                 Thread.Sleep(100);
             }
 
-            if (!SetNamedPipeHandleState(pipeHandle, ref UnsafeWaitMode, IntPtr.Zero, IntPtr.Zero))
+            if (!connected)
+                throw new TimeoutException("VPN broker pipe connection timed out.");
+
+            uint waitMode = 0;
+            if (!SetNamedPipeHandleState(pipeHandle, ref waitMode, IntPtr.Zero, IntPtr.Zero))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
 
             var connectedPipe = new FileStream(pipeHandle, FileAccess.ReadWrite, 4096, isAsync: false);
@@ -258,8 +265,6 @@ internal static class Program
                 LocalFree(securityDescriptor);
         }
     }
-
-    private static uint UnsafeWaitMode = 0;
 
     private static string ResolveUserLocalAppData(SecurityIdentifier userSid)
     {
