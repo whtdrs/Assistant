@@ -7,7 +7,10 @@ public sealed record VpnSubscription(
     string Format,
     DateTimeOffset AddedAt,
     DateTimeOffset? LastUpdatedAt = null,
-    IReadOnlyList<VpnServer>? Servers = null);
+    IReadOnlyList<VpnServer>? Servers = null)
+{
+    public int ServerCount => Servers?.Count ?? 0;
+}
 
 public sealed record VpnServer(
     string Name,
