@@ -484,8 +484,8 @@
          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <StackPanel>
            <TextBlock Text="STICKY KEYS" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
-           <TextBlock Text="Отключить залипание клавиш" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
-           <TextBlock Text="Управляет специальным режимом клавиатуры для последовательного нажатия сочетаний клавиш." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
+           <TextBlock Text="Отключить специальные возможности клавиатуры" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
+           <TextBlock Text="Один переключатель управляет залипанием клавиш, озвучиванием переключений и фильтрацией повторных нажатий (Sticky Keys, Toggle Keys и Filter Keys)." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
            <TextBlock x:Name="StickyKeysStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" Margin="0,9,0,0"/>
           </StackPanel>
           <ToggleButton x:Name="StickyKeysToggle" Grid.Column="1" Style="{StaticResource ExplorerSwitchStyle}" VerticalAlignment="Center" IsEnabled="False" Checked="StickyKeysToggle_Changed" Unchecked="StickyKeysToggle_Changed"/>
