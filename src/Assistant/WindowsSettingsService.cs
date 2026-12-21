@@ -5558,8 +5558,12 @@ if ($actual -ne {value}) {{ throw 'Windows не подтвердила сост�
 
     public async Task SetTelemetryRestrictedAsync(bool restricted)
     {
-        var script = "$restricted = " + (restricted ? "$true" : "$false") + @"
-$items = @(
+        var backupPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Assistant", "telemetry-backup.json").Replace("'", "''");
+        var script = "$backupPath = '" + backupPath + "'\\n$restricted = " +
+            (restricted ? "$true" : "$false") + Environment.NewLine + @"
+$targets = @(
     @{ Path = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Policies\DataCollection'; Name = 'AllowTelemetry'; Value = 0 },
     @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection'; Name = 'AllowTelemetry'; Value = 0 },
     @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection'; Name = 'MaxTelemetryAllowed'; Value = 0 },
@@ -5572,81 +5576,175 @@ $items = @(
     @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat'; Name = 'DisablePCA'; Value = 1 },
     @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat'; Name = 'DisableUAR'; Value = 1 }
 )
-$before = @{}
-foreach ($item in $items) {
-    $pathExists = Test-Path -LiteralPath $item.Path -ErrorAction Stop
-    $key = if ($pathExists) { Get-Item -LiteralPath $item.Path -ErrorAction Stop } else { $null }
-    $hasValue = $null -ne $key -and $key.GetValueNames() -contains $item.Name
-    $keyName = $item.Path + '|' + $item.Name
-    $before[$keyName] = @{
-        Exists = $hasValue
-        Value = if ($hasValue) { $key.GetValue($item.Name) } else { $null }
-        Kind = if ($hasValue) { [string]$key.GetValueKind($item.Name) } else { $null }
+$keyPaths = @($targets.Path | Select-Object -Unique)
+function Get-RegistryKeyOrNull([string]$path) {
+    try { return Get-Item -LiteralPath $path -ErrorAction Stop }
+    catch {
+        if ($_.CategoryInfo.Category -eq [System.Management.Automation.ErrorCategory]::ObjectNotFound) { return $null }
+        throw
     }
 }
-try {
-    foreach ($item in $items) {
-        New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null
-        $value = if ($restricted) { $item.Value } else { 1 - $item.Value }
-        New-ItemProperty -Path $item.Path -Name $item.Name -PropertyType DWord -Value $value -Force -ErrorAction Stop | Out-Null
+function Capture-TelemetryState {
+    $keys = @()
+    foreach ($path in $keyPaths) {
+        $key = Get-RegistryKeyOrNull $path
+        $keys += [pscustomobject]@{ Path = $path; Exists = ($null -ne $key) }
     }
-
-    foreach ($item in $items) {
-        $key = Get-Item -LiteralPath $item.Path -ErrorAction Stop
-        $value = if ($restricted) { $item.Value } else { 1 - $item.Value }
-        if ($key.GetValueKind($item.Name) -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
-            $key.GetValue($item.Name) -ne $value) {
-            throw ('Windows не подтвердила DWORD-параметр телеметрии ' + $item.Name)
+    $values = @()
+    foreach ($target in $targets) {
+        $key = Get-RegistryKeyOrNull $target.Path
+        $exists = $null -ne $key -and $key.GetValueNames() -contains $target.Name
+        $value = $null
+        $kind = $null
+        if ($exists) {
+            $kind = [string]$key.GetValueKind($target.Name)
+            $value = $key.GetValue($target.Name)
+            if ($kind -ne 'DWord' -or $value -isnot [int]) {
+                throw ('Невозможно безопасно сохранить политику телеметрии ' + $target.Name + ': ожидается DWORD.')
+            }
+        }
+        $values += [pscustomobject]@{
+            Path = $target.Path; Name = $target.Name; Exists = [bool]$exists
+            Kind = $kind; Value = $value
+        }
+    }
+    return [pscustomobject]@{ Schema = 1; RegistryKeys = $keys; Registry = $values }
+}
+function Validate-TelemetryState($state) {
+    $expected = @($targets | ForEach-Object { $_.Path + '|' + $_.Name })
+    if ($null -eq $state -or $state.Schema -ne 1 -or
+        @($state.Registry).Count -ne $expected.Count -or
+        @($state.RegistryKeys).Count -ne $keyPaths.Count) {
+        throw 'Резервная копия телеметрии имеет неверную структуру. Она сохранена без изменений.'
+    }
+    $seen = @{}
+    foreach ($item in $state.Registry) {
+        if ($item.Path -isnot [string] -or $item.Name -isnot [string] -or $item.Exists -isnot [bool]) {
+            throw 'Резервная копия телеметрии содержит некорректную запись.'
+        }
+        $identity = $item.Path + '|' + $item.Name
+        if ($identity -cnotin $expected -or $seen.ContainsKey($identity)) {
+            throw ('Резервная копия телеметрии содержит неизвестный или повторный параметр: ' + $identity)
+        }
+        $seen[$identity] = $true
+        if ($item.Exists) {
+            if ($item.Kind -cne 'DWord' -or $item.Value -isnot [int]) {
+                throw ('Резервная копия телеметрии содержит неверный тип или значение: ' + $item.Name)
+            }
+        } elseif ($null -ne $item.Kind -or $null -ne $item.Value) {
+            throw ('Резервная копия телеметрии содержит данные для отсутствовавшего параметра: ' + $item.Name)
+        }
+    }
+    foreach ($identity in $expected) {
+        if (-not $seen.ContainsKey($identity)) { throw ('В резервной копии телеметрии отсутствует параметр: ' + $identity) }
+    }
+    $seenKeys = @{}
+    foreach ($entry in $state.RegistryKeys) {
+        if ($entry.Path -isnot [string] -or $entry.Path -cnotin $keyPaths -or
+            $entry.Exists -isnot [bool] -or $seenKeys.ContainsKey($entry.Path)) {
+            throw 'Резервная копия телеметрии содержит неизвестный или повторный раздел реестра.'
+        }
+        $seenKeys[$entry.Path] = $true
+    }
+    foreach ($path in $keyPaths) {
+        if (-not $seenKeys.ContainsKey($path)) { throw ('В резервной копии телеметрии отсутствует раздел: ' + $path) }
+    }
+}
+function Restore-TelemetryState($state) {
+    foreach ($item in $state.Registry) {
+        if ($item.Exists) {
+            New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null
+            New-ItemProperty -LiteralPath $item.Path -Name $item.Name -PropertyType DWord -Value ([int]$item.Value) -Force -ErrorAction Stop | Out-Null
+        } else {
+            $key = Get-RegistryKeyOrNull $item.Path
+            if ($null -ne $key -and $key.GetValueNames() -contains $item.Name) {
+                Remove-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop
+            }
+        }
+    }
+    foreach ($entry in @($state.RegistryKeys | Where-Object { -not $_.Exists } | Sort-Object { $_.Path.Length } -Descending)) {
+        $key = Get-RegistryKeyOrNull $entry.Path
+        if ($null -ne $key -and $key.ValueCount -eq 0 -and $key.SubKeyCount -eq 0) {
+            Remove-Item -LiteralPath $entry.Path -Force -ErrorAction Stop
+        }
+    }
+    foreach ($entry in $state.RegistryKeys) {
+        $existsNow = $null -ne (Get-RegistryKeyOrNull $entry.Path)
+        if ($existsNow -ne [bool]$entry.Exists) {
+            throw ('Не восстановлено исходное наличие раздела телеметрии: ' + $entry.Path)
+        }
+    }
+    foreach ($item in $state.Registry) {
+        $key = Get-RegistryKeyOrNull $item.Path
+        $existsNow = $null -ne $key -and $key.GetValueNames() -contains $item.Name
+        if ($existsNow -ne [bool]$item.Exists) {
+            throw ('Не восстановлено исходное наличие политики телеметрии: ' + $item.Name)
+        }
+        if ($item.Exists -and (
+            $key.GetValueKind($item.Name) -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+            $key.GetValue($item.Name) -isnot [int] -or $key.GetValue($item.Name) -ne [int]$item.Value
+        )) {
+            throw ('Не восстановлено исходное значение политики телеметрии: ' + $item.Name)
         }
     }
 }
-catch {
-    $applyError = $_
-    $rollbackErrors = @()
-    foreach ($item in $items) {
-        $keyName = $item.Path + '|' + $item.Name
-        $saved = $before[$keyName]
+if ($restricted) {
+    $backupExists = Test-Path -LiteralPath $backupPath -ErrorAction Stop
+    if ($backupExists) {
+        $backup = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        Validate-TelemetryState $backup
+    } else {
+        $backup = Capture-TelemetryState
+        $backupDirectory = Split-Path -Parent $backupPath
+        New-Item -ItemType Directory -Path $backupDirectory -Force -ErrorAction Stop | Out-Null
+        $temporaryPath = $backupPath + '.tmp'
         try {
-            if ($saved.Exists) {
-                New-Item -Path $item.Path -Force -ErrorAction Stop | Out-Null
-                $key = Get-Item -LiteralPath $item.Path -ErrorAction Stop
-                $kind = [Enum]::Parse([Microsoft.Win32.RegistryValueKind], [string]$saved.Kind)
-                $key.SetValue($item.Name, $saved.Value, $kind)
+            ConvertTo-Json -InputObject $backup -Depth 8 -ErrorAction Stop |
+                Set-Content -LiteralPath $temporaryPath -Encoding UTF8 -ErrorAction Stop
+            Move-Item -LiteralPath $temporaryPath -Destination $backupPath -ErrorAction Stop
+        } catch {
+            Remove-Item -LiteralPath $temporaryPath -Force -ErrorAction SilentlyContinue
+            throw
+        }
+    }
+    $beforeApply = Capture-TelemetryState
+    try {
+        foreach ($target in $targets) {
+            New-Item -Path $target.Path -Force -ErrorAction Stop | Out-Null
+            New-ItemProperty -LiteralPath $target.Path -Name $target.Name -PropertyType DWord -Value ([int]$target.Value) -Force -ErrorAction Stop | Out-Null
+        }
+        foreach ($target in $targets) {
+            $key = Get-Item -LiteralPath $target.Path -ErrorAction Stop
+            if ($key.GetValueKind($target.Name) -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+                $key.GetValue($target.Name) -isnot [int] -or $key.GetValue($target.Name) -ne [int]$target.Value) {
+                throw ('Windows не подтвердила DWORD-параметр телеметрии ' + $target.Name)
             }
-            elseif (Test-Path -LiteralPath $item.Path -ErrorAction Stop) {
-                $key = Get-Item -LiteralPath $item.Path -ErrorAction Stop
-                if ($key.GetValueNames() -contains $item.Name) {
-                    Remove-ItemProperty -LiteralPath $item.Path -Name $item.Name -ErrorAction Stop
-                }
+        }
+    } catch {
+        $applyError = $_.Exception.Message
+        try {
+            Restore-TelemetryState $beforeApply
+            if (-not $backupExists) {
+                Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
             }
+        } catch {
+            throw ('Не удалось применить политики телеметрии: ' + $applyError + '. Откат не подтверждён: ' + $_.Exception.Message + '. Резервная копия сохранена.')
         }
-        catch { $rollbackErrors += ($item.Name + ': ' + $_.Exception.Message) }
+        throw $applyError
     }
-
-    foreach ($item in $items) {
-        $pathExists = Test-Path -LiteralPath $item.Path -ErrorAction Stop
-        $key = if ($pathExists) { Get-Item -LiteralPath $item.Path -ErrorAction Stop } else { $null }
-        $exists = $null -ne $key -and $key.GetValueNames() -contains $item.Name
-        $saved = $before[$item.Path + '|' + $item.Name]
-        if ($exists -ne $saved.Exists) {
-            $rollbackErrors += ('Не подтверждено восстановление наличия ' + $item.Name)
-        }
-        elseif ($exists -and ($key.GetValue($item.Name) -ne $saved.Value -or
-            [string]$key.GetValueKind($item.Name) -ne [string]$saved.Kind)) {
-            $rollbackErrors += ('Не подтверждено восстановление значения или типа ' + $item.Name)
-        }
+} else {
+    if (-not (Test-Path -LiteralPath $backupPath -ErrorAction Stop)) {
+        throw 'Нет резервной копии исходных политик телеметрии. Assistant не будет удалять или перезаписывать неизвестные политики.'
     }
-
-    if ($rollbackErrors.Count -gt 0) {
-        throw ('Изменение телеметрии завершилось ошибкой: ' + $applyError.Exception.Message +
-            '. Откат не подтверждён: ' + ($rollbackErrors -join '; '))
-    }
-    throw $applyError
+    $backup = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+    Validate-TelemetryState $backup
+    Restore-TelemetryState $backup
+    Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
 }
 ";
         await RunElevatedPowerShellAsync(script);
-        if (await GetTelemetryRestrictedAsync() != restricted)
-            throw new InvalidOperationException("Windows не подтвердила изменение полного набора политик телеметрии.");
+        if (restricted && !await GetTelemetryRestrictedAsync())
+            throw new InvalidOperationException("Windows не подтвердила полный набор политик ограничения телеметрии.");
     }
 
     public Task<bool> GetBingSearchDisabledAsync()
