@@ -9,12 +9,16 @@ public partial class VpnPanel : UserControl
 {
     private readonly VpnSubscriptionStore _store = new();
     private readonly VpnSubscriptionLoader _loader = new();
+    private readonly VpnEngineService _engine = new();
     private readonly List<VpnSubscription> _subscriptions = new();
     private bool _isRefreshing;
+    private bool _isConnecting;
 
     public VpnPanel()
     {
         InitializeComponent();
+        _engine.StatusChanged += Engine_StatusChanged;
+        Unloaded += VpnPanel_Unloaded;
         LoadSubscriptions();
     }
 
@@ -65,6 +69,7 @@ public partial class VpnPanel : UserControl
             ? "Выберите подписку выше."
             : "Для этой подписки серверы пока не загружены.";
         SelectedServerText.Text = string.Empty;
+        UpdateConnectionControls();
     }
 
     private void ServersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -73,6 +78,81 @@ public partial class VpnPanel : UserControl
             SelectedServerText.Text = $"Выбран сервер: {server.Name}. Подключение будет добавлено после интеграции VPN-движка.";
         else
             SelectedServerText.Text = string.Empty;
+
+        UpdateConnectionControls();
+    }
+
+    private async void ConnectVpn_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isConnecting || _engine.IsConnected ||
+            ServersList.SelectedItem is not VpnServer server)
+            return;
+
+        _isConnecting = true;
+        UpdateConnectionControls();
+        ConnectionStatusText.Text = "Подключаю VPN…";
+
+        try
+        {
+            await _engine.ConnectAsync(server);
+            ConnectionStatusText.Text = "VPN подключён";
+        }
+        catch (OperationCanceledException)
+        {
+            ConnectionStatusText.Text = "Подключение отменено.";
+        }
+        catch (Exception exception)
+        {
+            ConnectionStatusText.Text = exception.Message;
+        }
+        finally
+        {
+            _isConnecting = false;
+            UpdateConnectionControls();
+        }
+    }
+
+    private async void DisconnectVpn_Click(object sender, RoutedEventArgs e)
+    {
+        DisconnectVpnButton.IsEnabled = false;
+        try
+        {
+            await _engine.DisconnectAsync();
+            ConnectionStatusText.Text = "VPN отключён";
+        }
+        catch
+        {
+            ConnectionStatusText.Text = "Не удалось корректно отключить VPN. Помощник завершит туннель при закрытии приложения.";
+        }
+        finally
+        {
+            UpdateConnectionControls();
+        }
+    }
+
+    private void Engine_StatusChanged(string status)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(() => Engine_StatusChanged(status));
+            return;
+        }
+
+        ConnectionStatusText.Text = status;
+        UpdateConnectionControls();
+    }
+
+    private async void VpnPanel_Unloaded(object sender, RoutedEventArgs e)
+    {
+        await _engine.DisposeAsync();
+    }
+
+    private void UpdateConnectionControls()
+    {
+        var connected = _engine.IsConnected;
+        ConnectVpnButton.IsEnabled =
+            !_isConnecting && !connected && ServersList.SelectedItem is VpnServer;
+        DisconnectVpnButton.IsEnabled = connected && !_isConnecting;
     }
 
     private async void AddSubscription_Click(object sender, RoutedEventArgs e)
