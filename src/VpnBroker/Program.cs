@@ -197,7 +197,8 @@ internal static class Program
                     engineProcess.Kill(entireProcessTree: true);
 
                 await engineProcess.WaitForExitAsync();
-                await SendAsync(writer, "stopped", null);                break;
+                await SendAsync(writer, "stopped", null);
+                break;
             }
         }
         catch
@@ -336,7 +337,8 @@ internal static class Program
                 else
                 {
                     throw new Win32Exception(error);
-                }            }
+                }
+            }
 
             if (!connected)
                 throw new TimeoutException("VPN broker pipe connection timed out.");
@@ -396,7 +398,8 @@ internal static class Program
             throw new PlatformNotSupportedException("This Windows architecture is not supported by Xray.");
 
         var architecture = RuntimeInformation.ProcessArchitecture.ToString();
-        var packageRoot = Path.GetFullPath(Path.Combine(            localAppData, "Assistant", "Vpn", "Engine", "Packages"))
+        var packageRoot = Path.GetFullPath(Path.Combine(
+            localAppData, "Assistant", "Vpn", "Engine", "Packages"))
             .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var fullArchivePath = Path.GetFullPath(archivePath);
 
@@ -514,7 +517,8 @@ internal static class Program
         }
 
         var archiveInfo = new FileInfo(fullArchivePath);
-        if (archiveInfo.Length is <= 0 or > MaximumArchiveBytes)            throw new InvalidOperationException("sing-box package size is invalid.");
+        if (archiveInfo.Length is <= 0 or > MaximumArchiveBytes)
+            throw new InvalidOperationException("sing-box package size is invalid.");
 
         var archiveBytes = await File.ReadAllBytesAsync(fullArchivePath);
         try
@@ -595,7 +599,8 @@ internal static class Program
         {
             FileName = singBoxPath,
             WorkingDirectory = Path.GetDirectoryName(singBoxPath)!,
-            UseShellExecute = false,            CreateNoWindow = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
@@ -692,7 +697,8 @@ internal static class Program
 
             try
             {
-                File.Delete(path);            }
+                File.Delete(path);
+            }
             catch
             {
             }
@@ -794,6 +800,7 @@ internal static class Program
             Encoding.ASCII.GetBytes(actualHash),
             Encoding.ASCII.GetBytes(expectedHash));
     }
+
     private static void ExtractRequiredFiles(byte[] archiveBytes, string destination)
     {
         var allowedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -875,7 +882,6 @@ internal static class Program
         }
         catch
         {
-            // If assignment or resume fails, do not leave a suspended process behind.
             if (!resumed)
             {
                 _ = TerminateProcess(processHandle.DangerousGetHandle(), 1);
@@ -956,7 +962,8 @@ internal static class Program
 
     private sealed record BrokerCommand(
         string Command,
-        string? ArchivePath = null,        string? Protocol = null,
+        string? ArchivePath = null,
+        string? Protocol = null,
         string? Address = null,
         string? Engine = null,
         string? DnsProfile = null);
@@ -993,7 +1000,8 @@ internal static class Program
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern SafeFileHandle CreateNamedPipe(
         string name,
-        uint openMode,        uint pipeMode,
+        uint openMode,
+        uint pipeMode,
         uint maxInstances,
         uint outBufferSize,
         uint inBufferSize,
