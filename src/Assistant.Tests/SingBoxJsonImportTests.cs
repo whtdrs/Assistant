@@ -269,7 +269,16 @@ public sealed class SingBoxJsonImportTests
                 Assert.True(process.Start(), "Could not start pinned sing-box validator.");
                 var stdout = process.StandardOutput.ReadToEndAsync();
                 var stderr = process.StandardError.ReadToEndAsync();
-                await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+                try
+                {
+                    await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+                }
+                catch (TimeoutException)
+                {
+                    try { process.Kill(entireProcessTree: true); } catch { }
+                    throw;
+                }
+
                 var output = (await stdout) + Environment.NewLine + (await stderr);
                 Assert.True(process.ExitCode == 0,
                     $"Pinned sing-box rejected generated tunnel config: {output}");
