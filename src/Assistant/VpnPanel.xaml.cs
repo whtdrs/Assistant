@@ -228,6 +228,7 @@ public partial class VpnPanel : UserControl
         RefreshSubscriptionsButton.IsEnabled = !busy;
         SubscriptionInput.IsEnabled = !busy;
         SubscriptionsList.IsEnabled = !busy;
-        SubscriptionStatusText.Text = message;
+        if (!string.IsNullOrEmpty(message))
+            SubscriptionStatusText.Text = message;
     }
 }
