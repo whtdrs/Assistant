@@ -66,7 +66,7 @@ public sealed record WindowsUpdateSnapshot(
     string UpdateServiceState,
     string UpdateServiceStartMode,
     bool DriverUpdatesDisabled,
-    bool ReservedStorageDisabled,
+    bool? ReservedStorageDisabled,
     long CacheSizeBytes,
     string? TargetReleaseVersion);
 
@@ -1990,12 +1990,18 @@ if ($null -eq $driver) {
 } else {
     throw 'Windows вернула некорректное значение политики обновления драйверов.'
 }
-Import-Module Dism -ErrorAction Stop
-$reserved = Get-WindowsReservedStorageState -ErrorAction Stop
-if ($null -eq $reserved -or $null -eq $reserved.ReservedStorageState) { throw 'Windows не вернула состояние Reserved Storage.' }
-$reservedText = [string]$reserved.ReservedStorageState
-if ($reservedText -notin @('Enabled', 'Disabled')) { throw ('Неизвестное состояние Reserved Storage: ' + $reservedText) }
-$reservedState = $reservedText -eq 'Disabled'
+$reservedState = ''
+try {
+    Import-Module Dism -ErrorAction Stop
+    $reserved = Get-WindowsReservedStorageState -ErrorAction Stop
+    if ($null -eq $reserved -or $null -eq $reserved.ReservedStorageState) { throw 'Windows не вернула состояние Reserved Storage.' }
+    $reservedText = [string]$reserved.ReservedStorageState
+    if ($reservedText -notin @('Enabled', 'Disabled')) { throw ('Неизвестное состояние Reserved Storage: ' + $reservedText) }
+    $reservedState = [string]($reservedText -eq 'Disabled')
+} catch {
+    # Keep other Windows Update settings readable when DISM is unavailable.
+    $reservedState = ''
+}
 $targetFlag = $null
 $targetInfo = $null
 $productVersion = $null
@@ -2073,13 +2079,16 @@ $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue
             string.IsNullOrWhiteSpace(values[3]) ||
             string.IsNullOrWhiteSpace(values[4]) ||
             !bool.TryParse(values[5].Trim(), out var driversDisabled) ||
-            !bool.TryParse(values[6].Trim(), out var reservedDisabled) ||
             !bool.TryParse(values[8].Trim(), out var policyDisabled))
         {
             throw new InvalidOperationException("Windows вернула некорректное состояние параметров Windows Update.");
         }
 
         updateDisabled = updateDisabled || policyDisabled;
+
+        bool? reservedDisabled = bool.TryParse(values[6].Trim(), out var parsedReservedDisabled)
+            ? parsedReservedDisabled
+            : null;
 
         return new WindowsUpdateSnapshot(
             updateDisabled,
