@@ -7,7 +7,9 @@ namespace Assistant;
 public partial class VpnPanel : UserControl
 {
     private readonly VpnSubscriptionStore _store = new();
+    private readonly VpnSubscriptionLoader _loader = new();
     private readonly List<VpnSubscription> _subscriptions = new();
+    private bool _isRefreshing;
 
     public VpnPanel()
     {
@@ -24,9 +26,10 @@ public partial class VpnPanel : UserControl
             RefreshList();
             SubscriptionStatusText.Text = string.Empty;
         }
-        catch (Exception exception)
+        catch
         {
-            SubscriptionStatusText.Text = exception.Message;
+            SubscriptionStatusText.Text =
+                "Не удалось открыть локальное хранилище VPN. Проверьте доступ к файлам приложения.";
         }
     }
 
@@ -39,8 +42,11 @@ public partial class VpnPanel : UserControl
             : Visibility.Collapsed;
     }
 
-    private void AddSubscription_Click(object sender, RoutedEventArgs e)
+    private async void AddSubscription_Click(object sender, RoutedEventArgs e)
     {
+        if (_isRefreshing)
+            return;
+
         var value = SubscriptionInput.Text.Trim();
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
         {
@@ -51,10 +57,10 @@ public partial class VpnPanel : UserControl
         var scheme = uri.Scheme.ToLowerInvariant();
         var supportedSchemes = new[] { "https", "vless", "vmess", "trojan", "ss" };
         if (!supportedSchemes.Contains(scheme, StringComparer.Ordinal) ||
-            (scheme == "https" && string.IsNullOrWhiteSpace(uri.Host)) ||
-            (scheme != "https" && string.IsNullOrWhiteSpace(uri.Host)))
+            string.IsNullOrWhiteSpace(uri.Host))
         {
-            SubscriptionStatusText.Text = "Поддерживаются HTTPS-ссылки подписок и серверы VLESS, VMess, Trojan или Shadowsocks. Обычный HTTP не принимается из-за риска перехвата учётных данных.";
+            SubscriptionStatusText.Text =
+                "Поддерживаются HTTPS-ссылки подписок и серверы VLESS, VMess, Trojan или Shadowsocks. Обычный HTTP не принимается.";
             return;
         }
 
@@ -65,40 +71,124 @@ public partial class VpnPanel : UserControl
             return;
         }
 
+        var isUrl = scheme == "https";
         var format = scheme switch
         {
             "vless" => "VLESS · отдельный сервер",
             "vmess" => "VMess · отдельный сервер",
             "trojan" => "Trojan · отдельный сервер",
             "ss" => "Shadowsocks · отдельный сервер",
-            _ => "URL подписки · обновление серверов будет добавлено следующим этапом"
+            _ => "HTTPS · подписка"
         };
-
-        var name = scheme == "https"
+        var name = isUrl
             ? "VPN-подписка " + (_subscriptions.Count + 1)
             : scheme.ToUpperInvariant() + " · " + uri.Host;
 
-        _subscriptions.Add(new VpnSubscription(
-            Guid.NewGuid(), name, value, format, DateTimeOffset.UtcNow));
+        var subscription = new VpnSubscription(
+            Guid.NewGuid(), name, value, format, DateTimeOffset.UtcNow);
 
+        _subscriptions.Add(subscription);
         try
         {
             _store.Save(_subscriptions);
-            SubscriptionInput.Clear();
-            RefreshList();
-            SubscriptionStatusText.Text = "Подписка сохранена локально.";
         }
-        catch (Exception exception)
+        catch
         {
-            _subscriptions.RemoveAt(_subscriptions.Count - 1);
-            SubscriptionStatusText.Text = "Не удалось сохранить подписку: " + exception.Message;
+            _subscriptions.Remove(subscription);
+            SubscriptionStatusText.Text = "Не удалось сохранить подписку в защищённом локальном хранилище.";
+            return;
+        }
+
+        SubscriptionInput.Clear();
+        RefreshList();
+
+        _isRefreshing = true;
+        SetBusy(true, isUrl ? "Загружаю подписку…" : "Проверяю сервер…");
+        try
+        {
+            var servers = await _loader.LoadAsync(subscription);
+            var updated = subscription with
+            {
+                Servers = servers,
+                LastUpdatedAt = DateTimeOffset.UtcNow
+            };
+            ReplaceSubscription(updated);
+            _store.Save(_subscriptions);
+            RefreshList();
+            SubscriptionStatusText.Text = $"Подписка добавлена. Найдено серверов: {servers.Count}.";
+        }
+        catch (OperationCanceledException)
+        {
+            SubscriptionStatusText.Text = "Загрузка отменена.";
+        }
+        catch (HttpRequestException)
+        {
+            SubscriptionStatusText.Text =
+                "Подписка сохранена, но сервер не ответил. Проверьте адрес и интернет, затем попробуйте обновить.";
+        }
+        catch (InvalidOperationException exception)
+        {
+            SubscriptionStatusText.Text = "Подписка сохранена. " + exception.Message;
+        }
+        catch
+        {
+            SubscriptionStatusText.Text =
+                "Подписка сохранена, но обработать её не удалось. Попробуйте обновить позже.";
+        }
+        finally
+        {
+            _isRefreshing = false;
+            SetBusy(false, string.Empty);
+            RefreshList();
         }
     }
 
-    private void RefreshSubscriptions_Click(object sender, RoutedEventArgs e)
+    private async void RefreshSubscriptions_Click(object sender, RoutedEventArgs e)
     {
-        SubscriptionStatusText.Text =
-            "Обновление серверов появится после реализации загрузчика подписок. Сами ссылки уже сохранены.";
+        if (_isRefreshing || _subscriptions.Count == 0)
+            return;
+
+        _isRefreshing = true;
+        SetBusy(true, "Обновляю подписки…");
+        var updatedCount = 0;
+        var failedCount = 0;
+
+        try
+        {
+            for (var index = 0; index < _subscriptions.Count; index++)
+            {
+                var current = _subscriptions[index];
+                try
+                {
+                    var servers = await _loader.LoadAsync(current);
+                    _subscriptions[index] = current with
+                    {
+                        Servers = servers,
+                        LastUpdatedAt = DateTimeOffset.UtcNow
+                    };
+                    updatedCount++;
+                }
+                catch
+                {
+                    failedCount++;
+                }
+            }
+
+            _store.Save(_subscriptions);
+            RefreshList();
+            SubscriptionStatusText.Text = failedCount == 0
+                ? $"Обновление завершено. Обработано подписок: {updatedCount}."
+                : $"Обновлено: {updatedCount}. Не удалось обновить: {failedCount}. Старые серверы сохранены.";
+        }
+        catch
+        {
+            SubscriptionStatusText.Text = "Не удалось сохранить результат обновления.";
+        }
+        finally
+        {
+            _isRefreshing = false;
+            SetBusy(false, string.Empty);
+        }
     }
 
     private void RemoveSubscription_Click(object sender, RoutedEventArgs e)
@@ -117,11 +207,30 @@ public partial class VpnPanel : UserControl
             RefreshList();
             SubscriptionStatusText.Text = "Подписка удалена.";
         }
-        catch (Exception exception)
+        catch
         {
             _subscriptions.Add(subscription);
             RefreshList();
-            SubscriptionStatusText.Text = "Не удалось удалить подписку: " + exception.Message;
+            SubscriptionStatusText.Text = "Не удалось изменить защищённое локальное хранилище.";
         }
+    }
+
+    private void ReplaceSubscription(VpnSubscription updated)
+    {
+        var index = _subscriptions.FindIndex(item => item.Id == updated.Id);
+        if (index >= 0)
+            _subscriptions[index] = updated;
+    }
+
+    private void SetBusy(bool busy, string message)
+    {
+        AddSubscriptionButtonPlaceholder(busy);
+        SubscriptionStatusText.Text = message;
+    }
+
+    private void AddSubscriptionButtonPlaceholder(bool busy)
+    {
+        SubscriptionInput.IsEnabled = !busy;
+        SubscriptionsList.IsEnabled = !busy;
     }
 }
