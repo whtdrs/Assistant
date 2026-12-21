@@ -2117,43 +2117,40 @@ $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue
 
     public Task<WindowsUpdatePauseState> ReadWindowsUpdatePauseStateAsync()
     {
-        using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\WindowsUpdate\UX\Settings", writable: false);
         DateTimeOffset? pauseUntil = null;
-        if (key is not null)
+        using (var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings", writable: false))
         {
-            var validPausePolicy = true;
-            var pauseDates = new Dictionary<string, DateTimeOffset>(StringComparer.OrdinalIgnoreCase);
-            foreach (var name in WindowsUpdatePauseValueNames)
+            if (key is not null)
             {
-                if (!key.GetValueNames().Contains(name, StringComparer.OrdinalIgnoreCase) ||
-                    key.GetValueKind(name) != RegistryValueKind.String ||
-                    key.GetValue(name) is not string raw ||
-                    !DateTimeOffset.TryParse(
-                        raw,
+                var valueNames = key.GetValueNames();
+                var hasPauseStart = valueNames.Contains("PauseUpdatesStartTime", StringComparer.OrdinalIgnoreCase);
+                var hasPauseExpiry = valueNames.Contains("PauseUpdatesExpiryTime", StringComparer.OrdinalIgnoreCase);
+
+                if (hasPauseStart && hasPauseExpiry &&
+                    key.GetValueKind("PauseUpdatesStartTime") == RegistryValueKind.String &&
+                    key.GetValueKind("PauseUpdatesExpiryTime") == RegistryValueKind.String &&
+                    key.GetValue("PauseUpdatesStartTime") is string startText &&
+                    key.GetValue("PauseUpdatesExpiryTime") is string expiryText &&
+                    DateTimeOffset.TryParse(
+                        startText,
                         System.Globalization.CultureInfo.InvariantCulture,
                         System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal,
-                        out var parsed))
+                        out var pauseStart) &&
+                    DateTimeOffset.TryParse(
+                        expiryText,
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal,
+                        out var parsedExpiry) &&
+                    parsedExpiry > pauseStart)
                 {
-                    validPausePolicy = false;
-                    break;
+                    pauseUntil = parsedExpiry;
                 }
-
-                pauseDates[name] = parsed;
             }
-
-            if (validPausePolicy)
-            {
-                validPausePolicy =
-                    pauseDates["PauseUpdatesExpiryTime"] > pauseDates["PauseUpdatesStartTime"] &&
-                    pauseDates["PauseFeatureUpdatesEndTime"] > pauseDates["PauseFeatureUpdatesStartTime"] &&
-                    pauseDates["PauseQualityUpdatesEndTime"] > pauseDates["PauseQualityUpdatesStartTime"];
-            }
-
-            if (validPausePolicy)
-                pauseUntil = pauseDates["PauseUpdatesExpiryTime"];
         }
 
-        return Task.FromResult(new WindowsUpdatePauseState(pauseUntil, FileExistsStrict(WindowsUpdatePauseBackupPath)));
+        return Task.FromResult(new WindowsUpdatePauseState(
+            pauseUntil,
+            FileExistsStrict(WindowsUpdatePauseBackupPath)));
     }
 
     public async Task PauseWindowsUpdateAsync()
