@@ -289,7 +289,7 @@ internal static class Program
             pipeHandle = CreateNamedPipe(
                 @"\\.\pipe\" + pipeName,
                 0x00080003,
-                0x00000008,
+                0x00000008, // PIPE_REJECT_REMOTE_CLIENTS; PIPE_WAIT is the default.
                 1,
                 4096,
                 4096,
