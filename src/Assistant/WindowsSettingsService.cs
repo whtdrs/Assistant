@@ -6421,7 +6421,7 @@ if ($restricted) {
 
     public async Task SetSearchAdsDisabledAsync(bool disabled)
     {
-        _ = GetSearchAdsDisabledAsync().GetAwaiter().GetResult();
+        _ = await GetSearchAdsDisabledAsync();
         const string path = @"Software\Microsoft\Windows\CurrentVersion\SearchSettings";
         using var key = Registry.CurrentUser.CreateSubKey(path, writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть настройки поиска Windows.");
@@ -6446,7 +6446,7 @@ if ($restricted) {
 
     public async Task SetClipboardHistoryEnabledAsync(bool enabled)
     {
-        _ = GetClipboardHistoryEnabledAsync().GetAwaiter().GetResult();
+        _ = await GetClipboardHistoryEnabledAsync();
         const string path = @"Software\Microsoft\Clipboard";
         using var key = Registry.CurrentUser.CreateSubKey(path, writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть настройки буфера обмена.");
