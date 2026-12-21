@@ -68,6 +68,31 @@ public sealed class SingBoxIntegrationTests
         }
     }
 
+    [Theory]
+    [InlineData("cloudflare", "udp", "1.1.1.1")]
+    [InlineData("google", "udp", "8.8.8.8")]
+    [InlineData("quad9", "udp", "9.9.9.9")]
+    [InlineData("system", "local", null)]
+    public void DnsProfileIsAppliedToSingBoxConfig(string profile, string expectedType, string? expectedServer)
+    {
+        const string link = "hysteria2://secret@example.com:443?sni=example.com";
+        using var document = JsonDocument.Parse(_builder.BuildTunnelConfig("hysteria2", link, profile));
+        var dns = document.RootElement.GetProperty("dns").GetProperty("servers")[0];
+
+        Assert.Equal(expectedType, dns.GetProperty("type").GetString());
+        if (expectedServer is not null)
+            Assert.Equal(expectedServer, dns.GetProperty("server").GetString());
+        else
+            Assert.False(dns.TryGetProperty("server", out _));
+    }
+
+    [Fact]
+    public void UnknownDnsProfileIsRejectedBySingBoxBuilder()
+    {
+        const string link = "hysteria2://secret@example.com:443?sni=example.com";
+        Assert.Throws<InvalidOperationException>(() => _builder.BuildTunnelConfig("hysteria2", link, "custom"));
+    }
+
     [Fact]
     public void Hysteria2LinkBuildsTlsVerifiedTunnelConfiguration()
     {
