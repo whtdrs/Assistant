@@ -61,7 +61,7 @@ internal static class VpnRouteMonitor
         }
     }
 
-    private static bool IsIpv6AvailableOnActiveInterfaces()
+    internal static bool IsIpv6AvailableOnActiveInterfaces()
     {
         return NetworkInterface.GetAllNetworkInterfaces().Any(network =>
             network.NetworkInterfaceType != NetworkInterfaceType.Loopback &&
