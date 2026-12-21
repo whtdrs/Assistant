@@ -15,7 +15,7 @@ internal static class Program
 {
     private const int MaximumArchiveBytes = 50 * 1024 * 1024;
     private const uint JobObjectLimitKillOnJobClose = 0x00002000;
-    private const int JobObjectExtendedLimitInformation = 9;
+    private const int JobObjectInfoClassExtendedLimitInformation = 9;
 
     private static readonly JsonSerializerOptions JsonOptions =
         new(JsonSerializerDefaults.Web);
@@ -532,7 +532,7 @@ internal static class Program
 
         if (!SetInformationJobObject(
                 job,
-                JobObjectExtendedLimitInformation,
+                JobObjectInfoClassExtendedLimitInformation,
                 ref info,
                 (uint)Marshal.SizeOf<JobObjectExtendedLimitInformation>()))
         {
