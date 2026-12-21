@@ -731,23 +731,6 @@ internal static class Program
         }
     }
 
-    private static bool IsProcessRunning(int processId)
-    {
-        try
-        {
-            using var process = Process.GetProcessById(processId);
-            return !process.HasExited;
-        }
-        catch (ArgumentException)
-        {
-            return false;
-        }
-        catch
-        {
-            return true;
-        }
-    }
-
     private static async Task ValidateXrayConfigAsync(string xrayPath, string configPath)
     {
         var testInfo = new ProcessStartInfo
