@@ -2959,20 +2959,29 @@ do {
 } while ((Get-Date) -lt $deadline)
 if (-not $allServicesRestored) { throw 'Windows не подтвердила восстановление исходных состояний служб обновления.' }
 
+ $taskRestoreErrors = @()
 if ($null -ne $document.Tasks) {
     foreach ($entry in @($document.Tasks)) {
-        $currentTask = Get-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop
-        if ($entry.Enabled -and [string]$currentTask.State -eq 'Disabled') {
-            Enable-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop | Out-Null
-        } elseif (-not $entry.Enabled -and [string]$currentTask.State -ne 'Disabled') {
-            Disable-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop | Out-Null
+        try {
+            $currentTask = Get-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop
+            if ($entry.Enabled -and [string]$currentTask.State -eq 'Disabled') {
+                Enable-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop | Out-Null
+            } elseif (-not $entry.Enabled -and [string]$currentTask.State -ne 'Disabled') {
+                Disable-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop | Out-Null
+            }
+        } catch {
+            $taskRestoreErrors += ('Не удалось восстановить задачу ' + $entry.TaskPath + $entry.TaskName + ': ' + $_.Exception.Message)
         }
     }
     foreach ($entry in @($document.Tasks)) {
-        $currentTask = Get-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop
-        $isEnabled = [string]$currentTask.State -ne 'Disabled'
-        if ($isEnabled -ne [bool]$entry.Enabled) {
-            throw ('Windows не подтвердила восстановление задачи ' + $entry.TaskPath + $entry.TaskName + '.')
+        try {
+            $currentTask = Get-ScheduledTask -TaskName $entry.TaskName -TaskPath $entry.TaskPath -ErrorAction Stop
+            $isEnabled = [string]$currentTask.State -ne 'Disabled'
+            if ($isEnabled -ne [bool]$entry.Enabled) {
+                $taskRestoreErrors += ('Windows не подтвердила восстановление задачи ' + $entry.TaskPath + $entry.TaskName + '.')
+            }
+        } catch {
+            $taskRestoreErrors += ('Не удалось проверить задачу ' + $entry.TaskPath + $entry.TaskName + ': ' + $_.Exception.Message)
         }
     }
 }
@@ -3070,6 +3079,9 @@ if ($null -ne $document.RegistryKeys) {
             throw ('Не восстановлено исходное наличие раздела реестра ' + $entry.Path)
         }
     }
+}
+if ($taskRestoreErrors.Count -gt 0) {
+    throw ('Параметры Windows Update восстановлены не полностью. Резервная копия сохранена. ' + ($taskRestoreErrors -join ' | '))
 }
 Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
 ";
