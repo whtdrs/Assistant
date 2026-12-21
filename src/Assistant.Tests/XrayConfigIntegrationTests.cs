@@ -44,6 +44,9 @@ public sealed class XrayConfigIntegrationTests
         {
             var tun = document.RootElement.GetProperty("inbounds")[0].GetProperty("settings");
             Assert.Equal("AssistantVPN", tun.GetProperty("name").GetString());
+            var gateway = tun.GetProperty("gateway").EnumerateArray()
+                .Select(value => value.GetString()).ToArray();
+            Assert.Equal(new[] { "172.19.0.1/30", "fdfe:dcba:9876::1/126" }, gateway);
             Assert.Contains("dns", tun.GetProperty("autoSystemWfpBlockLeak").EnumerateArray()
                 .Select(value => value.GetString()));
             Assert.Contains("misconfigtun", tun.GetProperty("autoSystemWfpBlockLeak").EnumerateArray()
