@@ -3568,6 +3568,10 @@ $key = if ($keyExisted) { Get-Item -LiteralPath $path -ErrorAction Stop } else {
 $hadValue = $null -ne $key -and $key.GetValueNames() -contains $name
 $previousValue = if ($hadValue) { $key.GetValue($name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) } else { $null }
 $previousKind = if ($hadValue) { $key.GetValueKind($name) } else { [Microsoft.Win32.RegistryValueKind]::DWord }
+if ($hadValue -and ($previousKind -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+    $previousValue -isnot [int] -or $previousValue -notin @(0, 1))) {
+    throw 'Текущая политика обновления драйверов имеет неизвестный тип или значение; изменение отменено.'
+}
 try {
     New-Item -Path $path -Force -ErrorAction Stop | Out-Null
     $requestedValue = if (" + (disabled ? "$true" : "$false") + @") { 1 } else { 0 }
