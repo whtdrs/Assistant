@@ -141,6 +141,11 @@ public sealed class VpnEngineService : IVpnEngine
                 throw new InvalidOperationException(
                     "VPN-движок запустился, но проверочный маршрут не выбрал VPN-адаптер. Подключение остановлено.");
 
+            StatusChanged?.Invoke("Проверяю доступность через VPN…");
+            if (!await WaitForConnectivityAsync(cancellationToken))
+                throw new InvalidOperationException(
+                    "VPN-маршрут создан, но TCP-проверка через VPN не подтвердила доступность внешней сети.");
+
             IsConnected = true;
             var brokerExit = new TaskCompletionSource<string>(
                 TaskCreationOptions.RunContinuationsAsynchronously);
@@ -228,6 +233,26 @@ public sealed class VpnEngineService : IVpnEngine
             }
 
             await Task.Delay(250, cancellationToken);
+        }
+
+        return false;
+    }
+
+    private async Task<bool> WaitForConnectivityAsync(CancellationToken cancellationToken)
+    {
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(15);
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var tunnel = FindAssistantTunnel();
+            if (tunnel is not null &&
+                VpnRouteMonitor.IsTrafficRoutedThrough(tunnel) &&
+                await VpnConnectivityProbe.IsTunnelReachableAsync(tunnel, cancellationToken))
+            {
+                return true;
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
         }
 
         return false;
