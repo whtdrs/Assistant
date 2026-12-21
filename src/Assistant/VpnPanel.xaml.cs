@@ -213,7 +213,8 @@ public partial class VpnPanel : UserControl
         }
 
         var isInlineConfig = LooksLikeConfigContent(value);
-        var hasUri = !isInlineConfig && Uri.TryCreate(value, UriKind.Absolute, out var uri);
+        Uri? uri = null;
+        var hasUri = !isInlineConfig && Uri.TryCreate(value, UriKind.Absolute, out uri);
         var scheme = hasUri ? uri!.Scheme.ToLowerInvariant() : string.Empty;
         var isBase64Feed = !hasUri && !isInlineConfig && IsBase64Feed(value);
 
@@ -225,7 +226,7 @@ public partial class VpnPanel : UserControl
 
         if (!isInlineConfig && !isBase64Feed &&
             (!hasUri || !supportedSchemes.Contains(scheme, StringComparer.Ordinal) ||
-             string.IsNullOrWhiteSpace(uri!.Host) || scheme == "http"))
+             (scheme == "https" && string.IsNullOrWhiteSpace(uri!.Host)) || scheme == "http"))
         {
             SubscriptionStatusText.Text =
                 "Поддерживаются HTTPS-подписки, VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC, sing-box JSON и Clash YAML.";
@@ -259,7 +260,7 @@ public partial class VpnPanel : UserControl
 
         var name = isUrl || isBase64Feed || isInlineConfig
             ? "VPN-подписка " + (_subscriptions.Count + 1)
-            : scheme is "vmess" or "ss"
+            : scheme is "vmess" or "ss" || string.IsNullOrWhiteSpace(uri?.Host)
                 ? scheme.ToUpperInvariant() + " сервер"
                 : scheme.ToUpperInvariant() + " · " + uri!.Host;
 
