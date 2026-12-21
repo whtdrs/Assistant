@@ -145,15 +145,43 @@
         </Grid.RowDefinitions>
 
         <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
             <StackPanel>
                 <TextBlock Text="VPN" Foreground="#F8F4FA"
                            FontFamily="Segoe UI Semibold" FontSize="27"/>
                 <TextBlock Text="Защищённое подключение и управление серверами"
                            Foreground="{StaticResource VpnMuted}" FontSize="13" Margin="0,5,0,0"/>
             </StackPanel>
+            <Button Grid.Column="1" Width="42" Height="42" Margin="0,2,2,0"
+                    Click="OpenVpnSettings_Click" ToolTip="Настройки VPN"
+                    Background="#130D1C" Foreground="#D8B4FE"
+                    BorderBrush="#39264B" BorderThickness="1" Cursor="Hand">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="GearSurface" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="GearSurface" Property="Background" Value="#241333"/>
+                                <Setter TargetName="GearSurface" Property="BorderBrush" Value="#8B5CF6"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="GearSurface" Property="Opacity" Value="0.7"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+                <TextBlock Text="⚙" FontFamily="Segoe UI Symbol" FontSize="20"/>
+            </Button>
         </Grid>
 
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"
+        <ScrollViewer x:Name="VpnMainContent" Grid.Row="2" VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
                 <!-- Main VPN power control -->
@@ -383,5 +411,113 @@
                            Foreground="#6F6479" FontSize="10" Margin="3,12,0,4"/>
             </StackPanel>
         </ScrollViewer>
+        <Grid x:Name="VpnSettingsView" Grid.RowSpan="3" Visibility="Collapsed"
+              Panel.ZIndex="10" Background="#F507060A">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <Grid Margin="0,0,0,20">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Width="42" Height="42" Click="CloseVpnSettings_Click"
+                                Background="#130D1C" Foreground="#D8B4FE"
+                                BorderBrush="#39264B" BorderThickness="1" Cursor="Hand"
+                                ToolTip="Вернуться к VPN">
+                            <TextBlock Text="‹" FontSize="28" Margin="0,-5,0,0"/>
+                        </Button>
+                        <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="Настройки VPN" Foreground="#F8F4FA"
+                                       FontFamily="Segoe UI Semibold" FontSize="25"/>
+                            <TextBlock Text="Управление подключением, безопасностью и поведением VPN"
+                                       Foreground="{StaticResource VpnMuted}" FontSize="12" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="ПОДКЛЮЧЕНИЕ" Foreground="#C084FC"
+                                       FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
+                            <Grid Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="Автоматическое подключение"
+                                               Style="{StaticResource VpnSectionTitle}"/>
+                                    <TextBlock Text="Подключать выбранный сервер при запуске Assistant."
+                                               Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                               Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <TextBlock Text="В разработке" Grid.Column="1" Foreground="#A78BFA"
+                                           FontSize="10" VerticalAlignment="Center"/>
+                            </Grid>
+                            <Border Height="1" Background="#2B1D38" Margin="0,0,0,14"/>
+                            <Grid>
+                                <StackPanel>
+                                    <TextBlock Text="Повторное подключение"
+                                               Style="{StaticResource VpnSectionTitle}"/>
+                                    <TextBlock Text="Восстанавливать туннель после временного обрыва."
+                                               Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                               Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <TextBlock Text="В разработке" Grid.Column="1" Foreground="#A78BFA"
+                                           FontSize="10" VerticalAlignment="Center"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="СЕТЬ И DNS" Foreground="#C084FC"
+                                       FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
+                            <TextBlock Text="DNS-сервер" Style="{StaticResource VpnSectionTitle}"/>
+                            <TextBlock Text="Выбор DNS будет применяться непосредственно к конфигурации туннеля."
+                                       Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                       TextWrapping="Wrap" Margin="0,4,0,10"/>
+                            <ComboBox IsEnabled="False" Height="38" SelectedIndex="0"
+                                      Background="#100B18" Foreground="#D8B4FE"
+                                      BorderBrush="#39264B">
+                                <ComboBoxItem Content="Автоматически (провайдер профиля)"/>
+                                <ComboBoxItem Content="Cloudflare · 1.1.1.1"/>
+                                <ComboBoxItem Content="Google · 8.8.8.8"/>
+                                <ComboBoxItem Content="Quad9 · 9.9.9.9"/>
+                            </ComboBox>
+                            <TextBlock Text="Настройка появится после подключения DNS-профилей к движкам."
+                                       Foreground="#8B7B98" FontSize="10" Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="ЗАЩИТА СОЕДИНЕНИЯ" Foreground="#C084FC"
+                                       FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
+                            <TextBlock Text="Kill Switch" Style="{StaticResource VpnSectionTitle}"/>
+                            <TextBlock Text="Блокирует сетевой трафик при потере VPN-туннеля."
+                                       Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                       TextWrapping="Wrap" Margin="0,4,0,8"/>
+                            <Badge />
+                            <TextBlock Text="Не активирован — функция не включена. Сначала требуется отдельная проверенная реализация защиты от утечек и аварийного восстановления сети."
+                                       Foreground="#D6A7F7" FontSize="11" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="ПОДПИСКИ И ПРОФИЛИ" Foreground="#C084FC"
+                                       FontSize="10" FontWeight="Bold" Margin="0,0,0,8"/>
+                            <TextBlock Text="Управление подписками"
+                                       Style="{StaticResource VpnSectionTitle}"/>
+                            <TextBlock Text="Добавление, обновление и удаление профилей доступно на главном экране VPN."
+                                       Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                       TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            <Button Content="Перейти к подпискам" Style="{StaticResource VpnSecondaryButton}"
+                                    HorizontalAlignment="Left" Margin="0,14,0,0"
+                                    Click="CloseVpnSettings_Click"/>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="Настройки, которые ещё не подключены к VPN-движку, намеренно отключены — они не имитируют работу."
+                               Foreground="#756A80" FontSize="10" TextWrapping="Wrap"
+                               Margin="3,0,3,12"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
     </Grid>
 </UserControl>
