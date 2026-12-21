@@ -98,7 +98,8 @@ internal static class VpnConnectivityProbe
         {
             // Windows IP_UNICAST_IF expects the interface index in network byte order.
             AddressFamily.InterNetwork => IPAddress.HostToNetworkOrder(interfaceIndex),
-            // Kept explicit so the helper rejects unsupported families without relying on enum casts.
+            // Windows IPV6_UNICAST_IF expects the interface index in host byte order.
+            AddressFamily.InterNetworkV6 => interfaceIndex,
             _ => throw new ArgumentOutOfRangeException(nameof(addressFamily))
         };
     }
