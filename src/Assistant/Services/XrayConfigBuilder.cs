@@ -11,15 +11,18 @@ public sealed class XrayConfigBuilder
         WriteIndented = false
     };
 
-    public string BuildTunnelConfig(VpnServer server)
+    public string BuildTunnelConfig(VpnServer server) =>
+        BuildTunnelConfig(server.Protocol, server.Address);
+
+    public string BuildTunnelConfig(string serverProtocol, string serverAddress)
     {
-        var protocol = server.Protocol.ToUpperInvariant();
+        var protocol = serverProtocol.ToUpperInvariant();
         var outbound = protocol switch
         {
-            "VLESS" => BuildVless(server.Address),
-            "VMESS" => BuildVmess(server.Address),
-            "TROJAN" => BuildTrojan(server.Address),
-            "SS" or "SHADOWSOCKS" => BuildShadowsocks(server.Address),
+            "VLESS" => BuildVless(serverAddress),
+            "VMESS" => BuildVmess(serverAddress),
+            "TROJAN" => BuildTrojan(serverAddress),
+            "SS" or "SHADOWSOCKS" => BuildShadowsocks(serverAddress),
             _ => throw new InvalidOperationException("Выбранный протокол пока не поддерживается VPN-движком.")
         };
 
