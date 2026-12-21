@@ -480,15 +480,16 @@
                             <TextBlock Text="Выбор DNS будет применяться непосредственно к конфигурации туннеля."
                                        Foreground="{StaticResource VpnMuted}" FontSize="11"
                                        TextWrapping="Wrap" Margin="0,4,0,10"/>
-                            <ComboBox IsEnabled="False" Height="38" SelectedIndex="0"
+                            <ComboBox x:Name="DnsProfileCombo" Height="38" SelectedIndex="1"
+                                      SelectionChanged="DnsProfileCombo_SelectionChanged"
                                       Background="#100B18" Foreground="#D8B4FE"
                                       BorderBrush="#39264B">
-                                <ComboBoxItem Content="Автоматически (провайдер профиля)"/>
-                                <ComboBoxItem Content="Cloudflare · 1.1.1.1"/>
-                                <ComboBoxItem Content="Google · 8.8.8.8"/>
-                                <ComboBoxItem Content="Quad9 · 9.9.9.9"/>
+                                <ComboBoxItem Content="Системный DNS" Tag="system"/>
+                                <ComboBoxItem Content="Cloudflare · 1.1.1.1" Tag="cloudflare"/>
+                                <ComboBoxItem Content="Google · 8.8.8.8" Tag="google"/>
+                                <ComboBoxItem Content="Quad9 · 9.9.9.9" Tag="quad9"/>
                             </ComboBox>
-                            <TextBlock Text="Настройка появится после подключения DNS-профилей к движкам."
+                            <TextBlock Text="Профиль применяется при следующем подключении VPN."
                                        Foreground="#8B7B98" FontSize="10" Margin="0,8,0,0"/>
                         </StackPanel>
                     </Border>
