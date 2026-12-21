@@ -139,7 +139,7 @@ public sealed class VpnSubscriptionLoader
     }
 
     private static bool LooksLikeClashYaml(string content) =>
-        content.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries)
+        content.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
             .Any(line => !char.IsWhiteSpace(line[0]) &&
                          line.StartsWith("proxies:", StringComparison.Ordinal));
 
