@@ -73,49 +73,23 @@ public sealed class VpnBrokerProcessLifecycleTests
     {
         Assert.True(OperatingSystem.IsWindows());
 
-        var configPath = Path.Combine(
-            Path.GetTempPath(), $"active-{Environment.ProcessId}-{Guid.NewGuid():N}.json");
-        try
-        {
-            File.WriteAllText(configPath, "{}");
-            Assert.True(BrokerProgram.IsConfigOwnerProcessRunning(
-                Environment.ProcessId, configPath));
-        }
-        finally
-        {
-            if (File.Exists(configPath))
-                File.Delete(configPath);
-        }
+        using var current = Process.GetCurrentProcess();
+        var startTicks = current.StartTime.ToUniversalTime().Ticks;
+
+        Assert.True(BrokerProgram.IsConfigOwnerProcessRunning(
+            Environment.ProcessId, startTicks));
     }
 
     [Fact]
-    public async Task ConfigCleanupDoesNotTrustAReusedProcessId()
+    public void ConfigCleanupRejectsAReusedProcessIdWithDifferentStartTime()
     {
         Assert.True(OperatingSystem.IsWindows());
 
-        var configPath = Path.Combine(
-            Path.GetTempPath(), $"active-{Environment.ProcessId}-{Guid.NewGuid():N}.json");
-        File.WriteAllText(configPath, "{}");
+        using var current = Process.GetCurrentProcess();
+        var startTicks = current.StartTime.ToUniversalTime().Ticks;
 
-        try
-        {
-            using var process = Process.Start(new ProcessStartInfo
-            {
-                FileName = Path.Combine(Environment.SystemDirectory, "whoami.exe"),
-                UseShellExecute = false,
-                CreateNoWindow = true
-            }) ?? throw new InvalidOperationException("Could not start test process.");
-
-            Assert.False(BrokerProgram.IsConfigOwnerProcessRunning(
-                process.Id, configPath));
-
-            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
-        }
-        finally
-        {
-            if (File.Exists(configPath))
-                File.Delete(configPath);
-        }
+        Assert.False(BrokerProgram.IsConfigOwnerProcessRunning(
+            Environment.ProcessId, startTicks + TimeSpan.TicksPerSecond));
     }
 
 }
