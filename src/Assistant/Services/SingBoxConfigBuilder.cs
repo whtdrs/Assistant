@@ -56,6 +56,7 @@ public sealed class SingBoxConfigBuilder
                     ["interface_name"] = "AssistantVPN",
                     ["address"] = new JsonArray("172.19.0.1/30", "fdfe:dcba:9876::1/126"),
                     ["mtu"] = 1400,
+                    ["dns_mode"] = "hijack",
                     ["auto_route"] = true,
                     ["strict_route"] = true,
                     ["stack"] = "system"
