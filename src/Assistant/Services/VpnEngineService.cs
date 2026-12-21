@@ -107,7 +107,8 @@ public sealed class VpnEngineService : IVpnEngine
                 archivePath,
                 server.Protocol,
                 server.Address,
-                engine);
+                engine,
+                VpnSettingsStore.Load().DnsProfile);
 
             await _writer.WriteLineAsync(JsonSerializer.Serialize(command, JsonOptions));
 
@@ -315,7 +316,8 @@ public sealed class VpnEngineService : IVpnEngine
         string? ArchivePath = null,
         string? Protocol = null,
         string? Address = null,
-        string? Engine = null);
+        string? Engine = null,
+        string? DnsProfile = null);
 
     private sealed record BrokerResponse(string Status, string? Message);
 }
