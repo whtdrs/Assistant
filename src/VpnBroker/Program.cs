@@ -87,7 +87,7 @@ internal static class Program
 
         try
         {
-            var commandLine = await Task.Run(reader.ReadLine);
+            var commandLine = await ReadBoundedLineAsync(reader, 128 * 1024);
             if (string.IsNullOrWhiteSpace(commandLine))
                 return;
 
@@ -195,7 +195,7 @@ internal static class Program
             var processExit = engineProcess.WaitForExitAsync();
             while (true)
             {
-                var readCommand = Task.Run(reader.ReadLine);
+                var readCommand = ReadBoundedLineAsync(reader, 128 * 1024);
                 var completed = await Task.WhenAny(processExit, readCommand);
 
                 if (completed == processExit)
@@ -261,6 +261,31 @@ internal static class Program
                 catch
                 {
                 }
+            }
+        }
+    }
+
+    private static async Task<string?> ReadBoundedLineAsync(StreamReader reader, int maximumCharacters)
+    {
+        var line = new StringBuilder(Math.Min(maximumCharacters, 4096));
+        var buffer = new char[4096];
+
+        while (true)
+        {
+            var count = await reader.ReadAsync(buffer.AsMemory(0, buffer.Length));
+            if (count == 0)
+                return line.Length == 0 ? null : line.ToString();
+
+            for (var index = 0; index < count; index++)
+            {
+                var character = buffer[index];
+                if (character == '\\n')
+                    return line.ToString().TrimEnd('\\r');
+
+                if (line.Length >= maximumCharacters)
+                    throw new InvalidDataException("VPN broker request exceeds the allowed size.");
+
+                line.Append(character);
             }
         }
     }
