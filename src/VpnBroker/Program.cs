@@ -197,8 +197,7 @@ internal static class Program
                     engineProcess.Kill(entireProcessTree: true);
 
                 await engineProcess.WaitForExitAsync();
-                await SendAsync(writer, "stopped", null);
-                break;
+                await SendAsync(writer, "stopped", null);                break;
             }
         }
         catch
@@ -397,8 +396,7 @@ internal static class Program
             throw new PlatformNotSupportedException("This Windows architecture is not supported by Xray.");
 
         var architecture = RuntimeInformation.ProcessArchitecture.ToString();
-        var packageRoot = Path.GetFullPath(Path.Combine(
-            localAppData, "Assistant", "Vpn", "Engine", "Packages"))
+        var packageRoot = Path.GetFullPath(Path.Combine(            localAppData, "Assistant", "Vpn", "Engine", "Packages"))
             .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var fullArchivePath = Path.GetFullPath(archivePath);
 
@@ -597,8 +595,7 @@ internal static class Program
         {
             FileName = singBoxPath,
             WorkingDirectory = Path.GetDirectoryName(singBoxPath)!,
-            UseShellExecute = false,
-            CreateNoWindow = true,
+            UseShellExecute = false,            CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
@@ -797,7 +794,6 @@ internal static class Program
             Encoding.ASCII.GetBytes(actualHash),
             Encoding.ASCII.GetBytes(expectedHash));
     }
-
     private static void ExtractRequiredFiles(byte[] archiveBytes, string destination)
     {
         var allowedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -855,8 +851,8 @@ internal static class Program
                 commandLine,
                 IntPtr.Zero,
                 IntPtr.Zero,
-                inheritHandles: false,
-                creationFlags: createSuspended | createNoWindow,
+                false,
+                createSuspended | createNoWindow,
                 IntPtr.Zero,
                 Path.GetDirectoryName(enginePath),
                 ref startupInfo,
@@ -997,8 +993,7 @@ internal static class Program
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern SafeFileHandle CreateNamedPipe(
         string name,
-        uint openMode,
-        uint pipeMode,
+        uint openMode,        uint pipeMode,
         uint maxInstances,
         uint outBufferSize,
         uint inBufferSize,
