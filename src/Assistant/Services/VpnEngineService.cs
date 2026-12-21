@@ -26,6 +26,9 @@ public sealed class VpnEngineService : IVpnEngine
     private Task? _monitorTask;
     private TaskCompletionSource<string>? _brokerExit;
     private bool _disposed;
+    private volatile bool _intentionalDisconnect;
+    private VpnServer? _lastServer;
+    private CancellationTokenSource? _reconnectCancellation;
 
     public bool IsConnected { get; private set; }
 
@@ -41,6 +44,9 @@ public sealed class VpnEngineService : IVpnEngine
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (IsConnected || _pipe is not null)
                 throw new InvalidOperationException("VPN уже подключается или подключён.");
+
+            _intentionalDisconnect = false;
+            _lastServer = server;
 
             var useSingBox = server.Protocol.Equals("hysteria2", StringComparison.OrdinalIgnoreCase) ||
                              server.Protocol.Equals("hy2", StringComparison.OrdinalIgnoreCase) ||
@@ -148,6 +154,8 @@ public sealed class VpnEngineService : IVpnEngine
 
     public async Task DisconnectAsync()
     {
+        _intentionalDisconnect = true;
+        try { _reconnectCancellation?.Cancel(); } catch { }
         await _operationGate.WaitAsync();
         try
         {
@@ -254,7 +262,56 @@ public sealed class VpnEngineService : IVpnEngine
                 IsConnected = false;
                 await CloseBrokerPipeAsync();
                 StatusChanged?.Invoke("VPN-соединение завершено.");
+                if (!_intentionalDisconnect && VpnSettingsStore.Load().AutoReconnect &&
+                    _lastServer is not null && !_disposed)
+                {
+                    await AttemptReconnectAsync(_lastServer);
+                }
             }
+        }
+    }
+
+    private async Task AttemptReconnectAsync(VpnServer server)
+    {
+        using var cancellation = new CancellationTokenSource();
+        _reconnectCancellation = cancellation;
+        var delays = new[] { 2, 4, 8, 16, 30 };
+
+        try
+        {
+            for (var attempt = 0; attempt < delays.Length; attempt++)
+            {
+                if (_intentionalDisconnect || cancellation.IsCancellationRequested || _disposed)
+                    return;
+
+                StatusChanged?.Invoke($"Связь потеряна. Повторное подключение через {delays[attempt]} с…");
+                await Task.Delay(TimeSpan.FromSeconds(delays[attempt]), cancellation.Token);
+
+                if (_intentionalDisconnect || _disposed)
+                    return;
+
+                try
+                {
+                    StatusChanged?.Invoke($"Восстанавливаю VPN · попытка {attempt + 1}/{delays.Length}…");
+                    await ConnectAsync(server, cancellation.Token);
+                    return;
+                }
+                catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception exception)
+                {
+                    StatusChanged?.Invoke($"Не удалось восстановить VPN: {exception.Message}");
+                }
+            }
+
+            StatusChanged?.Invoke("Автовосстановление остановлено после 5 неудачных попыток.");
+        }
+        finally
+        {
+            if (ReferenceEquals(_reconnectCancellation, cancellation))
+                _reconnectCancellation = null;
         }
     }
 
