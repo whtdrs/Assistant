@@ -25,6 +25,19 @@ public partial class VpnPanel : UserControl
         LoadSubscriptions();
     }
 
+    private bool _shutdownStarted;
+
+    public async Task ShutdownAsync()
+    {
+        if (_shutdownStarted)
+            return;
+
+        _shutdownStarted = true;
+        _connectionTimer.Stop();
+        _engine.StatusChanged -= Engine_StatusChanged;
+        await _engine.DisposeAsync();
+    }
+
     private void LoadSubscriptions()
     {
         try
