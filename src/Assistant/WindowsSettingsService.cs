@@ -1785,6 +1785,12 @@ foreach ($entry in $manifest) {
     if ($sections.Count -eq 0) {
         throw ('Файл резервной копии не содержит разделов реестра: ' + $actualFile)
     }
+    $rootSectionCount = @($sections | Where-Object {
+        [string]::Equals($_.Groups[1].Value, $allowedRoot, [StringComparison]::OrdinalIgnoreCase)
+    }).Count
+    if ($rootSectionCount -ne 1) {
+        throw ('Файл резервной копии не содержит ровно один исходный раздел: ' + $allowedRoot)
+    }
     foreach ($sectionMatch in $sections) {
         $sectionPath = $sectionMatch.Groups[1].Value
         if ($sectionPath.StartsWith('-') -or
