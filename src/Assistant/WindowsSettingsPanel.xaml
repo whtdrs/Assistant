@@ -241,12 +241,15 @@
           <ControlTemplate TargetType="{x:Type ToggleButton}">
            <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <Border Grid.Column="0" Width="26" Height="26" CornerRadius="7" Background="#171020"
-                    HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Grid Grid.Column="0" Width="26" Height="26" Background="Transparent"
+                  HorizontalAlignment="Center" VerticalAlignment="Center">
              <Path x:Name="HeaderArrow" Data="M 8 5 L 13 10 L 8 15"
                    Stroke="#A78BFA" StrokeThickness="2.2" StrokeStartLineCap="Round"
-                   StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
+                   StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   RenderTransformOrigin="0.5,0.5">
+              <Path.RenderTransform><RotateTransform Angle="0"/></Path.RenderTransform>
+             </Path>
+            </Grid>
             <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}"
                               ContentTemplate="{TemplateBinding ContentTemplate}"
                               ContentStringFormat="{TemplateBinding ContentStringFormat}"
@@ -303,7 +306,7 @@
   </Style>
   <Style TargetType="{x:Type ScrollBar}">
    <Setter Property="Width" Value="8"/>
-   <Setter Property="Height" Value="8"/>
+   <Setter Property="Height" Value="Auto"/>
    <Setter Property="Background" Value="Transparent"/>
    <Setter Property="Template">
     <Setter.Value>
@@ -323,6 +326,12 @@
         </Track.IncreaseRepeatButton>
        </Track>
       </Grid>
+      <ControlTemplate.Triggers>
+       <Trigger Property="Orientation" Value="Horizontal">
+        <Setter Property="Width" Value="Auto"/>
+        <Setter Property="Height" Value="8"/>
+       </Trigger>
+      </ControlTemplate.Triggers>
      </ControlTemplate>
     </Setter.Value>
    </Setter>
@@ -1612,7 +1621,7 @@
           <TextBlock Grid.Column="2" Text="CPU" Foreground="#74687D" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Right"/>
           <TextBlock Grid.Column="3" Text="ПАМЯТЬ" Foreground="#74687D" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Right"/>
          </Grid>
-         <ListBox x:Name="TaskManagerProcessesList" SelectionMode="Extended" MinHeight="280" MaxHeight="560" Background="#050407" Foreground="#F5EFFA" BorderThickness="0" ScrollViewer.VerticalScrollBarVisibility="Auto" SelectionChanged="TaskManagerProcessesList_SelectionChanged" Tag="{Binding IsChecked, ElementName=TaskManagerCompactViewCheck}">
+         <ListBox x:Name="TaskManagerProcessesList" SelectionMode="Extended" MinHeight="280" MaxHeight="560" Background="#050407" Foreground="#F5EFFA" BorderThickness="0" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True" ScrollViewer.PanningMode="VerticalOnly" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling" SelectionChanged="TaskManagerProcessesList_SelectionChanged" Tag="{Binding IsChecked, ElementName=TaskManagerCompactViewCheck}">
           <ListBox.GroupStyle>
            <GroupStyle>
             <GroupStyle.ContainerStyle>
