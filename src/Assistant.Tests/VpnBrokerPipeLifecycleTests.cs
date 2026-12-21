@@ -41,7 +41,7 @@ public sealed class VpnBrokerPipeLifecycleTests
             await server.FlushAsync();
 
             var reply = new byte[response.Length];
-            var replyRead = await client.ReadAsync(reply)
+            var replyRead = await client.ReadAsync(reply).AsTask()
                 .WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.Equal(response.Length, replyRead);
