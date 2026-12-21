@@ -64,7 +64,6 @@ internal static class Program
 
     private static async Task RunBrokerAsync(string pipeName, SecurityIdentifier userSid)
     {
-        var userLocalAppData = ResolveUserLocalAppData(userSid);
         using var pipe = CreateConnectedPipe(pipeName, userSid);
 
         using var reader = new StreamReader(pipe, new UTF8Encoding(false), false, 4096, leaveOpen: true);
@@ -76,6 +75,7 @@ internal static class Program
         string? configPath = null;
         Process? xrayProcess = null;
         SafeFileHandle? jobHandle = null;
+        FileStream? vpnLock = null;
 
         try
         {
@@ -90,6 +90,26 @@ internal static class Program
                 string.IsNullOrWhiteSpace(command.Address))
             {
                 await SendAsync(writer, "error", "Invalid start request.");
+                return;
+            }
+
+            var userLocalAppData = ResolveUserLocalAppData(userSid);
+            var engineRoot = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                "Assistant", "Vpn", "Engine");
+            Directory.CreateDirectory(engineRoot);
+
+            try
+            {
+                vpnLock = new FileStream(
+                    Path.Combine(engineRoot, "vpn.lock"),
+                    FileMode.OpenOrCreate,
+                    FileAccess.ReadWrite,
+                    FileShare.None);
+            }
+            catch (IOException)
+            {
+                await SendAsync(writer, "error", "Another VPN tunnel is already active on this computer.");
                 return;
             }
 
@@ -195,6 +215,7 @@ internal static class Program
             }
 
             jobHandle?.Dispose();
+            vpnLock?.Dispose();
 
             if (!string.IsNullOrWhiteSpace(configPath))
             {
@@ -559,9 +580,13 @@ internal static class Program
                    lines[0] == XrayVersion &&
                    lines[1].Equals(expectedSha256, StringComparison.OrdinalIgnoreCase);
         }
-        catch
+        catch (ArgumentException)
         {
             return false;
+        }
+        catch
+        {
+            return true;
         }
     }
 
