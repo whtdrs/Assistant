@@ -282,7 +282,8 @@ internal static class Program
         using var shellFolders = usersKey.OpenSubKey(
             userSid.Value + @"\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders");
 
-        var localAppData = shellFolders?.GetValue("Local AppData") as string;
+        var localAppData = shellFolders?.GetValue(
+            "Local AppData", null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
         if (string.IsNullOrWhiteSpace(localAppData))
             localAppData = Path.Combine(profilePath, "AppData", "Local");
         else
