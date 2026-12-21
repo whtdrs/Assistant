@@ -84,6 +84,7 @@ public sealed class SingBoxConfigBuilder
             throw new InvalidOperationException("В Hysteria2-ссылке отсутствует пароль.");
 
         var query = ParseQuery(uri.Query);
+        EnsureSupportedQueryParameters(query, "sni", "alpn", "obfs", "obfs-password");
         var tls = BuildTls(host, query);
         var outbound = new JsonObject
         {
@@ -125,6 +126,7 @@ public sealed class SingBoxConfigBuilder
             throw new InvalidOperationException("TUIC требует корректные UUID и пароль.");
 
         var query = ParseQuery(uri.Query);
+        EnsureSupportedQueryParameters(query, "sni", "alpn", "congestion_control", "udp_relay_mode");
         var outbound = new JsonObject
         {
             ["type"] = "tuic",
@@ -151,9 +153,12 @@ public sealed class SingBoxConfigBuilder
             : host;
 
         if (serverName.Length > 253 ||
+            serverName.Any(char.IsWhiteSpace) ||
             serverName.Any(char.IsControl) ||
             serverName.Contains('/') ||
-            serverName.Contains('@'))
+            serverName.Contains('@') ||
+            (!System.Net.IPAddress.TryParse(serverName, out _) &&
+             Uri.CheckHostName(serverName) != UriHostNameType.Dns))
             throw new InvalidOperationException("Некорректное имя TLS-сервера.");
 
         var tls = new JsonObject
@@ -194,16 +199,26 @@ public sealed class SingBoxConfigBuilder
             : throw new InvalidOperationException($"Недопустимое значение параметра {key}.");
     }
 
+    private static void EnsureSupportedQueryParameters(
+        IReadOnlyDictionary<string, string> query,
+        params string[] allowed)
+    {
+        var supported = new HashSet<string>(allowed, StringComparer.OrdinalIgnoreCase);
+        var unsupported = query.Keys.FirstOrDefault(key => !supported.Contains(key));
+        if (unsupported is not null)
+            throw new NotSupportedException($"Параметр VPN-ссылки «{unsupported}» пока не поддерживается.");
+    }
+
     private static Dictionary<string, string> ParseQuery(string query)
     {
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
         {
             var separator = item.IndexOf('=');
-            var key = separator < 0 ? item : item[..separator];
-            var value = separator < 0 ? string.Empty : item[(separator + 1)..];
-            result[Uri.UnescapeDataString(key.Replace('+', ' '))] =
-                Uri.UnescapeDataString(value.Replace('+', ' '));
+            var key = Uri.UnescapeDataString((separator < 0 ? item : item[..separator]).Replace('+', ' '));
+            var value = Uri.UnescapeDataString((separator < 0 ? string.Empty : item[(separator + 1)..]).Replace('+', ' '));
+            if (string.IsNullOrWhiteSpace(key) || !result.TryAdd(key, value))
+                throw new InvalidOperationException("VPN-ссылка содержит пустой или повторяющийся параметр.");
         }
 
         return result;
