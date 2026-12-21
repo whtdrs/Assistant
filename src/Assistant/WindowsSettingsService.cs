@@ -7495,13 +7495,25 @@ catch {
 
         throw new InvalidOperationException("Win32_OptionalFeature не вернул запись NetFx3; состояние компонента неизвестно.");
     });
-    public Task<bool> IsGroupPolicyEditorInstalledAsync()
+    public Task<bool> IsGroupPolicyEditorInstalledAsync() => Task.Run(() =>
     {
         var path = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.Windows),
             "System32", "gpedit.msc");
-        return Task.FromResult(File.Exists(path));
-    }
+        try
+        {
+            var attributes = File.GetAttributes(path);
+            return (attributes & FileAttributes.Directory) == 0;
+        }
+        catch (FileNotFoundException)
+        {
+            return false;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return false;
+        }
+    });
 
     public Task<string> GetPowerShellMachineExecutionPolicyAsync()
     {
