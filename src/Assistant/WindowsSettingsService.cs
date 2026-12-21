@@ -6378,7 +6378,7 @@ catch {{
     {
         const string path = @"Control Panel\Accessibility\StickyKeys";
         const string valueName = "Flags";
-        const int defaultDisabledFlags = 506;
+        const int defaultFlags = 510; // Windows default: Sticky Keys off, Shift shortcut preserved.
 
         using var existingKey = Registry.CurrentUser.OpenSubKey(path, writable: false);
         var existed = existingKey is not null &&
@@ -6388,7 +6388,7 @@ catch {{
             : null;
         var previousKind = existed ? existingKey!.GetValueKind(valueName) : RegistryValueKind.String;
 
-        var currentFlags = defaultDisabledFlags;
+        var currentFlags = defaultFlags;
         if (existed && !TryParseStickyKeysFlags(previousValue, out currentFlags))
             throw new InvalidOperationException(
                 "Не удалось распознать StickyKeys\\Flags: ожидается строковое или целочисленное значение.");
