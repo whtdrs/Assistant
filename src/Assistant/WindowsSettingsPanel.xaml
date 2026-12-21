@@ -433,7 +433,7 @@
           <TextBlock Text="HYPER-V" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
           <TextBlock Text="Виртуализация Windows" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6"/>
           <TextBlock x:Name="HyperVStatusText" Text="Проверка состояния..." Foreground="#BFB4C9" FontSize="12" Margin="0,0,0,12"/>
-          <Button x:Name="HyperVToggleButton" Content="Проверка..." Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="ToggleHyperV_Click"/>
+          <Button x:Name="HyperVToggleButton" Content="Проверка..." IsEnabled="False" Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="ToggleHyperV_Click"/>
           <Border x:Name="HyperVConfirmationPanel" Visibility="Collapsed" Background="#171020" BorderBrush="#8B5CF6" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,0">
            <StackPanel>
             <TextBlock Text="Будет отключён компонент Hyper-V. Это может нарушить работу WSL2, виртуальных машин, Windows Sandbox и эмуляторов. Если VBS или Credential Guard настроены/активны, операция будет заблокирована. Потребуется перезагрузка; компонент можно включить обратно. Продолжить?" Foreground="#E9D5FF" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
@@ -451,7 +451,7 @@
           <TextBlock Text="VBS" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
           <TextBlock Text="Безопасность на основе виртуализации" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6" TextWrapping="Wrap"/>
           <TextBlock x:Name="VbsStatusText" Text="Проверка состояния..." Foreground="#BFB4C9" FontSize="12" Margin="0,0,0,12"/>
-          <Button x:Name="VbsToggleButton" Content="Проверка..." Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="ToggleVbs_Click"/>
+          <Button x:Name="VbsToggleButton" Content="Проверка..." IsEnabled="False" Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="ToggleVbs_Click"/>
           <Button x:Name="RestoreVbsConfigurationButton" Content="Восстановить исходные параметры" Style="{StaticResource ProfileSecondaryButtonStyle}" HorizontalAlignment="Left" Margin="0,8,0,0" IsEnabled="False" Click="RestoreVbsConfiguration_Click"/>
           <Border x:Name="VbsConfirmationPanel" Visibility="Collapsed" Background="#171020" BorderBrush="#8B5CF6" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,0">
            <StackPanel>
@@ -475,7 +475,7 @@
           <TextBlock Text="Управляет службой Windows Search. При отключении поиск по содержимому и индексируемым расположениям может работать медленнее. Состояние конфигурации службы и её текущая работа проверяются отдельно." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
           <TextBlock x:Name="IndexingStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" TextWrapping="Wrap" Margin="0,9,0,0"/>
          </StackPanel>
-         <Button x:Name="IndexingToggleButton" Grid.Column="1" Content="Проверка..." Style="{StaticResource ProfileActionButtonStyle}" VerticalAlignment="Center" Click="ToggleIndexing_Click"/>
+         <Button x:Name="IndexingToggleButton" Grid.Column="1" Content="Проверка..." IsEnabled="False" Style="{StaticResource ProfileActionButtonStyle}" VerticalAlignment="Center" Click="ToggleIndexing_Click"/>
         </Grid>
        </Border>
        <Grid Margin="0,14,0,0">
