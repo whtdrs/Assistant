@@ -77,7 +77,7 @@ internal static class VpnRouteMonitor
         if (address.AddressFamily != AddressFamily.InterNetworkV6 ||
             address.IsIPv6LinkLocal ||
             address.IsIPv6Multicast ||
-            address.IsIPv6Loopback)
+            IPAddress.IsLoopback(address))
         {
             return false;
         }
