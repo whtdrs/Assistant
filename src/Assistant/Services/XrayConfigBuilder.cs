@@ -63,17 +63,37 @@ public sealed class XrayConfigBuilder
         if (string.IsNullOrWhiteSpace(userId))
             throw new InvalidOperationException("В VLESS-ссылке отсутствует идентификатор пользователя.");
 
-        var settings = new JsonObject
-        {
-            ["address"] = RequiredHost(uri),
-            ["port"] = RequiredPort(uri),
-            ["id"] = userId,
-            ["encryption"] = Query(uri, "encryption") ?? "none"
-        };
+        var host = RequiredHost(uri);
+        var security = Query(uri, "security") ?? "none";
+        var encryption = Query(uri, "encryption") ?? "none";
+        if (security.Equals("none", StringComparison.OrdinalIgnoreCase) &&
+            encryption.Equals("none", StringComparison.OrdinalIgnoreCase) &&
+            !IsPrivateHost(host))
+            throw new InvalidOperationException(
+                "Публичный VLESS-сервер без TLS или REALITY отклонён: соединение было бы незащищённым.");
 
         var flow = Query(uri, "flow");
+        if (!string.IsNullOrWhiteSpace(flow) &&
+            !security.Equals("tls", StringComparison.OrdinalIgnoreCase) &&
+            !security.Equals("reality", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("VLESS flow требует TLS или REALITY.");
+
+        var settings = new JsonObject
+        {
+            ["address"] = host,
+            ["port"] = RequiredPort(uri),
+            ["id"] = userId,
+            ["encryption"] = encryption
+        };
+
         if (!string.IsNullOrWhiteSpace(flow))
             settings["flow"] = flow;
+
+        if (security.Equals("reality", StringComparison.OrdinalIgnoreCase) &&
+            (string.IsNullOrWhiteSpace(Query(uri, "sni")) ||
+             string.IsNullOrWhiteSpace(Query(uri, "fp")) ||
+             string.IsNullOrWhiteSpace(Query(uri, "pbk"))))
+            throw new InvalidOperationException("Для VLESS REALITY нужны параметры SNI, fingerprint и public key.");
 
         return CreateOutbound("vless", settings, BuildStreamSettings(uri));
     }
@@ -287,14 +307,17 @@ public sealed class XrayConfigBuilder
         {
             if (method is not ("raw" or "xhttp" or "grpc"))
                 throw new InvalidOperationException("REALITY совместим только с RAW, XHTTP и gRPC.");
+            if (string.IsNullOrWhiteSpace(serverName) ||
+                string.IsNullOrWhiteSpace(fingerprint) ||
+                string.IsNullOrWhiteSpace(publicKey))
+                throw new InvalidOperationException("В REALITY-ссылке отсутствуют обязательные параметры.");
 
-            var reality = new JsonObject();
-            if (!string.IsNullOrWhiteSpace(serverName))
-                reality["serverName"] = serverName;
-            if (!string.IsNullOrWhiteSpace(fingerprint))
-                reality["fingerprint"] = fingerprint;
-            if (!string.IsNullOrWhiteSpace(publicKey))
-                reality["password"] = publicKey;
+            var reality = new JsonObject
+            {
+                ["serverName"] = serverName,
+                ["fingerprint"] = fingerprint,
+                ["password"] = publicKey
+            };
             if (!string.IsNullOrWhiteSpace(shortId))
                 reality["shortId"] = shortId;
             if (!string.IsNullOrWhiteSpace(spiderX))
@@ -329,6 +352,27 @@ public sealed class XrayConfigBuilder
         if (uri.Port is < 1 or > 65535)
             throw new InvalidOperationException("В ссылке указан неверный порт сервера.");
         return uri.Port;
+    }
+
+    private static bool IsPrivateHost(string host)
+    {
+        if (!System.Net.IPAddress.TryParse(host.Trim('[', ']'), out var address))
+            return host.EndsWith(".local", StringComparison.OrdinalIgnoreCase) ||
+                   host.EndsWith(".lan", StringComparison.OrdinalIgnoreCase);
+
+        if (System.Net.IPAddress.IsLoopback(address) ||
+            address.IsIPv6LinkLocal ||
+            address.IsIPv6SiteLocal)
+            return true;
+
+        var bytes = address.GetAddressBytes();
+        if (bytes.Length == 4)
+            return bytes[0] == 10 ||
+                   (bytes[0] == 172 && bytes[1] is >= 16 and <= 31) ||
+                   (bytes[0] == 192 && bytes[1] == 168) ||
+                   (bytes[0] == 169 && bytes[1] == 254);
+
+        return bytes.Length == 16 && (bytes[0] & 0xFE) == 0xFC;
     }
 
     private static string? Query(Uri uri, string name)
