@@ -439,6 +439,10 @@
                             <TextBlock Text="ПОДКЛЮЧЕНИЕ" Foreground="#C084FC"
                                        FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
                             <Grid Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <TextBlock Text="Автоматическое подключение"
                                                Style="{StaticResource VpnSectionTitle}"/>
