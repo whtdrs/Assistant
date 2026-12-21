@@ -7163,7 +7163,15 @@ catch {
         foreach (ManagementObject feature in features)
         {
             using (feature)
-                return Task.FromResult(Convert.ToInt32(feature["InstallState"] ?? 0) == 1);
+            {
+                var state = Convert.ToInt32(feature["InstallState"] ?? 0);
+                return Task.FromResult(state switch
+                {
+                    1 or 5 or 6 => true,
+                    2 or 3 => false,
+                    _ => throw new InvalidOperationException("Windows вернула неизвестное состояние необязательного компонента: " + state)
+                });
+            }
         }
 
         return Task.FromResult(false);
@@ -7249,7 +7257,15 @@ catch {
         foreach (ManagementObject feature in features)
         {
             using (feature)
-                return Task.FromResult(Convert.ToInt32(feature["InstallState"] ?? 0) == 1);
+            {
+                var state = Convert.ToInt32(feature["InstallState"] ?? 0);
+                return Task.FromResult(state switch
+                {
+                    1 or 5 or 6 => true,
+                    2 or 3 => false,
+                    _ => throw new InvalidOperationException("Windows вернула неизвестное состояние необязательного компонента: " + state)
+                });
+            }
         }
 
         return Task.FromResult(false);
