@@ -79,6 +79,10 @@ public static class ClashYamlImporter
 
         var tls = GetBool(proxy, "tls");
         EnsureTlsVerification(proxy);
+        if (!tls && (GetNode(proxy, "servername") is not null ||
+                     GetNode(proxy, "client-fingerprint") is not null ||
+                     GetNode(proxy, "alpn") is not null))
+            throw new InvalidOperationException("VLESS SNI, fingerprint и ALPN требуют включённого TLS.");
         var realityNode = GetNode(proxy, "reality-opts");
         if (realityNode is not null && realityNode is not YamlMappingNode)
             throw new InvalidOperationException("Некорректный объект Clash reality-opts.");
@@ -121,6 +125,11 @@ public static class ClashYamlImporter
             "client-fingerprint", "alpn", "ws-opts", "grpc-opts", "udp");
         EnsureUdp(proxy);
         EnsureTlsVerification(proxy);
+        if (!GetBool(proxy, "tls") &&
+            (GetNode(proxy, "servername") is not null ||
+             GetNode(proxy, "client-fingerprint") is not null ||
+             GetNode(proxy, "alpn") is not null))
+            throw new InvalidOperationException("VMess SNI, fingerprint и ALPN требуют включённого TLS.");
 
         if (GetInt(proxy, "alterId", 0) != 0)
             throw new NotSupportedException("VMess alterId, отличный от 0, не поддерживается.");
@@ -254,6 +263,7 @@ public static class ClashYamlImporter
     private static void AddTransport(List<string> query, YamlMappingNode proxy)
     {
         var network = GetString(proxy, "network") ?? "tcp";
+        EnsureTransportOptions(proxy, network);
         if (network.Equals("tcp", StringComparison.OrdinalIgnoreCase))
             return;
 
@@ -330,6 +340,16 @@ public static class ClashYamlImporter
             return (null, null, null, null);
 
         throw new NotSupportedException($"Clash transport «{network}» пока не поддерживается.");
+    }
+
+    private static void EnsureTransportOptions(YamlMappingNode proxy, string network)
+    {
+        var hasWs = GetNode(proxy, "ws-opts") is not null;
+        var hasGrpc = GetNode(proxy, "grpc-opts") is not null;
+        if ((network.Equals("tcp", StringComparison.OrdinalIgnoreCase) && (hasWs || hasGrpc)) ||
+            (network.Equals("ws", StringComparison.OrdinalIgnoreCase) && hasGrpc) ||
+            (network.Equals("grpc", StringComparison.OrdinalIgnoreCase) && hasWs))
+            throw new InvalidOperationException("Параметры Clash transport не соответствуют выбранному network.");
     }
 
     private static void EnsureTlsVerification(YamlMappingNode proxy)
