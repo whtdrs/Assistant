@@ -136,7 +136,7 @@
                         <ListBox x:Name="ServersList" Background="Transparent"
                                  BorderThickness="0" Foreground="#F5EFFA"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                 MinHeight="70">
+                                 MinHeight="70" SelectionChanged="ServersList_SelectionChanged">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <Border Background="#100B18" BorderBrush="#352044"
