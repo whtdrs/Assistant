@@ -6370,8 +6370,8 @@ catch {{
             throw new InvalidOperationException(
                 "Не удалось распознать StickyKeys\\Flags: ожидается строковое или целочисленное значение.");
 
-        // Bit 2 controls StickyKeys. Do not couple this toggle to ToggleKeys or FilterKeys.
-        return Task.FromResult((flags & 4) != 0);
+        // Bit 0 controls StickyKeys itself; bit 2 is the separate Shift-shortcut setting.
+        return Task.FromResult((flags & 1) != 0);
     }
 
     public Task SetStickyKeysEnabledAsync(bool enabled)
@@ -6393,7 +6393,7 @@ catch {{
             throw new InvalidOperationException(
                 "Не удалось распознать StickyKeys\\Flags: ожидается строковое или целочисленное значение.");
 
-        var desiredFlags = enabled ? currentFlags | 4 : currentFlags & ~4;
+        var desiredFlags = enabled ? currentFlags | 1 : currentFlags & ~1;
         var desiredValue = desiredFlags.ToString(CultureInfo.InvariantCulture);
         try
         {
