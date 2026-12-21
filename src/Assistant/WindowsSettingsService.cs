@@ -6370,8 +6370,9 @@ catch {{
             throw new InvalidOperationException(
                 "Не удалось распознать StickyKeys\\Flags: ожидается строковое или целочисленное значение.");
 
-        // Bit 0 controls StickyKeys itself; bit 2 is the separate Shift-shortcut setting.
-        return Task.FromResult((flags & 1) != 0);
+        // MakuTweaker and Windows defaults use Flags=506 for enabled and Flags=510 for disabled.
+        // Their difference is bit 2; preserve every unrelated flag.
+        return Task.FromResult((flags & 4) == 0);
     }
 
     public Task SetStickyKeysEnabledAsync(bool enabled)
@@ -6393,7 +6394,7 @@ catch {{
             throw new InvalidOperationException(
                 "Не удалось распознать StickyKeys\\Flags: ожидается строковое или целочисленное значение.");
 
-        var desiredFlags = enabled ? currentFlags | 1 : currentFlags & ~1;
+        var desiredFlags = enabled ? currentFlags & ~4 : currentFlags | 4;
         var desiredValue = desiredFlags.ToString(CultureInfo.InvariantCulture);
         try
         {
