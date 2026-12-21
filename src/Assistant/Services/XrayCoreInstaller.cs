@@ -1,5 +1,4 @@
 using System.IO;
-using System.IO.Compression;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -108,28 +107,6 @@ public sealed class XrayCoreInstaller
         }
     }
 
-    private static bool IsValidInstall(string installPath, string expectedHash)
-    {
-        var marker = Path.Combine(installPath, ".assistant-xray-install");
-        var executable = Path.Combine(installPath, "xray.exe");
-        var wintun = Path.Combine(installPath, "wintun.dll");
-
-        if (!File.Exists(marker) || !File.Exists(executable) || !File.Exists(wintun))
-            return false;
-
-        try
-        {
-            var lines = File.ReadAllLines(marker);
-            return lines.Length >= 2 &&
-                   lines[0] == Version &&
-                   lines[1].Equals(expectedHash, StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
     private static async Task<byte[]> DownloadVerifiedArchiveAsync(
         string url,
         string expectedHash,
@@ -175,5 +152,4 @@ public sealed class XrayCoreInstaller
             Encoding.ASCII.GetBytes(actualHash),
             Encoding.ASCII.GetBytes(expectedHash));
     }
-
 }
