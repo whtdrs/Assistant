@@ -51,9 +51,11 @@ public sealed class VpnEngineService : IAsyncDisposable
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "Assistant", "Vpn", "Runtime");
             Directory.CreateDirectory(runtimeDirectory);
+            CleanupStaleConfigs(runtimeDirectory);
 
             _runtimeConfigPath = Path.Combine(
-                runtimeDirectory, "config-" + Guid.NewGuid().ToString("N") + ".json");
+                runtimeDirectory,
+                $"config-{Environment.ProcessId}-{Guid.NewGuid():N}.json");
 
             await File.WriteAllTextAsync(
                 _runtimeConfigPath,
@@ -295,6 +297,40 @@ public sealed class VpnEngineService : IAsyncDisposable
 
         _monitorTask = null;
         _brokerExit = null;
+    }
+
+    private static void CleanupStaleConfigs(string runtimeDirectory)
+    {
+        foreach (var path in Directory.EnumerateFiles(runtimeDirectory, "config-*.json"))
+        {
+            var fileName = Path.GetFileNameWithoutExtension(path);
+            var parts = fileName.Split('-', 3);
+            if (parts.Length == 3 &&
+                int.TryParse(parts[1], out var processId) &&
+                IsProcessRunning(processId))
+                continue;
+
+            try
+            {
+                File.Delete(path);
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    private static bool IsProcessRunning(int processId)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            return !process.HasExited;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private void DeleteRuntimeConfig()
