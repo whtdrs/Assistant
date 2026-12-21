@@ -26,21 +26,27 @@ public sealed class VpnSubscriptionLoader
         VpnSubscription subscription,
         CancellationToken cancellationToken = default)
     {
-        if (!Uri.TryCreate(subscription.Address, UriKind.Absolute, out var source))
-            throw new InvalidOperationException("Ссылка подписки имеет неверный формат.");
-
         string text;
-        if (source.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase))
+        if (Uri.TryCreate(subscription.Address, UriKind.Absolute, out var source))
         {
-            text = await DownloadAsync(source, cancellationToken);
-        }
-        else if (SupportedSchemes.Contains(source.Scheme))
-        {
-            text = subscription.Address;
+            if (source.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase))
+            {
+                text = await DownloadAsync(source, cancellationToken);
+            }
+            else if (SupportedSchemes.Contains(source.Scheme))
+            {
+                text = subscription.Address;
+            }
+            else
+            {
+                throw new InvalidOperationException("Этот формат VPN-ссылки пока не поддерживается.");
+            }
         }
         else
         {
-            throw new InvalidOperationException("Этот формат VPN-ссылки пока не поддерживается.");
+            // Some providers expose the subscription body itself as a Base64 string,
+            // rather than providing an HTTPS URL. ParseContent validates its contents.
+            text = subscription.Address;
         }
 
         return ParseContent(text, subscription.Id.ToString("D"));
