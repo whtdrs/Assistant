@@ -489,7 +489,8 @@
                                 <ComboBoxItem Content="Google · 8.8.8.8" Tag="google"/>
                                 <ComboBoxItem Content="Quad9 · 9.9.9.9" Tag="quad9"/>
                             </ComboBox>
-                            <TextBlock Text="Профиль применяется при следующем подключении VPN."
+                            <TextBlock x:Name="DnsSettingsStatusText"
+                                       Text="Профиль применяется при следующем подключении VPN."
                                        Foreground="#8B7B98" FontSize="10" Margin="0,8,0,0"/>
                         </StackPanel>
                     </Border>
