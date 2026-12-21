@@ -588,8 +588,34 @@ public partial class VpnPanel : UserControl
         try
         {
             _store.Save(_subscriptions);
+
+            var settings = VpnSettingsStore.Load();
+            if (settings.LastServerSubscriptionId == id)
+            {
+                _engine.ForgetSubscription(id);
+                try
+                {
+                    VpnSettingsStore.Save(settings with
+                    {
+                        LastServerSubscriptionId = null,
+                        LastServerFingerprint = null
+                    });
+                    SubscriptionStatusText.Text = "Подписка удалена. Сохранённый сервер очищен.";
+                }
+                catch
+                {
+                    // The encrypted subscription is already removed and the in-memory
+                    // reconnect target is cleared. A stale preference cannot resolve at startup.
+                    SubscriptionStatusText.Text =
+                        "Подписка удалена, но не удалось очистить сохранённый сервер в настройках.";
+                }
+            }
+            else
+            {
+                SubscriptionStatusText.Text = "Подписка удалена.";
+            }
+
             RefreshList();
-            SubscriptionStatusText.Text = "Подписка удалена.";
         }
         catch
         {

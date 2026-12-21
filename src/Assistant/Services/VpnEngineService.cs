@@ -225,6 +225,26 @@ public sealed class VpnEngineService : IVpnEngine
         }
     }
 
+    public void ForgetSubscription(Guid subscriptionId)
+    {
+        if (subscriptionId == Guid.Empty)
+            return;
+
+        var server = Volatile.Read(ref _lastServer);
+        if (server is null ||
+            !Guid.TryParse(server.SourceSubscriptionId, out var sourceId) ||
+            sourceId != subscriptionId)
+        {
+            return;
+        }
+
+        // Removing a subscription must also remove its in-memory reconnect target.
+        // The active tunnel may continue until the user disconnects, but it cannot
+        // silently reconnect with credentials from a deleted profile.
+        Interlocked.CompareExchange(ref _lastServer, null, server);
+        try { _reconnectCancellation?.Cancel(); } catch { }
+    }
+
     public async Task DisconnectAsync()
     {
         _intentionalDisconnect = true;

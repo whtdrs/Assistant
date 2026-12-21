@@ -9,4 +9,6 @@ public interface IVpnEngine : IAsyncDisposable
     Task ConnectAsync(VpnServer server, CancellationToken cancellationToken = default);
 
     Task DisconnectAsync();
+
+    void ForgetSubscription(Guid subscriptionId);
 }
