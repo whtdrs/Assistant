@@ -25,6 +25,7 @@ public partial class HomeWindow : Window
     private string? _avatarLoadError;
     private bool _logoGlitchPlayed;
     private bool _isClosingAfterVpnShutdown;
+    private bool _isShuttingDown;
     private HardwareMonitorService? _hardwareMonitor;
     private readonly DispatcherTimer _sensorTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private bool _sensorReadInProgress;
@@ -50,6 +51,10 @@ public partial class HomeWindow : Window
             return;
 
         e.Cancel = true;
+        if (_isShuttingDown)
+            return;
+
+        _isShuttingDown = true;
         try
         {
             await VpnPanelView.ShutdownAsync();
