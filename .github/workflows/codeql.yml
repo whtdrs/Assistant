@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/vpn-config-import
   pull_request:
     branches:
       - main
