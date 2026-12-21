@@ -341,14 +341,21 @@ public sealed class VpnEngineService : IVpnEngine
         {
             for (var attempt = 0; attempt < delays.Length; attempt++)
             {
-                if (_intentionalDisconnect || cancellation.IsCancellationRequested || _disposed)
+                if (_intentionalDisconnect || cancellation.IsCancellationRequested ||
+                    !VpnSettingsStore.Load().AutoReconnect || _disposed)
+                {
                     return;
+                }
 
                 StatusChanged?.Invoke($"Связь потеряна. Повторное подключение через {delays[attempt]} с…");
                 await Task.Delay(TimeSpan.FromSeconds(delays[attempt]), cancellation.Token);
 
-                if (_intentionalDisconnect || _disposed)
+                // The user can disable auto-reconnect while the backoff delay is running.
+                if (_intentionalDisconnect || cancellation.IsCancellationRequested ||
+                    !VpnSettingsStore.Load().AutoReconnect || _disposed)
+                {
                     return;
+                }
 
                 try
                 {
