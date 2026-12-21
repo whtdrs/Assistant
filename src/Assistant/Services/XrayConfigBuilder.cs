@@ -105,9 +105,15 @@ public sealed class XrayConfigBuilder
         if (string.IsNullOrWhiteSpace(password))
             throw new InvalidOperationException("В Trojan-ссылке отсутствует пароль.");
 
+        var host = RequiredHost(uri);
+        var security = Query(uri, "security") ?? "tls";
+        if (security.Equals("none", StringComparison.OrdinalIgnoreCase) && !IsPrivateHost(host))
+            throw new InvalidOperationException(
+                "Публичный Trojan-сервер без TLS отклонён: соединение было бы незащищённым.");
+
         var settings = new JsonObject
         {
-            ["address"] = RequiredHost(uri),
+            ["address"] = host,
             ["port"] = RequiredPort(uri),
             ["password"] = password
         };
@@ -143,7 +149,7 @@ public sealed class XrayConfigBuilder
         var tls = JsonString(root, "tls");
         var stream = BuildStreamSettings(
             transport, tls == "tls" ? "tls" : "none",
-            JsonString(root, "sni"), JsonString(root, "fp"),
+            JsonString(root, "sni") ?? address, JsonString(root, "fp"),
             JsonString(root, "host"), JsonString(root, "path"),
             null, null, null, JsonString(root, "alpn"));
 
@@ -211,10 +217,16 @@ public sealed class XrayConfigBuilder
 
     private static JsonObject BuildStreamSettings(Uri uri, string defaultSecurity = "none")
     {
+        var security = Query(uri, "security") ?? defaultSecurity;
+        var serverName = Query(uri, "sni");
+        if (security.Equals("tls", StringComparison.OrdinalIgnoreCase) &&
+            string.IsNullOrWhiteSpace(serverName))
+            serverName = uri.Host;
+
         return BuildStreamSettings(
             Query(uri, "type") ?? "tcp",
-            Query(uri, "security") ?? defaultSecurity,
-            Query(uri, "sni"),
+            security,
+            serverName,
             Query(uri, "fp"),
             Query(uri, "host"),
             Query(uri, "path"),
@@ -357,7 +369,8 @@ public sealed class XrayConfigBuilder
     private static bool IsPrivateHost(string host)
     {
         if (!System.Net.IPAddress.TryParse(host.Trim('[', ']'), out var address))
-            return host.EndsWith(".local", StringComparison.OrdinalIgnoreCase) ||
+            return host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+                   host.EndsWith(".local", StringComparison.OrdinalIgnoreCase) ||
                    host.EndsWith(".lan", StringComparison.OrdinalIgnoreCase);
 
         if (System.Net.IPAddress.IsLoopback(address) ||
