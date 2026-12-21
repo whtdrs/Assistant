@@ -9062,20 +9062,10 @@ foreach ($domain in $domains) {
                 throw new InvalidOperationException("Маркер политики Assistant имеет неизвестный формат; изменение DisallowRun отменено.");
             var createdPolicy = markerValue is int createdMarker && createdMarker == 1;
 
-            if (requested.Length > 0)
-            {
-                if (policyValue is null)
-                {
-                    parent.SetValue(DisallowRunSubKeyName, 1, RegistryValueKind.DWord);
-                    parent.SetValue(AssistantDisallowRunMarker, 1, RegistryValueKind.DWord);
-                    createdPolicy = true;
-                }
-                else if (parent.GetValueKind(DisallowRunSubKeyName) != RegistryValueKind.DWord ||
-                         policyValue is not int enabled || enabled != 1)
-                {
-                    throw new InvalidOperationException("В Windows уже задана другая политика DisallowRun. Assistant не будет перезаписывать её.");
-                }
-            }
+            if (requested.Length > 0 && policyValue is not null &&
+                (parent.GetValueKind(DisallowRunSubKeyName) != RegistryValueKind.DWord ||
+                 policyValue is not int enabled || enabled != 1))
+                throw new InvalidOperationException("В Windows уже задана другая политика DisallowRun. Assistant не будет перезаписывать её.");
 
             using var rules = parent.CreateSubKey(DisallowRunSubKeyName, writable: true);
             if (rules is null)
@@ -9093,6 +9083,25 @@ foreach ($domain in $domains) {
                     !Regex.IsMatch(processName, @"^[A-Za-z0-9][A-Za-z0-9._-]{0,126}\.exe$", RegexOptions.IgnoreCase))
                     throw new InvalidOperationException("Существующая запись блокировки Assistant имеет неизвестный формат; изменение отменено.");
                 previous.Add(name, processName);
+            }
+
+            if (requested.Length > 0 && policyValue is null)
+            {
+                var policyCreated = false;
+                try
+                {
+                    parent.SetValue(DisallowRunSubKeyName, 1, RegistryValueKind.DWord);
+                    policyCreated = true;
+                    parent.SetValue(AssistantDisallowRunMarker, 1, RegistryValueKind.DWord);
+                    createdPolicy = true;
+                }
+                catch
+                {
+                    if (policyCreated)
+                        parent.DeleteValue(DisallowRunSubKeyName, throwOnMissingValue: false);
+                    parent.DeleteValue(AssistantDisallowRunMarker, throwOnMissingValue: false);
+                    throw;
+                }
             }
 
             try
