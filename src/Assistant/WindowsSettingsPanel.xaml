@@ -285,19 +285,47 @@
    </Setter>
   </Style>
   <Style x:Key="AssistantScrollBarThumbStyle" TargetType="{x:Type Thumb}">
-   <Setter Property="Background" Value="#8B5CF6"/>
+   <Setter Property="Background">
+    <Setter.Value>
+     <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+      <GradientStop Color="#E9D5FF" Offset="0"/>
+      <GradientStop Color="#A855F7" Offset="0.42"/>
+      <GradientStop Color="#7C3AED" Offset="1"/>
+     </LinearGradientBrush>
+    </Setter.Value>
+   </Setter>
    <Setter Property="BorderThickness" Value="0"/>
    <Setter Property="Template">
     <Setter.Value>
      <ControlTemplate TargetType="{x:Type Thumb}">
-      <Border x:Name="ThumbBorder" Background="{TemplateBinding Background}" CornerRadius="4"
-              SnapsToDevicePixels="True"/>
+      <Border x:Name="ThumbBorder" Background="{TemplateBinding Background}" CornerRadius="5"
+              SnapsToDevicePixels="True">
+       <Border.Effect>
+        <DropShadowEffect Color="#A855F7" BlurRadius="10" ShadowDepth="0" Opacity="0.9"/>
+       </Border.Effect>
+      </Border>
       <ControlTemplate.Triggers>
        <Trigger Property="IsMouseOver" Value="True">
-        <Setter TargetName="ThumbBorder" Property="Background" Value="#A78BFA"/>
+        <Setter TargetName="ThumbBorder" Property="Background">
+         <Setter.Value>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+           <GradientStop Color="#F3E8FF" Offset="0"/>
+           <GradientStop Color="#C084FC" Offset="0.45"/>
+           <GradientStop Color="#9333EA" Offset="1"/>
+          </LinearGradientBrush>
+         </Setter.Value>
+        </Setter>
        </Trigger>
        <Trigger Property="IsDragging" Value="True">
-        <Setter TargetName="ThumbBorder" Property="Background" Value="#C4B5FD"/>
+        <Setter TargetName="ThumbBorder" Property="Background">
+         <Setter.Value>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+           <GradientStop Color="#FFFFFF" Offset="0"/>
+           <GradientStop Color="#D8B4FE" Offset="0.45"/>
+           <GradientStop Color="#A855F7" Offset="1"/>
+          </LinearGradientBrush>
+         </Setter.Value>
+        </Setter>
        </Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
