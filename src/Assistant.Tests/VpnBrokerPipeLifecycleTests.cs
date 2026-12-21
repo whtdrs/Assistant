@@ -50,7 +50,7 @@ public sealed class VpnBrokerPipeLifecycleTests
         finally
         {
             if (serverTask.IsCompletedSuccessfully)
-                serverTask.Result.Dispose();
+                (await serverTask).Dispose();
             else if (serverTask.IsFaulted)
                 _ = serverTask.Exception;
         }
