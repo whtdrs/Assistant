@@ -5,7 +5,6 @@ on:
     branches:
       - main
       - feature/vpn-config-import
-      - work/vpn-route-verification
   pull_request:
     branches:
       - main
