@@ -82,6 +82,7 @@ public static class SingBoxJsonImporter
 
     private static string BuildVless(JsonElement outbound)
     {
+        EnsureAllowedProperties(outbound, "type", "tag", "server", "server_port", "uuid", "tls", "transport", "flow");
         EnsureTcpTransport(outbound);
         var host = RequiredHost(outbound);
         var port = RequiredPort(outbound);
@@ -115,6 +116,7 @@ public static class SingBoxJsonImporter
 
     private static string BuildVmess(JsonElement outbound)
     {
+        EnsureAllowedProperties(outbound, "type", "tag", "server", "server_port", "uuid", "tls", "transport", "security");
         EnsureTcpTransport(outbound);
         var host = RequiredHost(outbound);
         var port = RequiredPort(outbound);
@@ -142,6 +144,7 @@ public static class SingBoxJsonImporter
 
     private static string BuildTrojan(JsonElement outbound)
     {
+        EnsureAllowedProperties(outbound, "type", "tag", "server", "server_port", "password", "tls", "transport");
         EnsureTcpTransport(outbound);
         var host = RequiredHost(outbound);
         var port = RequiredPort(outbound);
@@ -154,6 +157,7 @@ public static class SingBoxJsonImporter
 
     private static string BuildShadowsocks(JsonElement outbound)
     {
+        EnsureAllowedProperties(outbound, "type", "tag", "server", "server_port", "method", "password", "transport");
         EnsureTcpTransport(outbound);
         var host = RequiredHost(outbound);
         var port = RequiredPort(outbound);
@@ -165,6 +169,7 @@ public static class SingBoxJsonImporter
 
     private static string BuildHysteria2(JsonElement outbound)
     {
+        EnsureAllowedProperties(outbound, "type", "tag", "server", "server_port", "password", "tls", "obfs");
         var host = RequiredHost(outbound);
         var port = RequiredPort(outbound);
         var password = RequiredString(outbound, "password");
@@ -189,6 +194,7 @@ public static class SingBoxJsonImporter
 
     private static string BuildTuic(JsonElement outbound)
     {
+        EnsureAllowedProperties(outbound, "type", "tag", "server", "server_port", "uuid", "password", "tls", "congestion_control", "udp_relay_mode");
         var host = RequiredHost(outbound);
         var port = RequiredPort(outbound);
         var uuid = RequiredString(outbound, "uuid");
@@ -234,6 +240,7 @@ public static class SingBoxJsonImporter
             insecure.ValueKind == JsonValueKind.True)
             throw new InvalidOperationException("Импорт отклонён: отключена проверка TLS-сертификата.");
 
+        EnsureAllowedProperties(tls, "enabled", "server_name", "alpn", "insecure");
         var serverName = OptionalString(tls, "server_name");
         string? alpn = null;
         if (tls.TryGetProperty("alpn", out var alpnValue))
@@ -261,8 +268,11 @@ public static class SingBoxJsonImporter
         if (!outbound.TryGetProperty("transport", out var transport))
             return;
 
-        if (transport.ValueKind != JsonValueKind.Object ||
-            !string.Equals(OptionalString(transport, "type"), "tcp", StringComparison.OrdinalIgnoreCase))
+        if (transport.ValueKind != JsonValueKind.Object)
+            throw new NotSupportedException("Некорректный объект transport в sing-box JSON.");
+
+        EnsureAllowedProperties(transport, "type");
+        if (!string.Equals(OptionalString(transport, "type"), "tcp", StringComparison.OrdinalIgnoreCase))
             throw new NotSupportedException(
                 "Этот транспорт sing-box нельзя безопасно преобразовать в поддерживаемую ссылку. Используйте TCP outbound.");
     }
@@ -309,6 +319,17 @@ public static class SingBoxJsonImporter
     private static string FormatHost(string host) =>
         System.Net.IPAddress.TryParse(host, out var address) && address.AddressFamily ==
             System.Net.Sockets.AddressFamily.InterNetworkV6 ? $"[{host}]" : host;
+
+    private static void EnsureAllowedProperties(JsonElement element, params string[] allowed)
+    {
+        var allowedNames = new HashSet<string>(allowed, StringComparer.Ordinal);
+        foreach (var property in element.EnumerateObject())
+        {
+            if (!allowedNames.Contains(property.Name))
+                throw new NotSupportedException(
+                    $"Поле «{property.Name}» в sing-box JSON пока не поддерживается безопасным импортом.");
+        }
+    }
 
     private static void EnsureNoDuplicateProperties(JsonElement element)
     {
