@@ -8,7 +8,4 @@
     <AssemblyName>VpnBroker</AssemblyName>
     <RootNamespace>VpnBroker</RootNamespace>
   </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="System.IO.Pipes.AccessControl" Version="10.0.0" />
-  </ItemGroup>
 </Project>
