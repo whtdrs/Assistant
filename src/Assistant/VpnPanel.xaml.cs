@@ -240,9 +240,7 @@ public partial class VpnPanel : UserControl
         }
 
         ConnectionStatusText.Text = status;
-        if (!_engine.IsConnected &&
-            (status.Contains("прервано", StringComparison.OrdinalIgnoreCase) ||
-             status.Contains("завершено", StringComparison.OrdinalIgnoreCase)))
+        if (!_engine.IsConnected && _connectedAt is not null)
         {
             _connectionTimer.Stop();
             _connectedAt = null;
