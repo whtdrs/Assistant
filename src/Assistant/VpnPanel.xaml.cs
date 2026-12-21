@@ -181,7 +181,7 @@ public partial class VpnPanel : UserControl
             _connectedAt = DateTimeOffset.UtcNow;
             _connectionTimer.Start();
             UpdateConnectionTimer();
-            ConnectionStatusText.Text = "Подключено";
+            // Keep the detailed status emitted by the engine (including unverified connectivity).
         }
         catch (OperationCanceledException)
         {
