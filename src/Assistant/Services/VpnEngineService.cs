@@ -5,6 +5,7 @@ using System.IO.Pipes;
 using System.Net.NetworkInformation;
 using System.Text;
 using System.Text.Json;
+using System.Security.Principal;
 
 namespace Assistant.Services;
 
@@ -67,10 +68,12 @@ public sealed class VpnEngineService : IAsyncDisposable
                     brokerPath);
 
             var pipeName = "AssistantVpn_" + Guid.NewGuid().ToString("N");
+            var userSid = WindowsIdentity.GetCurrent().User?.Value
+                ?? throw new InvalidOperationException("Не удалось определить пользователя Windows.");
             var startInfo = new ProcessStartInfo
             {
                 FileName = brokerPath,
-                Arguments = "--vpn-broker " + pipeName,
+                Arguments = "--vpn-broker " + pipeName + " " + userSid,
                 UseShellExecute = true,
                 Verb = "runas",
                 WindowStyle = ProcessWindowStyle.Hidden
