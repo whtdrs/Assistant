@@ -319,27 +319,45 @@ internal static class Program
             if (pipeHandle.IsInvalid)
                 throw new Win32Exception(Marshal.GetLastWin32Error());
 
-            var connected = false;
-            var deadline = DateTime.UtcNow.AddSeconds(30);
-            while (DateTime.UtcNow < deadline)
+            using var connectEvent = CreateEvent(IntPtr.Zero, true, false, null);
+            if (connectEvent.IsInvalid)
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            var overlapped = new NativeOverlapped
             {
-                if (ConnectNamedPipe(pipeHandle, IntPtr.Zero))
-                {
-                    connected = true;
-                    break;
-                }
+                EventHandle = connectEvent.DangerousGetHandle()
+            };
 
+            var connected = ConnectNamedPipe(pipeHandle, ref overlapped);
+            if (!connected)
+            {
                 var error = Marshal.GetLastWin32Error();
-                if (error == 535)
+                if (error == 535) // ERROR_PIPE_CONNECTED: client connected before the call.
                 {
                     connected = true;
-                    break;
                 }
+                else if (error == 997) // ERROR_IO_PENDING: wait for the overlapped connection.
+                {
+                    var waitResult = WaitForSingleObject(connectEvent, 30_000);
+                    if (waitResult == 258) // WAIT_TIMEOUT
+                    {
+                        _ = CancelIoEx(pipeHandle, ref overlapped);
+                        _ = WaitForSingleObject(connectEvent, 0xFFFFFFFF);
+                        throw new TimeoutException("VPN broker pipe connection timed out.");
+                    }
 
-                if (error != 536)
+                    if (waitResult != 0) // WAIT_OBJECT_0
+                        throw new Win32Exception(Marshal.GetLastWin32Error());
+
+                    if (!GetOverlappedResult(pipeHandle, ref overlapped, out _, false))
+                        throw new Win32Exception(Marshal.GetLastWin32Error());
+
+                    connected = true;
+                }
+                else
+                {
                     throw new Win32Exception(error);
-
-                Thread.Sleep(100);
+                }
             }
 
             if (!connected)
@@ -349,7 +367,7 @@ internal static class Program
             if (!SetNamedPipeHandleState(pipeHandle, ref waitMode, IntPtr.Zero, IntPtr.Zero))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
 
-            var connectedPipe = new FileStream(pipeHandle, FileAccess.ReadWrite, 4096, isAsync: false);
+            var connectedPipe = new FileStream(pipeHandle, FileAccess.ReadWrite, 4096, isAsync: true);
             pipeHandle = null;
             return connectedPipe;
         }
@@ -924,9 +942,43 @@ internal static class Program
         uint defaultTimeout,
         ref SecurityAttributes securityAttributes);
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeOverlapped
+    {
+        public IntPtr Internal;
+        public IntPtr InternalHigh;
+        public uint Offset;
+        public uint OffsetHigh;
+        public IntPtr EventHandle;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern Microsoft.Win32.SafeHandles.SafeWaitHandle CreateEvent(
+        IntPtr eventAttributes,
+        [MarshalAs(UnmanagedType.Bool)] bool manualReset,
+        [MarshalAs(UnmanagedType.Bool)] bool initialState,
+        string? name);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint WaitForSingleObject(
+        Microsoft.Win32.SafeHandles.SafeWaitHandle handle,
+        uint milliseconds);
+
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool ConnectNamedPipe(SafeFileHandle pipe, IntPtr overlapped);
+    private static extern bool ConnectNamedPipe(SafeFileHandle pipe, ref NativeOverlapped overlapped);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetOverlappedResult(
+        SafeFileHandle pipe,
+        ref NativeOverlapped overlapped,
+        out uint bytesTransferred,
+        [MarshalAs(UnmanagedType.Bool)] bool wait);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CancelIoEx(SafeFileHandle pipe, ref NativeOverlapped overlapped);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
