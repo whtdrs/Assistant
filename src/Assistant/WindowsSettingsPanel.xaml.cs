@@ -100,7 +100,7 @@ public partial class WindowsSettingsPanel : UserControl
     private readonly Dictionary<string, FrameworkElement> _categoryPages = new(StringComparer.Ordinal)
     {
         ["Explorer"] = null!, ["Update"] = null!, ["System"] = null!, ["Personalization"] = null!,
-        ["Uwp"] = null!, ["Quick"] = null!, ["Advanced"] = null!, ["Components"] = null!,
+        ["Uwp"] = null!, ["Advanced"] = null!, ["Components"] = null!,
         ["Performance"] = null!, ["Shutdown"] = null!, ["TaskManager"] = null!, ["WindowsInfo"] = null!
     };
     private readonly HashSet<string> _removedUwpPackages = new(StringComparer.OrdinalIgnoreCase);
@@ -130,7 +130,6 @@ public partial class WindowsSettingsPanel : UserControl
         _categoryPages["System"] = SystemPage;
         _categoryPages["Personalization"] = PersonalizationPage;
         _categoryPages["Uwp"] = UwpPage;
-        _categoryPages["Quick"] = QuickPage;
         _categoryPages["Advanced"] = AdvancedPage;
         _categoryPages["Components"] = ComponentsPage;
         _categoryPages["Performance"] = PerformancePage;
@@ -990,7 +989,7 @@ public partial class WindowsSettingsPanel : UserControl
         var navigationButtons = new[]
         {
             ExplorerCategoryButton, UpdateCategoryButton, SystemCategoryButton, PersonalizationCategoryButton,
-            UwpCategoryButton, QuickCategoryButton, AdvancedCategoryButton, ComponentsCategoryButton,
+            UwpCategoryButton, AdvancedCategoryButton, ComponentsCategoryButton,
             PerformanceCategoryButton, ShutdownCategoryButton, TaskManagerCategoryButton, WindowsInfoCategoryButton
         };
         foreach (var button in navigationButtons)
@@ -1039,9 +1038,6 @@ public partial class WindowsSettingsPanel : UserControl
             _ = RefreshSmallTaskbarAsync();
             // BCD reads are intentionally user-initiated because they require elevation.
         }
-
-        if (category == "Quick")
-            _ = RefreshQuickSettingsAsync();
 
         if (category == "Advanced")
         {
@@ -2653,11 +2649,27 @@ public partial class WindowsSettingsPanel : UserControl
             _service.IsGroupPolicyEditorInstalledAsync);
     }
 
-    private async void InstallDirectPlay_Click(object sender, RoutedEventArgs e) =>
-        await RunComponentActionAsync("Устанавливаем DirectPlay...", _service.InstallDirectPlayAsync, DirectPlayStatusText, "DirectPlay включён.", _service.GetDirectPlayEnabledAsync);
+    private async void InstallDirectPlay_Click(object sender, RoutedEventArgs e)
+    {
+        var enabled = await _service.GetDirectPlayEnabledAsync();
+        if (enabled)
+            await RunComponentActionAsync("Отключаем DirectPlay...", _service.RemoveDirectPlayAsync,
+                DirectPlayStatusText, "DirectPlay отключён.", async () => !await _service.GetDirectPlayEnabledAsync());
+        else
+            await RunComponentActionAsync("Устанавливаем DirectPlay...", _service.InstallDirectPlayAsync,
+                DirectPlayStatusText, "DirectPlay включён.", _service.GetDirectPlayEnabledAsync);
+    }
 
-    private async void InstallNetFx3_Click(object sender, RoutedEventArgs e) =>
-        await RunComponentActionAsync("Устанавливаем .NET Framework 3.5...", _service.InstallNetFx3Async, NetFx3StatusText, ".NET Framework 3.5 включён.", _service.GetNetFx3EnabledAsync);
+    private async void InstallNetFx3_Click(object sender, RoutedEventArgs e)
+    {
+        var enabled = await _service.GetNetFx3EnabledAsync();
+        if (enabled)
+            await RunComponentActionAsync("Отключаем .NET Framework 3.5...", _service.RemoveNetFx3Async,
+                NetFx3StatusText, ".NET Framework 3.5 отключён.", async () => !await _service.GetNetFx3EnabledAsync());
+        else
+            await RunComponentActionAsync("Устанавливаем .NET Framework 3.5...", _service.InstallNetFx3Async,
+                NetFx3StatusText, ".NET Framework 3.5 включён.", _service.GetNetFx3EnabledAsync);
+    }
 
     private void CleanupComponents_Click(object sender, RoutedEventArgs e)
     {
@@ -2747,20 +2759,26 @@ public partial class WindowsSettingsPanel : UserControl
         {
             var enabled = await _service.GetDirectPlayEnabledAsync();
             DirectPlayStatusText.Text = enabled ? "DirectPlay уже включён." : "DirectPlay не включён.";
+            DirectPlayActionButton.Content = enabled ? "Удалить" : "Установить";
+            DirectPlayActionButton.IsEnabled = !_operationInProgress;
         }
         catch (Exception exception)
         {
             DirectPlayStatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+            DirectPlayActionButton.IsEnabled = false;
         }
 
         try
         {
             var enabled = await _service.GetNetFx3EnabledAsync();
             NetFx3StatusText.Text = enabled ? ".NET Framework 3.5 уже включён." : ".NET Framework 3.5 не включён.";
+            NetFx3ActionButton.Content = enabled ? "Удалить" : "Установить";
+            NetFx3ActionButton.IsEnabled = !_operationInProgress;
         }
         catch (Exception exception)
         {
             NetFx3StatusText.Text = "Не удалось прочитать состояние: " + exception.Message;
+            NetFx3ActionButton.IsEnabled = false;
         }
 
         try
