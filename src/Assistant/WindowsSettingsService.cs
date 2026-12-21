@@ -7807,6 +7807,7 @@ try {
 catch {
     $installError = $_.Exception.Message
     $rollbackFailures = @()
+    $rollbackRestartRequired = $false
     try {
         $current = @(Get-WindowsPackage -Online -ErrorAction Stop | Where-Object {
             ($_.PackageName -like 'Microsoft-Windows-GroupPolicy-ClientExtensions-Package~3*' -or
@@ -7817,18 +7818,23 @@ catch {
             if ($before -contains $package.PackageName) { continue }
             & dism.exe /Online /Remove-Package ('/PackageName:' + $package.PackageName) /NoRestart
             $removeCode = $LASTEXITCODE
-            if ($removeCode -notin @(0,3010)) {
+            if ($removeCode -eq 3010) {
+                $rollbackRestartRequired = $true
+            } elseif ($removeCode -ne 0) {
                 $rollbackFailures += ($package.PackageName + ' (код ' + $removeCode + ')')
             }
         }
         $remaining = @(Get-WindowsPackage -Online -ErrorAction Stop | Where-Object {
             ($_.PackageName -like 'Microsoft-Windows-GroupPolicy-ClientExtensions-Package~3*' -or
              $_.PackageName -like 'Microsoft-Windows-GroupPolicy-ClientTools-Package~3*') -and
-            $_.PackageState -in @('Installed','InstallPending') -and
+            $_.PackageState -in @('Installed','InstallPending','UninstallPending') -and
             $before -notcontains $_.PackageName
         })
         foreach ($package in $remaining) {
-            if ($rollbackFailures -notcontains $package.PackageName) { $rollbackFailures += $package.PackageName }
+            if ($rollbackFailures -notcontains $package.PackageName) { $rollbackFailures += ($package.PackageName + ' (' + $package.PackageState + ')') }
+        }
+        if ($rollbackRestartRequired) {
+            $rollbackFailures += 'DISM сообщил, что для завершения отката требуется перезагрузка Windows (код 3010)'
         }
     }
     catch {
