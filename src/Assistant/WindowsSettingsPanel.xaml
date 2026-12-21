@@ -280,10 +280,10 @@
      <ControlTemplate TargetType="{x:Type ScrollBar}">
       <Grid Background="Transparent">
        <Track x:Name="PART_Track" Orientation="{TemplateBinding Orientation}"
-              Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+              IsDirectionReversed="{TemplateBinding IsDirectionReversed}" Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
               Value="{TemplateBinding Value}" ViewportSize="{TemplateBinding ViewportSize}">
         <Track.DecreaseRepeatButton>
-         <RepeatButton Opacity="0" IsHitTestVisible="False" Focusable="False"/>
+         <RepeatButton Width="0" Height="0" Margin="0" Padding="0" Opacity="0" IsHitTestVisible="False" Focusable="False"/>
         </Track.DecreaseRepeatButton>
         <Track.Thumb>
          <Thumb Style="{StaticResource AssistantScrollBarThumbStyle}"/>
