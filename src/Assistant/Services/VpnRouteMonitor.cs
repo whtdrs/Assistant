@@ -66,7 +66,24 @@ internal static class VpnRouteMonitor
         return NetworkInterface.GetAllNetworkInterfaces().Any(network =>
             network.NetworkInterfaceType != NetworkInterfaceType.Loopback &&
             network.OperationalStatus == OperationalStatus.Up &&
-            network.Supports(NetworkInterfaceComponent.IPv6));
+            network.Supports(NetworkInterfaceComponent.IPv6) &&
+            network.GetIPProperties().UnicastAddresses.Any(address =>
+                IsGlobalUnicastIpv6(address.Address)));
+    }
+
+    internal static bool IsGlobalUnicastIpv6(IPAddress address)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        if (address.AddressFamily != AddressFamily.InterNetworkV6 ||
+            address.IsIPv6LinkLocal ||
+            address.IsIPv6Multicast ||
+            address.IsIPv6Loopback)
+        {
+            return false;
+        }
+
+        // Global unicast addresses are allocated from 2000::/3.
+        return (address.GetAddressBytes()[0] & 0xE0) == 0x20;
     }
 
     private static bool UsesInterface(IPAddress destination, int expectedInterfaceIndex)
