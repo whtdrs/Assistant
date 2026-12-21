@@ -239,11 +239,21 @@ public partial class VpnPanel : UserControl
         }
 
         ConnectionStatusText.Text = status;
-        if (!_engine.IsConnected && status.Contains("прервано", StringComparison.OrdinalIgnoreCase))
+        if (!_engine.IsConnected &&
+            (status.Contains("прервано", StringComparison.OrdinalIgnoreCase) ||
+             status.Contains("завершено", StringComparison.OrdinalIgnoreCase)))
         {
             _connectionTimer.Stop();
             _connectedAt = null;
             ConnectionElapsedText.Text = string.Empty;
+        }
+        else if (_engine.IsConnected &&
+                 status.Contains("VPN подключён", StringComparison.OrdinalIgnoreCase) &&
+                 _connectedAt is null)
+        {
+            _connectedAt = DateTimeOffset.UtcNow;
+            _connectionTimer.Start();
+            UpdateConnectionTimer();
         }
         UpdateConnectionControls();
     }
