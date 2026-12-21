@@ -1307,6 +1307,9 @@ return entries;
                 "52" => "Windows не может проверить цифровую подпись драйвера",
                 "53" => "Устройство зарезервировано для отладки ядра Windows",
                 "54" => "Устройство завершает сброс после сбоя",
+                "55" => "Устройство заблокировано консолью (CM_PROB_CONSOLE_LOCKED)",
+                "56" => "Требуется настройка класса устройства (CM_PROB_NEED_CLASS_CONFIG)",
+                "57" => "Не удалось назначить устройство гостевой системе (CM_PROB_GUEST_ASSIGNMENT_FAILED)",
                 _ => string.IsNullOrWhiteSpace(errorCode) ? "Код состояния не предоставлен" : "Неизвестный код состояния: " + errorCode
             };
             return string.Join(Environment.NewLine, new[]
