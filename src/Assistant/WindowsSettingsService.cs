@@ -8659,6 +8659,77 @@ if ($edge.GetValueKind('DoNotUpdateToEdgeWithChromium') -ne [Microsoft.Win32.Reg
         var backupPath = EdgeUpdateDisableBackupPath.Replace("'", "''");
         var script = "$backupPath = '" + backupPath + @"'
 $document = Get-Content -LiteralPath $backupPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+$expectedRegistry = @(
+    'HKLM:\SOFTWARE\Microsoft\EdgeUpdate|DoNotUpdateToEdgeWithChromium',
+    'HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate|InstallDefault',
+    'HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate|UpdateDefault'
+)
+if ($null -eq $document.Registry -or @($document.Registry).Count -ne $expectedRegistry.Count -or
+    $null -eq $document.Services -or @($document.Services).Count -gt 2 -or
+    $null -eq $document.Tasks -or @($document.Tasks).Count -gt 2) {
+    throw 'Резервная копия Edge имеет неверную структуру. Она сохранена без изменений.'
+}
+$seenRegistry = @{}
+foreach ($entry in $document.Registry) {
+    if ($entry.Path -isnot [string] -or $entry.Name -isnot [string] -or
+        $entry.Exists -isnot [bool] -or $entry.Kind -isnot [string] -or $entry.Value -isnot [int]) {
+        throw 'Резервная копия Edge содержит некорректную запись реестра.'
+    }
+    $identity = $entry.Path + '|' + $entry.Name
+    if ($identity -cnotin $expectedRegistry -or $seenRegistry.ContainsKey($identity) -or $entry.Kind -cne 'DWord') {
+        throw ('Резервная копия Edge содержит неизвестный параметр реестра: ' + $identity)
+    }
+    $seenRegistry[$identity] = $true
+}
+foreach ($identity in $expectedRegistry) {
+    if (-not $seenRegistry.ContainsKey($identity)) { throw ('В резервной копии Edge отсутствует параметр: ' + $identity) }
+}
+$allowedServices = @('edgeupdate', 'edgeupdatem')
+$seenServices = @{}
+foreach ($entry in $document.Services) {
+    if ($entry.Name -isnot [string] -or $entry.Name -cnotin $allowedServices -or $seenServices.ContainsKey($entry.Name) -or
+        $entry.StartMode -isnot [string] -or $entry.StartMode -notin @('Auto', 'Manual', 'Disabled') -or
+        $entry.State -isnot [string] -or $entry.State -notin @('Running', 'Stopped') -or
+        $entry.StartExists -isnot [bool] -or $entry.DelayedAutoStartExists -isnot [bool]) {
+        throw 'Резервная копия Edge содержит неизвестную или некорректную службу.'
+    }
+    if (($entry.StartExists -and ($entry.StartValue -isnot [int] -or $entry.StartValue -notin @(0, 1, 2, 3, 4))) -or
+        (-not $entry.StartExists -and $null -ne $entry.StartValue) -or
+        ($entry.DelayedAutoStartExists -and ($entry.DelayedAutoStart -isnot [int] -or $entry.DelayedAutoStart -notin @(0, 1))) -or
+        (-not $entry.DelayedAutoStartExists -and $null -ne $entry.DelayedAutoStart)) {
+        throw ('Резервная копия Edge содержит некорректные параметры запуска службы ' + $entry.Name + '.')
+    }
+    $seenServices[$entry.Name] = $true
+}
+$allowedTasks = @('MicrosoftEdgeUpdateTaskMachineCore', 'MicrosoftEdgeUpdateTaskMachineUA')
+$seenTasks = @{}
+foreach ($entry in $document.Tasks) {
+    if ($entry.TaskPath -isnot [string] -or $entry.TaskPath -cne '\' -or
+        $entry.TaskName -isnot [string] -or $entry.TaskName -cnotin $allowedTasks -or
+        $seenTasks.ContainsKey($entry.TaskName) -or $entry.Enabled -isnot [bool]) {
+        throw 'Резервная копия Edge содержит неизвестную или некорректную задачу.'
+    }
+    $seenTasks[$entry.TaskName] = $true
+}
+if ($null -ne $document.PSObject.Properties['RegistryKeys']) {
+    $expectedKeys = @(
+        'HKLM:\SOFTWARE\Policies',
+        'HKLM:\SOFTWARE\Policies\Microsoft',
+        'HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate',
+        'HKLM:\SOFTWARE\Microsoft\EdgeUpdate'
+    )
+    if (@($document.RegistryKeys).Count -ne $expectedKeys.Count) {
+        throw 'Резервная копия Edge содержит неверное количество разделов реестра.'
+    }
+    $seenKeys = @{}
+    foreach ($entry in $document.RegistryKeys) {
+        if ($entry.Path -isnot [string] -or $entry.Path -cnotin $expectedKeys -or
+            $seenKeys.ContainsKey($entry.Path) -or $entry.Exists -isnot [bool]) {
+            throw 'Резервная копия Edge содержит неизвестный раздел реестра.'
+        }
+        $seenKeys[$entry.Path] = $true
+    }
+}
 foreach ($entry in $document.Registry) {
     if ($entry.Exists) {
         New-Item -Path $entry.Path -Force -ErrorAction Stop | Out-Null
