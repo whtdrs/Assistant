@@ -7952,7 +7952,7 @@ catch {
 
     public Task<bool> IsPhotoViewerRegisteredAsync()
     {
-        const string expectedCommand = @"%SystemRoot%\System32\rundll32.exe ""%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll"", ImageViewer_Fullscreen %1";
+        const string expectedCommand = @"%SystemRoot%\System32\rundll32.exe ""%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll"", ImageView_Fullscreen %1";
         using var applicationKey = Registry.LocalMachine.OpenSubKey(
             @"SOFTWARE\Classes\Applications\photoviewer.dll\shell\open", writable: false);
         if (applicationKey is null ||
@@ -8095,7 +8095,7 @@ foreach ($targetPath in @($targets.Path | Select-Object -Unique)) {
 $keyPaths = @($keyPaths | Select-Object -Unique)
 $keySnapshots = @($keyPaths | ForEach-Object { Get-KeySnapshot $_ })
 $valueSnapshots = @($targets | ForEach-Object { Get-ValueSnapshot $_.Path $_.Name })
-$expectedCommand = '%SystemRoot%\System32\rundll32.exe ""%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll"", ImageViewer_Fullscreen %1'
+$expectedCommand = '%SystemRoot%\System32\rundll32.exe ""%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll"", ImageView_Fullscreen %1'
 foreach ($snapshot in $valueSnapshots) {
     if (-not $snapshot.Exists) { continue }
     $expectedValue = if ($snapshot.Name -eq 'MuiVerb') {
