@@ -19,6 +19,27 @@
     </Page>
   </ItemGroup>
 
+
+  <Target Name="BuildVpnBroker" BeforeTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+    <MSBuild Projects="$(MSBuildProjectDirectory)\..\VpnBroker\VpnBroker.csproj"
+             Targets="Build"
+             Properties="Configuration=$(Configuration)" />
+  </Target>
+
+  <Target Name="CopyVpnBrokerToBuildOutput" AfterTargets="Build">
+    <ItemGroup>
+      <VpnBrokerFiles Include="$(MSBuildProjectDirectory)\..\VpnBroker\bin\$(Configuration)\net10.0-windows\VpnBroker.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(VpnBrokerFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="CopyVpnBrokerToPublishOutput" AfterTargets="Publish">
+    <ItemGroup>
+      <VpnBrokerPublishFiles Include="$(MSBuildProjectDirectory)\..\VpnBroker\bin\$(Configuration)\net10.0-windows\VpnBroker.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(VpnBrokerPublishFiles)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+  </Target>
+
   <ItemGroup>
     <PackageReference Include="System.Management" Version="11.0.1" />
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
