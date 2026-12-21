@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Assistant.Services;
 
 public sealed record VpnSubscription(
@@ -9,7 +11,10 @@ public sealed record VpnSubscription(
     DateTimeOffset? LastUpdatedAt = null,
     IReadOnlyList<VpnServer>? Servers = null)
 {
+    [JsonIgnore]
     public int ServerCount => Servers?.Count ?? 0;
+
+    [JsonIgnore]
     public string ServerCountLabel => $"Серверов: {ServerCount}";
 }
 
