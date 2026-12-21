@@ -7893,7 +7893,8 @@ catch {
 
         if (key.GetValueKind("ExecutionPolicy") != RegistryValueKind.String ||
             key.GetValue("ExecutionPolicy", null, RegistryValueOptions.DoNotExpandEnvironmentNames) is not string policy ||
-            policy is not ("Restricted" or "AllSigned" or "RemoteSigned" or "Unrestricted" or "Bypass" or "Undefined"))
+            !new[] { "Restricted", "AllSigned", "RemoteSigned", "Unrestricted", "Bypass", "Undefined" }
+                .Contains(policy, StringComparer.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException("Windows вернула неизвестный формат машинной ExecutionPolicy.");
         }
