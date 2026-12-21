@@ -289,7 +289,7 @@
          <Thumb Style="{StaticResource AssistantScrollBarThumbStyle}"/>
         </Track.Thumb>
         <Track.IncreaseRepeatButton>
-         <RepeatButton Opacity="0" IsHitTestVisible="False" Focusable="False"/>
+         <RepeatButton Width="0" Height="0" Margin="0" Padding="0" Opacity="0" IsHitTestVisible="False" Focusable="False"/>
         </Track.IncreaseRepeatButton>
        </Track>
       </Grid>
