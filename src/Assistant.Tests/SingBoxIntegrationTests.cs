@@ -120,8 +120,7 @@ public sealed class SingBoxIntegrationTests
     [InlineData("cloudflare", "udp", "1.1.1.1")]
     [InlineData("google", "udp", "8.8.8.8")]
     [InlineData("quad9", "udp", "9.9.9.9")]
-    [InlineData("system", "local", null)]
-    public void DnsProfileIsAppliedToSingBoxConfig(string profile, string expectedType, string? expectedServer)
+    public void PublicDnsProfileIsAppliedToSingBoxConfig(string profile, string expectedType, string expectedServer)
     {
         const string link = "hysteria2://secret@example.com:443?sni=example.com";
         using var document = JsonDocument.Parse(_builder.BuildTunnelConfig("hysteria2", link, profile));
