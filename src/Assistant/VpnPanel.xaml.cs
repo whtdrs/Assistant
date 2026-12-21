@@ -224,13 +224,10 @@ public partial class VpnPanel : UserControl
 
     private void SetBusy(bool busy, string message)
     {
-        AddSubscriptionButtonPlaceholder(busy);
-        SubscriptionStatusText.Text = message;
-    }
-
-    private void AddSubscriptionButtonPlaceholder(bool busy)
-    {
+        AddSubscriptionButton.IsEnabled = !busy;
+        RefreshSubscriptionsButton.IsEnabled = !busy;
         SubscriptionInput.IsEnabled = !busy;
         SubscriptionsList.IsEnabled = !busy;
+        SubscriptionStatusText.Text = message;
     }
 }
