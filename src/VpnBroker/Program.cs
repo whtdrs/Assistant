@@ -514,9 +514,13 @@ internal static class Program
             using var process = Process.GetProcessById(processId);
             return !process.HasExited;
         }
-        catch
+        catch (ArgumentException)
         {
             return false;
+        }
+        catch
+        {
+            return true;
         }
     }
 
