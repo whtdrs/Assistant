@@ -50,6 +50,10 @@ public sealed record WindowsPerformanceSnapshot(
         SleepAcSeconds == 0 && SleepDcSeconds == 0 && DisplayAcSeconds == 0 && DisplayDcSeconds == 0;
 }
 
+public sealed record VbsConfigurationState(bool Enabled, bool Running);
+public sealed record IndexingServiceState(bool Enabled, bool Running);
+public sealed record NetworkTtlState(int Ipv4Ttl, int Ipv6HopLimit);
+
 public sealed record WindowsSettingsSnapshot(
     bool HyperVEnabled,
     bool VbsEnabled,
@@ -1909,6 +1913,88 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
         }
     }
 
+
+    public Task<bool> ReadHyperVEnabledAsync() => Task.Run(async () =>
+    {
+        const string script = @"
+$feature = Get-CimInstance -ClassName Win32_OptionalFeature -Filter ""Name='Microsoft-Hyper-V-All'"" -ErrorAction Stop
+if ($null -eq $feature) { throw 'WMI не вернула запись Microsoft-Hyper-V-All; состояние Hyper-V неизвестно.' }
+$state = [int]$feature.InstallState
+if ($state -notin @(1, 2, 3)) { throw ('Неизвестное состояние компонента Hyper-V: ' + $state) }
+[bool]($state -eq 1)
+";
+        return ParseBooleanOutput(await RunPowerShellAsync(script), "Hyper-V");
+    });
+
+    public Task<VbsConfigurationState> ReadVbsConfigurationStateAsync() => Task.Run(async () =>
+    {
+        const string script = @"
+$dg = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
+if ($null -eq $dg) { throw 'Windows не вернула состояние Device Guard / VBS.' }
+$status = [int]$dg.VirtualizationBasedSecurityStatus
+if ($status -notin @(0, 1, 2)) { throw ('Неизвестное состояние VBS: ' + $status) }
+$localPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'
+$local = $null
+if (Test-Path -LiteralPath $localPath -ErrorAction Stop) {
+ $key = Get-Item -LiteralPath $localPath -ErrorAction Stop
+ if ($key.GetValueNames() -contains 'EnableVirtualizationBasedSecurity') {
+  $local = $key.GetValue('EnableVirtualizationBasedSecurity')
+  if ($local -isnot [int] -or $local -notin @(0, 1)) { throw 'Некорректное локальное значение EnableVirtualizationBasedSecurity.' }
+ }
+}
+$policyPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard'
+$policy = $null
+if (Test-Path -LiteralPath $policyPath -ErrorAction Stop) {
+ $key = Get-Item -LiteralPath $policyPath -ErrorAction Stop
+ if ($key.GetValueNames() -contains 'EnableVirtualizationBasedSecurity') {
+  $policy = $key.GetValue('EnableVirtualizationBasedSecurity')
+  if ($policy -isnot [int] -or $policy -notin @(0, 1)) { throw 'Некорректная политика EnableVirtualizationBasedSecurity.' }
+ }
+}
+$configured = if ($null -ne $policy) { $policy -eq 1 } elseif ($null -ne $local) { $local -eq 1 } else { $status -gt 0 }
+'{0}|{1}' -f [bool]$configured, [bool]($status -eq 2)
+";
+        var v = (await RunPowerShellAsync(script)).Trim().Split('|');
+        if (v.Length != 2) throw new InvalidOperationException("Не удалось прочитать состояние VBS.");
+        return new VbsConfigurationState(ParseBooleanOutput(v[0], "конфигурация VBS"), ParseBooleanOutput(v[1], "активность VBS"));
+    });
+
+    public Task<IndexingServiceState> ReadIndexingServiceStateAsync() => Task.Run(async () =>
+    {
+        const string script = @"
+$svc = Get-CimInstance Win32_Service -Filter ""Name='WSearch'"" -ErrorAction Stop
+if ($null -eq $svc) { throw 'Служба Windows Search (WSearch) не найдена; состояние неизвестно.' }
+$start = [string]$svc.StartMode
+$state = [string]$svc.State
+if ($start -notin @('Boot', 'System', 'Auto', 'Manual', 'Disabled')) { throw ('Неизвестный режим запуска WSearch: ' + $start) }
+if ($state -notin @('Stopped', 'Start Pending', 'Stop Pending', 'Running', 'Continue Pending', 'Pause Pending', 'Paused')) { throw ('Неизвестное состояние WSearch: ' + $state) }
+'{0}|{1}' -f [bool]($start -ne 'Disabled'), [bool]($state -eq 'Running')
+";
+        var v = (await RunPowerShellAsync(script)).Trim().Split('|');
+        if (v.Length != 2) throw new InvalidOperationException("Не удалось прочитать состояние службы индексирования.");
+        return new IndexingServiceState(ParseBooleanOutput(v[0], "индексирование"), ParseBooleanOutput(v[1], "работа службы индексирования"));
+    });
+
+    public Task<NetworkTtlState> ReadNetworkTtlAsync() => Task.Run(async () =>
+    {
+        const string script = @"
+function Read-Dword([string]$path, [string]$name, [int]$default, [int]$min, [int]$max) {
+ if (-not (Test-Path -LiteralPath $path -ErrorAction Stop)) { return $default }
+ $key = Get-Item -LiteralPath $path -ErrorAction Stop
+ if ($key.GetValueNames() -notcontains $name) { return $default }
+ $value = $key.GetValue($name)
+ if ($value -isnot [int] -or $value -lt $min -or $value -gt $max) { throw ('Некорректное значение ' + $name) }
+ return $value
+}
+$ttl = Read-Dword 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' 'DefaultTTL' 128 1 255
+$hop = Read-Dword 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' 'DefaultHopLimit' 128 0 255
+'{0}|{1}' -f $ttl, $hop
+";
+        var v = (await RunPowerShellAsync(script)).Trim().Split('|');
+        if (v.Length != 2 || !int.TryParse(v[0], out var ttl) || ttl is < 1 or > 255 || !int.TryParse(v[1], out var hop) || hop is < 0 or > 255)
+            throw new InvalidOperationException("Windows вернула некорректные значения IPv4 TTL или IPv6 Hop Limit.");
+        return new NetworkTtlState(ttl, hop);
+    });
 
     public async Task<WindowsSettingsSnapshot> ReadSnapshotAsync()
     {
