@@ -2133,27 +2133,38 @@ $servicePending = $serviceState -in @('Start Pending', 'Stop Pending', 'Continue
             if (key is not null)
             {
                 var valueNames = key.GetValueNames();
-                var hasPauseStart = valueNames.Contains("PauseUpdatesStartTime", StringComparer.OrdinalIgnoreCase);
-                var hasPauseExpiry = valueNames.Contains("PauseUpdatesExpiryTime", StringComparer.OrdinalIgnoreCase);
-
-                if (hasPauseStart && hasPauseExpiry &&
-                    key.GetValueKind("PauseUpdatesStartTime") == RegistryValueKind.String &&
-                    key.GetValueKind("PauseUpdatesExpiryTime") == RegistryValueKind.String &&
-                    key.GetValue("PauseUpdatesStartTime") is string startText &&
-                    key.GetValue("PauseUpdatesExpiryTime") is string expiryText &&
-                    DateTimeOffset.TryParse(
-                        startText,
-                        System.Globalization.CultureInfo.InvariantCulture,
-                        System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal,
-                        out var pauseStart) &&
-                    DateTimeOffset.TryParse(
-                        expiryText,
-                        System.Globalization.CultureInfo.InvariantCulture,
-                        System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal,
-                        out var parsedExpiry) &&
-                    parsedExpiry > pauseStart)
+                var pausePairs = new[]
                 {
-                    pauseUntil = parsedExpiry;
+                    (Start: "PauseUpdatesStartTime", End: "PauseUpdatesExpiryTime"),
+                    (Start: "PauseFeatureUpdatesStartTime", End: "PauseFeatureUpdatesEndTime"),
+                    (Start: "PauseQualityUpdatesStartTime", End: "PauseQualityUpdatesEndTime")
+                };
+
+                foreach (var pair in pausePairs)
+                {
+                    if (!valueNames.Contains(pair.Start, StringComparer.OrdinalIgnoreCase) ||
+                        !valueNames.Contains(pair.End, StringComparer.OrdinalIgnoreCase) ||
+                        key.GetValueKind(pair.Start) != RegistryValueKind.String ||
+                        key.GetValueKind(pair.End) != RegistryValueKind.String ||
+                        key.GetValue(pair.Start) is not string startText ||
+                        key.GetValue(pair.End) is not string endText ||
+                        !DateTimeOffset.TryParse(
+                            startText,
+                            CultureInfo.InvariantCulture,
+                            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                            out var pauseStart) ||
+                        !DateTimeOffset.TryParse(
+                            endText,
+                            CultureInfo.InvariantCulture,
+                            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                            out var parsedExpiry) ||
+                        parsedExpiry <= pauseStart)
+                    {
+                        continue;
+                    }
+
+                    if (pauseUntil is null || parsedExpiry > pauseUntil.Value)
+                        pauseUntil = parsedExpiry;
                 }
             }
         }
@@ -6101,9 +6112,18 @@ catch {{
             case int integer when integer >= 0:
                 flags = integer;
                 return true;
+            case uint unsignedInteger when unsignedInteger <= int.MaxValue:
+                flags = (int)unsignedInteger;
+                return true;
             case long longValue when longValue is >= 0 and <= int.MaxValue:
                 flags = (int)longValue;
                 return true;
+            case ulong unsignedLong when unsignedLong <= int.MaxValue:
+                flags = (int)unsignedLong;
+                return true;
+            case byte[] bytes:
+                var encoded = Encoding.ASCII.GetString(bytes).Trim().TrimEnd('\0');
+                return int.TryParse(encoded, NumberStyles.Integer, CultureInfo.InvariantCulture, out flags) && flags >= 0;
             default:
                 flags = 0;
                 return false;
