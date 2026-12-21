@@ -7143,13 +7143,24 @@ $base = 'HKLM:\SOFTWARE\Microsoft\Windows Photo Viewer\Capabilities\FileAssociat
 $extensions = @('.jpg','.jpeg','.png','.bmp','.gif','.tif','.tiff')
 foreach ($extension in $extensions) { $targets += @{ Path = $base; Name = $extension } }
 
+function Get-RegistryKeyOrNull([string]$path) {
+    try {
+        return Get-Item -LiteralPath $path -ErrorAction Stop
+    }
+    catch {
+        if ($_.CategoryInfo.Category -eq [System.Management.Automation.ErrorCategory]::ObjectNotFound) {
+            return $null
+        }
+        throw
+    }
+}
 function Get-KeySnapshot([string]$path) {
-    $key = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
+    $key = Get-RegistryKeyOrNull $path
     if ($null -eq $key) { return @{ Path = $path; Exists = $false } }
     return @{ Path = $path; Exists = $true }
 }
 function Get-ValueSnapshot([string]$path, [string]$name) {
-    $key = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
+    $key = Get-RegistryKeyOrNull $path
     if ($null -eq $key -or $key.GetValueNames() -notcontains $name) {
         return @{ Path = $path; Name = $name; Exists = $false; Value = $null; Kind = $null }
     }
@@ -7201,7 +7212,7 @@ catch {
     $applyError = $_.Exception.Message
     try {
         foreach ($snapshot in $valueSnapshots) {
-            $key = Get-Item -LiteralPath $snapshot.Path -ErrorAction SilentlyContinue
+            $key = Get-RegistryKeyOrNull $snapshot.Path
             if ($snapshot.Exists) {
                 New-Item -Path $snapshot.Path -Force -ErrorAction Stop | Out-Null
                 $key = Get-Item -LiteralPath $snapshot.Path -ErrorAction Stop
@@ -7212,14 +7223,14 @@ catch {
         }
         foreach ($snapshot in @($keySnapshots | Sort-Object { $_.Path.Length } -Descending)) {
             if (-not $snapshot.Exists) {
-                $key = Get-Item -LiteralPath $snapshot.Path -ErrorAction SilentlyContinue
+                $key = Get-RegistryKeyOrNull $snapshot.Path
                 if ($null -ne $key -and $key.SubKeyCount -eq 0 -and $key.ValueCount -eq 0) {
                     Remove-Item -LiteralPath $snapshot.Path -Force -ErrorAction Stop
                 }
             }
         }
         foreach ($snapshot in $valueSnapshots) {
-            $key = Get-Item -LiteralPath $snapshot.Path -ErrorAction SilentlyContinue
+            $key = Get-RegistryKeyOrNull $snapshot.Path
             $exists = $null -ne $key -and $key.GetValueNames() -contains $snapshot.Name
             if ($exists -ne [bool]$snapshot.Exists) { throw ('Не восстановлено наличие параметра ' + $snapshot.Path + '\' + $snapshot.Name) }
             if ($snapshot.Exists) {
