@@ -7631,10 +7631,11 @@ catch {
                 return null;
 
             if (key.GetValueKind(name) != RegistryValueKind.DWord ||
-                key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is not int value)
+                key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is not int value ||
+                value is not (0 or 1))
             {
                 throw new InvalidOperationException(
-                    $"Не удалось достоверно прочитать {key.Name}\\{name}: ожидался REG_DWORD.");
+                    $"Не удалось достоверно прочитать {key.Name}\\{name}: ожидался REG_DWORD со значением 0 или 1.");
             }
 
             return value;
