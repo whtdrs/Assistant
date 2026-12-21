@@ -692,7 +692,7 @@ internal static class Program
             var parts = Path.GetFileNameWithoutExtension(path).Split('-', 3);
             if (parts.Length == 3 &&
                 int.TryParse(parts[1], out var processId) &&
-                IsProcessRunning(processId))
+                IsConfigOwnerProcessRunning(processId, path))
                 continue;
 
             try
@@ -702,6 +702,32 @@ internal static class Program
             catch
             {
             }
+        }
+    }
+
+    internal static bool IsConfigOwnerProcessRunning(int processId, string configPath)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            if (process.HasExited)
+                return false;
+
+            // A PID can be reused after the original broker exits. Keep the config
+            // only when the current process instance predates the file it supposedly owns.
+            var processStartedUtc = process.StartTime.ToUniversalTime();
+            var configCreatedUtc = File.GetCreationTimeUtc(configPath);
+            return processStartedUtc <= configCreatedUtc;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        catch
+        {
+            // If Windows denies process metadata access, preserve the file rather than
+            // risk deleting a configuration still used by a live broker.
+            return true;
         }
     }
 
