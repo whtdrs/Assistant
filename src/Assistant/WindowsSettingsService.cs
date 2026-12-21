@@ -6382,9 +6382,9 @@ catch {{
         // legacy keyboard accessibility features as one group.
         var features = new[]
         {
-            (Path: @"Control Panel\\Accessibility\\StickyKeys", Name: "StickyKeys"),
-            (Path: @"Control Panel\\Accessibility\\ToggleKeys", Name: "ToggleKeys"),
-            (Path: @"Control Panel\\Accessibility\\Keyboard Response", Name: "Keyboard Response")
+            (Path: @"Control Panel\Accessibility\StickyKeys", Name: "StickyKeys"),
+            (Path: @"Control Panel\Accessibility\ToggleKeys", Name: "ToggleKeys"),
+            (Path: @"Control Panel\Accessibility\Keyboard Response", Name: "Keyboard Response")
         };
 
         foreach (var feature in features)
@@ -6411,9 +6411,9 @@ catch {{
         const int disabledDefaultFlags = 510;
         var features = new[]
         {
-            (Path: @"Control Panel\\Accessibility\\StickyKeys", Name: "StickyKeys", DefaultFlags: disabledDefaultFlags),
-            (Path: @"Control Panel\\Accessibility\\ToggleKeys", Name: "ToggleKeys", DefaultFlags: 62),
-            (Path: @"Control Panel\\Accessibility\\Keyboard Response", Name: "Keyboard Response", DefaultFlags: 126)
+            (Path: @"Control Panel\Accessibility\StickyKeys", Name: "StickyKeys", DefaultFlags: disabledDefaultFlags),
+            (Path: @"Control Panel\Accessibility\ToggleKeys", Name: "ToggleKeys", DefaultFlags: 62),
+            (Path: @"Control Panel\Accessibility\Keyboard Response", Name: "Keyboard Response", DefaultFlags: 126)
         };
 
         var snapshots = new List<(string Path, string Name, bool Existed, object? PreviousValue,
