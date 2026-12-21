@@ -4292,7 +4292,12 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
     if ($LASTEXITCODE -ne 0) { throw ('Не удалось сохранить BCD: ' + ($bcd -join ' ')) }
     $bcdMatch = [regex]::Match(($bcd -join [Environment]::NewLine), '(?im)^\s*hypervisorlaunchtype\s+(\S+)\s*$')
     $bcdValue = ''
-    if ($bcdMatch.Success) { $bcdValue = $bcdMatch.Groups[1].Value }
+    if ($bcdMatch.Success) {
+        $bcdValue = $bcdMatch.Groups[1].Value
+        if ($bcdValue -notin @('Auto', 'Off')) {
+            throw ('Невозможно безопасно сохранить неизвестное значение hypervisorlaunchtype: ' + $bcdValue + '. Изменение VBS отменено.')
+        }
+    }
     $document = [pscustomobject]@{
         Registry = $saved
         BcdExists = $bcdMatch.Success
