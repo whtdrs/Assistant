@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using Assistant.Services;
@@ -10,6 +11,53 @@ public sealed class SingBoxIntegrationTests
 {
     private readonly SingBoxConfigBuilder _builder = new();
     private readonly VpnSubscriptionLoader _loader = new();
+
+    [Fact]
+    public void SystemDnsProfileUsesNumericPublicResolversFromWindowsConfiguration()
+    {
+        const string link = "hysteria2://secret@example.com:443?sni=example.com";
+        var systemDns = new[]
+        {
+            IPAddress.Parse("9.9.9.9"),
+            IPAddress.Parse("2606:4700:4700::1111"),
+            IPAddress.Parse("fe80::1"),
+            IPAddress.Parse("192.168.1.1"),
+            IPAddress.Parse("10.0.0.53"),
+            IPAddress.Parse("fd00::1"),
+            IPAddress.Parse("224.0.0.1"),
+            IPAddress.Any
+        };
+
+        using var document = JsonDocument.Parse(
+            new SingBoxConfigBuilder().BuildTunnelConfig("hysteria2", link, "system", systemDns));
+        var servers = document.RootElement.GetProperty("dns").GetProperty("servers")
+            .EnumerateArray().ToArray();
+
+        Assert.Equal(2, servers.Length);
+        Assert.Equal("9.9.9.9", servers[0].GetProperty("server").GetString());
+        Assert.Equal("2606:4700:4700::1111", servers[1].GetProperty("server").GetString());
+        Assert.All(servers, server => Assert.Equal("udp", server.GetProperty("type").GetString()));
+        Assert.All(servers, server => Assert.Equal(53, server.GetProperty("server_port").GetInt32()));
+        Assert.Equal("dns-remote", document.RootElement.GetProperty("dns").GetProperty("final").GetString());
+    }
+
+    [Fact]
+    public void SystemDnsProfileRejectsWhenWindowsOnlyHasPrivateResolvers()
+    {
+        const string link = "hysteria2://secret@example.com:443?sni=example.com";
+        var privateDns = new[]
+        {
+            IPAddress.Parse("192.168.1.1"),
+            IPAddress.Parse("10.0.0.53"),
+            IPAddress.Parse("fd00::1"),
+            IPAddress.Parse("fe80::1")
+        };
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            new SingBoxConfigBuilder().BuildTunnelConfig("hysteria2", link, "system", privateDns));
+
+        Assert.Contains("DNS", exception.Message);
+    }
 
     [Fact]
     public async Task GeneratedTunnelConfigPassesPinnedSingBoxValidatorWhenAvailable()

@@ -483,14 +483,14 @@
                             <TextBlock Text="СЕТЬ И DNS" Foreground="#C084FC"
                                        FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
                             <TextBlock Text="DNS-сервер" Style="{StaticResource VpnSectionTitle}"/>
-                            <TextBlock Text="Выбор DNS будет применяться непосредственно к конфигурации туннеля."
+                            <TextBlock Text="Используются публичные DNS-адреса из активных настроек Windows. Локальные адреса роутера исключаются, чтобы DNS не обходил удалённый туннель."
                                        Foreground="{StaticResource VpnMuted}" FontSize="11"
                                        TextWrapping="Wrap" Margin="0,4,0,10"/>
                             <ComboBox x:Name="DnsProfileCombo" Height="38" SelectedValuePath="Tag" SelectedIndex="1"
                                       SelectionChanged="DnsProfileCombo_SelectionChanged"
                                       Background="#100B18" Foreground="#D8B4FE"
                                       BorderBrush="#39264B">
-                                <ComboBoxItem Content="Системный DNS" Tag="system"/>
+                                <ComboBoxItem Content="Публичные DNS Windows" Tag="system"/>
                                 <ComboBoxItem Content="Cloudflare · 1.1.1.1" Tag="cloudflare"/>
                                 <ComboBoxItem Content="Google · 8.8.8.8" Tag="google"/>
                                 <ComboBoxItem Content="Quad9 · 9.9.9.9" Tag="quad9"/>
