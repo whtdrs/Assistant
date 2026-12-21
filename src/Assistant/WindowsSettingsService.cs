@@ -7776,11 +7776,12 @@ catch {
         {
             using (feature)
             {
-                var state = Convert.ToInt32(feature["InstallState"] ?? 0);
+                if (feature["InstallState"] is not uint state)
+                    throw new InvalidOperationException("Windows вернула состояние необязательного компонента в неизвестном формате.");
                 return state switch
                 {
-                    1 => true,
-                    2 or 3 => false,
+                    1u => true,
+                    2u or 3u => false,
                     _ => throw new InvalidOperationException(
                         "Windows вернула неподтверждённое состояние необязательного компонента: " + state)
                 };
@@ -7901,11 +7902,12 @@ catch {
         {
             using (feature)
             {
-                var state = Convert.ToInt32(feature["InstallState"] ?? 0);
+                if (feature["InstallState"] is not uint state)
+                    throw new InvalidOperationException("Windows вернула состояние необязательного компонента в неизвестном формате.");
                 return state switch
                 {
-                    1 => true,
-                    2 or 3 => false,
+                    1u => true,
+                    2u or 3u => false,
                     _ => throw new InvalidOperationException(
                         "Windows вернула неподтверждённое состояние необязательного компонента: " + state)
                 };
