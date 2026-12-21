@@ -23,6 +23,7 @@ public partial class VpnPanel : UserControl
         InitializeComponent();
         var vpnSettings = VpnSettingsStore.Load();
         DnsProfileCombo.SelectedValue = vpnSettings.DnsProfile;
+        AutoReconnectCheckBox.IsChecked = vpnSettings.AutoReconnect;
         if (DnsProfileCombo.SelectedValue is null)
             DnsProfileCombo.SelectedIndex = 1;
         _isInitializingSettings = false;
@@ -52,6 +53,23 @@ public partial class VpnPanel : UserControl
     private void CloseVpnSettings_Click(object sender, RoutedEventArgs e)
     {
         VpnSettingsView.Visibility = Visibility.Collapsed;
+    }
+
+    private void AutoReconnect_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isInitializingSettings)
+            return;
+
+        try
+        {
+            var current = VpnSettingsStore.Load();
+            VpnSettingsStore.Save(current with { AutoReconnect = AutoReconnectCheckBox.IsChecked == true });
+        }
+        catch
+        {
+            AutoReconnectCheckBox.IsChecked = VpnSettingsStore.Load().AutoReconnect;
+            DnsSettingsStatusText.Text = "Не удалось сохранить настройку автоподключения.";
+        }
     }
 
     private void DnsProfileCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
