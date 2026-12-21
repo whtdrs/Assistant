@@ -2467,8 +2467,8 @@ public partial class WindowsSettingsPanel : UserControl
         {
             var disabled = await _service.GetXboxDvrDisabledAsync();
             XboxDvrStatusText.Text = disabled
-                ? "Game DVR отключён в пользовательских и системной настройках."
-                : "Отключение Game DVR не подтверждено для всех областей.";
+                ? "Game DVR отключён пользовательскими параметрами или запрещён системной политикой."
+                : "Отключение Game DVR не подтверждено.";
         }
         catch (Exception exception)
         {
