@@ -411,6 +411,17 @@ public sealed class VpnEngineService : IVpnEngine
                 await CloseBrokerPipeAsync(sessionId);
             }
         }
+        catch (Exception)
+        {
+            // A monitor failure must never silently leave a tunnel marked connected
+            // without route supervision. Fail closed and let broker-exit recovery run.
+            if (sessionId == Volatile.Read(ref _sessionGeneration))
+            {
+                IsConnected = false;
+                StatusChanged?.Invoke("Контроль VPN-маршрута завершился с ошибкой. Останавливаю туннель.");
+                await CloseBrokerPipeAsync(sessionId);
+            }
+        }
     }
 
     private static NetworkInterface? FindAssistantTunnel()
