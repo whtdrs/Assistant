@@ -318,6 +318,9 @@ public sealed class VpnEngineService : IVpnEngine
         {
             if (unexpectedEnd && sessionId == Volatile.Read(ref _sessionGeneration))
             {
+                // Wake a concurrent manual DisconnectAsync if the broker died or
+                // the pipe failed before it could send its final "stopped" response.
+                brokerExit.TrySetResult("disconnected");
                 IsConnected = false;
                 await CloseBrokerPipeAsync(sessionId);
                 StatusChanged?.Invoke("VPN-соединение завершено.");
