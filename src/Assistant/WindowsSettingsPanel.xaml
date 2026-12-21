@@ -604,7 +604,7 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <Border Grid.Column="0" Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17">
          <StackPanel>
-          <TextBlock Text="HYPER-V" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+          <TextBlock Text="ВИРТУАЛИЗАЦИЯ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
           <TextBlock Text="Виртуализация Windows" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6"/>
           <TextBlock x:Name="HyperVStatusText" Text="Проверка состояния..." Foreground="#BFB4C9" FontSize="12" Margin="0,0,0,12"/>
           <Button x:Name="HyperVToggleButton" Content="Проверка..." IsEnabled="False" Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="ToggleHyperV_Click"/>
@@ -622,7 +622,7 @@
         </Border>
         <Border Grid.Column="2" Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17">
          <StackPanel>
-          <TextBlock Text="VBS" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+          <TextBlock Text="ЗАЩИТА НА ОСНОВЕ ВИРТУАЛИЗАЦИИ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
           <TextBlock Text="Безопасность на основе виртуализации" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6" TextWrapping="Wrap"/>
           <TextBlock x:Name="VbsStatusText" Text="Проверка состояния..." Foreground="#BFB4C9" FontSize="12" Margin="0,0,0,12"/>
           <Button x:Name="VbsToggleButton" Content="Проверка..." IsEnabled="False" Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="ToggleVbs_Click"/>
@@ -657,7 +657,7 @@
         <Border Grid.Column="0" Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17">
          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <StackPanel>
-           <TextBlock Text="STICKY KEYS" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+           <TextBlock Text="ДОПОЛНИТЕЛЬНЫЕ ФУНКЦИИ КЛАВИАТУРЫ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
            <TextBlock Text="Специальные возможности клавиатуры" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
            <TextBlock Text="Управляет тремя функциями клавиатуры: позволяет вводить сочетания клавиш по очереди, включает звуковой сигнал при нажатии Caps Lock и похожих клавиш, а также отфильтровывает случайные и повторные нажатия. Отключите их, если они мешают обычному набору текста." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
            <TextBlock x:Name="StickyKeysStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" Margin="0,9,0,0"/>
@@ -668,7 +668,7 @@
         <Border Grid.Column="2" Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17">
          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <StackPanel>
-           <TextBlock Text="HIBERNATION" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+           <TextBlock Text="ГИБЕРНАЦИЯ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
            <TextBlock Text="Гибернация Windows" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
            <TextBlock Text="Отключение удаляет файл hiberfil.sys и освобождает место на системном диске. Быстрый запуск также может перестать работать." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
            <TextBlock x:Name="HibernationStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" Margin="0,9,0,0"/>
@@ -682,7 +682,7 @@
         <Border Grid.Column="0" Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17">
          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <StackPanel>
-           <TextBlock Text="BING WEB SEARCH" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+           <TextBlock Text="ПОИСК В ИНТЕРНЕТЕ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
            <TextBlock Text="Отключить онлайн-поиск через Bing" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
            <TextBlock Text="Отключает веб-подсказки и поиск результатов из интернета в поиске Windows. Локальный поиск приложений и файлов остаётся доступен." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
            <TextBlock x:Name="BingSearchStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" Margin="0,9,0,0"/>
@@ -705,7 +705,7 @@
        <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,14,0,0">
         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
          <StackPanel>
-          <TextBlock Text="MEMORY INTEGRITY / HVCI" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+          <TextBlock Text="ЦЕЛОСТНОСТЬ ПАМЯТИ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
           <TextBlock Text="Отключить целостность памяти (изоляцию ядра)" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
           <TextBlock Text="Изменяет настройку целостности кода под защитой гипервизора. Отключение уменьшает защиту ядра Windows. После изменения требуется перезагрузка; фактическое состояние проверяется отдельно." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
           <TextBlock x:Name="MemoryIntegrityStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" Margin="0,9,0,0"/>
@@ -716,7 +716,7 @@
        <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,14,0,0">
         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
          <StackPanel>
-          <TextBlock Text="BITLOCKER DEVICE ENCRYPTION" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+          <TextBlock Text="АВТОМАТИЧЕСКОЕ ШИФРОВАНИЕ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
           <TextBlock Text="Запретить автоматическое шифрование устройства" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
           <TextBlock Text="Запрещает автоматический запуск шифрования устройства на поддерживаемых компьютерах. Не расшифровывает уже зашифрованные диски и не отключает действующую защиту BitLocker." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
           <TextBlock x:Name="BitLockerAutoStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" Margin="0,9,0,0"/>
@@ -740,7 +740,7 @@
         <Border Grid.Column="2" Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17">
          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <StackPanel>
-           <TextBlock Text="MICROSOFT DEFENDER SMARTSCREEN" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+           <TextBlock Text="ЗАЩИТА MICROSOFT DEFENDER" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
            <TextBlock Text="Отключить политику Microsoft Defender SmartScreen" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
            <TextBlock Text="Отключение ослабляет проверку приложений и файлов на основе репутации. Проверяется конфигурация реестра Windows; фактическую работу SmartScreen этот параметр напрямую не измеряет." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
            <TextBlock x:Name="SmartScreenStatusText" Text="Проверка состояния..." Foreground="#C4B5FD" FontSize="11" Margin="0,9,0,0"/>
@@ -752,7 +752,7 @@
        <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,14,0,0">
         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
          <StackPanel>
-          <TextBlock Text="SYSTEM TELEMETRY" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+          <TextBlock Text="СБОР ДИАГНОСТИЧЕСКИХ ДАННЫХ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
           <TextBlock Text="Ограничить системную телеметрию" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
           <TextBlock Text="Исходные значения сохраняются при первом включении. Отключение ограничения восстанавливает их; если они уже ограничивали телеметрию, состояние останется включённым." Foreground="#91869B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
           <TextBlock Text="Применяет политики Windows для ограничения диагностических данных и совместимости приложений. Фактический объём передаваемых данных этим параметром не измеряется." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
@@ -766,7 +766,7 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <Border Grid.Column="0" Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17">
          <StackPanel>
-          <TextBlock Text="SFC / SCANNOW" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+          <TextBlock Text="ПРОВЕРКА СИСТЕМНЫХ ФАЙЛОВ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
           <TextBlock Text="Проверка системных файлов" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
           <TextBlock Text="Проверяет целостность защищённых системных файлов и автоматически восстанавливает повреждённые копии, если это возможно." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12"/>
           <Button Content="Запустить SFC" Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="RunSfc_Click"/>
@@ -774,7 +774,7 @@
         </Border>
         <Border Grid.Column="2" Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17">
          <StackPanel>
-          <TextBlock Text="DISM / RESTOREHEALTH" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+          <TextBlock Text="ВОССТАНОВЛЕНИЕ ХРАНИЛИЩА WINDOWS" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
           <TextBlock Text="Восстановление образа Windows" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
           <TextBlock Text="Проверяет и восстанавливает хранилище компонентов Windows. Обычно применяется, если SFC не смог исправить все файлы." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12"/>
           <Button Content="Запустить DISM" Style="{StaticResource ProfileActionButtonStyle}" HorizontalAlignment="Left" Click="RunDism_Click"/>
@@ -802,7 +802,7 @@
 <Border Background="#0B0810" BorderBrush="#352044" BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,14,0,0">
         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
          <StackPanel>
-          <TextBlock Text="TEMP" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
+          <TextBlock Text="ВРЕМЕННЫЕ ФАЙЛЫ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
           <TextBlock Text="Очистить временные файлы пользователя" Foreground="#F5EFFA" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6"/>
           <TextBlock Text="Размер показывает пользовательскую папку %TEMP%. Очистка дополнительно обрабатывает Windows\Temp; занятые файлы могут быть пропущены." Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"/>
           <TextBlock x:Name="TempOccupiedSizeText" Text="Занятое место: рассчитывается..." Foreground="#C4B5FD" FontSize="12" FontWeight="SemiBold" Margin="0,9,0,0"/>
