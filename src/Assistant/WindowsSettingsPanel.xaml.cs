@@ -165,14 +165,7 @@ public partial class WindowsSettingsPanel : UserControl
 
         try
         {
-            var state = await _service.ReadWindowsUpdateSnapshotAsync();
             var pauseState = await _service.ReadWindowsUpdatePauseStateAsync();
-            DisableWindowsUpdateToggle.IsChecked = state.UpdateDisabled;
-            DisableDriverUpdatesToggle.IsChecked = state.DriverUpdatesDisabled;
-            DisableReservedStorageToggle.IsChecked = state.ReservedStorageDisabled;
-            DisableWindowsUpdateToggle.IsEnabled = !_operationInProgress && !state.UpdateServicePending;
-            DisableDriverUpdatesToggle.IsEnabled = !_operationInProgress;
-            DisableReservedStorageToggle.IsEnabled = !_operationInProgress;
             PauseWindowsUpdateButton.IsEnabled = !_operationInProgress && !pauseState.HasBackup;
             RestoreWindowsUpdatePauseButton.IsEnabled = !_operationInProgress && pauseState.HasBackup;
             WindowsUpdatePauseStatusText.Text = pauseState.PauseUntil is { } pauseUntil && pauseUntil > DateTimeOffset.UtcNow
@@ -182,6 +175,23 @@ public partial class WindowsSettingsPanel : UserControl
                 : pauseState.HasBackup
                     ? "Период приостановки завершён или не подтверждён; можно восстановить исходные параметры."
                     : "Обновления не приостановлены.";
+        }
+        catch (Exception exception)
+        {
+            PauseWindowsUpdateButton.IsEnabled = false;
+            RestoreWindowsUpdatePauseButton.IsEnabled = false;
+            WindowsUpdatePauseStatusText.Text = "Не удалось прочитать состояние приостановки: " + exception.Message;
+        }
+
+        try
+        {
+            var state = await _service.ReadWindowsUpdateSnapshotAsync();
+            DisableWindowsUpdateToggle.IsChecked = state.UpdateDisabled;
+            DisableDriverUpdatesToggle.IsChecked = state.DriverUpdatesDisabled;
+            DisableReservedStorageToggle.IsChecked = state.ReservedStorageDisabled;
+            DisableWindowsUpdateToggle.IsEnabled = !_operationInProgress && !state.UpdateServicePending;
+            DisableDriverUpdatesToggle.IsEnabled = !_operationInProgress;
+            DisableReservedStorageToggle.IsEnabled = !_operationInProgress;
             TargetWindowsVersionCombo.IsEnabled = !_operationInProgress;
             ApplyTargetWindowsVersionButton.IsEnabled = !_operationInProgress;
             ClearTargetWindowsVersionButton.IsEnabled = !_operationInProgress;
@@ -239,9 +249,6 @@ public partial class WindowsSettingsPanel : UserControl
             DisableWindowsUpdateToggle.IsChecked = null;
             DisableDriverUpdatesToggle.IsChecked = null;
             DisableReservedStorageToggle.IsChecked = null;
-            PauseWindowsUpdateButton.IsEnabled = false;
-            RestoreWindowsUpdatePauseButton.IsEnabled = false;
-            WindowsUpdatePauseStatusText.Text = "Не удалось прочитать состояние приостановки.";
             TargetWindowsVersionCombo.SelectedIndex = -1;
             TargetWindowsVersionCombo.IsEnabled = false;
             ApplyTargetWindowsVersionButton.IsEnabled = false;
