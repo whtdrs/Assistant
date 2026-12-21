@@ -1,5 +1,5 @@
-using System.Diagnostics;
 extern alias VpnBrokerAssembly;
+using System.Diagnostics;
 using BrokerProgram = VpnBrokerAssembly::VpnBroker.Program;
 using Xunit;
 
