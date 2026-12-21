@@ -5455,7 +5455,7 @@ if ($enabled) { 'True' } else { 'False' }
     {
         var script = BuildBootBcdTransactionScript(disabled,
             ("{globalsettings}", "custom:16000067",
-                new[] { "custom:16000067" }));
+                new[] { "custom:16000067", "bootlogo", "nobootlogo" }));
         var actual = await RunElevatedPowerShellWithOutputAsync(script);
         return ParseBooleanOutput(actual, "проверка параметра загрузки Windows");
     }
@@ -5603,7 +5603,7 @@ if ($enabled) { 'True' } else { 'False' }
     {
         var script = BuildBootBcdTransactionScript(disabled,
             ("{globalsettings}", "custom:16000069",
-                new[] { "custom:16000069" }));
+                new[] { "custom:16000069", "nobootuxprogress" }));
         var actual = await RunElevatedPowerShellWithOutputAsync(script);
         return ParseBooleanOutput(actual, "проверка параметра загрузки Windows");
     }
