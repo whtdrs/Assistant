@@ -727,26 +727,26 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
                 using (item)
                 {
                     found = true;
-                    static string EnforcementState(object? raw) => raw is null
-                        ? "Не удалось определить"
-                        : Convert.ToInt32(raw) switch
+                    static string EnforcementState(object? raw) => raw is uint state
+                        ? state switch
                         {
-                            0 => "Отключено",
-                            1 => "Режим аудита",
-                            2 => "Принудительное применение",
-                            _ => "Неизвестное состояние"
-                        };
+                            0u => "Отключено",
+                            1u => "Режим аудита",
+                            2u => "Принудительное применение",
+                            _ => "Неизвестное состояние (код " + state + ")"
+                        }
+                        : "Не удалось определить (неизвестный формат WMI)";
                     entries.Add(new PcInfoEntry("WDAC — политики режима ядра", EnforcementState(item["CodeIntegrityPolicyEnforcementStatus"])));
                     entries.Add(new PcInfoEntry("WDAC — политики пользовательского режима", EnforcementState(item["UsermodeCodeIntegrityPolicyEnforcementStatus"])));
-                    var vbsRuntime = item["VirtualizationBasedSecurityStatus"] is null
-                        ? "Не удалось определить"
-                        : Convert.ToInt32(item["VirtualizationBasedSecurityStatus"]) switch
+                    var vbsRuntime = item["VirtualizationBasedSecurityStatus"] is uint vbsState
+                        ? vbsState switch
                         {
-                            0 => "Не работает",
-                            1 => "Настроена, но не запущена",
-                            2 => "Работает",
-                            _ => "Неизвестное состояние"
-                        };
+                            0u => "Не работает",
+                            1u => "Настроена, но не запущена",
+                            2u => "Работает",
+                            _ => "Неизвестное состояние (код " + vbsState + ")"
+                        }
+                        : "Не удалось определить (неизвестный формат WMI)";
                     entries.Add(new PcInfoEntry("VBS — фактическое состояние", vbsRuntime));
                 }
             }
@@ -810,9 +810,13 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
             {
                 using (item)
                 {
-                    var status = Convert.ToInt32(item["LicenseStatus"] ?? 0);
-                    statuses.Add(status);
-                    if (status == 1)
+                    if (item["LicenseStatus"] is not uint status)
+                    {
+                        statuses.Add(-1);
+                        continue;
+                    }
+                    statuses.Add((int)status);
+                    if (status == 1u)
                         break;
                 }
             }
@@ -839,12 +843,16 @@ Remove-Item -LiteralPath $backupDirectory -Recurse -Force -ErrorAction Stop
                 using (item)
                 {
                     found = true;
-                    var state = Convert.ToInt32(item["InstallState"] ?? 0);
+                    if (item["InstallState"] is not uint state)
+                    {
+                        entries.Add(new PcInfoEntry("Hyper-V", "Состояние не определено (неизвестный формат WMI)"));
+                        continue;
+                    }
                     entries.Add(new PcInfoEntry("Hyper-V", state switch
                     {
-                        1 => "Включён",
-                        2 => "Отключён",
-                        3 => "Не установлен",
+                        1u => "Включён",
+                        2u => "Отключён",
+                        3u => "Не установлен",
                         _ => "Состояние не определено (код " + state + ")"
                     }));
                 }
