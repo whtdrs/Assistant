@@ -38,6 +38,7 @@ public sealed class VpnEngineServiceLifecycleTests
             ArgumentList = { "-n", "120", "-w", "1000", "127.0.0.1" }
         }) ?? throw new InvalidOperationException("Could not start broker lifecycle fixture.");
 
+        var brokerProcessId = broker.Id;
         var service = new VpnEngineService();
         try
         {
@@ -52,14 +53,13 @@ public sealed class VpnEngineServiceLifecycleTests
 
             await service.DisposeAsync();
 
-            Assert.True(broker.HasExited,
+            Assert.False(IsProcessRunning(brokerProcessId),
                 "A repeated DisposeAsync call must retry cleanup of the retained broker process.");
         }
         finally
         {
             await service.DisposeAsync();
-            if (!broker.HasExited)
-                broker.Kill();
+            StopProcessIfRunning(brokerProcessId);
         }
     }
 
@@ -79,6 +79,7 @@ public sealed class VpnEngineServiceLifecycleTests
             ArgumentList = { "-n", "120", "-w", "1000", "127.0.0.1" }
         }) ?? throw new InvalidOperationException("Could not start broker lifecycle fixture.");
 
+        var brokerProcessId = broker.Id;
         var service = new VpnEngineService();
         try
         {
@@ -92,14 +93,42 @@ public sealed class VpnEngineServiceLifecycleTests
             await Task.WhenAll(disconnectTask, disposeTask)
                 .WaitAsync(TimeSpan.FromSeconds(15));
 
-            Assert.True(broker.HasExited,
+            Assert.False(IsProcessRunning(brokerProcessId),
                 "Concurrent disconnect and disposal must not lose the broker process handle.");
         }
         finally
         {
             await service.DisposeAsync();
-            if (!broker.HasExited)
-                broker.Kill();
+            StopProcessIfRunning(brokerProcessId);
+        }
+    }
+
+    private static bool IsProcessRunning(int processId)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            return !process.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    private static void StopProcessIfRunning(int processId)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            if (!process.HasExited)
+            {
+                process.Kill();
+                process.WaitForExit(5_000);
+            }
+        }
+        catch (ArgumentException)
+        {
         }
     }
 
