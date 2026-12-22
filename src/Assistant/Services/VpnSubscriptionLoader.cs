@@ -277,9 +277,14 @@ public sealed class VpnSubscriptionLoader
 
         try
         {
-            return Encoding.UTF8.GetString(Convert.FromBase64String(normalized));
+            return new UTF8Encoding(false, true).GetString(
+                Convert.FromBase64String(normalized));
         }
         catch (FormatException)
+        {
+            return null;
+        }
+        catch (DecoderFallbackException)
         {
             return null;
         }
