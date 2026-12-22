@@ -287,4 +287,15 @@ public sealed class ClashYamlImportTests
         Assert.Equal("/gateway", websocket.GetProperty("path").GetString());
         Assert.Equal("cdn.example", websocket.GetProperty("headers").GetProperty("Host").GetString());
     }
+
+    [Fact]
+    public async Task RejectsCyclicYamlAliasesWithoutRecursiveTraversal()
+    {
+        const string yaml = "proxies: &proxies [*proxies]";
+        var subscription = new VpnSubscription(
+            Guid.NewGuid(), "cyclic-alias", yaml, "yaml", DateTimeOffset.UtcNow);
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => _loader.LoadAsync(subscription));
+    }
+
 }
