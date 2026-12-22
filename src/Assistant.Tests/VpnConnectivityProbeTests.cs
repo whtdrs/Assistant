@@ -7,6 +7,45 @@ namespace Assistant.Tests;
 
 public sealed class VpnConnectivityProbeTests
 {
+
+    [Fact]
+    public async Task ReachabilityTargetsAreStartedConcurrently()
+    {
+        var started = new bool[4];
+        var release = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var probes = Enumerable.Range(0, started.Length)
+            .Select(index => (Func<Task<bool>>)(() =>
+            {
+                started[index] = true;
+                return release.Task;
+            }))
+            .ToArray();
+
+        var pending = VpnConnectivityProbe.AnyProbeSucceededAsync(probes);
+
+        Assert.All(started, Assert.True);
+        release.SetResult(true);
+
+        Assert.True(await pending);
+    }
+
+    [Fact]
+    public async Task ReachabilityFailsOnlyWhenEveryTargetFails()
+    {
+        var result = await VpnConnectivityProbe.AnyProbeSucceededAsync(new Func<Task<bool>>[]
+        {
+            () => Task.FromResult(false),
+            () => Task.FromResult(false),
+            () => Task.FromResult(true),
+            () => Task.FromResult(false)
+        });
+
+        Assert.True(result);
+        Assert.False(await VpnConnectivityProbe.AnyProbeSucceededAsync(
+            new Func<Task<bool>>[] { () => Task.FromResult(false), () => Task.FromResult(false) }));
+    }
+
     [Fact]
     public void Ipv4InterfaceOptionUsesNetworkByteOrder()
     {
