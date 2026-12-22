@@ -337,6 +337,30 @@ public sealed class ClashYamlImportTests
         Assert.Equal("chrome", reality.GetProperty("fingerprint").GetString());
     }
 
+    [Theory]
+    [InlineData("not-a-public-key", "chrome")]
+    [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "unknown-fingerprint")]
+    public async Task RejectsClashRealityWithInvalidKeyOrFingerprint(string publicKey, string fingerprint)
+    {
+        var yaml = $"""
+        proxies:
+          - name: VLESS REALITY
+            type: vless
+            server: reality.example
+            port: 443
+            uuid: d4c3b2a1-1111-2222-3333-0123456789ab
+            tls: true
+            servername: www.example.com
+            client-fingerprint: {{fingerprint}}
+            reality-opts:
+              public-key: {{publicKey}}
+        """;
+        var subscription = new VpnSubscription(
+            Guid.NewGuid(), "invalid-reality", yaml, "yaml", DateTimeOffset.UtcNow);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _loader.LoadAsync(subscription));
+    }
+
     [Fact]
     public async Task RejectsCyclicYamlAliasesWithoutRecursiveTraversal()
     {
