@@ -41,7 +41,7 @@ public static class ClashYamlImporter
             throw new InvalidOperationException("Clash YAML должен содержать один корневой объект.");
 
         var nodeCount = 0;
-        EnsureSafeYamlStructure(root, depth: 0, ref nodeCount);
+        EnsureSafeYamlStructure(root, depth: 0, ref nodeCount, new HashSet<YamlNode>(ReferenceEqualityComparer.Instance));
 
         if (GetNode(root, "proxies") is not YamlSequenceNode proxies)
             throw new InvalidOperationException("В Clash YAML отсутствует массив proxies.");
@@ -476,8 +476,17 @@ public static class ClashYamlImporter
     private const int MaximumYamlDepth = 32;
     private const int MaximumYamlNodes = 20_000;
 
-    private static void EnsureSafeYamlStructure(YamlNode node, int depth, ref int nodeCount)
+    private static void EnsureSafeYamlStructure(
+        YamlNode node,
+        int depth,
+        ref int nodeCount,
+        HashSet<YamlNode> visited)
     {
+        // YAML aliases can point back to an ancestor and form a cyclic object graph.
+        // Reject repeated node identities instead of recursively walking an alias cycle.
+        if (!visited.Add(node))
+            throw new NotSupportedException("Clash YAML aliases are not supported.");
+
         if (depth > MaximumYamlDepth || ++nodeCount > MaximumYamlNodes)
             throw new InvalidOperationException("Clash YAML превышает допустимую сложность структуры.");
 
@@ -491,13 +500,13 @@ public static class ClashYamlImporter
                 if (!keys.Add(key.Value))
                     throw new InvalidOperationException($"Clash YAML содержит повторяющийся ключ «{key.Value}».");
 
-                EnsureSafeYamlStructure(pair.Value, depth + 1, ref nodeCount);
+                EnsureSafeYamlStructure(pair.Value, depth + 1, ref nodeCount, visited);
             }
         }
         else if (node is YamlSequenceNode sequence)
         {
             foreach (var child in sequence.Children)
-                EnsureSafeYamlStructure(child, depth + 1, ref nodeCount);
+                EnsureSafeYamlStructure(child, depth + 1, ref nodeCount, visited);
         }
     }
 
