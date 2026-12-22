@@ -1,4 +1,5 @@
 extern alias VpnBrokerAssembly;
+using System.ComponentModel;
 using System.IO.Pipes;
 using System.Security.Principal;
 using BrokerProgram = VpnBrokerAssembly::VpnBroker.Program;
@@ -8,6 +9,22 @@ namespace Assistant.Tests;
 
 public sealed class VpnBrokerPipeLifecycleTests
 {
+    [Fact]
+    public void BrokerPipeRejectsAnExistingLocalPipeInstance()
+    {
+        Assert.True(OperatingSystem.IsWindows());
+
+        var pipeName = "AssistantVpn_Squat_" + Guid.NewGuid().ToString("N");
+        var userSid = new SecurityIdentifier(WindowsIdentity.GetCurrent().User!.Value);
+        using var existingServer = new NamedPipeServerStream(
+            pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+
+        var exception = Assert.Throws<Win32Exception>(
+            () => BrokerProgram.CreateConnectedPipe(pipeName, userSid));
+
+        Assert.Equal(5, exception.NativeErrorCode);
+    }
+
     [Fact]
     public async Task OverlappedBrokerPipeAcceptsLocalClientAndTransfersCommands()
     {
