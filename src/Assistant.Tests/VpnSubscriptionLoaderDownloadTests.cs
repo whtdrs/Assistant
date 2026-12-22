@@ -187,4 +187,23 @@ public sealed class VpnSubscriptionLoaderDownloadTests
         Assert.True(handler.CancellationObserved);
     }
 
+
+    [Fact]
+    public async Task RejectsDownloadedResponseWithInvalidUtf8()
+    {
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent(new byte[] { 0x76, 0x6c, 0x65, 0x73, 0x73, 0x3a, 0x2f, 0x2f, 0xff })
+        });
+        using var client = new HttpClient(handler);
+        var loader = new VpnSubscriptionLoader(client);
+        var subscription = new VpnSubscription(
+            Guid.NewGuid(), "invalid-utf8", "https://subscriptions.example/list",
+            "url", DateTimeOffset.UtcNow);
+
+        await Assert.ThrowsAsync<DecoderFallbackException>(
+            () => loader.LoadAsync(subscription));
+        Assert.Equal(1, handler.RequestCount);
+    }
+
 }
