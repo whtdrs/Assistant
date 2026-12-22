@@ -60,6 +60,68 @@ public sealed class VpnEngineServiceLifecycleTests
     }
 
     [Fact]
+    public async Task RefreshRemovingReconnectTargetClearsItAndCancelsPendingRetry()
+    {
+        var service = new VpnEngineService();
+        using var reconnectCancellation = new CancellationTokenSource();
+        var subscriptionId = Guid.NewGuid();
+        var selectedServer = new VpnServer(
+            "Selected", "vless://user@example.com:443?security=tls", "vless", subscriptionId.ToString("D"));
+
+        try
+        {
+            typeof(VpnEngineService)
+                .GetField("_lastServer", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(service, selectedServer);
+            typeof(VpnEngineService)
+                .GetField("_reconnectCancellation", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(service, reconnectCancellation);
+
+            service.ReconcileSubscriptionServers(subscriptionId, Array.Empty<VpnServer>());
+
+            Assert.Null(typeof(VpnEngineService)
+                .GetField("_lastServer", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(service));
+            Assert.True(reconnectCancellation.IsCancellationRequested);
+        }
+        finally
+        {
+            await service.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task RefreshKeepingReconnectTargetPreservesItAndPendingRetry()
+    {
+        var service = new VpnEngineService();
+        using var reconnectCancellation = new CancellationTokenSource();
+        var subscriptionId = Guid.NewGuid();
+        var selectedServer = new VpnServer(
+            "Selected", "vless://user@example.com:443?security=tls", "vless", subscriptionId.ToString("D"));
+
+        try
+        {
+            typeof(VpnEngineService)
+                .GetField("_lastServer", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(service, selectedServer);
+            typeof(VpnEngineService)
+                .GetField("_reconnectCancellation", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(service, reconnectCancellation);
+
+            service.ReconcileSubscriptionServers(subscriptionId, new[] { selectedServer with { Name = "Renamed" } });
+
+            Assert.Same(selectedServer, typeof(VpnEngineService)
+                .GetField("_lastServer", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(service));
+            Assert.False(reconnectCancellation.IsCancellationRequested);
+        }
+        finally
+        {
+            await service.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task DisablingAutoReconnectCancelsAnInFlightRetry()
     {
         var service = new VpnEngineService();
