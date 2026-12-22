@@ -151,6 +151,7 @@ public sealed class XrayConfigBuilder
         var payload = link["vmess://".Length..].Split('#', 2)[0];
         var json = DecodeBase64(payload);
         using var document = JsonDocument.Parse(json);
+        EnsureNoDuplicateJsonProperties(document.RootElement);
         var root = document.RootElement;
 
         var address = NormalizeHost(
@@ -553,6 +554,27 @@ public sealed class XrayConfigBuilder
         }
 
         return values.TryGetValue(name, out var result) ? result : null;
+    }
+
+    private static void EnsureNoDuplicateJsonProperties(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var property in element.EnumerateObject())
+            {
+                if (!names.Add(property.Name))
+                    throw new InvalidOperationException(
+                        "VMess-ссылка содержит повторяющееся JSON-свойство.");
+
+                EnsureNoDuplicateJsonProperties(property.Value);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in element.EnumerateArray())
+                EnsureNoDuplicateJsonProperties(item);
+        }
     }
 
     private static string DecodeBase64(string value)
