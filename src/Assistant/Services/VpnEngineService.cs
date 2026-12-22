@@ -588,32 +588,10 @@ public sealed class VpnEngineService : IVpnEngine
             {
                 try
                 {
-                    await brokerProcess.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
-                }
-                catch (TimeoutException)
-                {
-                    // The broker owns the engine job object. If it does not exit after
-                    // the pipe is closed, terminate the broker so Windows closes that
-                    // job handle and forcibly stops any remaining VPN engine process.
-                    try
-                    {
-                        if (!brokerProcess.HasExited)
-                            brokerProcess.Kill();
-                    }
-                    catch
-                    {
-                    }
-
-                    try
-                    {
-                        await brokerProcess.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
-                    }
-                    catch
-                    {
-                    }
-                }
-                catch
-                {
+                    await WaitForBrokerExitOrKillAsync(
+                        brokerProcess,
+                        TimeSpan.FromSeconds(5),
+                        TimeSpan.FromSeconds(5));
                 }
                 finally
                 {
@@ -624,6 +602,48 @@ public sealed class VpnEngineService : IVpnEngine
         finally
         {
             _cleanupGate.Release();
+        }
+    }
+
+    internal static async Task WaitForBrokerExitOrKillAsync(
+        Process brokerProcess,
+        TimeSpan gracefulTimeout,
+        TimeSpan terminationTimeout)
+    {
+        ArgumentNullException.ThrowIfNull(brokerProcess);
+        if (gracefulTimeout < TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(gracefulTimeout));
+        if (terminationTimeout <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(terminationTimeout));
+
+        try
+        {
+            await brokerProcess.WaitForExitAsync().WaitAsync(gracefulTimeout);
+        }
+        catch (TimeoutException)
+        {
+            // The broker owns the engine job object. Terminating it closes the job
+            // handle, which makes Windows terminate any remaining VPN engine process.
+            try
+            {
+                if (!brokerProcess.HasExited)
+                    brokerProcess.Kill();
+            }
+            catch
+            {
+            }
+
+            try
+            {
+                await brokerProcess.WaitForExitAsync().WaitAsync(terminationTimeout);
+            }
+            catch
+            {
+            }
+        }
+        catch
+        {
+            // Process state can become unavailable during concurrent shutdown.
         }
     }
 
