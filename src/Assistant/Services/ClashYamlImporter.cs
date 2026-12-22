@@ -116,6 +116,12 @@ public static class ClashYamlImporter
             var serverName = Required(proxy, "servername");
             var fingerprint = Required(proxy, "client-fingerprint");
             var publicKey = Required(reality, "public-key");
+            if (!IsValidServerName(serverName))
+                throw new InvalidOperationException("В Clash VLESS REALITY указан некорректный servername.");
+            if (!IsSupportedRealityFingerprint(fingerprint))
+                throw new InvalidOperationException("В Clash VLESS REALITY указан неподдерживаемый client-fingerprint.");
+            if (!IsValidRealityPublicKey(publicKey))
+                throw new InvalidOperationException("В Clash VLESS REALITY указан некорректный public-key.");
             query.Add("security=reality");
             AddQuery(query, "sni", serverName);
             AddQuery(query, "fp", fingerprint);
@@ -138,6 +144,36 @@ public static class ClashYamlImporter
         AddQuery(query, "flow", GetString(proxy, "flow"));
         AddTransport(query, proxy);
         return $"vless://{Escape(uuid)}@{FormatHost(host)}:{port}?{string.Join("&", query)}";
+    }
+
+    private static bool IsValidServerName(string value)
+    {
+        if (value.Length is 0 or > 253 || value.Any(char.IsWhiteSpace) ||
+            value.Any(char.IsControl) || value.Contains('/') || value.Contains('@'))
+            return false;
+
+        return System.Net.IPAddress.TryParse(value, out _) ||
+               Uri.CheckHostName(value) == UriHostNameType.Dns;
+    }
+
+    private static bool IsSupportedRealityFingerprint(string value) =>
+        value.ToLowerInvariant() is
+            "chrome" or "firefox" or "safari" or "ios" or "android" or
+            "edge" or "360" or "qq" or "random" or "randomized" or "randomizedalpn";
+
+    private static bool IsValidRealityPublicKey(string value)
+    {
+        try
+        {
+            var normalized = value.Replace('-', '+').Replace('_', '/');
+            normalized = normalized.PadRight(
+                normalized.Length + ((4 - normalized.Length % 4) % 4), '=');
+            return Convert.FromBase64String(normalized).Length == 32;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 
     private static string BuildVmess(YamlMappingNode proxy)
