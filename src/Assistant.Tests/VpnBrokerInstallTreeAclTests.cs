@@ -98,4 +98,5 @@ public sealed class VpnBrokerInstallTreeAclTests
         var icaclsPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.System), "icacls.exe");
         return BrokerProgram.RunIcaclsAsync(icaclsPath, path, arguments);
-    }}
+    }
+}
