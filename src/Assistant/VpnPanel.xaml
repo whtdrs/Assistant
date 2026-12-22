@@ -1,6 +1,7 @@
 <UserControl x:Class="Assistant.VpnPanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:flag="clr-namespace:Flags.Icons.WPF;assembly=Flags.Icons.WPF"
              Background="Transparent">
     <UserControl.Resources>
         <SolidColorBrush x:Key="VpnSurface" Color="#09070D"/>
@@ -452,25 +453,14 @@
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
-                                                <Border Width="30" Height="20" CornerRadius="3" BorderBrush="#59436B"
-                                                        BorderThickness="1" Background="#21182B"
-                                                        VerticalAlignment="Center" ClipToBounds="True">
-                                                    <Grid>
-                                                        <TextBlock x:Name="CountryCodeFallback" Text="{Binding CountryCode}" Foreground="#E9D5FF"
-                                                                   FontSize="9" FontWeight="Bold"
+                                                <Border Width="30" Height="20" CornerRadius="3"
+                                                        BorderBrush="#59436B" BorderThickness="1"
+                                                        Background="#21182B" VerticalAlignment="Center"
+                                                        ClipToBounds="True">
+                                                    <flag:FlagIcon Lipis="{Binding CountryCode}"
+                                                                   Width="30" Height="20"
                                                                    HorizontalAlignment="Center"
                                                                    VerticalAlignment="Center"/>
-                                                        <Grid x:Name="GermanFlag" Visibility="Collapsed">
-                                                            <Grid.RowDefinitions>
-                                                                <RowDefinition/>
-                                                                <RowDefinition/>
-                                                                <RowDefinition/>
-                                                            </Grid.RowDefinitions>
-                                                            <Border Grid.Row="0" Background="#111111"/>
-                                                            <Border Grid.Row="1" Background="#DD0000"/>
-                                                            <Border Grid.Row="2" Background="#FFCE00"/>
-                                                        </Grid>
-                                                    </Grid>
                                                 </Border>
                                                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding DisplayName}" Foreground="#F5EFFA"
@@ -483,12 +473,6 @@
                                                            FontSize="21" VerticalAlignment="Center" Margin="8,0,2,0"/>
                                             </Grid>
                                         </Border>
-                                        <DataTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding CountryCode}" Value="DE">
-                                                <Setter TargetName="GermanFlag" Property="Visibility" Value="Visible"/>
-                                                <Setter TargetName="CountryCodeFallback" Property="Visibility" Value="Collapsed"/>
-                                            </DataTrigger>
-                                        </DataTemplate.Triggers>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
