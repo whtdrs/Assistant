@@ -210,6 +210,99 @@ public sealed class VpnServerCountryTests
     }
 
     [Theory]
+    [InlineData("key-3927129DE Основа", "DE")]
+    [InlineData("Amsterdam NL · Primary", "NL")]
+    [InlineData("US New York #1", "US")]
+    [InlineData("key-3927129JP Основа", "JP")]
+    public void ServerCountryCodeBindingRendersLipisFlag(string serverName, string expectedCountryCode)
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var server = new VpnServer(
+                    serverName,
+                    "vless://example.com:443",
+                    "VLESS",
+                    Guid.NewGuid().ToString("D"));
+
+                Assert.Equal(expectedCountryCode, server.CountryCode);
+
+                var icon = new Flags.Icons.WPF.FlagIcon
+                {
+                    Width = 34,
+                    Height = 26,
+                    DataContext = server,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Stretch
+                };
+                icon.SetBinding(
+                    Flags.Icons.WPF.FlagIcon.LipisProperty,
+                    new Binding(nameof(VpnServer.CountryCode))
+                    {
+                        Converter = new VpnCountryCodeToLipisFlagConverter()
+                    });
+
+                var host = new Grid
+                {
+                    Width = 34,
+                    Height = 26,
+                    Background = Brushes.Transparent
+                };
+                host.Children.Add(icon);
+
+                Dispatcher.CurrentDispatcher.Invoke(
+                    DispatcherPriority.DataBind,
+                    new Action(() => { }));
+                host.Measure(new Size(34, 26));
+                host.Arrange(new Rect(0, 0, 34, 26));
+                host.UpdateLayout();
+                Dispatcher.CurrentDispatcher.Invoke(
+                    DispatcherPriority.Render,
+                    new Action(() => { }));
+
+                Assert.Equal(
+                    Enum.Parse<LipisFlag>(expectedCountryCode),
+                    icon.Lipis);
+
+                var bitmap = new RenderTargetBitmap(
+                    34,
+                    26,
+                    96,
+                    96,
+                    PixelFormats.Pbgra32);
+                bitmap.Render(host);
+
+                var pixels = new byte[34 * 26 * 4];
+                bitmap.CopyPixels(pixels, 34 * 4, 0);
+                var visiblePixels = 0;
+                for (var index = 3; index < pixels.Length; index += 4)
+                {
+                    if (pixels[index] > 0)
+                        visiblePixels++;
+                }
+
+                Assert.True(
+                    visiblePixels > 0,
+                    $"The bound {expectedCountryCode} flag rendered no visible pixels.");
+            }
+            catch (Exception exception)
+            {
+                failure = exception;
+            }
+        });
+
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        if (failure is not null)
+            throw new Xunit.Sdk.XunitException(
+                $"VPN server-to-FlagIcon binding failed: {failure}");
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("XX")]
     [InlineData("D")]
