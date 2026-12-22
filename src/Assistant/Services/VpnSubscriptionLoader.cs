@@ -140,7 +140,15 @@ public sealed class VpnSubscriptionLoader
                 var responseBytes = output.ToArray();
                 try
                 {
-                    return new UTF8Encoding(false, true).GetString(responseBytes).Trim();
+                    var responseText = new UTF8Encoding(false, true).GetString(responseBytes).Trim();
+                    var encryptTag = response.Headers.TryGetValues("Encrypt-Tag", out var responseTagValues)
+                        ? responseTagValues.FirstOrDefault()
+                        : response.Content.Headers.TryGetValues("Encrypt-Tag", out var contentTagValues)
+                            ? contentTagValues.FirstOrDefault()
+                            : null;
+                    return HappResponseDecryptor.TryDecrypt(current, responseText, encryptTag, out var decrypted)
+                        ? decrypted.Trim()
+                        : responseText;
                 }
                 finally
                 {

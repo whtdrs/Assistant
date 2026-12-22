@@ -2,6 +2,7 @@
 
 mod keys;
 
+use aes_gcm::{Aes128Gcm, Nonce as AesNonce};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use chacha20poly1305::{
     aead::{Aead, KeyInit, Payload},
@@ -249,6 +250,31 @@ fn decrypt_crypt5(link: &str) -> Result<Vec<u8>, &'static str> {
     }
 }
 
+
+fn decrypt_happ_response(key_name: &str, body_b64: &str, tag_b64: &str) -> Result<Vec<u8>, &'static str> {
+    let key = keys::HAPP_RESPONSE_KEYS.iter()
+        .find(|(name, _)| *name == key_name)
+        .map(|(_, key)| *key)
+        .ok_or("unknown Happ response key")?;
+    let ciphertext = Zeroizing::new(decode_b64_lenient(body_b64)?);
+    let tag = Zeroizing::new(decode_b64_lenient(tag_b64)?);
+    if tag.len() != 16 { return Err("Happ Encrypt-Tag must be 16 bytes"); }
+    if ciphertext.is_empty() { return Err("Happ response ciphertext is empty"); }
+
+    let mut joined = Zeroizing::new(Vec::with_capacity(ciphertext.len() + tag.len()));
+    joined.extend_from_slice(&ciphertext);
+    joined.extend_from_slice(&tag);
+    let cipher = Aes128Gcm::new_from_slice(key).map_err(|_| "Happ response AES key is invalid")?;
+    let iv = [0x6bu8; 12];
+    let plaintext = Zeroizing::new(
+        cipher.decrypt(AesNonce::from_slice(&iv), joined.as_ref())
+            .map_err(|_| "Happ response authentication failed")?
+    );
+    if plaintext.len() > MAX_OUTPUT_BYTES { return Err("Happ response exceeds output limit"); }
+    str::from_utf8(&plaintext).map_err(|_| "Happ response is not UTF-8")?;
+    Ok(plaintext.to_vec())
+}
+
 unsafe fn ffi_decrypt(
     input_ptr: *const u8, input_len: usize, output_ptr: *mut *mut u8, output_len: *mut usize,
     decryptor: fn(&str) -> Result<Vec<u8>, &'static str>,
@@ -285,6 +311,46 @@ pub unsafe extern "C" fn assistant_v2raytun_crypt_decrypt(
     input_ptr: *const u8, input_len: usize, output_ptr: *mut *mut u8, output_len: *mut usize,
 ) -> i32 {
     unsafe { ffi_decrypt(input_ptr, input_len, output_ptr, output_len, decrypt_v2raytun) }
+}
+
+
+#[no_mangle]
+pub unsafe extern "C" fn assistant_happ_response_decrypt(
+    key_ptr: *const u8, key_len: usize,
+    body_ptr: *const u8, body_len: usize,
+    tag_ptr: *const u8, tag_len: usize,
+    output_ptr: *mut *mut u8, output_len: *mut usize,
+) -> i32 {
+    if key_ptr.is_null() || body_ptr.is_null() || tag_ptr.is_null() ||
+       output_ptr.is_null() || output_len.is_null() ||
+       key_len == 0 || key_len > 8 || body_len == 0 || body_len > MAX_INPUT_BYTES ||
+       tag_len == 0 || tag_len > 128 {
+        return -1;
+    }
+    unsafe { *output_ptr = ptr::null_mut(); *output_len = 0; }
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let key = str::from_utf8(unsafe { slice::from_raw_parts(key_ptr, key_len) })
+            .map_err(|_| "key name is not UTF-8")?;
+        let body = str::from_utf8(unsafe { slice::from_raw_parts(body_ptr, body_len) })
+            .map_err(|_| "response body is not UTF-8")?;
+        let tag = str::from_utf8(unsafe { slice::from_raw_parts(tag_ptr, tag_len) })
+            .map_err(|_| "response tag is not UTF-8")?;
+        decrypt_happ_response(key, body, tag)
+    }));
+    match result {
+        Ok(Ok(mut plaintext)) => {
+            if plaintext.is_empty() || plaintext.len() > MAX_OUTPUT_BYTES {
+                plaintext.zeroize();
+                return -2;
+            }
+            let boxed = plaintext.into_boxed_slice();
+            let len = boxed.len();
+            let raw = Box::into_raw(boxed) as *mut u8;
+            unsafe { *output_ptr = raw; *output_len = len; }
+            0
+        }
+        _ => -2,
+    }
 }
 
 #[no_mangle]
@@ -372,6 +438,50 @@ mod tests {
         let mut output = ptr::null_mut();
         let mut output_len = 0usize;
         let status = unsafe { assistant_happ_link_decrypt(link.as_ptr(), link.len(), &mut output, &mut output_len) };
+        assert_eq!(status, 0);
+        assert_eq!(unsafe { slice::from_raw_parts(output, output_len) }, expected.as_bytes());
+        unsafe { assistant_happ_free(output, output_len); }
+    }
+
+    fn encrypt_happ_response(key_name: &str, plaintext: &str) -> (String, String) {
+        let key = keys::HAPP_RESPONSE_KEYS.iter().find(|(name, _)| *name == key_name).unwrap().1;
+        let cipher = Aes128Gcm::new_from_slice(key).unwrap();
+        let iv = [0x6bu8; 12];
+        let sealed = cipher.encrypt(AesNonce::from_slice(&iv), plaintext.as_bytes()).unwrap();
+        let split = sealed.len() - 16;
+        (STANDARD.encode(&sealed[..split]), STANDARD.encode(&sealed[split..]))
+    }
+
+    #[test]
+    fn decrypts_happ_encrypted_subscription_responses_for_multiple_keys() {
+        let plaintext = "vless://synthetic-user@example.test:443?security=tls#fixture";
+        for key_name in ["key01", "key45", "key90"] {
+            let (body, tag) = encrypt_happ_response(key_name, plaintext);
+            assert_eq!(decrypt_happ_response(key_name, &body, &tag).unwrap(), plaintext.as_bytes());
+        }
+    }
+
+    #[test]
+    fn rejects_tampered_happ_response_authentication_tags() {
+        let (body, mut tag) = encrypt_happ_response("key01", "synthetic response");
+        let replacement = if tag.starts_with('A') { 'B' } else { 'A' };
+        tag.replace_range(0..1, &replacement.to_string());
+        assert!(decrypt_happ_response("key01", &body, &tag).is_err());
+    }
+
+    #[test]
+    fn ffi_exports_decrypt_happ_response() {
+        let expected = "vless://synthetic-user@example.test:443";
+        let (body, tag) = encrypt_happ_response("key01", expected);
+        let key = b"key01";
+        let mut output = ptr::null_mut();
+        let mut output_len = 0usize;
+        let status = unsafe {
+            assistant_happ_response_decrypt(
+                key.as_ptr(), key.len(), body.as_ptr(), body.len(), tag.as_ptr(), tag.len(),
+                &mut output, &mut output_len
+            )
+        };
         assert_eq!(status, 0);
         assert_eq!(unsafe { slice::from_raw_parts(output, output_len) }, expected.as_bytes());
         unsafe { assistant_happ_free(output, output_len); }

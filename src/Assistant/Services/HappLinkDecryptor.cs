@@ -23,7 +23,7 @@ internal static class HappLinkDecryptor
     {
         ArgumentNullException.ThrowIfNull(link);
         if (!link.StartsWith("happ://crypt", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Поддерживается только формат Happ crypt5.");
+            throw new InvalidOperationException("Поддерживаются форматы Happ crypt, crypt2, crypt3, crypt4 и crypt5.");
 
         var input = Encoding.UTF8.GetBytes(link);
         if (input.Length > MaximumInputBytes)
@@ -40,7 +40,7 @@ internal static class HappLinkDecryptor
             if (status != 0 || output == IntPtr.Zero || outputLength == 0 ||
                 outputLength > (nuint)MaximumOutputBytes)
                 throw new InvalidOperationException(
-                    "Не удалось расшифровать Happ crypt5. Проверьте ссылку и её целостность.");
+                    "Не удалось расшифровать ссылку Happ. Проверьте ссылку и её целостность.");
 
             var plaintext = new byte[checked((int)outputLength)];
             try

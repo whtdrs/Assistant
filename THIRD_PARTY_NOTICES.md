@@ -1,10 +1,10 @@
 # Third-party notices
 
-## Happwner — Happ and v2RayTun link interoperability
+## Happwner — Happ and v2RayTun interoperability
 
-The Happ crypt and crypt2–crypt5 link formats, the v2RayTun crypt link format, and their
-bundled RSA decryption key material in `src/VpnCrypto` are based on interoperability behavior
-and key data published by:
+The Happ crypt and crypt2–crypt5 link formats, Happ AES-128-GCM subscription-response key
+material, the v2RayTun crypt link format, and their bundled decryption key material in
+`src/VpnCrypto` are based on interoperability behavior and key data published by:
 
 - Omegaplex (Omegaplexx)
 - slavrom21
