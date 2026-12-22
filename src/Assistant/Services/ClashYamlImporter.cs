@@ -111,10 +111,15 @@ public static class ClashYamlImporter
         if (reality is not null)
         {
             EnsureAllowed(reality, "public-key", "short-id", "spider-x");
+            // Xray REALITY requires all three values. Reject incomplete Clash
+            // entries during import instead of saving a link that can never connect.
+            var serverName = Required(proxy, "servername");
+            var fingerprint = Required(proxy, "client-fingerprint");
+            var publicKey = Required(reality, "public-key");
             query.Add("security=reality");
-            AddQuery(query, "sni", GetString(proxy, "servername"));
-            AddQuery(query, "fp", GetString(proxy, "client-fingerprint"));
-            AddQuery(query, "pbk", Required(reality, "public-key"));
+            AddQuery(query, "sni", serverName);
+            AddQuery(query, "fp", fingerprint);
+            AddQuery(query, "pbk", publicKey);
             AddQuery(query, "sid", GetString(reality, "short-id"));
             AddQuery(query, "spx", GetString(reality, "spider-x"));
         }
