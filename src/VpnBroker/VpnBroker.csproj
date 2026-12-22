@@ -13,5 +13,6 @@
     <Compile Include="..\Assistant\Services\SingBoxConfigBuilder.cs" Link="SingBoxConfigBuilder.cs" />
     <Compile Include="..\Assistant\Services\VpnDnsResolver.cs" Link="VpnDnsResolver.cs" />
     <Compile Include="..\Assistant\Services\VpnSubscription.cs" Link="VpnSubscription.cs" />
+    <Compile Include="..\Assistant\Services\VpnServerCountry.cs" Link="VpnServerCountry.cs" />
   </ItemGroup>
 </Project>
