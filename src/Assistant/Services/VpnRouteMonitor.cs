@@ -7,7 +7,7 @@ namespace Assistant.Services;
 
 /// <summary>
 /// Verifies Windows route selection for representative public IPv4 and IPv6 probe addresses.
-/// IPv6 is checked when an active non-loopback interface has a globally reachable unicast IPv6 address.
+/// IPv6 is checked when an active non-loopback interface has a usable globally reachable IPv6 address.
 /// This does not inspect every destination or prove end-to-end connectivity or kill-switch protection.
 /// </summary>
 internal static class VpnRouteMonitor
@@ -68,7 +68,22 @@ internal static class VpnRouteMonitor
             network.OperationalStatus == OperationalStatus.Up &&
             network.Supports(NetworkInterfaceComponent.IPv6) &&
             network.GetIPProperties().UnicastAddresses.Any(address =>
-                IsGlobalUnicastIpv6(address.Address)));
+                IsUsableGlobalUnicastIpv6(
+                    address.Address, address.DuplicateAddressDetectionState)));
+    }
+
+    internal static bool IsUsableGlobalUnicastIpv6(
+        IPAddress address,
+        DuplicateAddressDetectionState duplicateAddressDetectionState)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        if (duplicateAddressDetectionState is not
+            (DuplicateAddressDetectionState.Preferred or DuplicateAddressDetectionState.Deprecated))
+        {
+            return false;
+        }
+
+        return IsGlobalUnicastIpv6(address);
     }
 
     internal static bool IsGlobalUnicastIpv6(IPAddress address)
