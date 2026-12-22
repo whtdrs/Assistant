@@ -177,4 +177,61 @@ public sealed class VpnBrokerPipeLifecycleTests
 
         Assert.Null(command);
     }
+    [Fact]
+    public async Task BrokerReportsEngineExitAndCancelsPendingPipeRead()
+    {
+        Assert.True(OperatingSystem.IsWindows());
+
+        var pipeName = "AssistantVpn_EngineExit_" + Guid.NewGuid().ToString("N");
+        var userSid = new SecurityIdentifier(WindowsIdentity.GetCurrent().User!.Value);
+        var serverTask = Task.Run(() => BrokerProgram.CreateConnectedPipe(pipeName, userSid));
+        using var client = new NamedPipeClientStream(
+            ".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+
+        await client.ConnectAsync(5_000);
+        using var server = await serverTask.WaitAsync(TimeSpan.FromSeconds(5));
+        using var reader = new StreamReader(
+            server, System.Text.Encoding.UTF8, false, 4096, leaveOpen: true);
+        using var writer = new StreamWriter(
+            server, System.Text.Encoding.UTF8, 4096, leaveOpen: true)
+        {
+            AutoFlush = true
+        };
+        using var clientReader = new StreamReader(
+            client, System.Text.Encoding.UTF8, false, 4096, leaveOpen: true);
+
+        var pingPath = Path.Combine(Environment.SystemDirectory, "ping.exe");
+        Assert.True(File.Exists(pingPath));
+        using var engineProcess = Process.Start(new ProcessStartInfo
+        {
+            FileName = pingPath,
+            ArgumentList = { "-n", "2", "-w", "100", "127.0.0.1" },
+            UseShellExecute = false,
+            CreateNoWindow = true
+        }) ?? throw new InvalidOperationException("Could not start the VPN engine lifecycle fixture.");
+
+        try
+        {
+            var brokerLoop = BrokerProgram.RunEngineCommandLoopAsync(
+                reader, writer, engineProcess);
+
+            var responseLine = await clientReader.ReadLineAsync()
+                .AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+            await brokerLoop.WaitAsync(TimeSpan.FromSeconds(10));
+
+            Assert.NotNull(responseLine);
+            using var response = System.Text.Json.JsonDocument.Parse(responseLine);
+            Assert.Equal("exited", response.RootElement.GetProperty("status").GetString());
+            Assert.True(engineProcess.HasExited);
+        }
+        finally
+        {
+            if (!engineProcess.HasExited)
+            {
+                engineProcess.Kill(entireProcessTree: true);
+                await engineProcess.WaitForExitAsync();
+            }
+        }
+    }
+
 }
