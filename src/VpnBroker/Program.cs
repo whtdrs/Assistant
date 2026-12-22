@@ -59,6 +59,11 @@ internal static class Program
             return 2;
         }
 
+        // The caller supplies its SID to scope the named-pipe ACL and profile paths.
+        // Never let an elevated broker trust a different account identity from argv.
+        if (!IsCurrentUserSid(userSid))
+            return 2;
+
         try
         {
             await RunBrokerAsync(args[1], userSid);
@@ -68,6 +73,14 @@ internal static class Program
         {
             return 1;
         }
+    }
+
+    internal static bool IsCurrentUserSid(SecurityIdentifier userSid)
+    {
+        ArgumentNullException.ThrowIfNull(userSid);
+
+        using var identity = WindowsIdentity.GetCurrent();
+        return identity.User is { } currentSid && currentSid.Equals(userSid);
     }
 
     private static async Task RunBrokerAsync(string pipeName, SecurityIdentifier userSid)
