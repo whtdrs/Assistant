@@ -160,6 +160,22 @@
                            FontFamily="Segoe UI Semibold" FontSize="25"/>
                 <TextBlock Text="Защищённое подключение и управление серверами"
                            Foreground="{StaticResource VpnMuted}" FontSize="13" Margin="0,5,0,0"/>
+                <StackPanel Orientation="Horizontal" Margin="0,11,0,0">
+                    <Ellipse Width="7" Height="7" Fill="#8B5CF6"
+                             VerticalAlignment="Center" Margin="0,0,7,0"/>
+                    <TextBlock Text="{Binding ElementName=ConnectionStatusText, Path=Text}"
+                               Foreground="#D8B4FE" FontSize="10"
+                               VerticalAlignment="Center"/>
+                    <TextBlock Text="  ·  " Foreground="#62536E" FontSize="10"/>
+                    <TextBlock Text="{Binding ElementName=ConnectionElapsedText, Path=Text}"
+                               Foreground="#A99AB5" FontSize="10"
+                               VerticalAlignment="Center"/>
+                    <TextBlock Text="  ·  " Foreground="#62536E" FontSize="10"/>
+                    <TextBlock Text="{Binding ElementName=SelectedServerSummaryText, Path=Text}"
+                               Foreground="#A99AB5" FontSize="10"
+                               VerticalAlignment="Center" MaxWidth="260"
+                               TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
             </StackPanel>
             <Button Grid.Column="1" Width="42" Height="42" Margin="0,2,2,0"
                     Click="OpenVpnSettings_Click" ToolTip="Настройки VPN"
