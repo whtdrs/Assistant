@@ -30,6 +30,17 @@ public sealed class VpnConnectivityProbeTests
     }
 
     [Theory]
+    [InlineData(AddressFamily.InterNetwork, SocketOptionLevel.IP)]
+    [InlineData(AddressFamily.InterNetworkV6, SocketOptionLevel.IPv6)]
+    public void InterfaceOptionUsesMatchingSocketLevel(
+        AddressFamily addressFamily,
+        SocketOptionLevel expectedLevel)
+    {
+        Assert.Equal(expectedLevel,
+            VpnConnectivityProbe.GetOutgoingInterfaceOptionLevel(addressFamily));
+    }
+
+    [Theory]
     [InlineData(AddressFamily.Unspecified)]
     [InlineData(AddressFamily.InterNetwork)]
     [InlineData(AddressFamily.InterNetworkV6)]
@@ -44,5 +55,7 @@ public sealed class VpnConnectivityProbeTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             VpnConnectivityProbe.GetOutgoingInterfaceOptionValue(AddressFamily.Unix, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            VpnConnectivityProbe.GetOutgoingInterfaceOptionLevel(AddressFamily.Unix));
     }
 }
