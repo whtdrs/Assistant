@@ -368,6 +368,7 @@ public sealed class VpnEngineService : IVpnEngine
                 // the pipe failed before it could send its final "stopped" response.
                 brokerExit.TrySetResult("disconnected");
 
+                var cleanupConfirmed = true;
                 try
                 {
                     await CloseBrokerPipeAsync(sessionId);
@@ -377,17 +378,20 @@ public sealed class VpnEngineService : IVpnEngine
                     // Keep the broker Process handle for a later cleanup attempt.
                     // Never schedule a replacement tunnel while the old broker's
                     // termination remains unconfirmed.
+                    cleanupConfirmed = false;
                     StatusChanged?.Invoke("Не удалось подтвердить остановку VPN-помощника.");
-                    return;
                 }
 
-                IsConnected = false;
-                StatusChanged?.Invoke("VPN-соединение завершено.");
-                var reconnectTarget = Volatile.Read(ref _lastServer);
-                if (!_intentionalDisconnect && VpnSettingsStore.Load().AutoReconnect &&
-                    reconnectTarget is not null && !_disposed)
+                if (cleanupConfirmed)
                 {
-                    await AttemptReconnectAsync(reconnectTarget);
+                    IsConnected = false;
+                    StatusChanged?.Invoke("VPN-соединение завершено.");
+                    var reconnectTarget = Volatile.Read(ref _lastServer);
+                    if (!_intentionalDisconnect && VpnSettingsStore.Load().AutoReconnect &&
+                        reconnectTarget is not null && !_disposed)
+                    {
+                        await AttemptReconnectAsync(reconnectTarget);
+                    }
                 }
             }
         }
