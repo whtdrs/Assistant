@@ -432,13 +432,15 @@ internal static class Program
             throw new InvalidOperationException("Xray package size is invalid.");
 
         var archiveBytes = await File.ReadAllBytesAsync(fullArchivePath);
+        string expectedXrayHash;
+        string expectedWintunHash;
         try
         {
             if (!HasExpectedHash(archiveBytes, package.Sha256))
                 throw new CryptographicException("Xray package checksum validation failed.");
 
-            var expectedXrayHash = GetArchiveEntrySha256(archiveBytes, "xray.exe");
-            var expectedWintunHash = GetArchiveEntrySha256(archiveBytes, "wintun.dll");
+            expectedXrayHash = GetArchiveEntrySha256(archiveBytes, "xray.exe");
+            expectedWintunHash = GetArchiveEntrySha256(archiveBytes, "wintun.dll");
             if (IsTrustedInstall(
                 markerPath, xrayPath, wintunPath, package.Sha256, expectedXrayHash, expectedWintunHash))
                 return xrayPath;
@@ -497,8 +499,7 @@ internal static class Program
 
         if (!IsTrustedInstall(
             markerPath, xrayPath, wintunPath, package.Sha256,
-            GetArchiveEntrySha256(archiveBytes, "xray.exe"),
-            GetArchiveEntrySha256(archiveBytes, "wintun.dll")))
+            expectedXrayHash, expectedWintunHash))
             throw new InvalidOperationException("Xray runtime installation did not complete.");
 
         return xrayPath;
@@ -537,13 +538,15 @@ internal static class Program
             throw new InvalidOperationException("sing-box package size is invalid.");
 
         var archiveBytes = await File.ReadAllBytesAsync(fullArchivePath);
+        string expectedExecutableHash;
+        string expectedCronetHash;
         try
         {
             if (!HasExpectedHash(archiveBytes, package.Sha256))
                 throw new CryptographicException("sing-box package checksum validation failed.");
 
-            var expectedExecutableHash = GetArchiveEntrySha256(archiveBytes, "sing-box.exe");
-            var expectedCronetHash = GetArchiveEntrySha256(archiveBytes, "libcronet.dll");
+            expectedExecutableHash = GetArchiveEntrySha256(archiveBytes, "sing-box.exe");
+            expectedCronetHash = GetArchiveEntrySha256(archiveBytes, "libcronet.dll");
             if (HasValidInstallMarker(
                     markerPath, executablePath, cronetPath, SingBoxVersion, package.Sha256) &&
                 FixedTimeHexEquals(ComputeFileSha256(executablePath), expectedExecutableHash) &&
