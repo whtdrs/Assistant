@@ -36,6 +36,31 @@ function Assert-NoReparsePoint {
     }
 }
 
+function Set-ProtectedDirectoryAcl {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path,
+        [switch]$Recurse
+    )
+
+    $arguments = @(
+        $Path,
+        "/inheritance:r",
+        "/grant:r",
+        "*S-1-5-18:(OI)(CI)(F)",
+        "*S-1-5-32-544:(OI)(CI)(F)",
+        "*S-1-5-32-545:(OI)(CI)(RX)"
+    )
+    if ($Recurse) {
+        $arguments += @("/T", "/C")
+    }
+
+    & icacls.exe @arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not apply the protected VPN broker ACL to: $Path"
+    }
+}
+
 $source = (Resolve-Path -LiteralPath $SourceDirectory).Path
 Assert-NoReparsePoint -Path $source
 
@@ -55,31 +80,31 @@ foreach ($file in $requiredFiles) {
 }
 
 $programFiles = [IO.Path]::GetFullPath($env:ProgramFiles)
-$destination = Join-Path $programFiles "Assistant\VpnBroker"
+$appDirectory = Join-Path $programFiles "Assistant"
+$destination = Join-Path $appDirectory "VpnBroker"
 Assert-NoReparsePoint -Path $programFiles
-Assert-NoReparsePoint -Path (Join-Path $programFiles "Assistant")
+Assert-NoReparsePoint -Path $appDirectory
 Assert-NoReparsePoint -Path $destination
+
+# Secure the application directory before creating or replacing the broker directory.
+# This prevents a pre-existing user-writable parent from allowing replacement of the
+# broker directory after its own ACL has been tightened.
+New-Item -ItemType Directory -Path $appDirectory -Force | Out-Null
+Assert-NoReparsePoint -Path $appDirectory
+Set-ProtectedDirectoryAcl -Path $appDirectory
 
 New-Item -ItemType Directory -Path $destination -Force | Out-Null
-
-# Secure the existing/new directory before writing any elevated executable into it.
-# Program Files is not writable by standard users, so a newly-created child inherits
-# a protected parent ACL. Existing destination ACLs are replaced before file copies.
 Assert-NoReparsePoint -Path $destination
-& icacls.exe $destination /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)(F)" "*S-1-5-32-544:(OI)(CI)(F)" "*S-1-5-32-545:(OI)(CI)(RX)"
-if ($LASTEXITCODE -ne 0) {
-    throw "Could not secure the VPN broker directory before installation."
-}
+
+# Tighten the broker directory before writing any elevated executable into it.
+Set-ProtectedDirectoryAcl -Path $destination
 
 foreach ($file in $requiredFiles) {
     Copy-Item -LiteralPath (Join-Path $source $file) -Destination (Join-Path $destination $file) -Force
 }
 
 # Re-apply recursively so every copied file has the expected protected ACL.
-& icacls.exe $destination /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)(F)" "*S-1-5-32-544:(OI)(CI)(F)" "*S-1-5-32-545:(OI)(CI)(RX)" /T /C
-if ($LASTEXITCODE -ne 0) {
-    throw "Could not verify the protected VPN broker directory ACL."
-}
+Set-ProtectedDirectoryAcl -Path $destination -Recurse
 
 Assert-NoReparsePoint -Path $destination
 foreach ($file in $requiredFiles) {
