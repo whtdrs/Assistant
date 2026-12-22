@@ -37,15 +37,18 @@ public sealed class VpnEngineServiceLifecycleTests
     {
         Assert.True(OperatingSystem.IsWindows());
 
-        var whoamiPath = Path.Combine(Environment.SystemDirectory, "whoami.exe");
-        Assert.True(File.Exists(whoamiPath));
+        var pingPath = Path.Combine(Environment.SystemDirectory, "ping.exe");
+        Assert.True(File.Exists(pingPath));
 
         using var broker = Process.Start(new ProcessStartInfo
         {
-            FileName = whoamiPath,
+            FileName = pingPath,
             UseShellExecute = false,
-            CreateNoWindow = true
+            CreateNoWindow = true,
+            ArgumentList = { "-n", "3", "-w", "500", "127.0.0.1" }
         }) ?? throw new InvalidOperationException("Could not start graceful broker lifecycle fixture.");
+
+        Assert.False(broker.HasExited, "The graceful-exit fixture must still be running before the wait begins.");
 
         await VpnEngineService.WaitForBrokerExitOrKillAsync(
             broker,
