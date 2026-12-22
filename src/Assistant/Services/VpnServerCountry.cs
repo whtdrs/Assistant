@@ -58,7 +58,7 @@ public static class VpnServerCountry
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static readonly Regex AttachedCountryCode = new(
-        @"(?<=\\d)([A-Za-z]{2})(?=$|[\\s._-])",
+        @"(?<=\d)([A-Za-z]{2})(?=$|[\s._-])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     public static string GetFlag(string? serverName)
@@ -74,14 +74,14 @@ public static class VpnServerCountry
 
         var result = serverName;
         foreach (var (name, _) in CountryNames.OrderByDescending(item => item.Name.Length))
-            result = Regex.Replace(result, $@"(?<![\\p{{L}}]){Regex.Escape(name)}(?![\\p{{L}}])",
+            result = Regex.Replace(result, $@"(?<![\p{{L}}]){Regex.Escape(name)}(?![\p{{L}}])",
                 string.Empty, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         result = AttachedCountryCode.Replace(result, string.Empty);
         result = CountryCodeToken.Replace(result, match =>
             SupportedCountryCodes.Contains(match.Groups[1].Value) ? string.Empty : match.Value);
 
-        return Regex.Replace(result, @"\\s{2,}", " ").Trim(' ', '-', '_', '.', '·');
+        return Regex.Replace(result, @"\s{2,}", " ").Trim(' ', '-', '_', '.', '·');
     }
 
     private static string? GetCountryCode(string? serverName)
