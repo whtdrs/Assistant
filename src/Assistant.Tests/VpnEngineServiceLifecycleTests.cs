@@ -23,6 +23,43 @@ public sealed class VpnEngineServiceLifecycleTests
 
 
     [Fact]
+    public void ReconnectRetryBudgetIsExactlyFiveAttempts()
+    {
+        Assert.Equal(new[] { 2, 4, 8, 16, 30 }, VpnEngineService.ReconnectDelaysSeconds);
+        Assert.Equal(5, VpnEngineService.ReconnectDelaysSeconds.Count);
+    }
+
+    [Fact]
+    public async Task ForgettingReconnectSubscriptionClearsTargetAndCancelsPendingRetry()
+    {
+        var service = new VpnEngineService();
+        using var reconnectCancellation = new CancellationTokenSource();
+        var subscriptionId = Guid.NewGuid();
+        var server = new VpnServer("Test", "vless://invalid", "vless", subscriptionId.ToString());
+
+        try
+        {
+            typeof(VpnEngineService)
+                .GetField("_lastServer", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(service, server);
+            typeof(VpnEngineService)
+                .GetField("_reconnectCancellation", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(service, reconnectCancellation);
+
+            service.ForgetSubscription(subscriptionId);
+
+            Assert.Null(typeof(VpnEngineService)
+                .GetField("_lastServer", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(service));
+            Assert.True(reconnectCancellation.IsCancellationRequested);
+        }
+        finally
+        {
+            await service.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task DisablingAutoReconnectCancelsAnInFlightRetry()
     {
         var service = new VpnEngineService();
