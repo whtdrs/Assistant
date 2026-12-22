@@ -537,16 +537,22 @@ public sealed class XrayConfigBuilder
 
     private static string? Query(Uri uri, string name)
     {
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var query = uri.Query.TrimStart('?');
         foreach (var item in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
         {
-            var parts = item.Split('=', 2);
-            if (Uri.UnescapeDataString(parts[0]).Equals(name, StringComparison.OrdinalIgnoreCase))
-                return parts.Length == 2
-                    ? Uri.UnescapeDataString(parts[1].Replace('+', ' '))
-                    : string.Empty;
+            var separator = item.IndexOf('=');
+            var rawKey = separator < 0 ? item : item[..separator];
+            var rawValue = separator < 0 ? string.Empty : item[(separator + 1)..];
+            var key = Uri.UnescapeDataString(rawKey.Replace('+', ' '));
+            var value = Uri.UnescapeDataString(rawValue.Replace('+', ' '));
+
+            if (string.IsNullOrWhiteSpace(key) || !values.TryAdd(key, value))
+                throw new InvalidOperationException(
+                    "VPN-ссылка содержит пустой или повторяющийся параметр.");
         }
-        return null;
+
+        return values.TryGetValue(name, out var result) ? result : null;
     }
 
     private static string DecodeBase64(string value)
