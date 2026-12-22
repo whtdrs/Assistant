@@ -1,0 +1,96 @@
+extern alias VpnBrokerAssembly;
+
+using System.Security.Cryptography;
+using System.Text;
+using BrokerProgram = VpnBrokerAssembly::VpnBroker.Program;
+using Xunit;
+
+namespace Assistant.Tests;
+
+public sealed class VpnBrokerInstallIntegrityTests
+{
+    [Fact]
+    public void AcceptsInstallOnlyWhenBothFilesMatchProtectedMarker()
+    {
+        WithInstallFixture((directory, marker, executable, runtime) =>
+        {
+            Assert.True(BrokerProgram.HasValidInstallMarker(
+                marker, executable, runtime, "1.14.10", "a".PadRight(64, 'a')));
+        });
+    }
+
+    [Fact]
+    public void RejectsModifiedEngineExecutable()
+    {
+        WithInstallFixture((_, marker, executable, runtime) =>
+        {
+            File.WriteAllText(executable, "modified engine");
+            Assert.False(BrokerProgram.HasValidInstallMarker(
+                marker, executable, runtime, "1.14.10", "a".PadRight(64, 'a')));
+        });
+    }
+
+    [Fact]
+    public void RejectsModifiedRuntimeLibrary()
+    {
+        WithInstallFixture((_, marker, executable, runtime) =>
+        {
+            File.WriteAllText(runtime, "modified runtime");
+            Assert.False(BrokerProgram.HasValidInstallMarker(
+                marker, executable, runtime, "1.14.10", "a".PadRight(64, 'a')));
+        });
+    }
+
+    [Fact]
+    public void RejectsWrongVersionOrArchiveDigest()
+    {
+        WithInstallFixture((_, marker, executable, runtime) =>
+        {
+            Assert.False(BrokerProgram.HasValidInstallMarker(
+                marker, executable, runtime, "9.9.9", "a".PadRight(64, 'a')));
+            Assert.False(BrokerProgram.HasValidInstallMarker(
+                marker, executable, runtime, "1.14.10", "b".PadRight(64, 'b')));
+        });
+    }
+
+    [Fact]
+    public void RejectsLegacyMarkerWithoutExtractedFileDigests()
+    {
+        WithInstallFixture((_, marker, executable, runtime) =>
+        {
+            File.WriteAllText(marker, "1.14.10\n" + "a".PadRight(64, 'a') + "\n");
+            Assert.False(BrokerProgram.HasValidInstallMarker(
+                marker, executable, runtime, "1.14.10", "a".PadRight(64, 'a')));
+        });
+    }
+
+    private static void WithInstallFixture(
+        Action<string, string, string, string> action)
+    {
+        var directory = Path.Combine(
+            Path.GetTempPath(), "AssistantVpnIntegrity-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+
+        try
+        {
+            var executable = Path.Combine(directory, "engine.exe");
+            var runtime = Path.Combine(directory, "runtime.dll");
+            var marker = Path.Combine(directory, ".assistant-install");
+            File.WriteAllText(executable, "verified engine");
+            File.WriteAllText(runtime, "verified runtime");
+
+            var archiveHash = "a".PadRight(64, 'a');
+            var executableHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(executable))).ToLowerInvariant();
+            var runtimeHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(runtime))).ToLowerInvariant();
+            File.WriteAllText(marker,
+                "1.14.10\n" + archiveHash + "\n" + executableHash + "\n" + runtimeHash + "\n",
+                new UTF8Encoding(false));
+
+            action(directory, marker, executable, runtime);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+}
