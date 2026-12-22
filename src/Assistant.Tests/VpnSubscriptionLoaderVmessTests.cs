@@ -51,7 +51,7 @@ public sealed class VpnSubscriptionLoaderVmessTests
     public async Task StringVmessDisplayNameIsPreserved()
     {
         const string payload = """{"ps":"Frankfurt","add":"node.example","port":"443","id":"d4c3b2a1-1111-2222-3333-0123456789ab"}""";
-        var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(payload));
+        var encoded = ToBase64Url(payload);
         var subscription = new VpnSubscription(
             Guid.NewGuid(),
             "Valid display name",
