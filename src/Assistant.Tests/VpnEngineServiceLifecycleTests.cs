@@ -7,6 +7,20 @@ namespace Assistant.Tests;
 public sealed class VpnEngineServiceLifecycleTests
 {
     [Fact]
+    public async Task BrokerExitWaitRejectsInvalidTimeouts()
+    {
+        using var process = Process.GetCurrentProcess();
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            VpnEngineService.WaitForBrokerExitOrKillAsync(
+                process, TimeSpan.FromMilliseconds(-1), TimeSpan.FromSeconds(1)));
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            VpnEngineService.WaitForBrokerExitOrKillAsync(
+                process, TimeSpan.Zero, TimeSpan.Zero));
+    }
+
+    [Fact]
     public async Task BrokerExitTimeoutTerminatesUnresponsiveBrokerProcess()
     {
         Assert.True(OperatingSystem.IsWindows());
