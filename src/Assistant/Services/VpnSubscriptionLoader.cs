@@ -36,6 +36,17 @@ public sealed class VpnSubscriptionLoader
             "vless", "vmess", "trojan", "ss", "hysteria2", "hy2", "tuic"
         };
 
+    public static bool IsSupportedInputScheme(string scheme)
+    {
+        if (string.IsNullOrWhiteSpace(scheme))
+            return false;
+
+        return scheme.Equals("https", StringComparison.OrdinalIgnoreCase) ||
+               scheme.Equals("happ", StringComparison.OrdinalIgnoreCase) ||
+               scheme.Equals("v2raytun", StringComparison.OrdinalIgnoreCase) ||
+               SupportedSchemes.Contains(scheme);
+    }
+
     public static void ValidateInputSize(string content)
     {
         ArgumentNullException.ThrowIfNull(content);
