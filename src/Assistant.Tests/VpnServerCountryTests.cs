@@ -16,6 +16,19 @@ public sealed class VpnServerCountryTests
     }
 
     [Theory]
+    [InlineData("key-3927129DE Основа", "key-3927129 Основа")]
+    [InlineData("Amsterdam NL · Primary", "Amsterdam · Primary")]
+    [InlineData("US New York #1", "New York #1")]
+    [InlineData("server-one", "server-one")]
+    public void CountryCodeIsRemovedFromDisplayName(string name, string expected)
+    {
+        Assert.Equal(expected, VpnServerCountry.GetDisplayName(name));
+    }
+
+    [Theory]
+    [InlineData("key-3927129JP Основа", "🇯🇵")]
+    [InlineData("server-AE", "🇦🇪")]
+    [InlineData("server-ZW", "🇿🇼")]
     [InlineData("")]
     [InlineData("key-3927129XX Основа")]
     [InlineData("server-one")]
@@ -35,5 +48,6 @@ public sealed class VpnServerCountryTests
 
         Assert.Equal("🇩🇪", server.CountryFlag);
         Assert.Equal("key-3927129DE Основа", server.Name);
+        Assert.Equal("key-3927129 Основа", server.DisplayName);
     }
 }
