@@ -287,7 +287,7 @@ internal static class Program
 
             pipeHandle = CreateNamedPipe(
                 @"\\.\pipe\" + pipeName,
-                0x40000003, // FILE_FLAG_OVERLAPPED | PIPE_ACCESS_DUPLEX
+                0x40080003, // FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE | PIPE_ACCESS_DUPLEX
                 0x00000008, // PIPE_REJECT_REMOTE_CLIENTS; PIPE_WAIT is the default.
                 1,
                 4096,
