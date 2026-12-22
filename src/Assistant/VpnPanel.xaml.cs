@@ -65,7 +65,10 @@ public partial class VpnPanel : UserControl
         try
         {
             var current = VpnSettingsStore.Load();
-            VpnSettingsStore.Save(current with { AutoReconnect = AutoReconnectCheckBox.IsChecked == true });
+            var enabled = AutoReconnectCheckBox.IsChecked == true;
+            VpnSettingsStore.Save(current with { AutoReconnect = enabled });
+            if (!enabled)
+                _engine.CancelPendingReconnect();
         }
         catch
         {
