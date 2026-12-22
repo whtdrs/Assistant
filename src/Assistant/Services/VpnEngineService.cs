@@ -421,9 +421,9 @@ public sealed class VpnEngineService : IVpnEngine
                     if (consecutiveRouteMisses < 3)
                         continue;
 
-                    IsConnected = false;
-                    StatusChanged?.Invoke("Проверочный маршрут больше не проходит через VPN-адаптер.");
-                    await CloseBrokerPipeAsync(sessionId);
+                    await StopTunnelAfterMonitorFailureAsync(
+                        sessionId,
+                        "Проверочный маршрут больше не проходит через VPN-адаптер.");
                     return;
                 }
 
@@ -470,9 +470,9 @@ public sealed class VpnEngineService : IVpnEngine
         {
             if (sessionId == Volatile.Read(ref _sessionGeneration))
             {
-                IsConnected = false;
-                StatusChanged?.Invoke("Не удалось проверить сетевой интерфейс VPN.");
-                await CloseBrokerPipeAsync(sessionId);
+                await StopTunnelAfterMonitorFailureAsync(
+                    sessionId,
+                    "Не удалось проверить сетевой интерфейс VPN.");
             }
         }
         catch (Exception)
@@ -481,10 +481,31 @@ public sealed class VpnEngineService : IVpnEngine
             // without route supervision. Fail closed and let broker-exit recovery run.
             if (sessionId == Volatile.Read(ref _sessionGeneration))
             {
-                IsConnected = false;
-                StatusChanged?.Invoke("Контроль VPN-маршрута завершился с ошибкой. Останавливаю туннель.");
-                await CloseBrokerPipeAsync(sessionId);
+                await StopTunnelAfterMonitorFailureAsync(
+                    sessionId,
+                    "Контроль VPN-маршрута завершился с ошибкой. Останавливаю туннель.");
             }
+        }
+    }
+
+    private async Task StopTunnelAfterMonitorFailureAsync(int sessionId, string reason)
+    {
+        if (sessionId != Volatile.Read(ref _sessionGeneration))
+            return;
+
+        IsConnected = false;
+        StatusChanged?.Invoke(reason);
+
+        try
+        {
+            await CloseBrokerPipeAsync(sessionId);
+        }
+        catch
+        {
+            // The route is no longer trusted, but do not hide an unconfirmed broker shutdown.
+            // CloseBrokerPipeAsync retains the Process handle so a later cleanup can retry.
+            StatusChanged?.Invoke(
+                "VPN-маршрут потерян. Остановка VPN-помощника не подтверждена; повторное подключение запрещено.");
         }
     }
 
