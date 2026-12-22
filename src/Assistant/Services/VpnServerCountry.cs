@@ -82,7 +82,7 @@ public static class VpnServerCountry
         return Regex.Replace(result, @"\s{2,}", " ").Trim(' ', '-', '_', '.', '·');
     }
 
-    private static string? GetCountryCode(string? serverName)
+    public static string? GetCountryCode(string? serverName)
     {
         if (string.IsNullOrWhiteSpace(serverName))
             return null;
