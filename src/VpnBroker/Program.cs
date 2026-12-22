@@ -555,13 +555,7 @@ internal static class Program
 
                 // The new installation is committed and verified. Failure to remove
                 // the old backup must never roll back the working installation.
-                try
-                {
-                    if (Directory.Exists(backupPath))
-                        Directory.Delete(backupPath, recursive: true);
-                }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
+                TryDeleteBackupDirectory(backupPath);
             }
             finally
             {
@@ -699,13 +693,7 @@ internal static class Program
 
                 // The new installation is committed and verified. Failure to remove
                 // the old backup must never roll back the working installation.
-                try
-                {
-                    if (Directory.Exists(backupPath))
-                        Directory.Delete(backupPath, recursive: true);
-                }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
+                TryDeleteBackupDirectory(backupPath);
             }
             finally
             {
@@ -1217,6 +1205,18 @@ internal static class Program
 
             current = parent;
         }
+    }
+
+    internal static void TryDeleteBackupDirectory(string backupPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(backupPath);
+        try
+        {
+            if (Directory.Exists(backupPath))
+                Directory.Delete(backupPath, recursive: true);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     private static void ExtractRequiredFiles(byte[] archiveBytes, string destination)
