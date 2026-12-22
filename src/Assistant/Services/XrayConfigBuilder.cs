@@ -164,6 +164,12 @@ public sealed class XrayConfigBuilder
             !int.TryParse(portText, out var port) || port is < 1 or > 65535)
             throw new InvalidOperationException("VMess-ссылка содержит неверные параметры сервера.");
 
+        var alterIdText = JsonString(root, "aid") ?? "0";
+        if (!int.TryParse(alterIdText, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var alterId) || alterId != 0)
+            throw new NotSupportedException(
+                "VMess alterId должен быть равен 0; устаревшие alterId не поддерживаются.");
+
         var vmessSecurity = JsonString(root, "scy") is { Length: > 0 } security
             ? security.ToLowerInvariant()
             : "auto";
