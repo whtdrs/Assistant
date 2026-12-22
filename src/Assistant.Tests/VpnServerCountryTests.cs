@@ -1,4 +1,5 @@
 using Assistant.Services;
+using System.Globalization;
 using Xunit;
 
 namespace Assistant.Tests;
@@ -41,6 +42,19 @@ public sealed class VpnServerCountryTests
     public void MissingOrUnknownCountryDoesNotInventFlag(string name)
     {
         Assert.Equal(string.Empty, VpnServerCountry.GetFlag(name));
+    }
+
+    [Theory]
+    [InlineData("key-3927129DE Основа", "key-3927129 Основа")]
+    [InlineData("Amsterdam NL · Primary", "Amsterdam · Primary")]
+    [InlineData("server-one", "server-one")]
+    public void WpfDisplayNameConverterFormatsTheBoundServerName(string name, string expected)
+    {
+        var converter = new VpnServerDisplayNameConverter();
+
+        var actual = converter.Convert(name, typeof(string), null!, CultureInfo.InvariantCulture);
+
+        Assert.Equal(expected, actual);
     }
 
     [Fact]
