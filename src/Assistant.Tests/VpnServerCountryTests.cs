@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Threading;
 using Xunit;
+using Flags.Icons;
 
 namespace Assistant.Tests;
 
@@ -107,6 +108,34 @@ public sealed class VpnServerCountryTests
 
         if (failure is not null)
             throw new Xunit.Sdk.XunitException($"WPF VPN item binding failed: {failure}");
+    }
+
+    [Theory]
+    [InlineData("DE")]
+    [InlineData("NL")]
+    [InlineData("US")]
+    [InlineData("JP")]
+    public void CountryCodeConverterReturnsARealRectangularFlagAsset(string countryCode)
+    {
+        var converter = new VpnCountryCodeToLipisFlagConverter();
+
+        var actual = converter.Convert(countryCode, typeof(LipisFlag), null!, CultureInfo.InvariantCulture);
+
+        Assert.IsType<LipisFlag>(actual);
+        Assert.Equal(countryCode, actual.ToString());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("XX")]
+    [InlineData("D")]
+    public void CountryCodeConverterRejectsUnknownOrMalformedCodes(string countryCode)
+    {
+        var converter = new VpnCountryCodeToLipisFlagConverter();
+
+        var actual = converter.Convert(countryCode, typeof(LipisFlag), null!, CultureInfo.InvariantCulture);
+
+        Assert.Same(DependencyProperty.UnsetValue, actual);
     }
 
     [Fact]
