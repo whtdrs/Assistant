@@ -5,8 +5,9 @@
              xmlns:flag="clr-namespace:Flags.Icons.WPF;assembly=Flags.Icons.WPF"
              Background="Transparent">
     <UserControl.Resources>
-        <local:VpnServerDisplayNameConverter x:Key="VpnServerDisplayNameConverter"/>
-        <local:VpnCountryCodeToLipisFlagConverter x:Key="VpnCountryCodeToLipisFlagConverter"/>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="VpnServerItemTemplate.xaml"/>
+        </ResourceDictionary.MergedDictionaries>
         <SolidColorBrush x:Key="VpnSurface" Color="#09070D"/>
         <SolidColorBrush x:Key="VpnSurfaceRaised" Color="#100B18"/>
         <SolidColorBrush x:Key="VpnStroke" Color="#2B1D38"/>
@@ -445,34 +446,7 @@
                                      Margin="0,14,0,0"
                                      SelectionChanged="ServersList_SelectionChanged">
                                 <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Background="#100B18" BorderBrush="#2B1D38"
-                                                BorderThickness="1" CornerRadius="10" Padding="12">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                    <ColumnDefinition Width="10"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                </Grid.ColumnDefinitions>
-                                                <flag:FlagIcon Grid.Column="0"
-                                                                Lipis="{Binding CountryCode, Converter={StaticResource VpnCountryCodeToLipisFlagConverter}}"
-                                                                Width="34" Height="26"
-                                                                HorizontalAlignment="Center"
-                                                                VerticalAlignment="Center"
-                                                                ToolTip="{Binding CountryCode}"/>
-                                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Name, Converter={StaticResource VpnServerDisplayNameConverter}}"
-                                                               Foreground="#F5EFFA" FontSize="12" FontWeight="SemiBold"
-                                                               TextTrimming="CharacterEllipsis"/>
-                                                    <TextBlock Text="{Binding Protocol}" Foreground="#A99EAF"
-                                                               FontSize="10" Margin="0,4,0,0"/>
-                                                </StackPanel>
-                                                <TextBlock Grid.Column="3" Text="›" Foreground="#A855F7"
-                                                           FontSize="21" VerticalAlignment="Center" Margin="8,0,2,0"/>
-                                            </Grid>
-                                        </Border>
-                                    </DataTemplate>
+                                    <StaticResource ResourceKey="VpnServerItemTemplate"/>
                                 </ListBox.ItemTemplate>
                             </ListBox>
                             <TextBlock x:Name="EmptyServersText" Text="Сначала добавьте подписку и выберите её слева."
