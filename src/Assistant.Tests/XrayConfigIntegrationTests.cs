@@ -174,4 +174,49 @@ public sealed class XrayConfigIntegrationTests
             new XrayConfigBuilder().BuildTunnelConfig("VMESS", "vmess://" + encoded));
     }
 
+    [Theory]
+    [InlineData("1")]
+    [InlineData("4")]
+    public void RejectsLegacyVmessAlterId(string alterId)
+    {
+        var payload = $$"""
+        {
+          "add": "vmess.example",
+          "id": "d4c3b2a1-1111-2222-3333-0123456789ab",
+          "port": "443",
+          "aid": "{{alterId}}",
+          "scy": "auto",
+          "net": "tcp",
+          "tls": "tls"
+        }
+        """;
+        var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(payload));
+
+        Assert.Throws<NotSupportedException>(() =>
+            new XrayConfigBuilder().BuildTunnelConfig("VMESS", "vmess://" + encoded));
+    }
+
+    [Fact]
+    public void AcceptsModernVmessWithZeroAlterId()
+    {
+        const string payload = """
+        {
+          "add": "vmess.example",
+          "id": "d4c3b2a1-1111-2222-3333-0123456789ab",
+          "port": "443",
+          "aid": "0",
+          "scy": "auto",
+          "net": "tcp",
+          "tls": "tls"
+        }
+        """;
+        var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(payload));
+
+        using var document = JsonDocument.Parse(
+            new XrayConfigBuilder().BuildTunnelConfig("VMESS", "vmess://" + encoded));
+
+        Assert.Equal("vmess", document.RootElement.GetProperty("outbounds")[0]
+            .GetProperty("protocol").GetString());
+    }
+
 }
