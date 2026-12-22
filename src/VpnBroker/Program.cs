@@ -250,7 +250,7 @@ internal static class Program
         }
     }
 
-    private static async Task<string?> ReadBoundedLineAsync(StreamReader reader, int maximumCharacters)
+    internal static async Task<string?> ReadBoundedLineAsync(StreamReader reader, int maximumCharacters)
     {
         var line = new StringBuilder(Math.Min(maximumCharacters, 4096));
         var characterBuffer = new char[1];

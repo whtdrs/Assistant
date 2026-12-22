@@ -74,4 +74,29 @@ public sealed class VpnBrokerPipeLifecycleTests
                 _ = serverTask.Exception;
         }
     }
+
+    [Fact]
+    public async Task BrokerDetectsClientProcessTerminationAsPipeEof()
+    {
+        Assert.True(OperatingSystem.IsWindows());
+
+        var pipeName = "AssistantVpn_Eof_" + Guid.NewGuid().ToString("N");
+        var userSid = new SecurityIdentifier(WindowsIdentity.GetCurrent().User!.Value);
+        var serverTask = Task.Run(() => BrokerProgram.CreateConnectedPipe(pipeName, userSid));
+
+        using var client = new NamedPipeClientStream(
+            ".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+
+        await client.ConnectAsync(5_000);
+        using var server = await serverTask.WaitAsync(TimeSpan.FromSeconds(5));
+        using var reader = new StreamReader(
+            server, System.Text.Encoding.UTF8, false, 4096, leaveOpen: true);
+
+        client.Dispose();
+
+        var command = await BrokerProgram.ReadBoundedLineAsync(reader, 128 * 1024)
+            .WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Null(command);
+    }
 }
