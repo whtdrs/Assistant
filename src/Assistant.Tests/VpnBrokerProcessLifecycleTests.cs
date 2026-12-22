@@ -38,6 +38,37 @@ public sealed class VpnBrokerProcessLifecycleTests
     }
 
     [Fact]
+    public async Task IcaclsUtilityRunsThroughTheKillOnCloseLaunchPath()
+    {
+        Assert.True(OperatingSystem.IsWindows());
+
+        var icaclsPath = Path.Combine(Environment.SystemDirectory, "icacls.exe");
+        Assert.True(File.Exists(icaclsPath));
+
+        var testDirectory = Path.Combine(
+            Path.GetTempPath(), $"Assistant VPN ACL Process Test {Guid.NewGuid():N}");
+        Directory.CreateDirectory(testDirectory);
+
+        try
+        {
+            using var job = BrokerProgram.CreateKillOnCloseJob();
+            using var process = BrokerProgram.StartEngineInKillOnCloseJob(
+                icaclsPath,
+                new[] { testDirectory, "/verify" },
+                job);
+
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+
+            Assert.Equal(0, process.ExitCode);
+        }
+        finally
+        {
+            if (Directory.Exists(testDirectory))
+                Directory.Delete(testDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task SuspendedLaunchPathResumesSuccessfullyAssignedProcess()
     {
         Assert.True(OperatingSystem.IsWindows());
