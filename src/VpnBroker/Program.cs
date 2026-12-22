@@ -59,11 +59,6 @@ internal static class Program
             return 2;
         }
 
-        // The caller supplies its SID to scope the named-pipe ACL and profile paths.
-        // Never let an elevated broker trust a different account identity from argv.
-        if (!IsCurrentUserSid(userSid))
-            return 2;
-
         try
         {
             await RunBrokerAsync(args[1], userSid);
@@ -75,17 +70,31 @@ internal static class Program
         }
     }
 
-    internal static bool IsCurrentUserSid(SecurityIdentifier userSid)
+    internal static bool IsPipeClientSid(FileStream pipe, SecurityIdentifier expectedSid)
     {
-        ArgumentNullException.ThrowIfNull(userSid);
+        ArgumentNullException.ThrowIfNull(pipe);
+        ArgumentNullException.ThrowIfNull(expectedSid);
 
-        using var identity = WindowsIdentity.GetCurrent();
-        return identity.User is { } currentSid && currentSid.Equals(userSid);
+        if (!ImpersonateNamedPipeClient(pipe.SafeFileHandle))
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+
+        try
+        {
+            using var identity = WindowsIdentity.GetCurrent(true);
+            return identity?.User is { } clientSid && clientSid.Equals(expectedSid);
+        }
+        finally
+        {
+            if (!RevertToSelf())
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+        }
     }
 
     private static async Task RunBrokerAsync(string pipeName, SecurityIdentifier userSid)
     {
         using var pipe = CreateConnectedPipe(pipeName, userSid);
+        if (!IsPipeClientSid(pipe, userSid))
+            throw new UnauthorizedAccessException("VPN broker pipe client identity mismatch.");
 
         using var reader = new StreamReader(pipe, new UTF8Encoding(false), false, 4096, leaveOpen: true);
         using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 4096, leaveOpen: true)
@@ -1419,6 +1428,14 @@ internal static class Program
         [MarshalAs(UnmanagedType.Bool)]
         public bool InheritHandle;
     }
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ImpersonateNamedPipeClient(SafeFileHandle pipe);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool RevertToSelf();
 
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
