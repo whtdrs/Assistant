@@ -277,6 +277,16 @@ public sealed class VpnEngineService : IVpnEngine
         }
     }
 
+    private void CancelConnectionPreparation()
+    {
+        CancellationTokenSource? preparationCancellation;
+        lock (_connectionStateGate)
+            preparationCancellation = _connectionPreparationCancellation;
+
+        try { preparationCancellation?.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
     private void ClearReconnectTarget(VpnServer server)
     {
         CancellationTokenSource? preparationCancellation = null;
@@ -354,6 +364,7 @@ public sealed class VpnEngineService : IVpnEngine
     {
         _intentionalDisconnect = true;
         CancelPendingReconnect();
+        CancelConnectionPreparation();
         await _operationGate.WaitAsync();
         var sessionId = Volatile.Read(ref _sessionGeneration);
         try
