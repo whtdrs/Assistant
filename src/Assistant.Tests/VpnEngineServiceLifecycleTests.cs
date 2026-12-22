@@ -144,6 +144,101 @@ public sealed class VpnEngineServiceLifecycleTests
     }
 
     [Fact]
+    public async Task ForgettingSubscriptionCancelsPreparationAndPreventsConnectedState()
+    {
+        var service = new VpnEngineService();
+        using var preparationCancellation = new CancellationTokenSource();
+        var subscriptionId = Guid.NewGuid();
+        var server = new VpnServer(
+            "Selected", "vless://user@example.com:443?security=tls", "vless", subscriptionId.ToString("D"));
+
+        try
+        {
+            typeof(VpnEngineService)
+                .GetField("_lastServer", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(service, server);
+            typeof(VpnEngineService)
+                .GetField("_connectionPreparationCancellation", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(service, preparationCancellation);
+
+            service.ForgetSubscription(subscriptionId);
+
+            Assert.True(preparationCancellation.IsCancellationRequested);
+            Assert.Throws<OperationCanceledException>(() =>
+                service.TryMarkConnected(server, preparationCancellation.Token));
+            Assert.False(service.IsConnected);
+        }
+        finally
+        {
+            await service.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task RemovingSubscriptionDoesNotCancelAnEstablishedTunnel()
+    {
+        var service = new VpnEngineService();
+        using var preparationCancellation = new CancellationTokenSource();
+        var subscriptionId = Guid.NewGuid();
+        var server = new VpnServer(
+            "Selected", "vless://user@example.com:443?security=tls", "vless", subscriptionId.ToString("D"));
+
+        try
+        {
+            typeof(VpnEngineService)
+                .GetField("_lastServer", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(service, server);
+            typeof(VpnEngineService)
+                .GetField("_connectionPreparationCancellation", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(service, preparationCancellation);
+            typeof(VpnEngineService)
+                .GetProperty(nameof(VpnEngineService.IsConnected), BindingFlags.Instance | BindingFlags.Public)!
+                .SetValue(service, true);
+
+            service.ForgetSubscription(subscriptionId);
+
+            Assert.False(preparationCancellation.IsCancellationRequested);
+            Assert.True(service.IsConnected);
+            Assert.Null(typeof(VpnEngineService)
+                .GetField("_lastServer", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(service));
+        }
+        finally
+        {
+            await service.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task RefreshRemovingServerCancelsConnectionPreparation()
+    {
+        var service = new VpnEngineService();
+        using var preparationCancellation = new CancellationTokenSource();
+        var subscriptionId = Guid.NewGuid();
+        var server = new VpnServer(
+            "Selected", "vless://user@example.com:443?security=tls", "vless", subscriptionId.ToString("D"));
+
+        try
+        {
+            typeof(VpnEngineService)
+                .GetField("_lastServer", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(service, server);
+            typeof(VpnEngineService)
+                .GetField("_connectionPreparationCancellation", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(service, preparationCancellation);
+
+            service.ReconcileSubscriptionServers(subscriptionId, Array.Empty<VpnServer>());
+
+            Assert.True(preparationCancellation.IsCancellationRequested);
+            Assert.False(service.IsConnected);
+        }
+        finally
+        {
+            await service.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task DisposeRetriesBrokerCleanupAfterAnEarlierDisposeAttempt()
     {
         Assert.True(OperatingSystem.IsWindows());
