@@ -256,13 +256,19 @@ public sealed class VpnEngineService : IVpnEngine
         if (!ReferenceEquals(removed, server))
             return;
 
-        try { _reconnectCancellation?.Cancel(); } catch { }
+        CancelPendingReconnect();
+    }
+
+    internal void CancelPendingReconnect()
+    {
+        try { Volatile.Read(ref _reconnectCancellation)?.Cancel(); }
+        catch (ObjectDisposedException) { }
     }
 
     public async Task DisconnectAsync()
     {
         _intentionalDisconnect = true;
-        try { _reconnectCancellation?.Cancel(); } catch { }
+        CancelPendingReconnect();
         await _operationGate.WaitAsync();
         var sessionId = Volatile.Read(ref _sessionGeneration);
         try
