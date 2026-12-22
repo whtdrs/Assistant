@@ -172,35 +172,56 @@ public partial class VpnPanel : UserControl
 
     private void RefreshList()
     {
-        var selectedId = (SubscriptionsList.SelectedItem as VpnSubscription)?.Id;
+        var selectedSubscriptionId = (SubscriptionsList.SelectedItem as VpnSubscription)?.Id;
+        var selectedServer = ServersList.SelectedItem as VpnServer;
+        var selectedServerSubscriptionId = selectedServer?.SourceSubscriptionId;
+        var selectedServerFingerprint = selectedServer is null
+            ? null
+            : VpnServerIdentity.CreateFingerprint(selectedServer.Address);
+
         SubscriptionsList.ItemsSource = null;
         SubscriptionsList.ItemsSource = _subscriptions.ToList();
         EmptySubscriptionsText.Visibility = _subscriptions.Count == 0
             ? Visibility.Visible
             : Visibility.Collapsed;
 
-        if (selectedId is { } id)
+        if (selectedSubscriptionId is { } id)
             SubscriptionsList.SelectedItem = _subscriptions.FirstOrDefault(item => item.Id == id);
-        if (SubscriptionsList.SelectedItem is null)
+
+        // The server browser is global: show endpoints from every saved subscription
+        // immediately, without requiring the user to open each subscription first.
+        var allServers = _subscriptions
+            .SelectMany(subscription => subscription.Servers)
+            .ToList();
+        ServersList.ItemsSource = allServers;
+        EmptyServersText.Visibility = allServers.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        EmptyServersText.Text = _subscriptions.Count == 0
+            ? "Добавьте подписку, чтобы загрузить серверы."
+            : "Серверы ещё не загружены. Обновите подписки.";
+
+        if (selectedServerSubscriptionId is not null && selectedServerFingerprint is not null)
         {
-            ServersList.ItemsSource = null;
-            EmptyServersText.Visibility = Visibility.Visible;
-            SelectedServerText.Text = string.Empty;
+            ServersList.SelectedItem = allServers.FirstOrDefault(server =>
+                string.Equals(server.SourceSubscriptionId, selectedServerSubscriptionId, StringComparison.Ordinal) &&
+                string.Equals(VpnServerIdentity.CreateFingerprint(server.Address),
+                    selectedServerFingerprint, StringComparison.Ordinal));
         }
+
+        if (ServersList.SelectedItem is null && allServers.Count > 0)
+            ServersList.SelectedIndex = 0;
+
+        if (ServersList.SelectedItem is null)
+            SelectedServerText.Text = string.Empty;
+
+        UpdateConnectionControls();
     }
 
     private void SubscriptionsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        var subscription = SubscriptionsList.SelectedItem as VpnSubscription;
-        var servers = subscription?.Servers ?? Array.Empty<VpnServer>();
-        ServersList.ItemsSource = servers;
-        EmptyServersText.Visibility = servers.Count == 0
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        EmptyServersText.Text = subscription is null
-            ? "Выберите подписку выше."
-            : "Для этой подписки серверы пока не загружены.";
-        SelectedServerText.Text = string.Empty;
+        // Subscription selection is for managing the source only. The server browser
+        // always contains servers from all subscriptions and is not filtered by this list.
         UpdateConnectionControls();
     }
 
