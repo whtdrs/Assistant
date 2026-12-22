@@ -583,13 +583,8 @@ public partial class VpnPanel : UserControl
             if (selectedSubscriptionId is { } selectedId &&
                 selectedServerFingerprint is not null)
             {
-                var refreshedSelection = _subscriptions.FirstOrDefault(item => item.Id == selectedId);
-                var restoredServer = refreshedSelection?.Servers?.FirstOrDefault(server =>
-                    string.Equals(
-                        VpnServerIdentity.CreateFingerprint(server.Address),
-                        selectedServerFingerprint,
-                        StringComparison.Ordinal));
-                ServersList.SelectedItem = restoredServer;
+                ServersList.SelectedItem = VpnServerIdentity.FindServer(
+                    _subscriptions, selectedId, selectedServerFingerprint);
             }
 
             SubscriptionStatusText.Text = failedCount == 0
