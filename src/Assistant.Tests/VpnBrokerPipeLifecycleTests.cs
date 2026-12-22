@@ -25,6 +25,16 @@ public sealed class VpnBrokerPipeLifecycleTests
 
         await client.ConnectAsync(5_000);
         using var server = await serverTask.WaitAsync(TimeSpan.FromSeconds(5));
+        using var clientWriter = new StreamWriter(
+            client, System.Text.Encoding.UTF8, 1024, leaveOpen: true)
+        {
+            AutoFlush = true
+        };
+        using var serverReader = new StreamReader(
+            server, System.Text.Encoding.UTF8, false, 1024, leaveOpen: true);
+
+        await clientWriter.WriteLineAsync("authenticate");
+        Assert.Equal("authenticate", await serverReader.ReadLineAsync());
 
         Assert.True(BrokerProgram.IsPipeClientSid(server, currentSid));
         Assert.False(BrokerProgram.IsPipeClientSid(server, unrelatedSid));
