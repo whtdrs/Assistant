@@ -13,6 +13,7 @@ public sealed class CountryCodeToLipisFlagConverterTests
     [InlineData("DE", LipisFlag.DE)]
     [InlineData("nl", LipisFlag.NL)]
     [InlineData("US", LipisFlag.US)]
+    [InlineData(" GB ", LipisFlag.GB)]
     public void ConvertsIsoCountryCodeToTypedFlag(string code, LipisFlag expected)
     {
         var result = _converter.Convert(code, typeof(LipisFlag), null!, System.Globalization.CultureInfo.InvariantCulture);
@@ -23,8 +24,12 @@ public sealed class CountryCodeToLipisFlagConverterTests
     [Theory]
     [InlineData("")]
     [InlineData("XX")]
+    [InlineData("ZZ")]
+    [InlineData("0")]
+    [InlineData("USA")]
+    [InlineData("DE-AT")]
     [InlineData(null)]
-    public void UnknownCountryCodeDoesNotProduceFlag(string? code)
+    public void UnknownOrMalformedCountryCodeDoesNotProduceFlag(string? code)
     {
         var result = _converter.Convert(code!, typeof(LipisFlag), null!, System.Globalization.CultureInfo.InvariantCulture);
 
