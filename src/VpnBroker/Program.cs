@@ -411,9 +411,16 @@ internal static class Program
         var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
         var engineRoot = Path.Combine(programFiles, "Assistant", "Vpn", "Engine");
         var installPath = Path.Combine(engineRoot, XrayVersion, architecture);
+        EnsureNoReparsePointInPath(engineRoot, Path.Combine(programFiles, "Assistant"));
+        EnsureNoReparsePointInPath(installPath, Path.Combine(programFiles, "Assistant"));
+
         var markerPath = Path.Combine(installPath, ".assistant-xray-install");
         var xrayPath = Path.Combine(installPath, "xray.exe");
         var wintunPath = Path.Combine(installPath, "wintun.dll");
+
+        EnsureNoReparsePointInPath(markerPath, Path.Combine(programFiles, "Assistant"));
+        EnsureNoReparsePointInPath(xrayPath, Path.Combine(programFiles, "Assistant"));
+        EnsureNoReparsePointInPath(wintunPath, Path.Combine(programFiles, "Assistant"));
 
         if (IsTrustedInstall(markerPath, xrayPath, wintunPath, package.Sha256))
             return xrayPath;
@@ -440,9 +447,12 @@ internal static class Program
                     !File.Exists(Path.Combine(stagingPath, "wintun.dll")))
                     throw new InvalidOperationException("Required Xray runtime files are missing.");
 
+                var stagedXrayPath = Path.Combine(stagingPath, "xray.exe");
+                var stagedWintunPath = Path.Combine(stagingPath, "wintun.dll");
                 await File.WriteAllTextAsync(
                     Path.Combine(stagingPath, ".assistant-xray-install"),
-                    $"{XrayVersion}\n{package.Sha256}\n",
+                    $"{XrayVersion}\n{package.Sha256}\n" +
+                    $"{ComputeFileSha256(stagedXrayPath)}\n{ComputeFileSha256(stagedWintunPath)}\n",
                     new UTF8Encoding(false));
 
                 var backupPath = installPath + ".old-" + Guid.NewGuid().ToString("N");
@@ -497,20 +507,29 @@ internal static class Program
             !File.Exists(fullArchivePath))
             throw new InvalidOperationException("sing-box package path is not allowed.");
 
-        var engineRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-            "Assistant", "Vpn", "SingBox");
+        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        var assistantRoot = Path.Combine(programFiles, "Assistant");
+        var engineRoot = Path.Combine(assistantRoot, "Vpn", "SingBox");
         var installPath = Path.Combine(engineRoot, SingBoxVersion, architecture);
         var executablePath = Path.Combine(installPath, "sing-box.exe");
         var cronetPath = Path.Combine(installPath, "libcronet.dll");
         var markerPath = Path.Combine(installPath, ".assistant-singbox-install");
+
+        EnsureNoReparsePointInPath(engineRoot, assistantRoot);
+        EnsureNoReparsePointInPath(installPath, assistantRoot);
+        EnsureNoReparsePointInPath(markerPath, assistantRoot);
+        EnsureNoReparsePointInPath(executablePath, assistantRoot);
+        EnsureNoReparsePointInPath(cronetPath, assistantRoot);
 
         if (File.Exists(markerPath) && File.Exists(executablePath) && File.Exists(cronetPath))
         {
             try
             {
                 var lines = await File.ReadAllLinesAsync(markerPath);
-                if (lines.Length >= 2 && lines[0] == SingBoxVersion &&
-                    lines[1].Equals(package.Sha256, StringComparison.OrdinalIgnoreCase))
+                if (lines.Length >= 4 && lines[0] == SingBoxVersion &&
+                    lines[1].Equals(package.Sha256, StringComparison.OrdinalIgnoreCase) &&
+                    FixedTimeHexEquals(lines[2], ComputeFileSha256(executablePath)) &&
+                    FixedTimeHexEquals(lines[3], ComputeFileSha256(cronetPath)))
                     return executablePath;
             }
             catch { }
@@ -555,8 +574,12 @@ internal static class Program
                     FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     await input.CopyToAsync(output);
 
+                var stagedExecutablePath = Path.Combine(stagingPath, "sing-box.exe");
+                var stagedCronetPath = Path.Combine(stagingPath, "libcronet.dll");
                 await File.WriteAllTextAsync(Path.Combine(stagingPath, ".assistant-singbox-install"),
-                    $"{SingBoxVersion}\n{package.Sha256}\n", new UTF8Encoding(false));
+                    $"{SingBoxVersion}\n{package.Sha256}\n" +
+                    $"{ComputeFileSha256(stagedExecutablePath)}\n{ComputeFileSha256(stagedCronetPath)}\n",
+                    new UTF8Encoding(false));
 
                 var backupPath = installPath + ".old-" + Guid.NewGuid().ToString("N");
                 Directory.CreateDirectory(Path.GetDirectoryName(installPath)!);
@@ -590,6 +613,13 @@ internal static class Program
 
         if (!File.Exists(markerPath) || !File.Exists(executablePath) || !File.Exists(cronetPath))
             throw new InvalidOperationException("sing-box runtime installation did not complete.");
+
+        var installedMarker = await File.ReadAllLinesAsync(markerPath);
+        if (installedMarker.Length < 4 ||
+            !FixedTimeHexEquals(installedMarker[2], ComputeFileSha256(executablePath)) ||
+            !FixedTimeHexEquals(installedMarker[3], ComputeFileSha256(cronetPath)))
+            throw new CryptographicException("sing-box installed file integrity check failed.");
+
         return executablePath;
     }
 
@@ -788,9 +818,11 @@ internal static class Program
         try
         {
             var lines = File.ReadAllLines(markerPath);
-            return lines.Length >= 2 &&
+            return lines.Length >= 4 &&
                    lines[0] == XrayVersion &&
-                   lines[1].Equals(expectedSha256, StringComparison.OrdinalIgnoreCase);
+                   lines[1].Equals(expectedSha256, StringComparison.OrdinalIgnoreCase) &&
+                   FixedTimeHexEquals(lines[2], ComputeFileSha256(xrayPath)) &&
+                   FixedTimeHexEquals(lines[3], ComputeFileSha256(wintunPath));
         }
         catch (ArgumentException)
         {
@@ -806,9 +838,63 @@ internal static class Program
     private static bool HasExpectedHash(byte[] bytes, string expectedHash)
     {
         var actualHash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
-        return CryptographicOperations.FixedTimeEquals(
-            Encoding.ASCII.GetBytes(actualHash),
-            Encoding.ASCII.GetBytes(expectedHash));
+        return FixedTimeHexEquals(actualHash, expectedHash);
+    }
+
+    private static string ComputeFileSha256(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+    }
+
+    private static bool FixedTimeHexEquals(string left, string right)
+    {
+        if (left.Length != 64 || right.Length != 64)
+            return false;
+
+        try
+        {
+            var leftBytes = Convert.FromHexString(left);
+            var rightBytes = Convert.FromHexString(right);
+            return CryptographicOperations.FixedTimeEquals(leftBytes, rightBytes);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+
+    private static void EnsureNoReparsePointInPath(string path, string trustedRoot)
+    {
+        var root = Path.GetFullPath(trustedRoot)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var current = Path.GetFullPath(path);
+
+        if (!current.Equals(root, StringComparison.OrdinalIgnoreCase) &&
+            !current.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("VPN engine installation path is outside the protected Assistant directory.");
+
+        while (true)
+        {
+            if (File.Exists(current) || Directory.Exists(current))
+            {
+                if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidOperationException("VPN engine installation path contains a reparse point.");
+            }
+            else if (current.Equals(root, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new DirectoryNotFoundException("Protected Assistant installation directory is missing.");
+            }
+
+            if (current.Equals(root, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            var parent = Path.GetDirectoryName(current);
+            if (string.IsNullOrWhiteSpace(parent))
+                throw new InvalidOperationException("Could not validate VPN engine installation path.");
+
+            current = parent;
+        }
     }
 
     private static void ExtractRequiredFiles(byte[] archiveBytes, string destination)
