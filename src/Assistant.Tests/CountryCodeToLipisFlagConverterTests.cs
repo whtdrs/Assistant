@@ -1,6 +1,7 @@
 using Assistant;
 using Flags.Icons;
 using System.Windows;
+using Xunit;
 
 namespace Assistant.Tests;
 
