@@ -103,6 +103,56 @@ public sealed class VpnBrokerPipeLifecycleTests
     }
 
     [Fact]
+    public async Task BrokerDetectsActualClientProcessTerminationAsPipeEof()
+    {
+        Assert.True(OperatingSystem.IsWindows());
+
+        var pipeName = "AssistantVpn_ClientExit_" + Guid.NewGuid().ToString("N");
+        var userSid = new SecurityIdentifier(WindowsIdentity.GetCurrent().User!.Value);
+        var serverTask = Task.Run(() => BrokerProgram.CreateConnectedPipe(pipeName, userSid));
+        var powershell = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.System),
+            @"WindowsPowerShell\v1.0\powershell.exe");
+
+        using var clientProcess = Process.Start(new ProcessStartInfo
+        {
+            FileName = powershell,
+            Arguments = "-NoProfile -NonInteractive -Command " +
+                "\"$p = [IO.Pipes.NamedPipeClientStream]::new('.', '" + pipeName +
+                "', [IO.Pipes.PipeDirection]::InOut); $p.Connect(10000); Start-Sleep -Seconds 60\"",
+            UseShellExecute = false,
+            CreateNoWindow = true
+        }) ?? throw new InvalidOperationException("Could not start pipe-client test process.");
+
+        try
+        {
+            using var server = await serverTask.WaitAsync(TimeSpan.FromSeconds(15));
+            Assert.False(clientProcess.HasExited);
+
+            clientProcess.Kill();
+            await clientProcess.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+            using var reader = new StreamReader(
+                server, System.Text.Encoding.UTF8, false, 4096, leaveOpen: true);
+            var command = await BrokerProgram.ReadBoundedLineAsync(reader, 128 * 1024)
+                .WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Null(command);
+        }
+        finally
+        {
+            if (!clientProcess.HasExited)
+            {
+                clientProcess.Kill();
+                await clientProcess.WaitForExitAsync();
+            }
+
+            if (serverTask.IsFaulted)
+                _ = serverTask.Exception;
+        }
+    }
+
+    [Fact]
     public async Task BrokerDetectsClientProcessTerminationAsPipeEof()
     {
         Assert.True(OperatingSystem.IsWindows());
