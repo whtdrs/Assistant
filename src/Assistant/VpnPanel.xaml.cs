@@ -251,7 +251,7 @@ public partial class VpnPanel : UserControl
             if (string.IsNullOrWhiteSpace(query))
                 return true;
 
-            return server.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            return server.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                    server.Protocol.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                    server.Address.Contains(query, StringComparison.OrdinalIgnoreCase);
         };
