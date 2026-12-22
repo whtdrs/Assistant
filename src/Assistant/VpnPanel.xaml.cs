@@ -14,6 +14,7 @@ public partial class VpnPanel : UserControl
     private readonly List<VpnSubscription> _subscriptions = new();
     private bool _isRefreshing;
     private bool _isConnecting;
+    private bool _isDisconnecting;
     private bool _isInitializingSettings = true;
     private bool _autoConnectAttempted;
     private DateTimeOffset? _connectedAt;
@@ -236,13 +237,18 @@ public partial class VpnPanel : UserControl
 
     private async void ConnectVpn_Click(object sender, RoutedEventArgs e)
     {
-        if (_engine.IsConnected)
+        if (_isDisconnecting)
+            return;
+
+        // The power button becomes a cancellation control while connection preparation
+        // is in progress (including package download and the UAC broker handshake).
+        if (_isConnecting || _engine.IsConnected)
         {
             await DisconnectVpnAsync();
             return;
         }
 
-        if (_isConnecting || ServersList.SelectedItem is not VpnServer server)
+        if (ServersList.SelectedItem is not VpnServer server)
             return;
 
         await ConnectToServerAsync(server);
@@ -285,9 +291,14 @@ public partial class VpnPanel : UserControl
 
     private async Task DisconnectVpnAsync()
     {
-        ConnectVpnButton.IsEnabled = false;
+        if (_isDisconnecting)
+            return;
+
+        _isDisconnecting = true;
+        UpdateConnectionControls();
         try
         {
+            // DisconnectAsync also cancels an in-flight ConnectAsync preparation.
             await _engine.DisconnectAsync();
             ConnectionStatusText.Text = "Не подключено";
         }
@@ -300,6 +311,7 @@ public partial class VpnPanel : UserControl
             _connectionTimer.Stop();
             _connectedAt = null;
             ConnectionElapsedText.Text = string.Empty;
+            _isDisconnecting = false;
             UpdateConnectionControls();
         }
     }
@@ -342,15 +354,23 @@ public partial class VpnPanel : UserControl
     private void UpdateConnectionControls()
     {
         var connected = _engine.IsConnected;
-        ConnectVpnButton.Content = connected ? "ОТКЛЮЧИТЬ" : "ПОДКЛЮЧИТЬ";
-        ConnectVpnButton.Background = connected
+        ConnectVpnButton.Content = _isDisconnecting
+            ? "ОТКЛЮЧЕНИЕ"
+            : _isConnecting
+                ? "ОТМЕНИТЬ"
+                : connected ? "ОТКЛЮЧИТЬ" : "ПОДКЛЮЧИТЬ";
+        ConnectVpnButton.Background = connected || _isConnecting
             ? new System.Windows.Media.SolidColorBrush(
                 System.Windows.Media.Color.FromRgb(54, 25, 76))
             : new System.Windows.Media.SolidColorBrush(
                 System.Windows.Media.Color.FromRgb(36, 19, 58));
-        ConnectVpnButton.IsEnabled =
-            !_isConnecting && (connected || (!_isRefreshing && ServersList.SelectedItem is VpnServer));
-        DisconnectVpnButton.IsEnabled = connected && !_isConnecting;
+        ConnectVpnButton.ToolTip = _isConnecting
+            ? "Отменить подключение"
+            : connected ? "Отключить VPN" : "Подключить VPN";
+        ConnectVpnButton.IsEnabled = !_isDisconnecting &&
+            (_isConnecting || connected ||
+             (!_isRefreshing && ServersList.SelectedItem is VpnServer));
+        DisconnectVpnButton.IsEnabled = connected && !_isConnecting && !_isDisconnecting;
     }
 
     private async void AddSubscription_Click(object sender, RoutedEventArgs e)
