@@ -607,7 +607,8 @@ public partial class VpnPanel : UserControl
             _subscriptions.AddRange(refreshedSubscriptions);
 
             // A successful refresh can remove the currently selected endpoint even when
-            // the subscription itself remains. Reconcile only after persistence succeeds.            foreach (var refreshed in refreshedServerSets)
+            // the subscription itself remains. Reconcile only after persistence succeeds.
+            foreach (var refreshed in refreshedServerSets)
                 _engine.ReconcileSubscriptionServers(refreshed.SubscriptionId, refreshed.Servers);
 
             RefreshList();
