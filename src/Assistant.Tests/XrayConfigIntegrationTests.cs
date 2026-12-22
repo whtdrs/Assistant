@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Text;
 using System.Text.Json;
 using Assistant.Services;
 using Xunit;
@@ -151,6 +152,26 @@ public sealed class XrayConfigIntegrationTests
 
         Assert.Throws<InvalidOperationException>(() =>
             new XrayConfigBuilder().BuildTunnelConfig("VLESS", link));
+    }
+
+    [Fact]
+    public void RejectsDuplicateJsonPropertiesInsideVmessShareLink()
+    {
+        const string payload = """
+        {
+          "add": "vmess.example",
+          "add": "attacker.example",
+          "id": "d4c3b2a1-1111-2222-3333-0123456789ab",
+          "port": "443",
+          "scy": "auto",
+          "net": "tcp",
+          "tls": "tls"
+        }
+        """;
+        var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(payload));
+
+        Assert.Throws<InvalidOperationException>(() =>
+            new XrayConfigBuilder().BuildTunnelConfig("VMESS", "vmess://" + encoded));
     }
 
 }
