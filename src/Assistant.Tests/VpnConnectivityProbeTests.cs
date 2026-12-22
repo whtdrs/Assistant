@@ -24,7 +24,7 @@ public sealed class VpnConnectivityProbeTests
 
         var pending = VpnConnectivityProbe.AnyProbeSucceededAsync(probes);
 
-        Assert.All(started, Assert.True);
+        Assert.All(started, value => Assert.True(value));
         release.SetResult(true);
 
         Assert.True(await pending);
