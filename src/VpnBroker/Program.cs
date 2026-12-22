@@ -712,6 +712,21 @@ internal static class Program
 
             return configPath;
         }
+        catch
+        {
+            // If creation or writing fails before the path is returned to the caller,
+            // remove the partial file here; the broker's outer cleanup cannot see it.
+            try
+            {
+                if (File.Exists(configPath))
+                    File.Delete(configPath);
+            }
+            catch
+            {
+            }
+
+            throw;
+        }
         finally
         {
             if (securityDescriptor != IntPtr.Zero)
