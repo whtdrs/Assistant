@@ -11,15 +11,23 @@ namespace Assistant.Tests;
 public sealed class VpnBrokerPipeLifecycleTests
 {
     [Fact]
-    public void BrokerAcceptsOnlyTheSidOfItsCurrentWindowsIdentity()
+    public async Task BrokerAuthenticatesNamedPipeClientSidByImpersonation()
     {
         Assert.True(OperatingSystem.IsWindows());
 
-        var currentSid = WindowsIdentity.GetCurrent().User!;
+        var pipeName = "AssistantVpn_ClientSid_" + Guid.NewGuid().ToString("N");
+        var currentSid = new SecurityIdentifier(WindowsIdentity.GetCurrent().User!.Value);
         var unrelatedSid = new SecurityIdentifier(WellKnownSidType.WorldSid, null);
+        var serverTask = Task.Run(() => BrokerProgram.CreateConnectedPipe(pipeName, currentSid));
 
-        Assert.True(BrokerProgram.IsCurrentUserSid(currentSid));
-        Assert.False(BrokerProgram.IsCurrentUserSid(unrelatedSid));
+        using var client = new NamedPipeClientStream(
+            ".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+
+        await client.ConnectAsync(5_000);
+        using var server = await serverTask.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(BrokerProgram.IsPipeClientSid(server, currentSid));
+        Assert.False(BrokerProgram.IsPipeClientSid(server, unrelatedSid));
     }
 
     [Fact]
