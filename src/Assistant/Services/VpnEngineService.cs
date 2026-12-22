@@ -562,7 +562,7 @@ public sealed class VpnEngineService : IVpnEngine
 
         try
         {
-            for (var attempt = 0; attempt < delays.Length; attempt++)
+            for (var attempt = 0; attempt < delays.Count; attempt++)
             {
                 if (_intentionalDisconnect || cancellation.IsCancellationRequested ||
                     !ReferenceEquals(Volatile.Read(ref _lastServer), server) ||
@@ -584,7 +584,7 @@ public sealed class VpnEngineService : IVpnEngine
 
                 try
                 {
-                    StatusChanged?.Invoke($"Восстанавливаю VPN · попытка {attempt + 1}/{delays.Length}…");
+                    StatusChanged?.Invoke($"Восстанавливаю VPN · попытка {attempt + 1}/{delays.Count}…");
                     await ConnectAsync(server, cancellation.Token);
                     return;
                 }
