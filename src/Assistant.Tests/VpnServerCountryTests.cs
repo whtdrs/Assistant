@@ -29,6 +29,12 @@ public sealed class VpnServerCountryTests
     [InlineData("key-3927129JP Основа", "🇯🇵")]
     [InlineData("server-AE", "🇦🇪")]
     [InlineData("server-ZW", "🇿🇼")]
+    public void SupportsCountryFlagsBeyondThePreviouslyLimitedList(string name, string expected)
+    {
+        Assert.Equal(expected, VpnServerCountry.GetFlag(name));
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("key-3927129XX Основа")]
     [InlineData("server-one")]
