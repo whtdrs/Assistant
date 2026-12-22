@@ -1130,24 +1130,15 @@ internal static class Program
         string targetPath,
         params string[] arguments)
     {
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = icaclsPath,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            WorkingDirectory = Path.GetDirectoryName(icaclsPath)!
-        };
-        startInfo.ArgumentList.Add(targetPath);
-        foreach (var argument in arguments)
-            startInfo.ArgumentList.Add(argument);
+        // Give each ACL utility invocation its own kill-on-close job. The process is
+        // assigned atomically while suspended, before its first instruction executes.
+        // If the broker crashes, closing this job handle terminates icacls as well.
+        using var jobHandle = CreateKillOnCloseJob();
+        var processArguments = new List<string>(arguments.Length + 1) { targetPath };
+        processArguments.AddRange(arguments);
+        using var process = StartEngineInKillOnCloseJob(
+            icaclsPath, processArguments, jobHandle);
 
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Could not start the Windows ACL utility.");
-
-        var outputTask = process.StandardOutput.ReadToEndAsync();
-        var errorTask = process.StandardError.ReadToEndAsync();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         try
         {
@@ -1158,6 +1149,7 @@ internal static class Program
             try
             {
                 process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
             }
             catch
             {
@@ -1166,11 +1158,9 @@ internal static class Program
             throw new TimeoutException("Updating VPN install directory permissions timed out.");
         }
 
-        var output = await outputTask;
-        var error = await errorTask;
         if (process.ExitCode != 0)
             throw new InvalidOperationException(
-                $"Could not secure VPN install permissions (icacls exit {process.ExitCode}): {output} {error}");
+                $"Could not secure VPN install permissions (icacls exit {process.ExitCode}).");
     }
 
     private static void EnsureNoReparsePointInPath(string path, string trustedRoot)
