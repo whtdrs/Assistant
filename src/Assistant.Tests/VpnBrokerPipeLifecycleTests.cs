@@ -1,3 +1,4 @@
+using System.Diagnostics;
 extern alias VpnBrokerAssembly;
 using System.ComponentModel;
 using System.IO.Pipes;
