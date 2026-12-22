@@ -427,9 +427,6 @@ internal static class Program
         EnsureNoReparsePointInPath(xrayPath, Path.Combine(programFiles, "Assistant"));
         EnsureNoReparsePointInPath(wintunPath, Path.Combine(programFiles, "Assistant"));
 
-        if (IsTrustedInstall(markerPath, xrayPath, wintunPath, package.Sha256))
-            return xrayPath;
-
         var archiveInfo = new FileInfo(fullArchivePath);
         if (!archiveInfo.Exists || archiveInfo.Length is <= 0 or > MaximumArchiveBytes)
             throw new InvalidOperationException("Xray package size is invalid.");
@@ -439,6 +436,12 @@ internal static class Program
         {
             if (!HasExpectedHash(archiveBytes, package.Sha256))
                 throw new CryptographicException("Xray package checksum validation failed.");
+
+            var expectedXrayHash = GetArchiveEntrySha256(archiveBytes, "xray.exe");
+            var expectedWintunHash = GetArchiveEntrySha256(archiveBytes, "wintun.dll");
+            if (IsTrustedInstall(
+                markerPath, xrayPath, wintunPath, package.Sha256, expectedXrayHash, expectedWintunHash))
+                return xrayPath;
 
             Directory.CreateDirectory(engineRoot);
             var stagingPath = Path.Combine(engineRoot, ".install-" + Guid.NewGuid().ToString("N"));
@@ -492,7 +495,10 @@ internal static class Program
             CryptographicOperations.ZeroMemory(archiveBytes);
         }
 
-        if (!IsTrustedInstall(markerPath, xrayPath, wintunPath, package.Sha256))
+        if (!IsTrustedInstall(
+            markerPath, xrayPath, wintunPath, package.Sha256,
+            GetArchiveEntrySha256(archiveBytes, "xray.exe"),
+            GetArchiveEntrySha256(archiveBytes, "wintun.dll")))
             throw new InvalidOperationException("Xray runtime installation did not complete.");
 
         return xrayPath;
@@ -526,10 +532,6 @@ internal static class Program
         EnsureNoReparsePointInPath(executablePath, assistantRoot);
         EnsureNoReparsePointInPath(cronetPath, assistantRoot);
 
-        if (HasValidInstallMarker(
-            markerPath, executablePath, cronetPath, SingBoxVersion, package.Sha256))
-            return executablePath;
-
         var archiveInfo = new FileInfo(fullArchivePath);
         if (archiveInfo.Length is <= 0 or > MaximumArchiveBytes)
             throw new InvalidOperationException("sing-box package size is invalid.");
@@ -539,6 +541,14 @@ internal static class Program
         {
             if (!HasExpectedHash(archiveBytes, package.Sha256))
                 throw new CryptographicException("sing-box package checksum validation failed.");
+
+            var expectedExecutableHash = GetArchiveEntrySha256(archiveBytes, "sing-box.exe");
+            var expectedCronetHash = GetArchiveEntrySha256(archiveBytes, "libcronet.dll");
+            if (HasValidInstallMarker(
+                    markerPath, executablePath, cronetPath, SingBoxVersion, package.Sha256) &&
+                FixedTimeHexEquals(ComputeFileSha256(executablePath), expectedExecutableHash) &&
+                FixedTimeHexEquals(ComputeFileSha256(cronetPath), expectedCronetHash))
+                return executablePath;
 
             Directory.CreateDirectory(engineRoot);
             var stagingPath = Path.Combine(engineRoot, ".install-singbox-" + Guid.NewGuid().ToString("N"));
@@ -606,13 +616,10 @@ internal static class Program
             CryptographicOperations.ZeroMemory(archiveBytes);
         }
 
-        if (!File.Exists(markerPath) || !File.Exists(executablePath) || !File.Exists(cronetPath))
-            throw new InvalidOperationException("sing-box runtime installation did not complete.");
-
-        var installedMarker = await File.ReadAllLinesAsync(markerPath);
-        if (installedMarker.Length < 4 ||
-            !FixedTimeHexEquals(installedMarker[2], ComputeFileSha256(executablePath)) ||
-            !FixedTimeHexEquals(installedMarker[3], ComputeFileSha256(cronetPath)))
+        if (!HasValidInstallMarker(
+                markerPath, executablePath, cronetPath, SingBoxVersion, package.Sha256) ||
+            !FixedTimeHexEquals(ComputeFileSha256(executablePath), expectedExecutableHash) ||
+            !FixedTimeHexEquals(ComputeFileSha256(cronetPath), expectedCronetHash))
             throw new CryptographicException("sing-box installed file integrity check failed.");
 
         return executablePath;
@@ -805,8 +812,13 @@ internal static class Program
         string markerPath,
         string xrayPath,
         string wintunPath,
-        string expectedSha256) =>
-        HasValidInstallMarker(markerPath, xrayPath, wintunPath, XrayVersion, expectedSha256);
+        string expectedArchiveSha256,
+        string expectedXraySha256,
+        string expectedWintunSha256) =>
+        HasValidInstallMarker(
+            markerPath, xrayPath, wintunPath, XrayVersion, expectedArchiveSha256) &&
+        FixedTimeHexEquals(ComputeFileSha256(xrayPath), expectedXraySha256) &&
+        FixedTimeHexEquals(ComputeFileSha256(wintunPath), expectedWintunSha256);
 
     internal static bool HasValidInstallMarker(
         string markerPath,
@@ -843,6 +855,21 @@ internal static class Program
     {
         var actualHash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
         return FixedTimeHexEquals(actualHash, expectedHash);
+    }
+
+    private static string GetArchiveEntrySha256(byte[] archiveBytes, string expectedFileName)
+    {
+        using var archiveStream = new MemoryStream(archiveBytes, writable: false);
+        using var archive = new ZipArchive(archiveStream, ZipArchiveMode.Read);
+        var entry = archive.Entries.FirstOrDefault(candidate =>
+            Path.GetFileName(candidate.FullName.Replace('\\', '/'))
+                .Equals(expectedFileName, StringComparison.OrdinalIgnoreCase));
+
+        if (entry is null || entry.Length is <= 0 or > MaximumArchiveBytes)
+            throw new InvalidOperationException($"Required VPN engine file {expectedFileName} is missing from its pinned archive.");
+
+        using var entryStream = entry.Open();
+        return Convert.ToHexString(SHA256.HashData(entryStream)).ToLowerInvariant();
     }
 
     private static string ComputeFileSha256(string path)
