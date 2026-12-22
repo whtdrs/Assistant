@@ -30,7 +30,11 @@ public sealed class VpnBrokerInstallTreeAclTests
             await RunIcaclsAsync(nestedDirectory, "/grant", "*S-1-5-32-545:(M)");
             await RunIcaclsAsync(executable, "/grant", "*S-1-5-32-545:(M)");
 
-            await BrokerProgram.SecureVpnInstallTreeAsync(vpnRoot, assistantRoot);
+            using var vpnLock = await BrokerProgram.SecureVpnInstallTreeAsync(vpnRoot, assistantRoot);
+            Assert.NotNull(vpnLock);
+
+            var competingLock = await BrokerProgram.SecureVpnInstallTreeAsync(vpnRoot, assistantRoot);
+            Assert.Null(competingLock);
 
             AssertProtected(assistantRoot, isDirectory: true);
             AssertProtected(vpnRoot, isDirectory: true);
