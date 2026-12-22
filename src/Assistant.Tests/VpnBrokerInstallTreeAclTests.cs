@@ -36,6 +36,12 @@ public sealed class VpnBrokerInstallTreeAclTests
             var competingLock = await BrokerProgram.SecureVpnInstallTreeAsync(vpnRoot, assistantRoot);
             Assert.Null(competingLock);
 
+            // Closing the broker's lock handle (including on process termination) must
+            // allow the next broker instance to acquire the exclusive installation lock.
+            vpnLock!.Dispose();
+            using var reacquiredLock = await BrokerProgram.SecureVpnInstallTreeAsync(vpnRoot, assistantRoot);
+            Assert.NotNull(reacquiredLock);
+
             AssertProtected(assistantRoot, isDirectory: true);
             AssertProtected(vpnRoot, isDirectory: true);
             AssertProtected(Path.Combine(vpnRoot, "SingBox"), isDirectory: true);
