@@ -209,8 +209,6 @@ public partial class VpnPanel : UserControl
                     selectedServerFingerprint, StringComparison.Ordinal));
         }
 
-        if (ServersList.SelectedItem is null && allServers.Count > 0)
-            ServersList.SelectedIndex = 0;
 
         if (ServersList.SelectedItem is null)
             SelectedServerText.Text = string.Empty;
