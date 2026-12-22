@@ -352,7 +352,6 @@ public sealed class VpnEngineService : IVpnEngine
                 if (response?.Status == "exited" || response?.Status == "error")
                 {
                     brokerExit.TrySetResult(response.Status);
-                    IsConnected = false;
                     StatusChanged?.Invoke("VPN-соединение прервано.");
                     break;
                 }
