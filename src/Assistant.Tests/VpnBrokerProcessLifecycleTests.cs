@@ -198,6 +198,10 @@ public sealed class VpnBrokerProcessLifecycleTests
                     ?? throw new InvalidOperationException("Broker fixture did not report its config path.");
 
                 Assert.False(broker.HasExited);
+                Assert.True(IsProcessRunning(enginePid), "Broker fixture did not keep its engine process alive.");
+                Assert.Throws<IOException>(() => new FileStream(
+                    lockPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None));
+
                 broker.Kill();
                 await broker.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
 
