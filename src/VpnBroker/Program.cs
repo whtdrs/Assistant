@@ -93,8 +93,6 @@ internal static class Program
     private static async Task RunBrokerAsync(string pipeName, SecurityIdentifier userSid)
     {
         using var pipe = CreateConnectedPipe(pipeName, userSid);
-        if (!IsPipeClientSid(pipe, userSid))
-            throw new UnauthorizedAccessException("VPN broker pipe client identity mismatch.");
 
         using var reader = new StreamReader(pipe, new UTF8Encoding(false), false, 4096, leaveOpen: true);
         using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 4096, leaveOpen: true)
@@ -112,6 +110,11 @@ internal static class Program
             var commandLine = await ReadBoundedLineAsync(reader, 128 * 1024);
             if (string.IsNullOrWhiteSpace(commandLine))
                 return;
+
+            // Windows can impersonate a named-pipe client only after a message is read.
+            // Authenticate the sender before parsing or acting on the privileged request.
+            if (!IsPipeClientSid(pipe, userSid))
+                throw new UnauthorizedAccessException("VPN broker pipe client identity mismatch.");
 
             var command = JsonSerializer.Deserialize<BrokerCommand>(commandLine, JsonOptions);
             if (command is null || command.Command != "start" ||
