@@ -59,11 +59,13 @@ public sealed class SingBoxIntegrationTests
         Assert.Contains("DNS", exception.Message);
     }
 
-    [Fact]
-    public async Task GeneratedTunnelConfigPassesPinnedSingBoxValidatorWhenAvailable()
+    [Theory]
+    [InlineData("hysteria2", "hysteria2://secret@example.com:443?sni=example.com&obfs=salamander&obfs-password=obfs-secret")]
+    [InlineData("tuic", "tuic://d4c3b2a1-1111-2222-3333-0123456789ab:secret@example.com:443?sni=example.com")]
+    public async Task GeneratedTunnelConfigPassesPinnedSingBoxValidatorWhenAvailable(
+        string protocol, string link)
     {
-        const string link = "hysteria2://secret@example.com:443?sni=example.com&obfs=salamander&obfs-password=obfs-secret";
-        var config = _builder.BuildTunnelConfig("hysteria2", link);
+        var config = _builder.BuildTunnelConfig(protocol, link);
 
         using (var document = JsonDocument.Parse(config))
         {
