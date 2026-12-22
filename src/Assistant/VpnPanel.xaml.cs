@@ -349,7 +349,7 @@ public partial class VpnPanel : UserControl
             : new System.Windows.Media.SolidColorBrush(
                 System.Windows.Media.Color.FromRgb(36, 19, 58));
         ConnectVpnButton.IsEnabled =
-            !_isConnecting && (connected || ServersList.SelectedItem is VpnServer);
+            !_isConnecting && (connected || (!_isRefreshing && ServersList.SelectedItem is VpnServer));
         DisconnectVpnButton.IsEnabled = connected && !_isConnecting;
     }
 
@@ -666,6 +666,8 @@ public partial class VpnPanel : UserControl
         RefreshSubscriptionsButton.IsEnabled = !busy;
         SubscriptionInput.IsEnabled = !busy;
         SubscriptionsList.IsEnabled = !busy;
+        ServersList.IsEnabled = !busy;
+        UpdateConnectionControls();
         if (!string.IsNullOrEmpty(message))
             SubscriptionStatusText.Text = message;
     }
