@@ -446,14 +446,8 @@
                                        Foreground="{StaticResource VpnMuted}" FontSize="11" Margin="0,4,0,0"/>
                             <ListBox x:Name="ServersList" Style="{StaticResource VpnListBox}"
                                      Margin="0,14,0,0"
-                                     SelectionChanged="ServersList_SelectionChanged">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <ContentPresenter Content="{Binding}"
-                                                          ContentTemplate="{StaticResource VpnServerItemTemplate}"/>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
+                                     ItemTemplate="{StaticResource VpnServerItemTemplate}"
+                                     SelectionChanged="ServersList_SelectionChanged"/>
                             <TextBlock x:Name="EmptyServersText" Text="Сначала добавьте подписку и выберите её слева."
                                        Foreground="#81758D" FontSize="11" TextWrapping="Wrap"
                                        Margin="2,10,2,2"/>
