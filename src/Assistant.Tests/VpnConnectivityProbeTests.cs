@@ -31,6 +31,31 @@ public sealed class VpnConnectivityProbeTests
     }
 
     [Fact]
+    public async Task SynchronousProbeFailureDoesNotLeaveOtherProbesUnobserved()
+    {
+        var otherProbeStarted = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseOtherProbe = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var pending = VpnConnectivityProbe.AnyProbeSucceededAsync(new Func<Task<bool>>[]
+        {
+            () => throw new InvalidOperationException("Probe setup failed."),
+            async () =>
+            {
+                otherProbeStarted.SetResult(true);
+                return await releaseOtherProbe.Task;
+            }
+        });
+
+        await otherProbeStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.False(pending.IsCompleted);
+
+        releaseOtherProbe.SetResult(false);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => pending);
+    }
+
+    [Fact]
     public async Task ReachabilityFailsOnlyWhenEveryTargetFails()
     {
         var result = await VpnConnectivityProbe.AnyProbeSucceededAsync(new Func<Task<bool>>[]
