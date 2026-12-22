@@ -457,11 +457,11 @@
                                              VerticalContentAlignment="Center"
                                              FontSize="11" ToolTip="Поиск сервера"
                                              TextChanged="VpnServerSearchInput_TextChanged"/>
-                                    <Button Grid.Column="2" Content="☷"
+                                    <Button Grid.Column="2" Content="×"
                                             Style="{StaticResource VpnSecondaryButton}"
                                             Height="38" Width="42" Padding="0"
-                                            FontSize="17" ToolTip="Фильтры серверов"
-                                            Click="VpnServerFilters_Click"/>
+                                            FontSize="17" ToolTip="Очистить поиск"
+                                            Click="ClearVpnServerSearch_Click"/>
                                 </Grid>
                                 <ListBox x:Name="ServersList" Grid.Row="2"
                                          Style="{StaticResource VpnListBox}"
