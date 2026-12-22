@@ -107,24 +107,15 @@ internal static class Program
             var vpnRoot = Path.Combine(assistantRoot, "Vpn");
 
             EnsureNoReparsePointInPath(assistantRoot, programFiles);
-            await SecureVpnInstallTreeAsync(vpnRoot, assistantRoot);
-
-            var engineRoot = Path.Combine(vpnRoot, "Engine");
-            Directory.CreateDirectory(engineRoot);
-
-            try
-            {
-                vpnLock = new FileStream(
-                    Path.Combine(engineRoot, "vpn.lock"),
-                    FileMode.OpenOrCreate,
-                    FileAccess.ReadWrite,
-                    FileShare.None);
-            }
-            catch (IOException)
+            vpnLock = await SecureVpnInstallTreeAsync(vpnRoot, assistantRoot);
+            if (vpnLock is null)
             {
                 await SendAsync(writer, "error", "Another VPN tunnel is already active on this computer.");
                 return;
             }
+
+            var engineRoot = Path.Combine(vpnRoot, "Engine");
+            Directory.CreateDirectory(engineRoot);
 
             var engine = command.Engine?.Trim().ToLowerInvariant();
             if (engine is not ("xray" or "sing-box"))
@@ -898,7 +889,7 @@ internal static class Program
         }
     }
 
-    internal static async Task SecureVpnInstallTreeAsync(string vpnRoot, string assistantRoot)
+    internal static async Task<FileStream?> SecureVpnInstallTreeAsync(string vpnRoot, string assistantRoot)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(vpnRoot);
         ArgumentException.ThrowIfNullOrWhiteSpace(assistantRoot);
@@ -933,17 +924,56 @@ internal static class Program
         Directory.CreateDirectory(fullVpnRoot);
         EnsureNoReparsePointInPath(fullVpnRoot, trustedAssistantRoot);
 
-        // Lock each directory before enumerating its children. The parent then prevents
-        // users from replacing child entries while their own ACLs are being repaired.
+        // Secure the common root before acquiring the machine-wide VPN lock. Once the
+        // lock is held, no second broker can rewrite ACLs while the engine is running.
         await ApplyProtectedAclAsync(icaclsPath, fullVpnRoot, isDirectory: true);
-        await SecureVpnChildrenRecursivelyAsync(icaclsPath, fullVpnRoot);
-        EnsureNoReparsePointsRecursively(fullVpnRoot);
+
+        var lockPath = Path.Combine(fullVpnRoot, "vpn.lock");
+        EnsureNoReparsePointInPath(lockPath, fullVpnRoot);
+        try
+        {
+            using var createLock = new FileStream(
+                lockPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.ReadWrite);
+        }
+        catch (IOException) when (File.Exists(lockPath))
+        {
+            // Another broker may have created the shared lock file first.
+        }
+
+        FileStream lockStream;
+        try
+        {
+            lockStream = new FileStream(
+                lockPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException exception) when ((exception.HResult & 0xFFFF) == 32)
+        {
+            return null;
+        }
+
+        try
+        {
+            await SecureVpnChildrenRecursivelyAsync(icaclsPath, fullVpnRoot, lockPath);
+            EnsureNoReparsePointsRecursively(fullVpnRoot);
+            return lockStream;
+        }
+        catch
+        {
+            lockStream.Dispose();
+            throw;
+        }
     }
 
-    private static async Task SecureVpnChildrenRecursivelyAsync(string icaclsPath, string directoryPath)
+    private static async Task SecureVpnChildrenRecursivelyAsync(
+        string icaclsPath,
+        string directoryPath,
+        string lockPath)
     {
         foreach (var entry in Directory.EnumerateFileSystemEntries(directoryPath))
         {
+            if (entry.Equals(lockPath, StringComparison.OrdinalIgnoreCase))
+                continue;
+
             var attributes = File.GetAttributes(entry);
             if ((attributes & FileAttributes.ReparsePoint) != 0)
                 throw new InvalidOperationException("VPN install tree contains a reparse point.");
@@ -951,7 +981,7 @@ internal static class Program
             var isDirectory = (attributes & FileAttributes.Directory) != 0;
             await ApplyProtectedAclAsync(icaclsPath, entry, isDirectory);
             if (isDirectory)
-                await SecureVpnChildrenRecursivelyAsync(icaclsPath, entry);
+                await SecureVpnChildrenRecursivelyAsync(icaclsPath, entry, lockPath);
         }
     }
 
