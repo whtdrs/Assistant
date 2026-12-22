@@ -38,6 +38,7 @@ public sealed class VpnEngineService : IVpnEngine
     private VpnServer? _lastServer;
     private CancellationTokenSource? _reconnectCancellation;
     private CancellationTokenSource? _connectionPreparationCancellation;
+    private long _connectionIntentGeneration;
 
     public VpnEngineService()
     {
@@ -66,6 +67,10 @@ public sealed class VpnEngineService : IVpnEngine
         VpnServer server,
         CancellationToken cancellationToken = default)
     {
+        long connectionIntentGeneration;
+        lock (_connectionStateGate)
+            connectionIntentGeneration = _connectionIntentGeneration;
+
         await _operationGate.WaitAsync(cancellationToken);
         var sessionId = 0;
         CancellationTokenSource? preparationCancellation = null;
@@ -75,11 +80,16 @@ public sealed class VpnEngineService : IVpnEngine
             if (IsConnected || _pipe is not null)
                 throw new InvalidOperationException("VPN уже подключается или подключён.");
 
-            sessionId = Interlocked.Increment(ref _sessionGeneration);
-            _intentionalDisconnect = false;
-            preparationCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             lock (_connectionStateGate)
             {
+                if (connectionIntentGeneration != _connectionIntentGeneration)
+                    throw new OperationCanceledException(
+                        "The connection request was superseded by a disconnect request.",
+                        cancellationToken);
+
+                sessionId = Interlocked.Increment(ref _sessionGeneration);
+                _intentionalDisconnect = false;
+                preparationCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 _connectionPreparationCancellation = preparationCancellation;
                 Volatile.Write(ref _lastServer, server);
             }
@@ -277,16 +287,6 @@ public sealed class VpnEngineService : IVpnEngine
         }
     }
 
-    private void CancelConnectionPreparation()
-    {
-        CancellationTokenSource? preparationCancellation;
-        lock (_connectionStateGate)
-            preparationCancellation = _connectionPreparationCancellation;
-
-        try { preparationCancellation?.Cancel(); }
-        catch (ObjectDisposedException) { }
-    }
-
     private void ClearReconnectTarget(VpnServer server)
     {
         CancellationTokenSource? preparationCancellation = null;
@@ -362,14 +362,21 @@ public sealed class VpnEngineService : IVpnEngine
 
     public async Task DisconnectAsync()
     {
-        _intentionalDisconnect = true;
+        CancellationTokenSource? preparationCancellation;
+        lock (_connectionStateGate)
+        {
+            _connectionIntentGeneration++;
+            _intentionalDisconnect = true;
+            preparationCancellation = _connectionPreparationCancellation;
+        }
+
         CancelPendingReconnect();
-        CancelConnectionPreparation();
+        try { preparationCancellation?.Cancel(); }
+        catch (ObjectDisposedException) { }
         await _operationGate.WaitAsync();
         var sessionId = Volatile.Read(ref _sessionGeneration);
         try
         {
-            _intentionalDisconnect = true;
             if (_writer is null && _pipe is null && _brokerProcess is null)
             {
                 IsConnected = false;
