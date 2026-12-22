@@ -227,8 +227,10 @@ internal static class Program
                 engineProcess.Dispose();
             }
 
+            // Close the job first so no engine process can still hold the config open.
+            // Keep the exclusive install lock until cleanup has been attempted; otherwise a
+            // second broker could enter stale-file cleanup while this broker is deleting it.
             jobHandle?.Dispose();
-            vpnLock?.Dispose();
 
             if (!string.IsNullOrWhiteSpace(configPath))
             {
@@ -239,8 +241,12 @@ internal static class Program
                 }
                 catch
                 {
+                    // A later broker startup retries stale-config cleanup after acquiring
+                    // the same exclusive lock. Never release the lock before this attempt.
                 }
             }
+
+            vpnLock?.Dispose();
         }
     }
 
