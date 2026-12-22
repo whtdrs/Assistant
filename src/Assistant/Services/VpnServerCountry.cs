@@ -57,10 +57,6 @@ public static class VpnServerCountry
         @"(?<![A-Za-z])([A-Za-z]{2})(?![A-Za-z])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-    private static readonly Regex AttachedCountryCode = new(
-        @"(?<=\d)([A-Za-z]{2})",
-        RegexOptions.Compiled | RegexOptions.CultureInvariant);
-
     public static string GetFlag(string? serverName)
     {
         var code = GetCountryCode(serverName);
@@ -77,7 +73,9 @@ public static class VpnServerCountry
             result = Regex.Replace(result, $@"(?<![\p{{L}}]){Regex.Escape(name)}(?![\p{{L}}])",
                 string.Empty, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-        result = AttachedCountryCode.Replace(result, string.Empty);
+        var attachedIndex = FindAttachedCountryCodeIndex(result);
+        if (attachedIndex >= 0)
+            result = result.Remove(attachedIndex, 2);
         result = CountryCodeToken.Replace(result, match =>
             SupportedCountryCodes.Contains(match.Groups[1].Value) ? string.Empty : match.Value);
 
@@ -95,9 +93,13 @@ public static class VpnServerCountry
                 return code;
         }
 
-        var attached = AttachedCountryCode.Match(serverName);
-        if (attached.Success && SupportedCountryCodes.Contains(attached.Groups[1].Value))
-            return attached.Groups[1].Value.ToUpperInvariant();
+        var attachedIndex = FindAttachedCountryCodeIndex(serverName);
+        if (attachedIndex >= 0)
+        {
+            var attachedCode = serverName.Substring(attachedIndex, 2);
+            if (SupportedCountryCodes.Contains(attachedCode))
+                return attachedCode.ToUpperInvariant();
+        }
 
         foreach (Match match in CountryCodeToken.Matches(serverName))
         {
@@ -107,6 +109,25 @@ public static class VpnServerCountry
         }
 
         return null;
+    }
+
+    private static int FindAttachedCountryCodeIndex(string value)
+    {
+        for (var index = 1; index + 1 < value.Length; index++)
+        {
+            if (!char.IsAsciiDigit(value[index - 1]) ||
+                !char.IsAsciiLetter(value[index]) ||
+                !char.IsAsciiLetter(value[index + 1]))
+                continue;
+
+            var end = index + 2;
+            if (end < value.Length && char.IsAsciiLetter(value[end]))
+                continue;
+
+            return index;
+        }
+
+        return -1;
     }
 
     private static string ToFlag(string countryCode)
