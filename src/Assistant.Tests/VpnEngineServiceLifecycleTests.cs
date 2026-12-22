@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using Assistant.Services;
 using Xunit;
 
@@ -18,6 +19,48 @@ public sealed class VpnEngineServiceLifecycleTests
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
             VpnEngineService.WaitForBrokerExitOrKillAsync(
                 process, TimeSpan.Zero, TimeSpan.Zero));
+    }
+
+
+    [Fact]
+    public async Task DisposeRetriesBrokerCleanupAfterAnEarlierDisposeAttempt()
+    {
+        Assert.True(OperatingSystem.IsWindows());
+
+        var pingPath = Path.Combine(Environment.SystemDirectory, "ping.exe");
+        Assert.True(File.Exists(pingPath));
+
+        using var broker = Process.Start(new ProcessStartInfo
+        {
+            FileName = pingPath,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            ArgumentList = { "-n", "120", "-w", "1000", "127.0.0.1" }
+        }) ?? throw new InvalidOperationException("Could not start broker lifecycle fixture.");
+
+        var service = new VpnEngineService();
+        try
+        {
+            // Simulate a previous DisposeAsync attempt that marked the service disposed
+            // but could not confirm broker termination, leaving its process handle behind.
+            typeof(VpnEngineService)
+                .GetField("_disposed", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(service, true);
+            typeof(VpnEngineService)
+                .GetField("_brokerProcess", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(service, broker);
+
+            await service.DisposeAsync();
+
+            Assert.True(broker.HasExited,
+                "A repeated DisposeAsync call must retry cleanup of the retained broker process.");
+        }
+        finally
+        {
+            await service.DisposeAsync();
+            if (!broker.HasExited)
+                broker.Kill();
+        }
     }
 
     [Fact]
