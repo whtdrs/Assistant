@@ -548,6 +548,9 @@ public sealed class VpnEngineService : IVpnEngine
         return tunnel is not null && VpnRouteMonitor.IsTrafficRoutedThrough(tunnel);
     }
 
+    internal static IReadOnlyList<int> ReconnectDelaysSeconds { get; } =
+        Array.AsReadOnly(new[] { 2, 4, 8, 16, 30 });
+
     private async Task AttemptReconnectAsync(VpnServer server)
     {
         if (!await _reconnectGate.WaitAsync(0))
@@ -555,7 +558,7 @@ public sealed class VpnEngineService : IVpnEngine
 
         using var cancellation = new CancellationTokenSource();
         Volatile.Write(ref _reconnectCancellation, cancellation);
-        var delays = new[] { 2, 4, 8, 16, 30 };
+        var delays = ReconnectDelaysSeconds;
 
         try
         {
