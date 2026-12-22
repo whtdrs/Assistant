@@ -29,6 +29,8 @@ public sealed class VpnCountryCodeToLipisFlagConverter : IValueConverter
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
         if (value is not string code ||
+            code.Trim().Length != 2 ||
+            string.IsNullOrEmpty(VpnServerCountry.GetFlag(code.Trim())) ||
             !Enum.TryParse<LipisFlag>(code.Trim(), ignoreCase: true, out var flag) ||
             !Enum.IsDefined(flag))
         {
