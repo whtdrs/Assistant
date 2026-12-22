@@ -86,4 +86,19 @@ public sealed class VpnSubscriptionLoaderLimitsTests
         Assert.Contains("некорректную ссылку", exception.Message);
     }
 
+
+    [Fact]
+    public async Task RejectsBase64SubscriptionWithInvalidUtf8()
+    {
+        var encoded = Convert.ToBase64String(
+            new byte[] { 0x76, 0x6c, 0x65, 0x73, 0x73, 0x3a, 0x2f, 0x2f, 0xff });
+        var subscription = new VpnSubscription(
+            Guid.NewGuid(), "invalid-base64-utf8", encoded, "base64", DateTimeOffset.UtcNow);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _loader.LoadAsync(subscription));
+
+        Assert.Contains("не найдено поддерживаемых серверов", exception.Message);
+    }
+
 }
