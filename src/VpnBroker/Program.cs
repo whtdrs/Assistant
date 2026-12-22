@@ -85,8 +85,11 @@ internal static class Program
         }
         finally
         {
+            // Reverting is mandatory before the broker continues privileged work.
+            // If Windows cannot restore the broker token, terminate the broker so its
+            // kill-on-close job tears down every VPN engine process.
             if (!RevertToSelf())
-                throw new Win32Exception(Marshal.GetLastWin32Error());
+                Environment.FailFast("VPN broker could not revert named-pipe client impersonation.");
         }
     }
 
