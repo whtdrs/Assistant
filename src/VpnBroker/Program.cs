@@ -500,7 +500,10 @@ internal static class Program
             if (HasOnlyExpectedFiles(installPath, ".assistant-xray-install", "xray.exe", "wintun.dll") &&
                 IsTrustedInstall(
                     markerPath, xrayPath, wintunPath, package.Sha256, expectedXrayHash, expectedWintunHash))
+            {
+                CleanupStaleBackupDirectories(installPath);
                 return xrayPath;
+            }
 
             Directory.CreateDirectory(engineRoot);
             var stagingPath = Path.Combine(engineRoot, ".install-" + Guid.NewGuid().ToString("N"));
@@ -556,6 +559,7 @@ internal static class Program
                 // The new installation is committed and verified. Failure to remove
                 // the old backup must never roll back the working installation.
                 TryDeleteBackupDirectory(backupPath);
+                CleanupStaleBackupDirectories(installPath);
             }
             finally
             {
@@ -623,7 +627,10 @@ internal static class Program
                     markerPath, executablePath, cronetPath, SingBoxVersion, package.Sha256) &&
                 FixedTimeHexEquals(ComputeFileSha256(executablePath), expectedExecutableHash) &&
                 FixedTimeHexEquals(ComputeFileSha256(cronetPath), expectedCronetHash))
+            {
+                CleanupStaleBackupDirectories(installPath);
                 return executablePath;
+            }
 
             Directory.CreateDirectory(engineRoot);
             var stagingPath = Path.Combine(engineRoot, ".install-singbox-" + Guid.NewGuid().ToString("N"));
@@ -1214,6 +1221,39 @@ internal static class Program
         {
             if (Directory.Exists(backupPath))
                 Directory.Delete(backupPath, recursive: true);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    internal static void CleanupStaleBackupDirectories(string installPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(installPath);
+
+        try
+        {
+            var fullInstallPath = Path.GetFullPath(installPath);
+            var parent = Path.GetDirectoryName(fullInstallPath);
+            if (string.IsNullOrWhiteSpace(parent) || !Directory.Exists(parent))
+                return;
+
+            var backupPrefix = Path.GetFileName(fullInstallPath) + ".old-";
+            foreach (var backupPath in Directory.EnumerateDirectories(
+                         parent, backupPrefix + "*", SearchOption.TopDirectoryOnly))
+            {
+                var backupName = Path.GetFileName(backupPath);
+                var suffix = backupName[backupPrefix.Length..];
+                if (!Guid.TryParseExact(suffix, "N", out _))
+                    continue;
+
+                try
+                {
+                    if ((File.GetAttributes(backupPath) & FileAttributes.ReparsePoint) == 0)
+                        TryDeleteBackupDirectory(backupPath);
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
