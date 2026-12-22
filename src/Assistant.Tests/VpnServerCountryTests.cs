@@ -390,6 +390,62 @@ public sealed class VpnServerCountryTests
                 $"Shared VPN server DataTemplate failed: {failure}");
     }
 
+    [Fact]
+    public void ActualVpnPanelServerListUsesRectangularFlagTemplate()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            VpnPanel? panel = null;
+            try
+            {
+                panel = new VpnPanel();
+                var servers = Assert.IsType<ListBox>(panel.FindName("ServersList"));
+                var server = new VpnServer(
+                    "key-3927129DE Основа",
+                    "vless://example.com:443",
+                    "VLESS",
+                    Guid.NewGuid().ToString("D"));
+
+                servers.ItemsSource = new[] { server };
+                panel.Measure(new Size(900, 700));
+                panel.Arrange(new Rect(0, 0, 900, 700));
+                panel.UpdateLayout();
+                Dispatcher.CurrentDispatcher.Invoke(
+                    DispatcherPriority.DataBind,
+                    new Action(() => { }));
+                servers.UpdateLayout();
+
+                var container = Assert.IsType<ListBoxItem>(
+                    servers.ItemContainerGenerator.ContainerFromIndex(0));
+                var icon = FindVisualChild<Flags.Icons.WPF.FlagIcon>(container);
+                Assert.NotNull(icon);
+                Assert.Equal(LipisFlag.DE, icon!.Lipis);
+
+                var name = FindVisualChild<TextBlock>(container);
+                Assert.NotNull(name);
+                Assert.Equal("key-3927129 Основа", name!.Text);
+            }
+            catch (Exception exception)
+            {
+                failure = exception;
+            }
+            finally
+            {
+                if (panel is not null)
+                    panel.ShutdownAsync().GetAwaiter().GetResult();
+            }
+        });
+
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        if (failure is not null)
+            throw new Xunit.Sdk.XunitException(
+                $"Actual VPN server ListBox did not render the rectangular country flag: {failure}");
+    }
+
     private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
     {
         var childCount = VisualTreeHelper.GetChildrenCount(parent);
