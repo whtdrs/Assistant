@@ -50,12 +50,12 @@ public sealed class VpnBrokerConfigLifecycleTests
             Assert.Contains(userRules, rule =>
                 (rule.FileSystemRights & FileSystemRights.ReadData) != 0);
             Assert.All(userRules, rule =>
-                Assert.Equal(0, rule.FileSystemRights &
+                Assert.False((rule.FileSystemRights &
                     (FileSystemRights.WriteData |
                      FileSystemRights.AppendData |
                      FileSystemRights.Delete |
                      FileSystemRights.ChangePermissions |
-                     FileSystemRights.TakeOwnership)));
+                     FileSystemRights.TakeOwnership)) != 0));
         }
         finally
         {
