@@ -885,15 +885,24 @@ internal static class Program
         if (!Directory.Exists(trustedAssistantRoot))
             throw new DirectoryNotFoundException("Protected Assistant directory is missing.");
 
-        EnsureNoReparsePointInPath(trustedAssistantRoot, Path.GetPathRoot(trustedAssistantRoot)!);
-        Directory.CreateDirectory(fullVpnRoot);
-        EnsureNoReparsePointInPath(fullVpnRoot, trustedAssistantRoot);
+        var assistantParent = Path.GetDirectoryName(trustedAssistantRoot)
+            ?? throw new InvalidOperationException("Protected Assistant directory has no parent.");
+        EnsureNoReparsePointInPath(trustedAssistantRoot, assistantParent);
 
         var systemDirectory = Environment.GetFolderPath(Environment.SpecialFolder.System);
         var icaclsPath = Path.Combine(systemDirectory, "icacls.exe");
         if (!File.Exists(icaclsPath) ||
             (File.GetAttributes(icaclsPath) & FileAttributes.ReparsePoint) != 0)
             throw new InvalidOperationException("The trusted Windows ACL utility is unavailable.");
+
+        // Protect the Assistant parent first so ordinary users cannot replace the VPN
+        // directory itself. Existing application files are not recursively modified.
+        await ApplyProtectedAclAsync(icaclsPath, trustedAssistantRoot, isDirectory: true);
+        EnsureNoReparsePointInPath(trustedAssistantRoot, assistantParent);
+
+        EnsureNoReparsePointInPath(fullVpnRoot, trustedAssistantRoot);
+        Directory.CreateDirectory(fullVpnRoot);
+        EnsureNoReparsePointInPath(fullVpnRoot, trustedAssistantRoot);
 
         // Lock each directory before enumerating its children. The parent then prevents
         // users from replacing child entries while their own ACLs are being repaired.
