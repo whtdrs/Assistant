@@ -53,6 +53,20 @@ public sealed class VpnNetworkRecoveryGracePeriodTests
     }
 
     [Fact]
+    public void ConcurrentNetworkEventsKeepTheLongestGraceDeadline()
+    {
+        var grace = new VpnNetworkRecoveryGracePeriod();
+        var now = DateTimeOffset.UtcNow;
+
+        Parallel.ForEach(
+            Enumerable.Range(1, 60),
+            seconds => grace.Extend(TimeSpan.FromSeconds(seconds), now));
+
+        Assert.True(grace.IsActive(now.AddSeconds(59)));
+        Assert.False(grace.IsActive(now.AddSeconds(60)));
+    }
+
+    [Fact]
     public void NonPositiveGraceDurationIsRejected()
     {
         var grace = new VpnNetworkRecoveryGracePeriod();
