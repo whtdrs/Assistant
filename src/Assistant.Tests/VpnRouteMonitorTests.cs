@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.NetworkInformation;
 using Assistant.Services;
 using Xunit;
 
@@ -42,6 +43,20 @@ public sealed class VpnRouteMonitorTests
     public void GlobalIpv6AvailabilityRequiresGloballyReachableUnicastAddress(string value, bool expected)
     {
         Assert.Equal(expected, VpnRouteMonitor.IsGlobalUnicastIpv6(IPAddress.Parse(value)));
+    }
+
+    [Theory]
+    [InlineData(DuplicateAddressDetectionState.Preferred, true)]
+    [InlineData(DuplicateAddressDetectionState.Deprecated, true)]
+    [InlineData(DuplicateAddressDetectionState.Tentative, false)]
+    [InlineData(DuplicateAddressDetectionState.Duplicate, false)]
+    [InlineData(DuplicateAddressDetectionState.Invalid, false)]
+    public void Ipv6AvailabilityRequiresUsableDuplicateAddressDetectionState(
+        DuplicateAddressDetectionState state,
+        bool expected)
+    {
+        Assert.Equal(expected, VpnRouteMonitor.IsUsableGlobalUnicastIpv6(
+            IPAddress.Parse("2606:4700:4700::1111"), state));
     }
 
     [Fact]
