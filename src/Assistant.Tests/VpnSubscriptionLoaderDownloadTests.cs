@@ -206,4 +206,42 @@ public sealed class VpnSubscriptionLoaderDownloadTests
         Assert.Equal(1, handler.RequestCount);
     }
 
+
+    [Fact]
+    public async Task PropagatesHttpFailureWithoutParsingErrorBodyAsSubscription()
+    {
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+        {
+            Content = new StringContent("temporary upstream failure")
+        });
+        using var client = new HttpClient(handler);
+        var loader = new VpnSubscriptionLoader(client);
+        var subscription = new VpnSubscription(
+            Guid.NewGuid(), "server-error", "https://subscriptions.example/list",
+            "url", DateTimeOffset.UtcNow);
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(
+            () => loader.LoadAsync(subscription));
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, exception.StatusCode);
+        Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task RejectsRedirectWithoutLocationHeader()
+    {
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.Redirect));
+        using var client = new HttpClient(handler);
+        var loader = new VpnSubscriptionLoader(client);
+        var subscription = new VpnSubscription(
+            Guid.NewGuid(), "missing-location", "https://subscriptions.example/list",
+            "url", DateTimeOffset.UtcNow);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => loader.LoadAsync(subscription));
+
+        Assert.Contains("перенаправлений", exception.Message);
+        Assert.Equal(1, handler.RequestCount);
+    }
+
 }
