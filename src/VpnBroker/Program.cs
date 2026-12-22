@@ -895,33 +895,43 @@ internal static class Program
             (File.GetAttributes(icaclsPath) & FileAttributes.ReparsePoint) != 0)
             throw new InvalidOperationException("The trusted Windows ACL utility is unavailable.");
 
-        // First lock the VPN root itself. This prevents ordinary users from adding,
-        // replacing, or renaming child entries while the existing tree is repaired.
-        await RunIcaclsAsync(icaclsPath, fullVpnRoot, "/reset");
-        await RunIcaclsAsync(icaclsPath, fullVpnRoot, "/setowner", "*S-1-5-32-544");
-        await RunIcaclsAsync(icaclsPath, fullVpnRoot,
+        // Lock each directory before enumerating its children. The parent then prevents
+        // users from replacing child entries while their own ACLs are being repaired.
+        await ApplyProtectedAclAsync(icaclsPath, fullVpnRoot, isDirectory: true);
+        await SecureVpnChildrenRecursivelyAsync(icaclsPath, fullVpnRoot);
+        EnsureNoReparsePointsRecursively(fullVpnRoot);
+    }
+
+    private static async Task SecureVpnChildrenRecursivelyAsync(string icaclsPath, string directoryPath)
+    {
+        foreach (var entry in Directory.EnumerateFileSystemEntries(directoryPath))
+        {
+            var attributes = File.GetAttributes(entry);
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidOperationException("VPN install tree contains a reparse point.");
+
+            var isDirectory = (attributes & FileAttributes.Directory) != 0;
+            await ApplyProtectedAclAsync(icaclsPath, entry, isDirectory);
+            if (isDirectory)
+                await SecureVpnChildrenRecursivelyAsync(icaclsPath, entry);
+        }
+    }
+
+    private static async Task ApplyProtectedAclAsync(
+        string icaclsPath,
+        string targetPath,
+        bool isDirectory)
+    {
+        await RunIcaclsAsync(icaclsPath, targetPath, "/reset");
+        await RunIcaclsAsync(icaclsPath, targetPath, "/setowner", "*S-1-5-32-544");
+
+        var inheritance = isDirectory ? "(OI)(CI)" : string.Empty;
+        await RunIcaclsAsync(icaclsPath, targetPath,
             "/inheritance:r",
             "/grant:r",
-            "*S-1-5-18:(OI)(CI)(F)",
-            "*S-1-5-32-544:(OI)(CI)(F)",
-            "*S-1-5-32-545:(OI)(CI)(RX)");
-
-        EnsureNoReparsePointsRecursively(fullVpnRoot);
-
-        // Reset stale explicit ACEs throughout the tree, set a trusted owner, then
-        // apply a protected DACL. Do not follow junctions or symbolic links.
-        await RunIcaclsAsync(icaclsPath, fullVpnRoot, "/reset", "/T", "/C");
-        await RunIcaclsAsync(icaclsPath, fullVpnRoot, "/setowner", "*S-1-5-32-544", "/T", "/C");
-        await RunIcaclsAsync(icaclsPath, fullVpnRoot,
-            "/inheritance:r",
-            "/grant:r",
-            "*S-1-5-18:(OI)(CI)(F)",
-            "*S-1-5-32-544:(OI)(CI)(F)",
-            "*S-1-5-32-545:(OI)(CI)(RX)",
-            "/T",
-            "/C");
-
-        EnsureNoReparsePointsRecursively(fullVpnRoot);
+            $"*S-1-5-18:{inheritance}(F)",
+            $"*S-1-5-32-544:{inheritance}(F)",
+            $"*S-1-5-32-545:{inheritance}(RX)");
     }
 
     private static void EnsureNoReparsePointsRecursively(string directoryPath)
