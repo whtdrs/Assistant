@@ -414,18 +414,13 @@ public partial class VpnPanel : UserControl
         var scheme = hasUri ? uri!.Scheme.ToLowerInvariant() : string.Empty;
         var isBase64Feed = !hasUri && !isInlineConfig && IsBase64Feed(value);
 
-        var supportedSchemes = new[]
-        {
-            "https", "vless", "vmess", "trojan", "ss",
-            "hysteria2", "hy2", "tuic"
-        };
-
         if (!isInlineConfig && !isBase64Feed &&
-            (!hasUri || !supportedSchemes.Contains(scheme, StringComparer.Ordinal) ||
-             (scheme == "https" && string.IsNullOrWhiteSpace(uri!.Host)) || scheme == "http"))
+            (!hasUri || !VpnSubscriptionLoader.IsSupportedInputScheme(scheme) ||
+             (scheme == "https" && string.IsNullOrWhiteSpace(uri!.Host)) ||
+             (scheme is "happ" or "v2raytun" && string.IsNullOrWhiteSpace(uri!.Host))))
         {
             SubscriptionStatusText.Text =
-                "Поддерживаются HTTPS-подписки, VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC, sing-box JSON и Clash YAML.";
+                "Поддерживаются HTTPS-подписки, HAPP crypt, v2rayTun crypt/import, VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC, sing-box JSON и Clash YAML.";
             return;
         }
 
@@ -451,6 +446,8 @@ public partial class VpnPanel : UserControl
                     "ss" => "Shadowsocks · отдельный сервер",
                     "hysteria2" or "hy2" => "Hysteria2 · отдельный сервер",
                     "tuic" => "TUIC · отдельный сервер",
+                    "happ" => "HAPP · зашифрованная подписка",
+                    "v2raytun" => "v2rayTun · зашифрованная подписка",
                     _ => "HTTPS · подписка"
                 };
 
