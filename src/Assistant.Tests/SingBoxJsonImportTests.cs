@@ -328,4 +328,41 @@ public sealed class SingBoxJsonImportTests
             Assert.True(document.RootElement.GetProperty("outbounds").GetArrayLength() >= 1);
         }
     }
+
+    [Fact]
+    public async Task SingBoxHysteriaObfuscationAndTlsFieldsSurviveConversion()
+    {
+        const string json = """
+        {
+          "outbounds": [
+            {
+              "type": "hysteria2",
+              "tag": "Hy2 edge",
+              "server": "hy.example",
+              "server_port": 443,
+              "password": "dummy-password",
+              "tls": {
+                "enabled": true,
+                "server_name": "tls.example",
+                "alpn": ["h3"]
+              },
+              "obfs": {
+                "type": "salamander",
+                "password": "dummy-obfs"
+              }
+            }
+          ]
+        }
+        """;
+        var subscription = new VpnSubscription(Guid.NewGuid(), "json", json, "json", DateTimeOffset.UtcNow);
+        var server = Assert.Single(await _loader.LoadAsync(subscription));
+        using var document = System.Text.Json.JsonDocument.Parse(
+            new SingBoxConfigBuilder().BuildTunnelConfig(server.Protocol, server.Address));
+        var outbound = document.RootElement.GetProperty("outbounds")[0];
+        Assert.Equal("dummy-obfs", outbound.GetProperty("obfs").GetProperty("password").GetString());
+        var tls = outbound.GetProperty("tls");
+        Assert.Equal("tls.example", tls.GetProperty("server_name").GetString());
+        Assert.Equal("h3", tls.GetProperty("alpn")[0].GetString());
+        Assert.False(tls.GetProperty("insecure").GetBoolean());
+    }
 }
