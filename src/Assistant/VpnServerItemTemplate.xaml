@@ -1,0 +1,36 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:Assistant"
+                    xmlns:flag="clr-namespace:Flags.Icons.WPF;assembly=Flags.Icons.WPF">
+    <local:VpnServerDisplayNameConverter x:Key="VpnServerDisplayNameConverter"/>
+    <local:VpnCountryCodeToLipisFlagConverter x:Key="VpnCountryCodeToLipisFlagConverter"/>
+
+    <DataTemplate x:Key="VpnServerItemTemplate">
+        <Border Background="#100B18" BorderBrush="#2B1D38"
+                BorderThickness="1" CornerRadius="10" Padding="12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <flag:FlagIcon Grid.Column="0"
+                               Lipis="{Binding CountryCode, Converter={StaticResource VpnCountryCodeToLipisFlagConverter}}"
+                               Width="34" Height="26"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               ToolTip="{Binding CountryCode}"/>
+                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name, Converter={StaticResource VpnServerDisplayNameConverter}}"
+                               Foreground="#F5EFFA" FontSize="12" FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Protocol}" Foreground="#A99EAF"
+                               FontSize="10" Margin="0,4,0,0"/>
+                </StackPanel>
+                <TextBlock Grid.Column="3" Text="›" Foreground="#A855F7"
+                           FontSize="21" VerticalAlignment="Center" Margin="8,0,2,0"/>
+            </Grid>
+        </Border>
+    </DataTemplate>
+</ResourceDictionary>
