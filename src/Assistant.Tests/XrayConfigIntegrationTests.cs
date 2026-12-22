@@ -79,11 +79,15 @@ public sealed class XrayConfigIntegrationTests
             new XrayConfigBuilder().BuildTunnelConfig("VLESS", link, "custom"));
     }
 
-    [Fact]
-    public async Task GeneratedTunnelConfigPassesPinnedXrayValidatorWhenAvailable()
+    [Theory]
+    [InlineData("VLESS", "vless://d4c3b2a1-1111-2222-3333-0123456789ab@example.com:443?encryption=none&security=tls&sni=example.com&type=tcp")]
+    [InlineData("VMESS", "vmess://eyJhZGQiOiJleGFtcGxlLmNvbSIsInBvcnQiOiI0NDMiLCJpZCI6ImQ0YzNiMmExLTExMTEtMjIyMi0zMzMzLTAxMjM0NTY3ODlhYiIsImFpZCI6IjAiLCJzY3kiOiJhdXRvIiwibmV0IjoidGNwIiwidGxzIjoidGxzIiwic25pIjoiZXhhbXBsZS5jb20ifQ==")]
+    [InlineData("TROJAN", "trojan://test-password@example.com:443?sni=example.com")]
+    [InlineData("SS", "ss://YWVzLTI1Ni1nY206cGFzc3dvcmQ=@example.com:8388")]
+    public async Task GeneratedTunnelConfigPassesPinnedXrayValidatorWhenAvailable(
+        string protocol, string link)
     {
-        const string link = "vless://d4c3b2a1-1111-2222-3333-0123456789ab@example.com:443?encryption=none&security=tls&sni=example.com&type=tcp";
-        var config = new XrayConfigBuilder().BuildTunnelConfig("VLESS", link);
+        var config = new XrayConfigBuilder().BuildTunnelConfig(protocol, link);
 
         using (var document = JsonDocument.Parse(config))
         {
