@@ -118,7 +118,6 @@ public partial class VpnPanel : UserControl
 
         var server = VpnServerIdentity.FindServer(
             _subscriptions, subscriptionId, settings.LastServerFingerprint);
-
         if (server is null)
         {
             ConnectionStatusText.Text = "Последний VPN-сервер больше не найден. Выберите сервер заново.";
@@ -237,8 +236,7 @@ public partial class VpnPanel : UserControl
         UpdateConnectionControls();
     }
 
-    private async void ConnectVpn_Click(object sender, RoutedEventArgs e)
-    {
+    private async void ConnectVpn_Click(object sender, RoutedEventArgs e)    {
         if (_isDisconnecting)
             return;
 
@@ -268,6 +266,20 @@ public partial class VpnPanel : UserControl
         try
         {
             await _engine.ConnectAsync(server);
+
+            // The broker monitor can observe an immediate process exit just before
+            // ConnectAsync returns. Do not start a stale connection timer if that
+            // disconnect notification was already processed on the UI dispatcher.
+            if (!_engine.IsConnected)
+            {
+                _connectionTimer.Stop();
+                _connectedAt = null;
+                ConnectionElapsedText.Text = string.Empty;
+                if (ConnectionStatusText.Text == "Подключаю VPN…")
+                    ConnectionStatusText.Text = "VPN-соединение завершено до подтверждения подключения.";
+                return;
+            }
+
             _connectedAt = DateTimeOffset.UtcNow;
             _connectionTimer.Start();
             UpdateConnectionTimer();
@@ -357,8 +369,7 @@ public partial class VpnPanel : UserControl
     {
         var connected = _engine.IsConnected;
         ConnectVpnButton.Content = _isDisconnecting
-            ? "ОТКЛЮЧЕНИЕ"
-            : _isConnecting
+            ? "ОТКЛЮЧЕНИЕ"            : _isConnecting
                 ? "ОТМЕНИТЬ"
                 : connected ? "ОТКЛЮЧИТЬ" : "ПОДКЛЮЧИТЬ";
         ConnectVpnButton.Background = connected || _isConnecting
@@ -477,8 +488,7 @@ public partial class VpnPanel : UserControl
             var servers = await _loader.LoadAsync(subscription);
             var updated = subscription with
             {
-                Servers = servers,
-                LastUpdatedAt = DateTimeOffset.UtcNow
+                Servers = servers,                LastUpdatedAt = DateTimeOffset.UtcNow
             };
             ReplaceSubscription(updated);
             _store.Save(_subscriptions);
@@ -597,8 +607,7 @@ public partial class VpnPanel : UserControl
             _subscriptions.AddRange(refreshedSubscriptions);
 
             // A successful refresh can remove the currently selected endpoint even when
-            // the subscription itself remains. Reconcile only after persistence succeeds.
-            foreach (var refreshed in refreshedServerSets)
+            // the subscription itself remains. Reconcile only after persistence succeeds.            foreach (var refreshed in refreshedServerSets)
                 _engine.ReconcileSubscriptionServers(refreshed.SubscriptionId, refreshed.Servers);
 
             RefreshList();
