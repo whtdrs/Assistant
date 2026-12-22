@@ -289,6 +289,55 @@ public sealed class ClashYamlImportTests
     }
 
     [Fact]
+    public async Task RejectsClashRealityWithoutRequiredServerNameAndFingerprint()
+    {
+        const string yaml = """
+        proxies:
+          - name: VLESS REALITY
+            type: vless
+            server: reality.example
+            port: 443
+            uuid: d4c3b2a1-1111-2222-3333-0123456789ab
+            tls: true
+            reality-opts:
+              public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+        """;
+        var subscription = new VpnSubscription(
+            Guid.NewGuid(), "incomplete-reality", yaml, "yaml", DateTimeOffset.UtcNow);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _loader.LoadAsync(subscription));
+    }
+
+    [Fact]
+    public async Task ImportsCompleteClashRealityAndBuildsValidXrayConfiguration()
+    {
+        const string yaml = """
+        proxies:
+          - name: VLESS REALITY
+            type: vless
+            server: reality.example
+            port: 443
+            uuid: d4c3b2a1-1111-2222-3333-0123456789ab
+            tls: true
+            servername: www.example.com
+            client-fingerprint: chrome
+            reality-opts:
+              public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+              short-id: 01234567
+        """;
+        var subscription = new VpnSubscription(
+            Guid.NewGuid(), "complete-reality", yaml, "yaml", DateTimeOffset.UtcNow);
+
+        var server = Assert.Single(await _loader.LoadAsync(subscription));
+        using var document = JsonDocument.Parse(
+            new XrayConfigBuilder().BuildTunnelConfig(server.Protocol, server.Address));
+        var reality = document.RootElement.GetProperty("outbounds")[0]
+            .GetProperty("streamSettings").GetProperty("realitySettings");
+        Assert.Equal("www.example.com", reality.GetProperty("serverName").GetString());
+        Assert.Equal("chrome", reality.GetProperty("fingerprint").GetString());
+    }
+
+    [Fact]
     public async Task RejectsCyclicYamlAliasesWithoutRecursiveTraversal()
     {
         const string yaml = "proxies: &proxies [*proxies]";
