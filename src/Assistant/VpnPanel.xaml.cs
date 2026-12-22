@@ -542,17 +542,21 @@ public partial class VpnPanel : UserControl
 
         try
         {
-            for (var index = 0; index < _subscriptions.Count; index++)
+            var refreshedSubscriptions = _subscriptions.ToList();
+            var refreshedServerSets = new List<(Guid SubscriptionId, IReadOnlyList<VpnServer> Servers)>();
+
+            for (var index = 0; index < refreshedSubscriptions.Count; index++)
             {
-                var current = _subscriptions[index];
+                var current = refreshedSubscriptions[index];
                 try
                 {
                     var servers = await _loader.LoadAsync(current);
-                    _subscriptions[index] = current with
+                    refreshedSubscriptions[index] = current with
                     {
                         Servers = servers,
                         LastUpdatedAt = DateTimeOffset.UtcNow
                     };
+                    refreshedServerSets.Add((current.Id, servers));
                     updatedCount++;
                 }
                 catch
@@ -561,7 +565,16 @@ public partial class VpnPanel : UserControl
                 }
             }
 
-            _store.Save(_subscriptions);
+            // Persist first. If saving fails, keep the previous in-memory list and reconnect target.
+            _store.Save(refreshedSubscriptions);
+            _subscriptions.Clear();
+            _subscriptions.AddRange(refreshedSubscriptions);
+
+            // A successful refresh can remove the currently selected endpoint even when
+            // the subscription itself remains. Reconcile only after persistence succeeds.
+            foreach (var refreshed in refreshedServerSets)
+                _engine.ReconcileSubscriptionServers(refreshed.SubscriptionId, refreshed.Servers);
+
             RefreshList();
             SubscriptionStatusText.Text = failedCount == 0
                 ? $"Обновление завершено. Обработано подписок: {updatedCount}."
