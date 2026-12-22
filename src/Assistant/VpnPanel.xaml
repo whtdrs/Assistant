@@ -380,7 +380,7 @@
                                                             </TextBox.Template>
                                                         </TextBox>
                                                         <Button Tag="{Binding Id}" ToolTip="Изменить название"
-                                                                Width="26" Height="26" Padding="0" Margin="5,0,0,0"
+                                                                Width="20" Height="20" Padding="0" Margin="6,0,0,0"
                                                                 VerticalAlignment="Center"
                                                                 Background="Transparent" BorderThickness="0"
                                                                 Foreground="#C084FC" FontSize="14" Cursor="Hand"
@@ -408,10 +408,9 @@
                                                                 </ControlTemplate>
                                                             </Button.Template>
                                                             <TextBlock Text="✎" FontFamily="Segoe UI Symbol"
-                                                                       FontSize="14" Foreground="#C084FC"
+                                                                       FontSize="13" Foreground="#C084FC"
                                                                        HorizontalAlignment="Center"
-                                                                       VerticalAlignment="Center"
-                                                                       Margin="0,-2,0,0"/>
+                                                                       VerticalAlignment="Center"/>
                                                         </Button>
                                                     </StackPanel>
                                                     <TextBlock Text="{Binding Format}" Foreground="#A99EAF"
