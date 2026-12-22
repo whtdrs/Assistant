@@ -214,7 +214,7 @@
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <Ellipse Width="6" Height="6" Fill="#B66BFF" Margin="0,0,9,0"/>
                                     <TextBlock Text="NEXUS / PRIVATE NETWORK" Foreground="#CBA6F3"
-                                               FontSize="9" FontWeight="Bold" CharacterSpacing="1.8"/>
+                                               FontSize="9" FontWeight="Bold"/>
                                 </StackPanel>
                                 <TextBlock Grid.Column="1" Text="TUNNEL CONTROL  ·  01"
                                            Foreground="#64566F" FontSize="9" FontWeight="SemiBold"/>
@@ -252,7 +252,7 @@
 
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,16,0">
                                     <TextBlock Text="CONNECTION STATE" Foreground="#7C6A8B"
-                                               FontSize="9" FontWeight="Bold" CharacterSpacing="1.4"/>
+                                               FontSize="9" FontWeight="Bold"/>
                                     <TextBlock x:Name="ConnectionStatusText" Text="Не подключено"
                                                Foreground="#F5EFFA" FontSize="27" FontWeight="SemiBold"
                                                Margin="0,10,0,4" TextWrapping="Wrap"/>
@@ -270,7 +270,7 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="ACTIVE ROUTE" Foreground="#75647F"
-                                               FontSize="9" FontWeight="Bold" CharacterSpacing="1.3"/>
+                                               FontSize="9" FontWeight="Bold"/>
                                     <TextBlock x:Name="SelectedServerSummaryText" Text="Сервер не выбран"
                                                Foreground="#E9D5FF" FontSize="12" FontWeight="SemiBold"
                                                Margin="0,5,12,0" TextTrimming="CharacterEllipsis"/>
@@ -295,7 +295,7 @@
                             </Grid.RowDefinitions>
                             <StackPanel>
                                 <TextBlock Text="CONTROL" Foreground="#A978D2"
-                                           FontSize="9" FontWeight="Bold" CharacterSpacing="1.7"/>
+                                           FontSize="9" FontWeight="Bold"/>
                                 <TextBlock Text="Tunnel" Foreground="#F5EFFA"
                                            FontSize="22" FontWeight="SemiBold" Margin="0,5,0,0"/>
                                 <TextBlock Text="Secure access point" Foreground="#8D7B9A"
@@ -309,7 +309,7 @@
                                 <Border Height="1" Background="#342044"/>
                                 <StackPanel Grid.Row="1" VerticalAlignment="Center">
                                     <TextBlock Text="READY WHEN YOU ARE" Foreground="#786485"
-                                               FontSize="9" FontWeight="SemiBold" CharacterSpacing="1"/>
+                                               FontSize="9" FontWeight="SemiBold"/>
                                     <TextBlock Text="One private route.\nNo noise."
                                                Foreground="#EADCF5" FontSize="18" FontWeight="Light"
                                                Margin="0,8,0,0" TextWrapping="Wrap"/>
@@ -330,8 +330,7 @@
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel VerticalAlignment="Center">
                                                     <TextBlock Text="SECURE LINK" FontSize="8"
-                                                               Foreground="#EAD8FA" FontWeight="Bold"
-                                                               CharacterSpacing="1.2"/>
+                                                               Foreground="#EAD8FA" FontWeight="Bold"/>
                                                     <ContentPresenter Margin="0,3,0,0"
                                                                       HorizontalAlignment="Left"
                                                                       VerticalAlignment="Center"/>
@@ -356,7 +355,7 @@
                             </Button>
                             <StackPanel Grid.Row="3" Margin="0,12,0,0">
                                 <TextBlock Text="WINTUN · SYSTEM ROUTING" Foreground="#786485"
-                                           FontSize="8" FontWeight="SemiBold" CharacterSpacing="1"/>
+                                           FontSize="8" FontWeight="SemiBold"/>
                                 <Button x:Name="DisconnectVpnButton" Visibility="Collapsed"
                                         IsEnabled="False" Click="DisconnectVpn_Click"/>
                             </StackPanel>
