@@ -303,6 +303,111 @@ public sealed class VpnServerCountryTests
     }
 
     [Theory]
+    [InlineData("key-3927129DE Основа", "DE", "key-3927129 Основа")]
+    [InlineData("Amsterdam NL · Primary", "NL", "Amsterdam · Primary")]
+    [InlineData("US New York #1", "US", "New York #1")]
+    [InlineData("key-3927129JP Основа", "JP", "key-3927129 Основа")]
+    public void SharedVpnServerDataTemplateBindsAndRendersCountryFlag(
+        string serverName,
+        string expectedCountryCode,
+        string expectedDisplayName)
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var resources = (ResourceDictionary)Application.LoadComponent(
+                    new Uri("/Assistant;component/VpnServerItemTemplate.xaml", UriKind.Relative));
+                var template = Assert.IsType<DataTemplate>(resources["VpnServerItemTemplate"]);
+                var server = new VpnServer(
+                    serverName,
+                    "vless://example.com:443",
+                    "VLESS",
+                    Guid.NewGuid().ToString("D"));
+
+                var host = new ContentControl
+                {
+                    Width = 280,
+                    Height = 58,
+                    Content = server,
+                    ContentTemplate = template
+                };
+
+                host.Measure(new Size(280, 58));
+                host.Arrange(new Rect(0, 0, 280, 58));
+                host.UpdateLayout();
+                Dispatcher.CurrentDispatcher.Invoke(
+                    DispatcherPriority.DataBind,
+                    new Action(() => { }));
+                host.UpdateLayout();
+
+                var icon = FindVisualChild<Flags.Icons.WPF.FlagIcon>(host);
+                Assert.NotNull(icon);
+                Assert.Equal(Enum.Parse<LipisFlag>(expectedCountryCode), icon!.Lipis);
+                Assert.Equal(expectedCountryCode, icon.ToolTip);
+
+                var name = FindVisualChild<TextBlock>(host);
+                Assert.NotNull(name);
+                Assert.Equal(expectedDisplayName, name!.Text);
+
+                Dispatcher.CurrentDispatcher.Invoke(
+                    DispatcherPriority.Render,
+                    new Action(() => { }));
+                var bitmap = new RenderTargetBitmap(
+                    280,
+                    58,
+                    96,
+                    96,
+                    PixelFormats.Pbgra32);
+                bitmap.Render(host);
+
+                var pixels = new byte[280 * 58 * 4];
+                bitmap.CopyPixels(pixels, 280 * 4, 0);
+                var visiblePixels = 0;
+                for (var index = 3; index < pixels.Length; index += 4)
+                {
+                    if (pixels[index] > 0)
+                        visiblePixels++;
+                }
+
+                Assert.True(
+                    visiblePixels > 0,
+                    $"The shared VPN server template rendered no visible pixels for {expectedCountryCode}.");
+            }
+            catch (Exception exception)
+            {
+                failure = exception;
+            }
+        });
+
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        if (failure is not null)
+            throw new Xunit.Sdk.XunitException(
+                $"Shared VPN server DataTemplate failed: {failure}");
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+    {
+        var childCount = VisualTreeHelper.GetChildrenCount(parent);
+        for (var index = 0; index < childCount; index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is T match)
+                return match;
+
+            var descendant = FindVisualChild<T>(child);
+            if (descendant is not null)
+                return descendant;
+        }
+
+        return null;
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("XX")]
     [InlineData("D")]
