@@ -860,7 +860,7 @@ internal static class Program
         return FixedTimeHexEquals(actualHash, expectedHash);
     }
 
-    private static string GetArchiveEntrySha256(byte[] archiveBytes, string expectedFileName)
+    internal static string GetArchiveEntrySha256(byte[] archiveBytes, string expectedFileName)
     {
         using var archiveStream = new MemoryStream(archiveBytes, writable: false);
         using var archive = new ZipArchive(archiveStream, ZipArchiveMode.Read);
