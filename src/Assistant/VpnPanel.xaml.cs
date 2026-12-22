@@ -631,129 +631,76 @@ public partial class VpnPanel : UserControl
         }
     }
 
-    private void RenameSubscription_Click(object sender, RoutedEventArgs e)
+    private void EditSubscriptionName_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: Guid id })
+        if (sender is not Button { Tag: Guid id, Parent: StackPanel row })
             return;
 
         var subscription = _subscriptions.FirstOrDefault(item => item.Id == id);
-        if (subscription is null)
+        var nameText = row.Children.OfType<TextBlock>().FirstOrDefault();
+        var editor = row.Children.OfType<TextBox>().FirstOrDefault();
+        if (subscription is null || nameText is null || editor is null)
             return;
 
-        var nameInput = new TextBox
-        {
-            Text = subscription.Name,
-            Height = 38,
-            Padding = new Thickness(11, 8, 11, 8),
-            Background = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(16, 11, 24)),
-            Foreground = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(245, 239, 250)),
-            CaretBrush = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(192, 132, 252)),
-            BorderBrush = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(57, 38, 75)),
-            BorderThickness = new Thickness(1),
-            FontSize = 13,
-            VerticalContentAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 10, 0, 16)
-        };
+        editor.Text = subscription.Name;
+        nameText.Visibility = Visibility.Collapsed;
+        editor.Visibility = Visibility.Visible;
+        ((Button)sender).Visibility = Visibility.Collapsed;
+        editor.Focus();
+        editor.SelectAll();
+    }
 
-        var saveButton = new Button
-        {
-            Content = "Сохранить",
-            Width = 108,
-            Height = 36,
-            IsDefault = true,
-            Background = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(124, 58, 237)),
-            Foreground = System.Windows.Media.Brushes.White,
-            BorderThickness = new Thickness(0),
-            Cursor = System.Windows.Input.Cursors.Hand,
-            Margin = new Thickness(0, 0, 8, 0)
-        };
-        var cancelButton = new Button
-        {
-            Content = "Отмена",
-            Width = 88,
-            Height = 36,
-            IsCancel = true,
-            Background = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(19, 13, 28)),
-            Foreground = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(216, 180, 254)),
-            BorderBrush = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(57, 38, 75)),
-            BorderThickness = new Thickness(1),
-            Cursor = System.Windows.Input.Cursors.Hand
-        };
-
-        var buttons = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right
-        };
-        buttons.Children.Add(saveButton);
-        buttons.Children.Add(cancelButton);
-
-        var content = new StackPanel { Margin = new Thickness(20) };
-        content.Children.Add(new TextBlock
-        {
-            Text = "Название подписки",
-            Foreground = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(245, 239, 250)),
-            FontSize = 15,
-            FontWeight = FontWeights.SemiBold
-        });
-        content.Children.Add(nameInput);
-        content.Children.Add(buttons);
-
-        var dialog = new Window
-        {
-            Title = "Переименовать подписку",
-            Width = 390,
-            Height = 178,
-            WindowStyle = WindowStyle.None,
-            ResizeMode = ResizeMode.NoResize,
-            AllowsTransparency = true,
-            Background = System.Windows.Media.Brushes.Transparent,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Owner = Window.GetWindow(this),
-            ShowInTaskbar = false,
-            Content = new Border
-            {
-                Background = new System.Windows.Media.SolidColorBrush(
-                    System.Windows.Media.Color.FromRgb(9, 7, 13)),
-                BorderBrush = new System.Windows.Media.SolidColorBrush(
-                    System.Windows.Media.Color.FromRgb(68, 43, 91)),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(14),
-                Child = content
-            }
-        };
-
-        saveButton.Click += (_, _) => dialog.DialogResult = true;
-        nameInput.SelectAll();
-        nameInput.Focus();
-
-        if (dialog.ShowDialog() != true)
+    private void SubscriptionNameEditor_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (sender is not TextBox editor)
             return;
 
-        var newName = nameInput.Text.Trim();
+        if (e.Key == System.Windows.Input.Key.Enter)
+        {
+            e.Handled = true;
+            SaveInlineSubscriptionName(editor);
+        }
+        else if (e.Key == System.Windows.Input.Key.Escape)
+        {
+            e.Handled = true;
+            CloseInlineSubscriptionNameEditor(editor);
+        }
+    }
+
+    private void SubscriptionNameEditor_LostKeyboardFocus(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e)
+    {
+        if (sender is TextBox editor && editor.Visibility == Visibility.Visible)
+            SaveInlineSubscriptionName(editor);
+    }
+
+    private void SaveInlineSubscriptionName(TextBox editor)
+    {
+        if (editor.Tag is not Guid id || editor.Visibility != Visibility.Visible)
+            return;
+
+        var newName = editor.Text.Trim();
         if (string.IsNullOrWhiteSpace(newName))
         {
             SubscriptionStatusText.Text = "Название подписки не может быть пустым.";
+            editor.Focus();
             return;
         }
 
-        if (string.Equals(newName, subscription.Name, StringComparison.Ordinal))
-            return;
-
         var index = _subscriptions.FindIndex(item => item.Id == id);
         if (index < 0)
+        {
+            CloseInlineSubscriptionNameEditor(editor);
             return;
+        }
 
-        _subscriptions[index] = subscription with { Name = newName };
+        var previous = _subscriptions[index];
+        if (string.Equals(newName, previous.Name, StringComparison.Ordinal))
+        {
+            CloseInlineSubscriptionNameEditor(editor);
+            return;
+        }
+
+        _subscriptions[index] = previous with { Name = newName };
         try
         {
             _store.Save(_subscriptions);
@@ -763,11 +710,25 @@ public partial class VpnPanel : UserControl
         }
         catch
         {
-            _subscriptions[index] = subscription;
+            _subscriptions[index] = previous;
             RefreshList();
-            SubscriptionsList.SelectedItem = subscription;
+            SubscriptionsList.SelectedItem = previous;
             SubscriptionStatusText.Text = "Не удалось сохранить новое название подписки.";
         }
+    }
+
+    private static void CloseInlineSubscriptionNameEditor(TextBox editor)
+    {
+        if (editor.Parent is not StackPanel row)
+            return;
+
+        var nameText = row.Children.OfType<TextBlock>().FirstOrDefault();
+        var editButton = row.Children.OfType<Button>().FirstOrDefault();
+        if (nameText is not null)
+            nameText.Visibility = Visibility.Visible;
+        if (editButton is not null)
+            editButton.Visibility = Visibility.Visible;
+        editor.Visibility = Visibility.Collapsed;
     }
 
     private void RemoveSubscription_Click(object sender, RoutedEventArgs e)
