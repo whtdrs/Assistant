@@ -156,14 +156,17 @@ internal static class Program
             }
 
             configPath = WriteProtectedConfig(Path.GetDirectoryName(enginePath)!, userSid, configJson);
-            if (engine == "sing-box")
-                await ValidateSingBoxConfigAsync(enginePath, configPath);
-            else
-                await ValidateXrayConfigAsync(enginePath, configPath);
 
-            // Create the process suspended, assign it to the kill-on-close job, and only
-            // then resume its primary thread. This removes the unprotected startup window.
+            // Put every engine process, including short-lived config validators, in the
+            // same kill-on-close job. A broker crash must not leave a validator behind.
             jobHandle = CreateKillOnCloseJob();
+            if (engine == "sing-box")
+                await ValidateSingBoxConfigAsync(enginePath, configPath, jobHandle);
+            else
+                await ValidateXrayConfigAsync(enginePath, configPath, jobHandle);
+
+            // The tunnel process is created suspended and assigned to the job atomically
+            // before its primary thread resumes.
             engineProcess = StartEngineInKillOnCloseJob(enginePath, new[] { "run", "-c", configPath }, jobHandle);
 
             await SendAsync(writer, "started", null);
@@ -639,27 +642,11 @@ internal static class Program
         return executablePath;
     }
 
-    private static async Task ValidateSingBoxConfigAsync(string singBoxPath, string configPath)
+    private static async Task ValidateSingBoxConfigAsync(
+        string singBoxPath, string configPath, SafeFileHandle jobHandle)
     {
-        var info = new ProcessStartInfo
-        {
-            FileName = singBoxPath,
-            WorkingDirectory = Path.GetDirectoryName(singBoxPath)!,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
-        info.ArgumentList.Add("check");
-        info.ArgumentList.Add("-c");
-        info.ArgumentList.Add(configPath);
-
-        using var process = Process.Start(info)
-            ?? throw new InvalidOperationException("sing-box config validator could not start.");
-        process.OutputDataReceived += static (_, _) => { };
-        process.ErrorDataReceived += static (_, _) => { };
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
+        using var process = StartEngineInKillOnCloseJob(
+            singBoxPath, new[] { "check", "-c", configPath }, jobHandle);
         try
         {
             await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
@@ -778,29 +765,11 @@ internal static class Program
         }
     }
 
-    private static async Task ValidateXrayConfigAsync(string xrayPath, string configPath)
+    private static async Task ValidateXrayConfigAsync(
+        string xrayPath, string configPath, SafeFileHandle jobHandle)
     {
-        var testInfo = new ProcessStartInfo
-        {
-            FileName = xrayPath,
-            WorkingDirectory = Path.GetDirectoryName(xrayPath)!,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
-        testInfo.ArgumentList.Add("run");
-        testInfo.ArgumentList.Add("-test");
-        testInfo.ArgumentList.Add("-c");
-        testInfo.ArgumentList.Add(configPath);
-
-        using var testProcess = Process.Start(testInfo)
-            ?? throw new InvalidOperationException("Xray config validator could not start.");
-
-        testProcess.OutputDataReceived += static (_, _) => { };
-        testProcess.ErrorDataReceived += static (_, _) => { };
-        testProcess.BeginOutputReadLine();
-        testProcess.BeginErrorReadLine();
+        using var testProcess = StartEngineInKillOnCloseJob(
+            xrayPath, new[] { "run", "-test", "-c", configPath }, jobHandle);
 
         try
         {
