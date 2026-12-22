@@ -44,7 +44,7 @@ public sealed class VpnBrokerProcessLifecycleTests
 
         var powershell = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.System),
-            @"WindowsPowerShell\\v1.0\\powershell.exe");
+            @"WindowsPowerShell\v1.0\powershell.exe");
         Assert.True(File.Exists(powershell));
 
         var directory = Path.Combine(
@@ -118,7 +118,7 @@ public sealed class VpnBrokerProcessLifecycleTests
             $job = [BrokerCrashNative]::CreateJobObject([IntPtr]::Zero, $null)
             if ($job -eq [IntPtr]::Zero) { throw "CreateJobObject failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
 
-            $limits = New-Object BrokerCrashNative+ExtendedLimitInformation
+            $limits = New-Object -TypeName 'BrokerCrashNative+ExtendedLimitInformation'
             $basic = $limits.BasicLimitInformation
             $basic.LimitFlags = 0x2000
             $limits.BasicLimitInformation = $basic
@@ -134,7 +134,7 @@ public sealed class VpnBrokerProcessLifecycleTests
                 [Runtime.InteropServices.Marshal]::FreeHGlobal($buffer)
             }
 
-            $ping = Join-Path $env:SystemRoot "System32\\ping.exe"
+            $ping = Join-Path $env:SystemRoot "System32\ping.exe"
             $engine = Start-Process -FilePath $ping -ArgumentList @("-n", "120", "-w", "1000", "127.0.0.1") -PassThru
             if (-not [BrokerCrashNative]::AssignProcessToJobObject($job, $engine.Handle)) {
                 throw "AssignProcessToJobObject failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
@@ -147,7 +147,7 @@ public sealed class VpnBrokerProcessLifecycleTests
                 [IO.FileShare]::None)
 
             $broker = [Diagnostics.Process]::GetCurrentProcess()
-            $configPath = Join-Path $Root ("Engine\\active-{0}-{1}-{2}.json" -f
+            $configPath = Join-Path $Root ("Engine\active-{0}-{1}-{2}.json" -f
                 $broker.Id, $broker.StartTime.ToUniversalTime().Ticks, [Guid]::NewGuid().ToString("N"))
             [IO.File]::WriteAllText($configPath, '{"fixture":true}')
             [IO.File]::WriteAllText($ReadyMarker, (@{
