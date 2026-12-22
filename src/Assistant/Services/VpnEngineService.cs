@@ -619,32 +619,44 @@ public sealed class VpnEngineService : IVpnEngine
         try
         {
             await brokerProcess.WaitForExitAsync().WaitAsync(gracefulTimeout);
+            return;
         }
         catch (TimeoutException)
         {
             // The broker owns the engine job object. Terminating it closes the job
             // handle, which makes Windows terminate any remaining VPN engine process.
-            try
-            {
-                if (!brokerProcess.HasExited)
-                    brokerProcess.Kill();
-            }
-            catch
-            {
-            }
+        }
 
-            try
-            {
-                await brokerProcess.WaitForExitAsync().WaitAsync(terminationTimeout);
-            }
-            catch
-            {
-            }
-        }
-        catch
+        try
         {
-            // Process state can become unavailable during concurrent shutdown.
+            if (!brokerProcess.HasExited)
+                brokerProcess.Kill();
         }
+        catch (InvalidOperationException) when (brokerProcess.HasExited)
+        {
+            return;
+        }
+        catch (Exception exception)
+        {
+            throw new InvalidOperationException(
+                "VPN broker did not exit gracefully and could not be terminated. The VPN engine shutdown is unconfirmed.",
+                exception);
+        }
+
+        try
+        {
+            await brokerProcess.WaitForExitAsync().WaitAsync(terminationTimeout);
+        }
+        catch (TimeoutException exception)
+        {
+            throw new TimeoutException(
+                "VPN broker is still running after the forced-termination timeout. VPN engine shutdown is unconfirmed.",
+                exception);
+        }
+
+        if (!brokerProcess.HasExited)
+            throw new InvalidOperationException(
+                "VPN broker termination completed without confirming that the process exited.");
     }
 
     public async ValueTask DisposeAsync()
