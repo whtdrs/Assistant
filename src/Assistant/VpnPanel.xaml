@@ -340,22 +340,25 @@
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Name}" Foreground="#F5EFFA"
-                                                               FontSize="12" FontWeight="SemiBold"
-                                                               TextTrimming="CharacterEllipsis"/>
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}" Foreground="#F5EFFA"
+                                                                   FontSize="12" FontWeight="SemiBold"
+                                                                   TextTrimming="CharacterEllipsis"/>
+                                                        <Button Content="✏️" Tag="{Binding Id}" ToolTip="Переименовать подписку"
+                                                                Width="24" Height="22" Padding="0" Margin="5,0,0,0"
+                                                                Background="Transparent" BorderThickness="0"
+                                                                Foreground="#C084FC" FontSize="13" Cursor="Hand"
+                                                                Click="RenameSubscription_Click"/>
+                                                    </StackPanel>
                                                     <TextBlock Text="{Binding Format}" Foreground="#A99EAF"
                                                                FontSize="10" Margin="0,4,0,0"/>
                                                     <TextBlock Text="{Binding ServerCountLabel}" Foreground="#8B7B98"
                                                                FontSize="10" Margin="0,3,0,0"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <Button Content="Изменить" Tag="{Binding Id}" Padding="9,6"
-                                                            Style="{StaticResource VpnSecondaryButton}"
-                                                            Height="30" FontSize="10"
-                                                            Click="RenameSubscription_Click"/>
                                                     <Button Content="Удалить" Tag="{Binding Id}" Padding="9,6"
                                                             Style="{StaticResource VpnSecondaryButton}"
-                                                            Height="30" FontSize="10" Margin="0,6,0,0"
+                                                            Height="30" FontSize="10"
                                                             Click="RemoveSubscription_Click"/>
                                                 </StackPanel>
                                             </Grid>
@@ -392,7 +395,7 @@
                                                            FontSize="23" VerticalAlignment="Center"
                                                            MinWidth="30" TextAlignment="Center"/>
                                                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Name}" Foreground="#F5EFFA"
+                                                    <TextBlock Text="{Binding DisplayName}" Foreground="#F5EFFA"
                                                                FontSize="12" FontWeight="SemiBold"
                                                                TextTrimming="CharacterEllipsis"/>
                                                     <TextBlock Text="{Binding Protocol}" Foreground="#A99EAF"
