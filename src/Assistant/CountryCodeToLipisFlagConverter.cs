@@ -1,8 +1,12 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
+using System.Windows.Media;
 using Assistant.Services;
 using Flags.Icons;
+using SharpVectors.Converters;
+using SharpVectors.Renderers.Wpf;
 
 namespace Assistant;
 
@@ -21,25 +25,52 @@ public sealed class VpnServerDisplayNameConverter : IValueConverter
 }
 
 /// <summary>
-/// Converts an ISO 3166-1 alpha-2 country code into a bundled rectangular Lipis flag.
-/// The icon package embeds the artwork, so rendering never depends on network access.
+/// Converts a supported ISO country code directly into a WPF DrawingImage.
+/// This bypasses the third-party templated control and renders the package's
+/// embedded Lipis SVG through SharpVectors, with no network or disk dependency.
 /// </summary>
-public sealed class VpnCountryCodeToLipisFlagConverter : IValueConverter
+public sealed class VpnCountryCodeToLipisImageSourceConverter : IValueConverter
 {
+    private static readonly ConcurrentDictionary<string, ImageSource> ImageCache =
+        new(StringComparer.OrdinalIgnoreCase);
+
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
-        if (value is not string code ||
-            code.Trim().Length != 2 ||
-            string.IsNullOrEmpty(VpnServerCountry.GetFlag(code.Trim())) ||
-            !Enum.TryParse<LipisFlag>(code.Trim(), ignoreCase: true, out var flag) ||
+        if (value is not string rawCode)
+            return DependencyProperty.UnsetValue;
+
+        var code = rawCode.Trim().ToUpperInvariant();
+        if (code.Length != 2 ||
+            string.IsNullOrEmpty(VpnServerCountry.GetFlag(code)) ||
+            !Enum.TryParse<LipisFlag>(code, ignoreCase: false, out var flag) ||
             !Enum.IsDefined(flag))
         {
             return DependencyProperty.UnsetValue;
         }
 
-        return flag;
+        return ImageCache.GetOrAdd(code, _ => CreateImageSource(flag));
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
         Binding.DoNothing;
+
+    private static ImageSource CreateImageSource(LipisFlag flag)
+    {
+        using var stream = FlagAssetLoader.OpenStream(flag)
+            ?? throw new InvalidOperationException($"Embedded Lipis flag asset '{flag}' was not found.");
+
+        var settings = new WpfDrawingSettings
+        {
+            IncludeRuntime = false,
+            TextAsGeometry = false
+        };
+
+        using var reader = new FileSvgReader(settings);
+        var drawing = reader.Read(stream)
+            ?? throw new InvalidOperationException($"Embedded Lipis flag asset '{flag}' could not be rendered.");
+
+        var image = new DrawingImage(drawing);
+        image.Freeze();
+        return image;
+    }
 }
