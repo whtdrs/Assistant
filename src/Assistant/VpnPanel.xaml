@@ -470,16 +470,6 @@
                                                             <Border Grid.Row="1" Background="#DD0000"/>
                                                             <Border Grid.Row="2" Background="#FFCE00"/>
                                                         </Grid>
-                                                        <Grid.Style>
-                                                            <Style TargetType="Grid">
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding CountryCode}" Value="DE">
-                                                                        <Setter TargetName="GermanFlag" Property="Visibility" Value="Visible"/>
-                                                                        <Setter TargetName="CountryCodeFallback" Property="Visibility" Value="Collapsed"/>
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </Grid.Style>
                                                     </Grid>
                                                 </Border>
                                                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
@@ -493,6 +483,12 @@
                                                            FontSize="21" VerticalAlignment="Center" Margin="8,0,2,0"/>
                                             </Grid>
                                         </Border>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding CountryCode}" Value="DE">
+                                                <Setter TargetName="GermanFlag" Property="Visibility" Value="Visible"/>
+                                                <Setter TargetName="CountryCodeFallback" Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
