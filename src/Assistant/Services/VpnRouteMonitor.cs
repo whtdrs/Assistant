@@ -7,7 +7,7 @@ namespace Assistant.Services;
 
 /// <summary>
 /// Verifies Windows route selection for representative public IPv4 and IPv6 probe addresses.
-/// IPv6 is checked when an active non-loopback interface has a global-unicast IPv6 address.
+/// IPv6 is checked when an active non-loopback interface has a globally reachable unicast IPv6 address.
 /// This does not inspect every destination or prove end-to-end connectivity or kill-switch protection.
 /// </summary>
 internal static class VpnRouteMonitor
@@ -82,8 +82,20 @@ internal static class VpnRouteMonitor
             return false;
         }
 
-        // Global unicast addresses are allocated from 2000::/3.
-        return (address.GetAddressBytes()[0] & 0xE0) == 0x20;
+        var bytes = address.GetAddressBytes();
+        var isGlobalUnicast = (bytes[0] & 0xE0) == 0x20;
+        var isIetfSpecialPurpose = bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] <= 0x01;
+        var isDocumentation = bytes[0] == 0x20 && bytes[1] == 0x01 &&
+                              bytes[2] == 0x0D && bytes[3] == 0xB8;
+        var isSixToFour = bytes[0] == 0x20 && bytes[1] == 0x02;
+        var isSixbone = bytes[0] == 0x3F && bytes[1] == 0xFE;
+        var isDocumentationV2 = bytes[0] == 0x3F && bytes[1] == 0xFF &&
+                                (bytes[2] & 0xF0) == 0x00;
+
+        // A 2000::/3 address is not necessarily globally reachable:
+        // exclude protocol assignments, documentation and deprecated transition ranges.
+        return isGlobalUnicast && !isIetfSpecialPurpose && !isDocumentation &&
+               !isSixToFour && !isSixbone && !isDocumentationV2;
     }
 
     private static bool UsesInterface(IPAddress destination, int expectedInterfaceIndex)
