@@ -402,7 +402,7 @@ public sealed class VpnEngineService : IVpnEngine
         CancellationToken cancellationToken,
         bool initialConnectivityVerified)
     {
-        var consecutiveRouteMisses = 0;
+        var routeLossTracker = new VpnRouteLossTracker();
         var consecutiveConnectivityMisses = 0;
         var connectivityDegraded = !initialConnectivityVerified;
         var nextConnectivityProbe = DateTimeOffset.UtcNow.AddSeconds(10);
@@ -417,21 +417,20 @@ public sealed class VpnEngineService : IVpnEngine
                     return;
 
                 var tunnel = FindAssistantTunnel();
-                if (tunnel is null || !VpnRouteMonitor.IsTrafficRoutedThrough(tunnel))
+                var routeIsValid = tunnel is not null &&
+                                   VpnRouteMonitor.IsTrafficRoutedThrough(tunnel);
+                // Route loss is security-sensitive: the tracker deliberately ignores
+                // network-roaming grace periods and resets only after a valid route returns.
+                if (routeLossTracker.Register(routeIsValid))
                 {
-                    // Route loss is security-sensitive: do not extend this failure window
-                    // during roaming or resume because traffic could bypass the tunnel.
-                    consecutiveRouteMisses++;
-                    if (consecutiveRouteMisses < 3)
-                        continue;
-
                     await StopTunnelAfterMonitorFailureAsync(
                         sessionId,
                         "Проверочный маршрут больше не проходит через VPN-адаптер.");
                     return;
                 }
 
-                consecutiveRouteMisses = 0;
+                if (!routeIsValid)
+                    continue;
 
                 // Network roaming and resume can temporarily interrupt public reachability
                 // without proving that the tunnel route has failed. Defer only this advisory probe.
