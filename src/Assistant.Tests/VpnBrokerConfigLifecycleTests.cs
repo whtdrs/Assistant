@@ -42,7 +42,29 @@ public sealed class VpnBrokerConfigLifecycleTests
                 includeInherited: true,
                 targetType: typeof(SecurityIdentifier));
 
-            var userRules = rules.Cast<FileSystemAccessRule>()
+            var allRules = rules.Cast<FileSystemAccessRule>().ToArray();
+            var systemSid = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+            var administratorsSid = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+
+            foreach (var rule in allRules.Where(rule => rule.AccessControlType == AccessControlType.Allow))
+            {
+                Assert.True(
+                    rule.IdentityReference.Equals(userSid) ||
+                    rule.IdentityReference.Equals(systemSid) ||
+                    rule.IdentityReference.Equals(administratorsSid),
+                    $"Unexpected principal can access the temporary VPN config: {rule.IdentityReference}");
+            }
+
+            Assert.Contains(allRules, rule =>
+                rule.IdentityReference.Equals(systemSid) &&
+                rule.AccessControlType == AccessControlType.Allow &&
+                (rule.FileSystemRights & FileSystemRights.FullControl) == FileSystemRights.FullControl);
+            Assert.Contains(allRules, rule =>
+                rule.IdentityReference.Equals(administratorsSid) &&
+                rule.AccessControlType == AccessControlType.Allow &&
+                (rule.FileSystemRights & FileSystemRights.FullControl) == FileSystemRights.FullControl);
+
+            var userRules = allRules
                 .Where(rule => rule.IdentityReference.Equals(userSid) &&
                                rule.AccessControlType == AccessControlType.Allow)
                 .ToArray();
