@@ -69,4 +69,21 @@ public sealed class VpnSubscriptionLoaderLimitsTests
 
         Assert.Equal(64, servers.Count);
     }
+    [Fact]
+    public async Task RejectsMalformedSupportedLinkInsteadOfSilentlyDroppingIt()
+    {
+        const string uuid = "d4c3b2a1-1111-2222-3333-0123456789ab";
+        var content = string.Join(Environment.NewLine,
+            $"vless://{uuid}@valid.example:443?encryption=none&security=tls&sni=valid.example&type=tcp",
+            $"vless://{uuid}@invalid.example:not-a-port?encryption=none&security=tls");
+
+        var subscription = new VpnSubscription(
+            Guid.NewGuid(), "mixed-validity", content, "links", DateTimeOffset.UtcNow);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _loader.LoadAsync(subscription));
+
+        Assert.Contains("некорректную ссылку", exception.Message);
+    }
+
 }
