@@ -1,5 +1,6 @@
 extern alias VpnBrokerAssembly;
 
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using BrokerProgram = VpnBrokerAssembly::VpnBroker.Program;
@@ -62,6 +63,40 @@ public sealed class VpnBrokerInstallIntegrityTests
             Assert.False(BrokerProgram.HasValidInstallMarker(
                 marker, executable, runtime, "1.14.10", "a".PadRight(64, 'a')));
         });
+    }
+
+    [Fact]
+    public void ReadsInstalledFileDigestFromNestedPinnedArchiveEntry()
+    {
+        var fileBytes = Encoding.UTF8.GetBytes("pinned engine fixture");
+        var archiveBytes = CreateArchive("release/sing-box.exe", fileBytes);
+
+        var actual = BrokerProgram.GetArchiveEntrySha256(archiveBytes, "sing-box.exe");
+        var expected = Convert.ToHexString(SHA256.HashData(fileBytes)).ToLowerInvariant();
+
+        Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public void RejectsMissingPinnedArchiveEntry()
+    {
+        var archiveBytes = CreateArchive("release/other.dll", Encoding.UTF8.GetBytes("fixture"));
+
+        Assert.Throws<InvalidOperationException>(
+            () => BrokerProgram.GetArchiveEntrySha256(archiveBytes, "sing-box.exe"));
+    }
+
+    private static byte[] CreateArchive(string entryName, byte[] contents)
+    {
+        using var stream = new MemoryStream();
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var entry = archive.CreateEntry(entryName);
+            using var entryStream = entry.Open();
+            entryStream.Write(contents);
+        }
+
+        return stream.ToArray();
     }
 
     private static void WithInstallFixture(
