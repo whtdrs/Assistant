@@ -72,7 +72,7 @@ public sealed class VpnSubscriptionLoader
         return ParseContent(text, subscription.Id.ToString("D"));
     }
 
-    private static async Task<string> DownloadAsync(Uri source, CancellationToken cancellationToken)
+    private async Task<string> DownloadAsync(Uri source, CancellationToken cancellationToken)
     {
         var current = source;
         for (var redirect = 0; redirect <= MaximumRedirects; redirect++)
