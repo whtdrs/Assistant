@@ -219,7 +219,8 @@ public sealed class VpnSubscriptionLoader
             var jsonText = TryDecodeBase64(payload);
             if (jsonText is null) return null;
             using var document = JsonDocument.Parse(jsonText);
-            return document.RootElement.TryGetProperty("ps", out var ps)
+            return document.RootElement.TryGetProperty("ps", out var ps) &&
+                   ps.ValueKind == JsonValueKind.String
                 ? ps.GetString()
                 : null;
         }
