@@ -561,7 +561,6 @@ internal static class Program
                 // the old backup must never roll back the working installation.
                 TryDeleteBackupDirectory(backupPath);
                 CleanupStaleBackupDirectories(installPath);
-                CleanupStaleStagingDirectories(engineRoot, ".install-singbox-");
                 CleanupStaleStagingDirectories(engineRoot, ".install-");
             }
             finally
@@ -706,6 +705,7 @@ internal static class Program
                 // the old backup must never roll back the working installation.
                 TryDeleteBackupDirectory(backupPath);
                 CleanupStaleBackupDirectories(installPath);
+                CleanupStaleStagingDirectories(engineRoot, ".install-singbox-");
             }
             finally
             {
