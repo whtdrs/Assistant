@@ -118,6 +118,34 @@ public sealed class VpnBrokerInstallIntegrityTests
         }
     }
 
+    [Fact]
+    public void CleanupStaleBackupsDeletesOnlyGuidNamedSiblingDirectories()
+    {
+        var root = Path.Combine(
+            Path.GetTempPath(), "AssistantVpnStaleBackup-" + Guid.NewGuid().ToString("N"));
+        var installPath = Path.Combine(root, "engine");
+        var staleBackup = installPath + ".old-" + Guid.NewGuid().ToString("N");
+        var unrelatedBackup = installPath + ".old-not-a-guid";
+
+        Directory.CreateDirectory(staleBackup);
+        Directory.CreateDirectory(unrelatedBackup);
+        File.WriteAllText(Path.Combine(staleBackup, "old.bin"), "stale");
+        File.WriteAllText(Path.Combine(unrelatedBackup, "keep.bin"), "keep");
+
+        try
+        {
+            BrokerProgram.CleanupStaleBackupDirectories(installPath);
+
+            Assert.False(Directory.Exists(staleBackup));
+            Assert.True(Directory.Exists(unrelatedBackup));
+            Assert.Equal("keep", File.ReadAllText(Path.Combine(unrelatedBackup, "keep.bin")));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static byte[] CreateArchive(string entryName, byte[] contents)
     {
         using var stream = new MemoryStream();
