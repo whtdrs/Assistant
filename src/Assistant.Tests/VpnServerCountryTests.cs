@@ -52,6 +52,7 @@ public sealed class VpnServerCountryTests
             "VLESS",
             Guid.NewGuid().ToString("D"));
 
+        Assert.Equal("DE", server.CountryCode);
         Assert.Equal("🇩🇪", server.CountryFlag);
         Assert.Equal("key-3927129DE Основа", server.Name);
         Assert.Equal("key-3927129 Основа", server.DisplayName);
