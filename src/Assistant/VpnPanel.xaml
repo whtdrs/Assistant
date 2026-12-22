@@ -348,12 +348,16 @@
                                                     <TextBlock Text="{Binding ServerCountLabel}" Foreground="#8B7B98"
                                                                FontSize="10" Margin="0,3,0,0"/>
                                                 </StackPanel>
-                                                <Button Grid.Column="1" Content="Удалить"
-                                                        Tag="{Binding Id}" Padding="9,6"
-                                                        Style="{StaticResource VpnSecondaryButton}"
-                                                        Height="30" FontSize="10"
-                                                        Click="RemoveSubscription_Click"
-                                                        VerticalAlignment="Center"/>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <Button Content="Изменить" Tag="{Binding Id}" Padding="9,6"
+                                                            Style="{StaticResource VpnSecondaryButton}"
+                                                            Height="30" FontSize="10"
+                                                            Click="RenameSubscription_Click"/>
+                                                    <Button Content="Удалить" Tag="{Binding Id}" Padding="9,6"
+                                                            Style="{StaticResource VpnSecondaryButton}"
+                                                            Height="30" FontSize="10" Margin="0,6,0,0"
+                                                            Click="RemoveSubscription_Click"/>
+                                                </StackPanel>
                                             </Grid>
                                         </Border>
                                     </DataTemplate>
@@ -379,12 +383,14 @@
                                                 BorderThickness="1" CornerRadius="10" Padding="12">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="5"/>
+                                                    <ColumnDefinition Width="Auto"/>
                                                     <ColumnDefinition Width="10"/>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
-                                                <Border Background="#8B5CF6" CornerRadius="3"/>
+                                                <TextBlock Text="{Binding CountryFlag}" FontFamily="Segoe UI Emoji"
+                                                           FontSize="23" VerticalAlignment="Center"
+                                                           MinWidth="30" TextAlignment="Center"/>
                                                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding Name}" Foreground="#F5EFFA"
                                                                FontSize="12" FontWeight="SemiBold"
