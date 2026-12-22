@@ -32,6 +32,7 @@ public sealed class VpnBrokerInstallTreeAclTests
 
             await BrokerProgram.SecureVpnInstallTreeAsync(vpnRoot, assistantRoot);
 
+            AssertProtected(assistantRoot, isDirectory: true);
             AssertProtected(vpnRoot, isDirectory: true);
             AssertProtected(Path.Combine(vpnRoot, "SingBox"), isDirectory: true);
             AssertProtected(nestedDirectory, isDirectory: true);
@@ -72,7 +73,7 @@ public sealed class VpnBrokerInstallTreeAclTests
 
         foreach (FileSystemAccessRule rule in rules)
         {
-            if (rule.IdentityReference == users &&
+            if (rule.IdentityReference.Equals(users) &&
                 rule.AccessControlType == AccessControlType.Allow)
             {
                 Assert.Equal(0, rule.FileSystemRights & writeRights);
