@@ -5,9 +5,9 @@ using System.Net.Sockets;
 namespace Assistant.Services;
 
 /// <summary>
-/// Performs a real IPv4 TCP reachability check through the VPN adapter by explicitly selecting
-/// that adapter as the socket's outgoing interface. IPv6 route selection is checked separately
-/// by VpnRouteMonitor; requiring IPv6 egress here would reject valid IPv4-only VPN servers.
+/// Performs TCP reachability checks through the VPN adapter by explicitly selecting
+/// that adapter as the outgoing interface. IPv4 and IPv6 are probed independently;
+/// route selection itself is checked separately by VpnRouteMonitor.
 /// </summary>
 internal static class VpnConnectivityProbe
 {
@@ -15,6 +15,12 @@ internal static class VpnConnectivityProbe
     {
         IPAddress.Parse("1.1.1.1"),
         IPAddress.Parse("8.8.8.8")
+    };
+
+    private static readonly IPAddress[] Ipv6Targets =
+    {
+        IPAddress.Parse("2606:4700:4700::1111"),
+        IPAddress.Parse("2001:4860:4860::8888")
     };
 
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(2);
@@ -31,10 +37,21 @@ internal static class VpnConnectivityProbe
             if (tunnel.OperationalStatus != OperationalStatus.Up)
                 return false;
 
-            var ipv4 = tunnel.GetIPProperties().GetIPv4Properties();
-            return ipv4 is not null &&
+            var properties = tunnel.GetIPProperties();
+            var ipv4 = properties.GetIPv4Properties();
+            if (ipv4 is not null &&
+                await HasReachableTargetAsync(
+                    AddressFamily.InterNetwork, ipv4.Index, Ipv4Targets, cancellationToken))
+            {
+                return true;
+            }
+
+            // An IPv4-only probe incorrectly reports degraded connectivity on an
+            // IPv6-only uplink or tunnel even when IPv6 egress is fully functional.
+            var ipv6 = properties.GetIPv6Properties();
+            return ipv6 is not null &&
                    await HasReachableTargetAsync(
-                       ipv4.Index, Ipv4Targets, cancellationToken);
+                       AddressFamily.InterNetworkV6, ipv6.Index, Ipv6Targets, cancellationToken);
         }
         catch (NetworkInformationException)
         {
@@ -51,6 +68,7 @@ internal static class VpnConnectivityProbe
     }
 
     private static async Task<bool> HasReachableTargetAsync(
+        AddressFamily addressFamily,
         int interfaceIndex,
         IReadOnlyList<IPAddress> targets,
         CancellationToken cancellationToken)
@@ -58,18 +76,20 @@ internal static class VpnConnectivityProbe
         foreach (var target in targets)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-            var optionValue = GetOutgoingInterfaceOptionValue(
-                AddressFamily.InterNetwork, interfaceIndex);
+            using var socket = new Socket(addressFamily, SocketType.Stream, ProtocolType.Tcp);
+            var optionValue = GetOutgoingInterfaceOptionValue(addressFamily, interfaceIndex);
 
-            // Winsock defines IP_UNICAST_IF as option number 31.
-            // .NET does not expose a named SocketOptionName member for this Windows option.
-            socket.SetSocketOption(SocketOptionLevel.IP, (SocketOptionName)31, optionValue);
-
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(ConnectTimeout);
+            // Winsock defines IP_UNICAST_IF and IPV6_UNICAST_IF as option number 31.
+            // IPv4 expects network byte order; IPv6 expects host byte order.
             try
             {
+                socket.SetSocketOption(
+                    GetOutgoingInterfaceOptionLevel(addressFamily),
+                    (SocketOptionName)31,
+                    optionValue);
+
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeout.CancelAfter(ConnectTimeout);
                 await socket.ConnectAsync(new IPEndPoint(target, 443), timeout.Token);
                 if (socket.Connected)
                     return true;
@@ -86,6 +106,14 @@ internal static class VpnConnectivityProbe
 
         return false;
     }
+
+    internal static SocketOptionLevel GetOutgoingInterfaceOptionLevel(AddressFamily addressFamily) =>
+        addressFamily switch
+        {
+            AddressFamily.InterNetwork => SocketOptionLevel.IP,
+            AddressFamily.InterNetworkV6 => SocketOptionLevel.IPv6,
+            _ => throw new ArgumentOutOfRangeException(nameof(addressFamily))
+        };
 
     internal static int GetOutgoingInterfaceOptionValue(
         AddressFamily addressFamily,
