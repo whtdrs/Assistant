@@ -426,7 +426,7 @@
                                             </Grid>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsSelected" Value="True">
-                                                    <Setter TargetName="TabSurface" Property="Foreground" Value="#F3E8FF"/>
+                                                    <Setter Property="Foreground" Value="#F3E8FF"/>
                                                     <Setter TargetName="TabSurface" Property="BorderBrush" Value="#A855F7"/>
                                                     <Setter TargetName="TabSurface" Property="Background" Value="#12091D"/>
                                                 </Trigger>
