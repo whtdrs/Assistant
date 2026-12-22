@@ -6,7 +6,6 @@ namespace Assistant.Tests;
 
 public sealed class VpnRouteMonitorTests
 {
-
     [Fact]
     public void WindowsRouteLookupReturnsIpv4LoopbackInterface()
     {
@@ -34,8 +33,13 @@ public sealed class VpnRouteMonitorTests
     [InlineData("fd00::1", false)]
     [InlineData("::1", false)]
     [InlineData("ff02::1", false)]
+    [InlineData("2001:db8::1", false)]
+    [InlineData("2001:0:1::1", false)]
+    [InlineData("2002:c000:0201::1", false)]
+    [InlineData("3ffe::1", false)]
+    [InlineData("3fff::1", false)]
     [InlineData("192.0.2.1", false)]
-    public void GlobalIpv6AvailabilityRequiresGlobalUnicastAddress(string value, bool expected)
+    public void GlobalIpv6AvailabilityRequiresGloballyReachableUnicastAddress(string value, bool expected)
     {
         Assert.Equal(expected, VpnRouteMonitor.IsGlobalUnicastIpv6(IPAddress.Parse(value)));
     }
