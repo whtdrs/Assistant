@@ -99,7 +99,9 @@ public partial class VpnPanel : UserControl
 
     public async Task StartupAsync()
     {
-        if (_autoConnectAttempted)
+        // The welcome animation can complete after the window has started shutting down.
+        // Never initiate an auto-connect attempt after the VPN engine has been disposed.
+        if (_shutdownStarted || _autoConnectAttempted)
             return;
 
         _autoConnectAttempted = true;
