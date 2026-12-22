@@ -18,6 +18,7 @@ public sealed class VpnEngineService : IVpnEngine
     private readonly XrayCoreInstaller _installer = new();
     private readonly SingBoxCoreInstaller _singBoxInstaller = new();
     private readonly SemaphoreSlim _operationGate = new(1, 1);
+    private readonly object _connectionStateGate = new();
     private readonly SemaphoreSlim _cleanupGate = new(1, 1);
     private readonly SemaphoreSlim _reconnectGate = new(1, 1);
     private readonly SemaphoreSlim _disposeGate = new(1, 1);
@@ -36,6 +37,7 @@ public sealed class VpnEngineService : IVpnEngine
     private volatile bool _intentionalDisconnect;
     private VpnServer? _lastServer;
     private CancellationTokenSource? _reconnectCancellation;
+    private CancellationTokenSource? _connectionPreparationCancellation;
 
     public VpnEngineService()
     {
@@ -66,6 +68,7 @@ public sealed class VpnEngineService : IVpnEngine
     {
         await _operationGate.WaitAsync(cancellationToken);
         var sessionId = 0;
+        CancellationTokenSource? preparationCancellation = null;
         try
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
@@ -74,7 +77,13 @@ public sealed class VpnEngineService : IVpnEngine
 
             sessionId = Interlocked.Increment(ref _sessionGeneration);
             _intentionalDisconnect = false;
-            Volatile.Write(ref _lastServer, server);
+            preparationCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            lock (_connectionStateGate)
+            {
+                _connectionPreparationCancellation = preparationCancellation;
+                Volatile.Write(ref _lastServer, server);
+            }
+            cancellationToken = preparationCancellation.Token;
 
             var useSingBox = server.Protocol.Equals("hysteria2", StringComparison.OrdinalIgnoreCase) ||
                              server.Protocol.Equals("hy2", StringComparison.OrdinalIgnoreCase) ||
@@ -202,10 +211,12 @@ public sealed class VpnEngineService : IVpnEngine
                     "VPN-маршрут потерян во время проверки подключения. Подключение остановлено.");
             }
 
-            // The user may disable auto-reconnect while the initial connectivity probe runs.
-            cancellationToken.ThrowIfCancellationRequested();
-
-            IsConnected = true;
+            // Subscription removal/refresh may cancel a connection while the initial
+            // connectivity probe runs. Publish Connected atomically with that decision.
+            if (!TryMarkConnected(server, cancellationToken))
+                throw new OperationCanceledException(
+                    "The selected VPN subscription was removed before connection completed.",
+                    cancellationToken);
             var brokerExit = new TaskCompletionSource<string>(
                 TaskCreationOptions.RunContinuationsAsynchronously);
             _brokerExit = brokerExit;
@@ -238,8 +249,50 @@ public sealed class VpnEngineService : IVpnEngine
         }
         finally
         {
+            if (preparationCancellation is not null)
+            {
+                lock (_connectionStateGate)
+                {
+                    if (ReferenceEquals(_connectionPreparationCancellation, preparationCancellation))
+                        _connectionPreparationCancellation = null;
+                }
+                preparationCancellation.Dispose();
+            }
+
             _operationGate.Release();
         }
+    }
+
+    internal bool TryMarkConnected(VpnServer server, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(server);
+        lock (_connectionStateGate)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!ReferenceEquals(Volatile.Read(ref _lastServer), server))
+                return false;
+
+            IsConnected = true;
+            return true;
+        }
+    }
+
+    private void ClearReconnectTarget(VpnServer server)
+    {
+        CancellationTokenSource? preparationCancellation = null;
+        lock (_connectionStateGate)
+        {
+            if (!ReferenceEquals(Volatile.Read(ref _lastServer), server))
+                return;
+
+            Volatile.Write(ref _lastServer, null);
+            if (!IsConnected)
+                preparationCancellation = _connectionPreparationCancellation;
+        }
+
+        CancelPendingReconnect();
+        try { preparationCancellation?.Cancel(); }
+        catch (ObjectDisposedException) { }
     }
 
     public void ForgetSubscription(Guid subscriptionId)
@@ -258,11 +311,7 @@ public sealed class VpnEngineService : IVpnEngine
         // Removing a subscription must also remove its in-memory reconnect target.
         // The active tunnel may continue until the user disconnects, but it cannot
         // silently reconnect with credentials from a deleted profile.
-        var removed = Interlocked.CompareExchange(ref _lastServer, null, server);
-        if (!ReferenceEquals(removed, server))
-            return;
-
-        CancelPendingReconnect();
+        ClearReconnectTarget(server);
     }
 
     public void ReconcileSubscriptionServers(Guid subscriptionId, IReadOnlyList<VpnServer> availableServers)
@@ -292,9 +341,7 @@ public sealed class VpnEngineService : IVpnEngine
 
         // A successful subscription refresh removed or changed the selected endpoint.
         // Do not let a reconnect use credentials that are no longer in the subscription.
-        var removed = Interlocked.CompareExchange(ref _lastServer, null, server);
-        if (ReferenceEquals(removed, server))
-            CancelPendingReconnect();
+        ClearReconnectTarget(server);
     }
 
     public void CancelPendingReconnect()
