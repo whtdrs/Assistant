@@ -22,6 +22,13 @@ public sealed class VpnSubscriptionLoader
         Timeout = TimeSpan.FromSeconds(20)
     };
 
+    private readonly HttpClient _http;
+
+    public VpnSubscriptionLoader(HttpClient? httpClient = null)
+    {
+        _http = httpClient ?? Http;
+    }
+
     private static readonly HashSet<string> SupportedSchemes =
         new(StringComparer.OrdinalIgnoreCase)
         {
@@ -75,7 +82,7 @@ public sealed class VpnSubscriptionLoader
 
             using var request = new HttpRequestMessage(HttpMethod.Get, current);
             request.Headers.UserAgent.ParseAdd("Assistant-VPN/1.0");
-            using var response = await Http.SendAsync(
+            using var response = await _http.SendAsync(
                 request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 
             if ((int)response.StatusCode is >= 300 and < 400)
