@@ -632,6 +632,10 @@ public partial class HomeWindow : Window
         };
         overlayFade.Completed += async (_, _) =>
         {
+            // Closing the window can race the welcome animation's completion callback.
+            if (_isShuttingDown || _isClosingAfterVpnShutdown)
+                return;
+
             WelcomeOverlay.Visibility = Visibility.Collapsed;
             await VpnPanelView.StartupAsync();
         };
