@@ -383,102 +383,113 @@
                     </Grid>
                 </Border>
 
-                <!-- Live server panel: all subscriptions are represented together. -->
-                <Border Grid.Row="0" Grid.Column="2" Background="#08060D"
-                        BorderBrush="#392052" BorderThickness="1" CornerRadius="20"
-                        Padding="16" MinHeight="480">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="СЕРВЕРЫ" Foreground="#F5EFFA"
-                                           FontSize="16" FontWeight="SemiBold"/>
-                                <TextBlock Text="Все сохранённые подключения"
-                                           Foreground="#8E7C9B" FontSize="10" Margin="0,4,0,0"/>
-                            </StackPanel>
-                            <Border Grid.Column="1" Background="#1B1028" CornerRadius="8"
-                                    Padding="9,5" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding ElementName=ServersList, Path=Items.Count}"
-                                           Foreground="#D8B4FE" FontSize="11" FontWeight="SemiBold"/>
-                            </Border>
-                        </Grid>
-                        <TextBlock Grid.Row="1" Text="Выберите узел для подключения"
-                                   Foreground="#9C8BA9" FontSize="10" Margin="0,14,0,8"/>
-                        <ListBox x:Name="ServersList" Grid.Row="2" Style="{StaticResource VpnListBox}"
-                                 ItemTemplate="{StaticResource VpnServerItemTemplate}"
-                                 SelectionChanged="ServersList_SelectionChanged"/>
-                        <StackPanel Grid.Row="3" Margin="0,8,0,0">
-                            <TextBlock x:Name="EmptyServersText"
-                                       Text="Добавьте подписку или отдельный сервер."
-                                       Foreground="#81758D" FontSize="10"
-                                       TextWrapping="Wrap" Margin="2,2,2,2"/>
-                            <TextBlock x:Name="SelectedServerText" Foreground="#C4A0E8"
-                                       FontSize="10" Margin="2,5,0,0" TextWrapping="Wrap"/>
-                        </StackPanel>
-                    </Grid>
-                </Border>
-
-                <!-- Import and saved subscriptions -->
-                <Border Grid.Row="1" Grid.Column="0" Background="#09070E"
-                        BorderBrush="#342443" BorderThickness="1" CornerRadius="18"
-                        Padding="16" Margin="0,14,0,0">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-                        <TextBlock Text="ДОБАВИТЬ ПОДКЛЮЧЕНИЕ"
-                                   Foreground="#E9D5FF" FontSize="11" FontWeight="Bold"/>
-                        <TextBlock Grid.Row="1"
-                                   Text="HTTPS · Base64 · HAPP · v2rayTun · sing-box · Clash · отдельные узлы"
-                                   Foreground="#8E7C9B" FontSize="10" Margin="0,5,0,9"/>
-                        <Grid Grid.Row="2">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="10"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="8"/>
-                                <ColumnDefinition Width="42"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBox x:Name="SubscriptionInput" Style="{StaticResource VpnInput}"
-                                     Height="44" Padding="11,8" VerticalContentAlignment="Center"
-                                     AcceptsReturn="True" TextWrapping="Wrap"
-                                     VerticalScrollBarVisibility="Auto"
-                                     ToolTip="HTTPS, VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC, sing-box JSON или Clash YAML"/>
-                            <Button x:Name="AddSubscriptionButton" Grid.Column="2"
-                                    Content="＋ Добавить" Style="{StaticResource VpnActionButton}"
-                                    Height="44" Click="AddSubscription_Click"/>
-                            <Button x:Name="RefreshSubscriptionsButton" Grid.Column="4"
-                                    Content="↻" Style="{StaticResource VpnSecondaryButton}"
-                                    Width="42" Height="44" Padding="0" FontSize="18"
-                                    ToolTip="Обновить подписки" Click="RefreshSubscriptions_Click"/>
-                        </Grid>
-                        <TextBlock x:Name="SubscriptionStatusText" Grid.Row="3"
-                                   Foreground="#C4A0E8" FontSize="10"
-                                   TextWrapping="Wrap" Margin="0,8,0,0"/>
-                    </Grid>
-                </Border>
-
-                <Border Grid.Row="1" Grid.Column="2" Background="#09070E"
-                        BorderBrush="#342443" BorderThickness="1" CornerRadius="18"
-                        Padding="16" Margin="0,14,0,0">
-                    <StackPanel>
-                        <TextBlock Text="ПОДПИСКИ" Foreground="#E9D5FF"
-                                   FontSize="11" FontWeight="Bold"/>
-                        <TextBlock Text="Источники и профили на этом устройстве"
-                                   Foreground="#8E7C9B" FontSize="10" Margin="0,5,0,0"/>
+                <!-- Unified server/subscription drawer -->
+                <Border Grid.Row="0" Grid.Column="2" Grid.RowSpan="2"
+                        Background="#08060D" BorderBrush="#392052"
+                        BorderThickness="1" CornerRadius="20" Padding="0"
+                        Margin="0,0,0,0" MinHeight="650">
+                    <TabControl x:Name="VpnRightTabs" Background="Transparent"
+                                BorderThickness="0" SelectedIndex="0">
+                        <TabControl.Resources>
+                            <Style TargetType="TabItem">
+                                <Setter Property="Foreground" Value="#A99AB5"/>
+                                <Setter Property="FontSize" Value="12"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                <Setter Property="Padding" Value="20,15"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="TabItem">
+                                            <Grid>
+                                                <Border x:Name="TabSurface" Background="Transparent"
+                                                        BorderThickness="0,0,0,2" BorderBrush="Transparent"
+                                                        Padding="{TemplateBinding Padding}">
+                                                    <ContentPresenter ContentSource="Header"
+                                                        HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center"/>
+                                                </Border>
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="TabSurface" Property="Foreground" Value="#F3E8FF"/>
+                                                    <Setter TargetName="TabSurface" Property="BorderBrush" Value="#A855F7"/>
+                                                    <Setter TargetName="TabSurface" Property="Background" Value="#12091D"/>
+                                                </Trigger>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="TabSurface" Property="Background" Value="#160D22"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </TabControl.Resources>
+                        <TabItem Header="СЕРВЕРЫ">
+                            <Grid Margin="14,12,14,14">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Выберите узел для подключения"
+                                               Foreground="#9C8BA9" FontSize="10"
+                                               VerticalAlignment="Center"/>
+                                    <Border Grid.Column="1" Background="#1B1028"
+                                            CornerRadius="8" Padding="9,5">
+                                        <TextBlock Text="{Binding ElementName=ServersList, Path=Items.Count}"
+                                                   Foreground="#D8B4FE" FontSize="11"
+                                                   FontWeight="SemiBold"/>
+                                    </Border>
+                                </Grid>
+                                <Grid Grid.Row="1" Margin="0,12,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="8"/>
+                                        <ColumnDefinition Width="42"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="VpnServerSearchInput" Height="38"
+                                             Style="{StaticResource VpnInput}" Padding="11,7"
+                                             VerticalContentAlignment="Center"
+                                             FontSize="11" ToolTip="Поиск сервера"
+                                             TextChanged="VpnServerSearchInput_TextChanged"/>
+                                    <Button Grid.Column="2" Content="☷"
+                                            Style="{StaticResource VpnSecondaryButton}"
+                                            Height="38" Width="42" Padding="0"
+                                            FontSize="17" ToolTip="Фильтры серверов"
+                                            Click="VpnServerFilters_Click"/>
+                                </Grid>
+                                <ListBox x:Name="ServersList" Grid.Row="2"
+                                         Style="{StaticResource VpnListBox}"
+                                         ItemTemplate="{StaticResource VpnServerItemTemplate}"
+                                         SelectionChanged="ServersList_SelectionChanged"/>
+                                <StackPanel Grid.Row="3" Margin="0,8,0,0">
+                                    <TextBlock x:Name="EmptyServersText"
+                                               Text="Добавьте подписку или отдельный сервер."
+                                               Foreground="#81758D" FontSize="10"
+                                               TextWrapping="Wrap" Margin="2,2,2,2"/>
+                                    <TextBlock x:Name="SelectedServerText"
+                                               Foreground="#C4A0E8" FontSize="10"
+                                               Margin="2,5,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="ПОДПИСКИ">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Margin="14,14,14,14">
+                                    <TextBlock Text="ИСТОЧНИКИ ПОДКЛЮЧЕНИЙ"
+                                               Foreground="#E9D5FF" FontSize="11"
+                                               FontWeight="Bold"/>
+                                    <TextBlock Text="Профили, сохранённые на этом устройстве"
+                                               Foreground="#8E7C9B" FontSize="10"
+                                               Margin="0,5,0,12"/>
                         <ListBox x:Name="SubscriptionsList" Style="{StaticResource VpnListBox}"
-                                 Margin="0,12,0,0"
+                                 Margin="0,0,0,0"
                                  SelectionChanged="SubscriptionsList_SelectionChanged">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
@@ -522,10 +533,57 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <TextBlock x:Name="EmptySubscriptionsText"
-                                   Text="Подписок пока нет." Foreground="#81758D"
-                                   FontSize="10" TextWrapping="Wrap" Margin="2,8,2,0"/>
-                    </StackPanel>
+
+                                    <TextBlock x:Name="EmptySubscriptionsText"
+                                               Text="Подписок пока нет."
+                                               Foreground="#81758D" FontSize="10"
+                                               TextWrapping="Wrap" Margin="2,8,2,0"/>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+                    </TabControl>
+                </Border>
+
+                <!-- Import and saved subscriptions -->
+                <Border Grid.Row="1" Grid.Column="0" Background="#09070E"
+                        BorderBrush="#342443" BorderThickness="1" CornerRadius="18"
+                        Padding="16" Margin="0,14,0,0">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="ДОБАВИТЬ ПОДКЛЮЧЕНИЕ"
+                                   Foreground="#E9D5FF" FontSize="11" FontWeight="Bold"/>
+                        <TextBlock Grid.Row="1"
+                                   Text="HTTPS · Base64 · HAPP · v2rayTun · sing-box · Clash · отдельные узлы"
+                                   Foreground="#8E7C9B" FontSize="10" Margin="0,5,0,9"/>
+                        <Grid Grid.Row="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="10"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="42"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="SubscriptionInput" Style="{StaticResource VpnInput}"
+                                     Height="44" Padding="11,8" VerticalContentAlignment="Center"
+                                     AcceptsReturn="True" TextWrapping="Wrap"
+                                     VerticalScrollBarVisibility="Auto"
+                                     ToolTip="HTTPS, VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC, sing-box JSON или Clash YAML"/>
+                            <Button x:Name="AddSubscriptionButton" Grid.Column="2"
+                                    Content="＋ Добавить" Style="{StaticResource VpnActionButton}"
+                                    Height="44" Click="AddSubscription_Click"/>
+                            <Button x:Name="RefreshSubscriptionsButton" Grid.Column="4"
+                                    Content="↻" Style="{StaticResource VpnSecondaryButton}"
+                                    Width="42" Height="44" Padding="0" FontSize="18"
+                                    ToolTip="Обновить подписки" Click="RefreshSubscriptions_Click"/>
+                        </Grid>
+                        <TextBlock x:Name="SubscriptionStatusText" Grid.Row="3"
+                                   Foreground="#C4A0E8" FontSize="10"
+                                   TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    </Grid>
                 </Border>
 
                 <TextBlock Grid.Row="2" Grid.ColumnSpan="3"
