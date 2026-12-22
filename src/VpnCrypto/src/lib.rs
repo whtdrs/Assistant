@@ -7,7 +7,7 @@ use chacha20poly1305::{
     aead::{Aead, KeyInit, Payload},
     ChaCha20Poly1305, Nonce,
 };
-use rsa::{pkcs8::DecodePrivateKey, traits::PublicKeyParts, Pkcs1v15Encrypt, RsaPrivateKey, RsaPublicKey};
+use rsa::{pkcs8::DecodePrivateKey, traits::PublicKeyParts, Pkcs1v15Encrypt, RsaPrivateKey};
 use std::{
     collections::HashMap,
     panic::{catch_unwind, AssertUnwindSafe},
@@ -127,7 +127,7 @@ fn decrypt_body(body: &str, private_key: &RsaPrivateKey, salted: bool) -> Result
             .map_err(|_| "crypt5 authentication failed")?
     );
     if intermediate.iter().any(|b| !b.is_ascii()) { return Err("crypt5 payload encoding invalid"); }
-    let final_b64 = swap_pairs(&intermediate);
+    let final_b64 = Zeroizing::new(swap_pairs(&intermediate));
     let plaintext = decode_b64_lenient(
         str::from_utf8(&final_b64).map_err(|_| "crypt5 payload encoding invalid")?
     )?;
@@ -206,7 +206,7 @@ pub unsafe extern "C" fn assistant_happ_free(buffer: *mut u8, length: usize) {
 mod tests {
     use super::*;
     use rand::rngs::OsRng;
-    use rsa::{traits::PublicKeyParts, Pkcs1v15Encrypt};
+    use rsa::{traits::PublicKeyParts, Pkcs1v15Encrypt, RsaPublicKey};
     use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 
     fn test_link(marker: &str, salted: bool, tag: &str) -> (String, String) {

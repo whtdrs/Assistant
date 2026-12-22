@@ -59,6 +59,13 @@
   </Target>
 
   <ItemGroup>
+    <None Include="$(MSBuildProjectDirectory)\..\VpnCrypto\target\x86_64-pc-windows-msvc\release\assistant_happ.dll"
+          Link="assistant_happ.dll"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="System.Management" Version="11.0.1" />
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
