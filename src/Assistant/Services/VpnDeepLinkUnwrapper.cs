@@ -14,7 +14,80 @@ internal static class VpnDeepLinkUnwrapper
             return UnwrapPayload(value["v2raytun://import/".Length..]);
         if (value.StartsWith("v2raytun://add/", StringComparison.OrdinalIgnoreCase))
             return UnwrapPayload(value["v2raytun://add/".Length..]);
+
+        if (value.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+            value.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            var embedded = ExtractEmbeddedLink(value, "happ://")
+                ?? ExtractEmbeddedLink(value, "v2raytun://");
+            return embedded is null ? value : Unwrap(embedded);
+        }
         return value;
+    }
+
+    private static string? ExtractEmbeddedLink(string raw, string scheme, int depth = 0)
+    {
+        var trimmed = raw.Trim();
+        if (trimmed.Length == 0 || trimmed.StartsWith(scheme, StringComparison.OrdinalIgnoreCase) ||
+            (!trimmed.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+             !trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+            return null;
+
+        var name = scheme[..^3];
+        var start = IndexOfScheme(trimmed, name);
+        if (start < 0)
+        {
+            if (depth < 2 && trimmed.IndexOf(name + "%", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                var decodedWrapper = TryUrlDecode(trimmed);
+                if (decodedWrapper is not null && !decodedWrapper.Equals(trimmed, StringComparison.Ordinal))
+                    return ExtractEmbeddedLink(decodedWrapper, scheme, depth + 1);
+            }
+            return null;
+        }
+
+        var end = start;
+        while (end < trimmed.Length && !IsLinkDelimiter(trimmed[end]))
+            end++;
+        var candidate = trimmed[start..end];
+        var decoded = TryUrlDecode(candidate) ?? candidate;
+        decoded = decoded.Trim();
+        return decoded.StartsWith(scheme, StringComparison.OrdinalIgnoreCase) &&
+               decoded.Length > scheme.Length
+            ? decoded
+            : null;
+    }
+
+    private static int IndexOfScheme(string text, string scheme)
+    {
+        var position = 0;
+        while (position < text.Length)
+        {
+            var index = text.IndexOf(scheme, position, StringComparison.OrdinalIgnoreCase);
+            if (index < 0)
+                return -1;
+
+            var rest = index + scheme.Length;
+            if (rest + 3 <= text.Length &&
+                text.AsSpan(rest, 3).SequenceEqual("://"))
+                return index;
+            if (rest + 3 <= text.Length &&
+                text[rest] == '%' && text[rest + 1] == '3' &&
+                char.ToLowerInvariant(text[rest + 2]) == 'a')
+                return index;
+
+            position = index + 1;
+        }
+        return -1;
+    }
+
+    private static bool IsLinkDelimiter(char value) =>
+        value < 0x20 || value > 0x7e || " &#\"'`<>\\|^{}[]".Contains(value);
+
+    private static string? TryUrlDecode(string value)
+    {
+        try { return Uri.UnescapeDataString(value); }
+        catch (UriFormatException) { return null; }
     }
 
     private static string UnwrapPayload(string payload)
