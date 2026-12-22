@@ -521,19 +521,9 @@ internal static class Program
         EnsureNoReparsePointInPath(executablePath, assistantRoot);
         EnsureNoReparsePointInPath(cronetPath, assistantRoot);
 
-        if (File.Exists(markerPath) && File.Exists(executablePath) && File.Exists(cronetPath))
-        {
-            try
-            {
-                var lines = await File.ReadAllLinesAsync(markerPath);
-                if (lines.Length >= 4 && lines[0] == SingBoxVersion &&
-                    lines[1].Equals(package.Sha256, StringComparison.OrdinalIgnoreCase) &&
-                    FixedTimeHexEquals(lines[2], ComputeFileSha256(executablePath)) &&
-                    FixedTimeHexEquals(lines[3], ComputeFileSha256(cronetPath)))
-                    return executablePath;
-            }
-            catch { }
-        }
+        if (HasValidInstallMarker(
+            markerPath, executablePath, cronetPath, SingBoxVersion, package.Sha256))
+            return executablePath;
 
         var archiveInfo = new FileInfo(fullArchivePath);
         if (archiveInfo.Length is <= 0 or > MaximumArchiveBytes)
@@ -810,27 +800,36 @@ internal static class Program
         string markerPath,
         string xrayPath,
         string wintunPath,
-        string expectedSha256)
+        string expectedSha256) =>
+        HasValidInstallMarker(markerPath, xrayPath, wintunPath, XrayVersion, expectedSha256);
+
+    internal static bool HasValidInstallMarker(
+        string markerPath,
+        string firstFilePath,
+        string secondFilePath,
+        string expectedVersion,
+        string expectedArchiveSha256)
     {
-        if (!File.Exists(markerPath) || !File.Exists(xrayPath) || !File.Exists(wintunPath))
+        if (!File.Exists(markerPath) || !File.Exists(firstFilePath) || !File.Exists(secondFilePath))
             return false;
 
         try
         {
+            if ((File.GetAttributes(markerPath) & FileAttributes.ReparsePoint) != 0 ||
+                (File.GetAttributes(firstFilePath) & FileAttributes.ReparsePoint) != 0 ||
+                (File.GetAttributes(secondFilePath) & FileAttributes.ReparsePoint) != 0)
+                return false;
+
             var lines = File.ReadAllLines(markerPath);
             return lines.Length >= 4 &&
-                   lines[0] == XrayVersion &&
-                   lines[1].Equals(expectedSha256, StringComparison.OrdinalIgnoreCase) &&
-                   FixedTimeHexEquals(lines[2], ComputeFileSha256(xrayPath)) &&
-                   FixedTimeHexEquals(lines[3], ComputeFileSha256(wintunPath));
-        }
-        catch (ArgumentException)
-        {
-            return false;
+                   lines[0] == expectedVersion &&
+                   lines[1].Equals(expectedArchiveSha256, StringComparison.OrdinalIgnoreCase) &&
+                   FixedTimeHexEquals(lines[2], ComputeFileSha256(firstFilePath)) &&
+                   FixedTimeHexEquals(lines[3], ComputeFileSha256(secondFilePath));
         }
         catch
         {
-            // An unreadable or malformed install marker must never be treated as trusted.
+            // An unreadable, malformed, or redirected install must never be trusted.
             return false;
         }
     }
