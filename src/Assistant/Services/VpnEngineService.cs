@@ -444,6 +444,10 @@ public sealed class VpnEngineService : IVpnEngine
                 if (!routeIsValid)
                     continue;
 
+                // The route predicate is computed separately, so retain an explicit null guard for flow analysis.
+                if (tunnel is null)
+                    continue;
+
                 // Network roaming and resume can temporarily interrupt public reachability
                 // without proving that the tunnel route has failed. Defer only this advisory probe.
                 if (_networkRecoveryGrace.IsActive())
