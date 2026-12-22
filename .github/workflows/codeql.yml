@@ -40,6 +40,9 @@ jobs:
         with:
           languages: csharp
 
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v6
         with:
