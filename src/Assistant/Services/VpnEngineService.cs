@@ -682,10 +682,13 @@ public sealed class VpnEngineService : IVpnEngine
                 // Mark disposal before disconnecting so broker-monitor continuations cannot
                 // schedule a new reconnect while application shutdown is in progress.
                 _disposed = true;
-                NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
-                NetworkChange.NetworkAvailabilityChanged -= OnNetworkAvailabilityChanged;
-                SystemEvents.PowerModeChanged -= OnPowerModeChanged;
             }
+
+            // Event removal is idempotent and also repairs subscriptions if an earlier
+            // disposal attempt was interrupted after setting the disposed flag.
+            NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
+            NetworkChange.NetworkAvailabilityChanged -= OnNetworkAvailabilityChanged;
+            SystemEvents.PowerModeChanged -= OnPowerModeChanged;
 
             // Retry cleanup on repeated DisposeAsync calls if a previous attempt could not
             // confirm broker termination. Do not make a failed first attempt permanent.
