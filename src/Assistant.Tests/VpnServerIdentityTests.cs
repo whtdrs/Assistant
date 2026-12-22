@@ -51,6 +51,40 @@ public sealed class VpnServerIdentityTests
     }
 
     [Fact]
+    public void SavedServerSelectionSurvivesRefreshWhenTheSameLinkRemains()
+    {
+        var subscriptionId = Guid.NewGuid();
+        const string address = "vless://d4c3b2a1-1111-2222-3333-0123456789ab@example.com:443";
+        var refreshedServer = new VpnServer(
+            "Renamed server", address, "VLESS", subscriptionId.ToString("D"));
+        var refreshedSubscription = new VpnSubscription(
+            subscriptionId, "Primary feed", "https://feed.example/sub", "HTTPS",
+            DateTimeOffset.UtcNow, Servers: [refreshedServer]);
+
+        var result = VpnServerIdentity.FindServer(
+            [refreshedSubscription], subscriptionId, VpnServerIdentity.CreateFingerprint(address));
+
+        Assert.Same(refreshedServer, result);
+    }
+
+    [Fact]
+    public void SavedServerSelectionIsNotRestoredWhenRefreshRemovesTheLink()
+    {
+        var subscriptionId = Guid.NewGuid();
+        const string removedAddress = "vless://d4c3b2a1-1111-2222-3333-0123456789ab@example.com:443";
+        var replacement = new VpnServer(
+            "Replacement", "vless://other@example.com:443", "VLESS", subscriptionId.ToString("D"));
+        var refreshedSubscription = new VpnSubscription(
+            subscriptionId, "Primary feed", "https://feed.example/sub", "HTTPS",
+            DateTimeOffset.UtcNow, Servers: [replacement]);
+
+        var result = VpnServerIdentity.FindServer(
+            [refreshedSubscription], subscriptionId, VpnServerIdentity.CreateFingerprint(removedAddress));
+
+        Assert.Null(result);
+    }
+
+    [Fact]
     public void SavedServerIsNotResolvedWhenSubscriptionChanges()
     {
         var subscriptionId = Guid.NewGuid();
