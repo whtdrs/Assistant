@@ -1,5 +1,10 @@
 using Assistant.Services;
 using System.Globalization;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Threading;
 using Xunit;
 
 namespace Assistant.Tests;
@@ -55,6 +60,53 @@ public sealed class VpnServerCountryTests
         var actual = converter.Convert(name, typeof(string), null!, CultureInfo.InvariantCulture);
 
         Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public void WpfServerItemBindingsResolveCountryFlagAndCleanDisplayName()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var server = new VpnServer(
+                    "key-3927129DE Основа",
+                    "vless://example.com:443",
+                    "VLESS",
+                    Guid.NewGuid().ToString("D"));
+
+                var flagText = new TextBlock
+                {
+                    FontFamily = new System.Windows.Media.FontFamily("Segoe UI Emoji"),
+                    FontSize = 18,
+                    DataContext = server
+                };
+                flagText.SetBinding(TextBlock.TextProperty, new Binding(nameof(VpnServer.CountryFlag)));
+
+                var nameText = new TextBlock { DataContext = server };
+                nameText.SetBinding(TextBlock.TextProperty, new Binding(nameof(VpnServer.Name))
+                {
+                    Converter = new VpnServerDisplayNameConverter()
+                });
+
+                Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.DataBind, new Action(() => { }));
+
+                Assert.Equal("🇩🇪", flagText.Text);
+                Assert.Equal("key-3927129 Основа", nameText.Text);
+            }
+            catch (Exception exception)
+            {
+                failure = exception;
+            }
+        });
+
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        if (failure is not null)
+            throw new Xunit.Sdk.XunitException($"WPF VPN item binding failed: {failure}");
     }
 
     [Fact]
