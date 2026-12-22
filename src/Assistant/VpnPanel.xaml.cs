@@ -208,7 +208,7 @@ public partial class VpnPanel : UserControl
     {
         if (ServersList.SelectedItem is VpnServer server)
         {
-            SelectedServerText.Text = $"Выбран сервер: {server.Name}.";
+            SelectedServerText.Text = $"Выбран сервер: {server.DisplayName}.";
             SelectedServerSummaryText.Text = server.Name;
             try
             {
