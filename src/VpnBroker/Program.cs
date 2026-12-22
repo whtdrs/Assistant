@@ -432,8 +432,9 @@ internal static class Program
 
             expectedXrayHash = GetArchiveEntrySha256(archiveBytes, "xray.exe");
             expectedWintunHash = GetArchiveEntrySha256(archiveBytes, "wintun.dll");
-            if (IsTrustedInstall(
-                markerPath, xrayPath, wintunPath, package.Sha256, expectedXrayHash, expectedWintunHash))
+            if (HasOnlyExpectedFiles(installPath, ".assistant-xray-install", "xray.exe", "wintun.dll") &&
+                IsTrustedInstall(
+                    markerPath, xrayPath, wintunPath, package.Sha256, expectedXrayHash, expectedWintunHash))
                 return xrayPath;
 
             Directory.CreateDirectory(engineRoot);
@@ -465,6 +466,9 @@ internal static class Program
                 try
                 {
                     Directory.Move(stagingPath, installPath);
+                    await SecureVpnSubtreeAsync(installPath, Path.Combine(programFiles, "Assistant", "Vpn"));
+                    if (!HasOnlyExpectedFiles(installPath, ".assistant-xray-install", "xray.exe", "wintun.dll"))
+                        throw new InvalidOperationException("Xray install directory contains unexpected files.");
                     if (Directory.Exists(backupPath))
                         Directory.Delete(backupPath, recursive: true);
                 }
@@ -538,7 +542,8 @@ internal static class Program
 
             expectedExecutableHash = GetArchiveEntrySha256(archiveBytes, "sing-box.exe");
             expectedCronetHash = GetArchiveEntrySha256(archiveBytes, "libcronet.dll");
-            if (HasValidInstallMarker(
+            if (HasOnlyExpectedFiles(installPath, ".assistant-singbox-install", "sing-box.exe", "libcronet.dll") &&
+                HasValidInstallMarker(
                     markerPath, executablePath, cronetPath, SingBoxVersion, package.Sha256) &&
                 FixedTimeHexEquals(ComputeFileSha256(executablePath), expectedExecutableHash) &&
                 FixedTimeHexEquals(ComputeFileSha256(cronetPath), expectedCronetHash))
@@ -587,6 +592,9 @@ internal static class Program
                 try
                 {
                     Directory.Move(stagingPath, installPath);
+                    await SecureVpnSubtreeAsync(installPath, Path.Combine(assistantRoot, "Vpn"));
+                    if (!HasOnlyExpectedFiles(installPath, ".assistant-singbox-install", "sing-box.exe", "libcronet.dll"))
+                        throw new InvalidOperationException("sing-box install directory contains unexpected files.");
                     if (Directory.Exists(backupPath))
                         Directory.Delete(backupPath, recursive: true);
                 }
@@ -953,6 +961,8 @@ internal static class Program
 
         try
         {
+            Directory.CreateDirectory(Path.Combine(fullVpnRoot, "Engine"));
+            Directory.CreateDirectory(Path.Combine(fullVpnRoot, "SingBox"));
             await SecureVpnChildrenRecursivelyAsync(icaclsPath, fullVpnRoot, lockPath);
             EnsureNoReparsePointsRecursively(fullVpnRoot);
             return lockStream;
@@ -962,6 +972,43 @@ internal static class Program
             lockStream.Dispose();
             throw;
         }
+    }
+
+    private static async Task SecureVpnSubtreeAsync(string installPath, string vpnRoot)
+    {
+        EnsureNoReparsePointInPath(installPath, vpnRoot);
+
+        var systemDirectory = Environment.GetFolderPath(Environment.SpecialFolder.System);
+        var icaclsPath = Path.Combine(systemDirectory, "icacls.exe");
+        if (!File.Exists(icaclsPath) ||
+            (File.GetAttributes(icaclsPath) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidOperationException("The trusted Windows ACL utility is unavailable.");
+
+        await ApplyProtectedAclAsync(icaclsPath, installPath, isDirectory: true);
+        await SecureVpnChildrenRecursivelyAsync(
+            icaclsPath, installPath, Path.Combine(vpnRoot, "vpn.lock"));
+        EnsureNoReparsePointsRecursively(installPath);
+    }
+
+    private static bool HasOnlyExpectedFiles(string directoryPath, params string[] expectedFileNames)
+    {
+        if (!Directory.Exists(directoryPath))
+            return false;
+
+        var expected = new HashSet<string>(expectedFileNames, StringComparer.OrdinalIgnoreCase);
+        var actual = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var entry in Directory.EnumerateFileSystemEntries(directoryPath))
+        {
+            var attributes = File.GetAttributes(entry);
+            if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+                return false;
+
+            if (!actual.Add(Path.GetFileName(entry)))
+                return false;
+        }
+
+        return actual.SetEquals(expected);
     }
 
     private static async Task SecureVpnChildrenRecursivelyAsync(
@@ -1105,7 +1152,7 @@ internal static class Program
     {
         var allowedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "xray.exe", "wintun.dll", "geoip.dat", "geosite.dat"
+            "xray.exe", "wintun.dll"
         };
 
         using var archiveStream = new MemoryStream(archiveBytes, writable: false);
@@ -1116,10 +1163,7 @@ internal static class Program
             var normalizedName = entry.FullName.Replace('\\', '/');
             var fileName = normalizedName[(normalizedName.LastIndexOf('/') + 1)..];
 
-            if (string.IsNullOrWhiteSpace(fileName) ||
-                (!allowedFiles.Contains(fileName) &&
-                 !fileName.StartsWith("LICENSE", StringComparison.OrdinalIgnoreCase) &&
-                 !fileName.StartsWith("COPYING", StringComparison.OrdinalIgnoreCase)))
+            if (string.IsNullOrWhiteSpace(fileName) || !allowedFiles.Contains(fileName))
                 continue;
 
             if (entry.Length > MaximumArchiveBytes)
