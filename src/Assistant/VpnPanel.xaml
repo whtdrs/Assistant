@@ -195,12 +195,28 @@
                         Background="#07050B" BorderBrush="#38204B" BorderThickness="1"
                         ClipToBounds="True">
                     <Grid>
+                        <Grid.Triggers>
+                            <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="FluxGlowPrimary"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         From="0.38" To="0.72" Duration="0:0:3.8"
+                                                         AutoReverse="True" RepeatBehavior="Forever"/>
+                                        <DoubleAnimation Storyboard.TargetName="FluxGlowSecondary"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         From="0.24" To="0.56" Duration="0:0:5.2"
+                                                         AutoReverse="True" RepeatBehavior="Forever"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+                        </Grid.Triggers>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="1.08*"/>
                             <ColumnDefinition Width="0.92*"/>
                         </Grid.ColumnDefinitions>
                         <Grid Grid.ColumnSpan="2" IsHitTestVisible="False">
-                            <Ellipse Width="390" Height="270" HorizontalAlignment="Right"
+                            <Ellipse x:Name="FluxGlowPrimary" Width="390" Height="270" HorizontalAlignment="Right"
                                      VerticalAlignment="Top" Margin="0,-115,-55,0" Opacity="0.62">
                                 <Ellipse.Fill>
                                     <RadialGradientBrush>
@@ -211,7 +227,7 @@
                                 </Ellipse.Fill>
                                 <Ellipse.Effect><BlurEffect Radius="38"/></Ellipse.Effect>
                             </Ellipse>
-                            <Ellipse Width="320" Height="210" HorizontalAlignment="Right"
+                            <Ellipse x:Name="FluxGlowSecondary" Width="320" Height="210" HorizontalAlignment="Right"
                                      VerticalAlignment="Bottom" Margin="0,0,90,-115" Opacity="0.48">
                                 <Ellipse.Fill>
                                     <RadialGradientBrush>
