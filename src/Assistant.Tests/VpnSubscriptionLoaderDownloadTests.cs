@@ -147,4 +147,44 @@ public sealed class VpnSubscriptionLoaderDownloadTests
         Assert.Equal(4, handler.RequestCount);
     }
 
+
+    private sealed class CancellationAwareHandler : HttpMessageHandler
+    {
+        public bool CancellationObserved { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+                throw new InvalidOperationException("The request should have been cancelled.");
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                CancellationObserved = true;
+                throw;
+            }
+        }
+    }
+
+    [Fact]
+    public async Task PropagatesCancellationToInFlightDownload()
+    {
+        var handler = new CancellationAwareHandler();
+        using var client = new HttpClient(handler);
+        var loader = new VpnSubscriptionLoader(client);
+        using var cancellation = new CancellationTokenSource();
+        var subscription = new VpnSubscription(
+            Guid.NewGuid(), "cancel-download", "https://subscriptions.example/list",
+            "url", DateTimeOffset.UtcNow);
+
+        var loading = loader.LoadAsync(subscription, cancellation.Token);
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => loading);
+        Assert.True(handler.CancellationObserved);
+    }
+
 }
