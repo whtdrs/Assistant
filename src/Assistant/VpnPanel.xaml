@@ -19,8 +19,8 @@
             <Setter Property="Background" Value="{StaticResource VpnSurface}"/>
             <Setter Property="BorderBrush" Value="{StaticResource VpnStroke}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="16"/>
-            <Setter Property="Padding" Value="20"/>
+            <Setter Property="CornerRadius" Value="18"/>
+            <Setter Property="Padding" Value="18"/>
         </Style>
 
         <Style x:Key="VpnSectionTitle" TargetType="TextBlock">
@@ -41,7 +41,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="9">
+                        <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="10">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                               Margin="{TemplateBinding Padding}"/>
                         </Border>
@@ -69,7 +69,7 @@
         </Style>
 
         <Style x:Key="VpnInput" TargetType="TextBox">
-            <Setter Property="Height" Value="88"/>
+            <Setter Property="Height" Value="64"/>
             <Setter Property="Padding" Value="13,10"/>
             <Setter Property="VerticalContentAlignment" Value="Top"/>
             <Setter Property="Background" Value="#050407"/>
@@ -157,7 +157,7 @@
             </Grid.ColumnDefinitions>
             <StackPanel>
                 <TextBlock Text="VPN" Foreground="#F8F4FA"
-                           FontFamily="Segoe UI Semibold" FontSize="27"/>
+                           FontFamily="Segoe UI Semibold" FontSize="25"/>
                 <TextBlock Text="Защищённое подключение и управление серверами"
                            Foreground="{StaticResource VpnMuted}" FontSize="13" Margin="0,5,0,0"/>
             </StackPanel>
@@ -191,11 +191,11 @@
                       HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
                 <!-- Main VPN power control -->
-                <Border Style="{StaticResource VpnCard}" Padding="24" Margin="0,0,0,14">
+                <Border Style="{StaticResource VpnCard}" Padding="18" Margin="0,0,0,12">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="230"/>
+                            <ColumnDefinition Width="180"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" VerticalAlignment="Center">
@@ -211,13 +211,13 @@
                             <TextBlock x:Name="ConnectionElapsedText" Text=""
                                        Foreground="#C4A0E8" FontSize="12" Margin="0,10,0,0"/>
                         </StackPanel>
-                        <Grid Grid.Column="1" Width="190" Height="190"
+                        <Grid Grid.Column="1" Width="156" Height="156"
                               HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Ellipse Stroke="#39264B" StrokeThickness="1" Margin="1"/>
                             <Ellipse Stroke="#5B2A88" StrokeThickness="1" Margin="12" Opacity="0.7"/>
                             <Ellipse Fill="#11101A" Stroke="#30233D" StrokeThickness="7" Margin="27"/>
                             <Button x:Name="ConnectVpnButton" Click="ConnectVpn_Click"
-                                    IsEnabled="False" Width="112" Height="112"
+                                    IsEnabled="False" Width="96" Height="96"
                                     HorizontalAlignment="Center" VerticalAlignment="Center"
                                     Background="#24133A" Foreground="#C084FC"
                                     BorderBrush="#8B5CF6" BorderThickness="2"
@@ -229,7 +229,7 @@
                                                      Stroke="#A855F7" StrokeThickness="2"/>
                                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                                 <TextBlock Text="⏻" FontFamily="Segoe UI Symbol"
-                                                           FontSize="43" Foreground="#C084FC"
+                                                           FontSize="37" Foreground="#C084FC"
                                                            HorizontalAlignment="Center"/>
                                                 <TextBlock Text="{TemplateBinding Content}"
                                                            FontSize="8" FontWeight="SemiBold"
