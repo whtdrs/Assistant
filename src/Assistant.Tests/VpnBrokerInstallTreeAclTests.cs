@@ -35,6 +35,7 @@ public sealed class VpnBrokerInstallTreeAclTests
             AssertProtected(assistantRoot, isDirectory: true);
             AssertProtected(vpnRoot, isDirectory: true);
             AssertProtected(Path.Combine(vpnRoot, "SingBox"), isDirectory: true);
+            AssertProtected(Path.Combine(vpnRoot, "SingBox", "1.14.10"), isDirectory: true);
             AssertProtected(nestedDirectory, isDirectory: true);
             AssertProtected(executable, isDirectory: false);
         }
@@ -53,6 +54,7 @@ public sealed class VpnBrokerInstallTreeAclTests
         var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
         var users = new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null);
         Assert.Equal(administrators, security.GetOwner(typeof(SecurityIdentifier)));
+        Assert.True(security.AreAccessRulesProtected);
 
         var writeRights =
             FileSystemRights.WriteData |
@@ -76,7 +78,7 @@ public sealed class VpnBrokerInstallTreeAclTests
             if (rule.IdentityReference.Equals(users) &&
                 rule.AccessControlType == AccessControlType.Allow)
             {
-                Assert.Equal(0, rule.FileSystemRights & writeRights);
+                Assert.False((rule.FileSystemRights & writeRights) != 0);
             }
         }
     }
