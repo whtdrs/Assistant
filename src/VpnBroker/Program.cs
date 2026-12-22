@@ -502,6 +502,7 @@ internal static class Program
                     markerPath, xrayPath, wintunPath, package.Sha256, expectedXrayHash, expectedWintunHash))
             {
                 CleanupStaleBackupDirectories(installPath);
+                CleanupStaleStagingDirectories(engineRoot, ".install-");
                 return xrayPath;
             }
 
@@ -560,6 +561,8 @@ internal static class Program
                 // the old backup must never roll back the working installation.
                 TryDeleteBackupDirectory(backupPath);
                 CleanupStaleBackupDirectories(installPath);
+                CleanupStaleStagingDirectories(engineRoot, ".install-singbox-");
+                CleanupStaleStagingDirectories(engineRoot, ".install-");
             }
             finally
             {
@@ -629,6 +632,7 @@ internal static class Program
                 FixedTimeHexEquals(ComputeFileSha256(cronetPath), expectedCronetHash))
             {
                 CleanupStaleBackupDirectories(installPath);
+                CleanupStaleStagingDirectories(engineRoot, ".install-singbox-");
                 return executablePath;
             }
 
@@ -1251,6 +1255,40 @@ internal static class Program
                 {
                     if ((File.GetAttributes(backupPath) & FileAttributes.ReparsePoint) == 0)
                         TryDeleteBackupDirectory(backupPath);
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    internal static void CleanupStaleStagingDirectories(string engineRoot, string prefix)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(engineRoot);
+        ArgumentException.ThrowIfNullOrWhiteSpace(prefix);
+        if (!prefix.StartsWith(".install-", StringComparison.Ordinal) ||
+            prefix.Contains(Path.DirectorySeparatorChar) ||
+            prefix.Contains(Path.AltDirectorySeparatorChar))
+            throw new ArgumentException("Invalid VPN staging directory prefix.", nameof(prefix));
+
+        try
+        {
+            if (!Directory.Exists(engineRoot))
+                return;
+
+            foreach (var stagingPath in Directory.EnumerateDirectories(
+                         engineRoot, prefix + "*", SearchOption.TopDirectoryOnly))
+            {
+                var suffix = Path.GetFileName(stagingPath)[prefix.Length..];
+                if (!Guid.TryParseExact(suffix, "N", out _))
+                    continue;
+
+                try
+                {
+                    if ((File.GetAttributes(stagingPath) & FileAttributes.ReparsePoint) == 0)
+                        TryDeleteBackupDirectory(stagingPath);
                 }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
