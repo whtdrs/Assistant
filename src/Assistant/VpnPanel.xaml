@@ -6,7 +6,7 @@
              Background="Transparent">
     <UserControl.Resources>
         <ResourceDictionary.MergedDictionaries>
-            <ResourceDictionary Source="VpnServerItemTemplate.xaml"/>
+            <ResourceDictionary Source="/Assistant;component/VpnServerItemTemplate.xaml"/>
         </ResourceDictionary.MergedDictionaries>
         <SolidColorBrush x:Key="VpnSurface" Color="#09070D"/>
         <SolidColorBrush x:Key="VpnSurfaceRaised" Color="#100B18"/>
