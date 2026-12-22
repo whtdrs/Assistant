@@ -38,20 +38,25 @@ internal static class VpnConnectivityProbe
                 return false;
 
             var properties = tunnel.GetIPProperties();
+            var probes = new List<Func<Task<bool>>>();
             var ipv4 = properties.GetIPv4Properties();
-            if (ipv4 is not null &&
-                await HasReachableTargetAsync(
-                    AddressFamily.InterNetwork, ipv4.Index, Ipv4Targets, cancellationToken))
+            if (ipv4 is not null)
             {
-                return true;
+                probes.Add(() => HasReachableTargetAsync(
+                    AddressFamily.InterNetwork, ipv4.Index, Ipv4Targets, cancellationToken));
             }
 
-            // An IPv4-only probe incorrectly reports degraded connectivity on an
-            // IPv6-only uplink or tunnel even when IPv6 egress is fully functional.
+            // Probe both address families together. A failed IPv4 path must not delay
+            // an available IPv6 path, and neither family should block route supervision
+            // for the sum of four sequential two-second connection timeouts.
             var ipv6 = properties.GetIPv6Properties();
-            return ipv6 is not null &&
-                   await HasReachableTargetAsync(
-                       AddressFamily.InterNetworkV6, ipv6.Index, Ipv6Targets, cancellationToken);
+            if (ipv6 is not null)
+            {
+                probes.Add(() => HasReachableTargetAsync(
+                    AddressFamily.InterNetworkV6, ipv6.Index, Ipv6Targets, cancellationToken));
+            }
+
+            return await AnyProbeSucceededAsync(probes);
         }
         catch (NetworkInformationException)
         {
@@ -73,38 +78,55 @@ internal static class VpnConnectivityProbe
         IReadOnlyList<IPAddress> targets,
         CancellationToken cancellationToken)
     {
-        foreach (var target in targets)
+        var probes = targets.Select(target => (Func<Task<bool>>)(() =>
+            ProbeTargetAsync(addressFamily, interfaceIndex, target, cancellationToken)));
+        return await AnyProbeSucceededAsync(probes);
+    }
+
+    private static async Task<bool> ProbeTargetAsync(
+        AddressFamily addressFamily,
+        int interfaceIndex,
+        IPAddress target,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
             using var socket = new Socket(addressFamily, SocketType.Stream, ProtocolType.Tcp);
             var optionValue = GetOutgoingInterfaceOptionValue(addressFamily, interfaceIndex);
 
             // Winsock defines IP_UNICAST_IF and IPV6_UNICAST_IF as option number 31.
             // IPv4 expects network byte order; IPv6 expects host byte order.
-            try
-            {
-                socket.SetSocketOption(
-                    GetOutgoingInterfaceOptionLevel(addressFamily),
-                    (SocketOptionName)31,
-                    optionValue);
+            socket.SetSocketOption(
+                GetOutgoingInterfaceOptionLevel(addressFamily),
+                (SocketOptionName)31,
+                optionValue);
 
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                timeout.CancelAfter(ConnectTimeout);
-                await socket.ConnectAsync(new IPEndPoint(target, 443), timeout.Token);
-                if (socket.Connected)
-                    return true;
-            }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            {
-                // Try the next independent endpoint.
-            }
-            catch (SocketException)
-            {
-                // A failed endpoint must not prevent trying the alternate probe address.
-            }
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(ConnectTimeout);
+            await socket.ConnectAsync(new IPEndPoint(target, 443), timeout.Token);
+            return socket.Connected;
         }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+        catch (SocketException)
+        {
+            return false;
+        }
+    }
 
-        return false;
+    internal static async Task<bool> AnyProbeSucceededAsync(
+        IEnumerable<Func<Task<bool>>> probes)
+    {
+        ArgumentNullException.ThrowIfNull(probes);
+        var tasks = probes.Select(probe => probe()).ToArray();
+        if (tasks.Length == 0)
+            return false;
+
+        var results = await Task.WhenAll(tasks);
+        return results.Any(result => result);
     }
 
     internal static SocketOptionLevel GetOutgoingInterfaceOptionLevel(AddressFamily addressFamily) =>
