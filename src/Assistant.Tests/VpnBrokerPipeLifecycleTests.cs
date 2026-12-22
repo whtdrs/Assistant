@@ -11,6 +11,18 @@ namespace Assistant.Tests;
 public sealed class VpnBrokerPipeLifecycleTests
 {
     [Fact]
+    public void BrokerAcceptsOnlyTheSidOfItsCurrentWindowsIdentity()
+    {
+        Assert.True(OperatingSystem.IsWindows());
+
+        var currentSid = WindowsIdentity.GetCurrent().User!;
+        var unrelatedSid = new SecurityIdentifier(WellKnownSidType.WorldSid, null);
+
+        Assert.True(BrokerProgram.IsCurrentUserSid(currentSid));
+        Assert.False(BrokerProgram.IsCurrentUserSid(unrelatedSid));
+    }
+
+    [Fact]
     public void BrokerPipeRejectsAnExistingLocalPipeInstance()
     {
         Assert.True(OperatingSystem.IsWindows());
