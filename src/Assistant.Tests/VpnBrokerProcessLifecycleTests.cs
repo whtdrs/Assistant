@@ -111,6 +111,12 @@ public sealed class VpnBrokerProcessLifecycleTests
 
                 [DllImport("kernel32.dll", SetLastError = true)]
                 public static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+
+                [DllImport("kernel32.dll", SetLastError = true)]
+                public static extern IntPtr OpenProcess(uint access, bool inheritHandle, uint processId);
+
+                [DllImport("kernel32.dll", SetLastError = true)]
+                public static extern bool CloseHandle(IntPtr handle);
             }
             '@
 
@@ -136,8 +142,17 @@ public sealed class VpnBrokerProcessLifecycleTests
 
             $ping = Join-Path $env:SystemRoot "System32\ping.exe"
             $engine = Start-Process -FilePath $ping -ArgumentList @("-n", "120", "-w", "1000", "127.0.0.1") -PassThru
-            if (-not [BrokerCrashNative]::AssignProcessToJobObject($job, $engine.Handle)) {
-                throw "AssignProcessToJobObject failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
+            $engineHandle = [BrokerCrashNative]::OpenProcess(0x0101, $false, [uint32]$engine.Id)
+            if ($engineHandle -eq [IntPtr]::Zero) {
+                throw "OpenProcess failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
+            }
+            try {
+                if (-not [BrokerCrashNative]::AssignProcessToJobObject($job, $engineHandle)) {
+                    throw "AssignProcessToJobObject failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
+                }
+            }
+            finally {
+                [void][BrokerCrashNative]::CloseHandle($engineHandle)
             }
 
             $lock = [IO.File]::Open(
