@@ -239,6 +239,37 @@ public sealed class VpnEngineServiceLifecycleTests
     }
 
     [Fact]
+    public async Task DisconnectCancelsInFlightConnectionPreparation()
+    {
+        var service = new VpnEngineService();
+        using var preparationCancellation = new CancellationTokenSource();
+        var subscriptionId = Guid.NewGuid();
+        var server = new VpnServer(
+            "Selected", "vless://user@example.com:443?security=tls", "vless", subscriptionId.ToString("D"));
+
+        try
+        {
+            typeof(VpnEngineService)
+                .GetField("_lastServer", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(service, server);
+            typeof(VpnEngineService)
+                .GetField("_connectionPreparationCancellation", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(service, preparationCancellation);
+
+            await service.DisconnectAsync();
+
+            Assert.True(preparationCancellation.IsCancellationRequested);
+            Assert.Throws<OperationCanceledException>(() =>
+                service.TryMarkConnected(server, preparationCancellation.Token));
+            Assert.False(service.IsConnected);
+        }
+        finally
+        {
+            await service.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task DisposeRetriesBrokerCleanupAfterAnEarlierDisposeAttempt()
     {
         Assert.True(OperatingSystem.IsWindows());
