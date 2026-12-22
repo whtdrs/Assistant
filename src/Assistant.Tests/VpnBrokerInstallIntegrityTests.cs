@@ -86,6 +86,38 @@ public sealed class VpnBrokerInstallIntegrityTests
             () => BrokerProgram.GetArchiveEntrySha256(archiveBytes, "sing-box.exe"));
     }
 
+    [Fact]
+    public void BackupCleanupFailureDoesNotAffectCommittedInstall()
+    {
+        var root = Path.Combine(
+            Path.GetTempPath(), "AssistantVpnBackupCleanup-" + Guid.NewGuid().ToString("N"));
+        var backup = Path.Combine(root, "engine.old");
+        var committedInstall = Path.Combine(root, "engine");
+        Directory.CreateDirectory(backup);
+        Directory.CreateDirectory(committedInstall);
+
+        var lockedFile = Path.Combine(backup, "locked.bin");
+        File.WriteAllText(lockedFile, "old engine");
+        var committedMarker = Path.Combine(committedInstall, ".assistant-install");
+        File.WriteAllText(committedMarker, "verified new engine");
+
+        try
+        {
+            using (var lockHandle = new FileStream(
+                lockedFile, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                BrokerProgram.TryDeleteBackupDirectory(backup);
+                Assert.True(Directory.Exists(committedInstall));
+                Assert.Equal("verified new engine", File.ReadAllText(committedMarker));
+                Assert.True(Directory.Exists(backup));
+            }
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static byte[] CreateArchive(string entryName, byte[] contents)
     {
         using var stream = new MemoryStream();
