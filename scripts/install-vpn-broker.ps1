@@ -43,6 +43,18 @@ function Set-ProtectedDirectoryAcl {
         [switch]$Recurse
     )
 
+    # Remove pre-existing explicit ACEs as well as inherited ones. Merely disabling
+    # inheritance leaves explicit grants (including stale Users:Modify entries) intact.
+    $resetArguments = @($Path, "/reset")
+    if ($Recurse) {
+        $resetArguments += @("/T", "/C")
+    }
+
+    & icacls.exe @resetArguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not reset the existing VPN broker ACL on: $Path"
+    }
+
     $arguments = @(
         $Path,
         "/inheritance:r",
