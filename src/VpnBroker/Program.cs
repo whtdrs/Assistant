@@ -171,47 +171,7 @@ internal static class Program
 
             await SendAsync(writer, "started", null);
 
-            var processExit = engineProcess.WaitForExitAsync();
-            while (true)
-            {
-                using var readCancellation = new CancellationTokenSource();
-                var readCommand = ReadBoundedLineAsync(
-                    reader, 128 * 1024, readCancellation.Token);
-                var completed = await Task.WhenAny(processExit, readCommand);
-
-                if (completed == processExit)
-                {
-                    // Do not leave a pending pipe read behind when the engine exits.
-                    // Cancellation is observed before the broker sends its final response.
-                    readCancellation.Cancel();
-                    try
-                    {
-                        await readCommand;
-                    }
-                    catch (OperationCanceledException)
-                    {
-                    }
-
-                    await processExit;
-                    await SendAsync(writer, "exited", null);
-                    break;
-                }
-
-                var nextLine = await readCommand;
-                if (nextLine is null)
-                    break;
-
-                var nextCommand = JsonSerializer.Deserialize<BrokerCommand>(nextLine, JsonOptions);
-                if (nextCommand?.Command != "stop")
-                    continue;
-
-                if (!engineProcess.HasExited)
-                    engineProcess.Kill(entireProcessTree: true);
-
-                await engineProcess.WaitForExitAsync();
-                await SendAsync(writer, "stopped", null);
-                break;
-            }
+            await RunEngineCommandLoopAsync(reader, writer, engineProcess);
         }
         catch
         {
@@ -260,6 +220,58 @@ internal static class Program
             }
 
             vpnLock?.Dispose();
+        }
+    }
+
+    internal static async Task RunEngineCommandLoopAsync(
+        StreamReader reader,
+        StreamWriter writer,
+        Process engineProcess)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(engineProcess);
+
+        var processExit = engineProcess.WaitForExitAsync();
+        while (true)
+        {
+            using var readCancellation = new CancellationTokenSource();
+            var readCommand = ReadBoundedLineAsync(
+                reader, 128 * 1024, readCancellation.Token);
+            var completed = await Task.WhenAny(processExit, readCommand);
+
+            if (completed == processExit)
+            {
+                // Do not leave a pending pipe read behind when the engine exits.
+                // Cancellation is observed before the broker sends its final response.
+                readCancellation.Cancel();
+                try
+                {
+                    await readCommand;
+                }
+                catch (OperationCanceledException)
+                {
+                }
+
+                await processExit;
+                await SendAsync(writer, "exited", null);
+                break;
+            }
+
+            var nextLine = await readCommand;
+            if (nextLine is null)
+                break;
+
+            var nextCommand = JsonSerializer.Deserialize<BrokerCommand>(nextLine, JsonOptions);
+            if (nextCommand?.Command != "stop")
+                continue;
+
+            if (!engineProcess.HasExited)
+                engineProcess.Kill(entireProcessTree: true);
+
+            await engineProcess.WaitForExitAsync();
+            await SendAsync(writer, "stopped", null);
+            break;
         }
     }
 
