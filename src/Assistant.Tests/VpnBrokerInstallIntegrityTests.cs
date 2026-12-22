@@ -146,6 +146,36 @@ public sealed class VpnBrokerInstallIntegrityTests
         }
     }
 
+    [Fact]
+    public void CleanupStaleStagingDirectoriesDeletesOnlyMatchingGuidDirectories()
+    {
+        var root = Path.Combine(
+            Path.GetTempPath(), "AssistantVpnStaleStaging-" + Guid.NewGuid().ToString("N"));
+        var staleStaging = Path.Combine(root, ".install-" + Guid.NewGuid().ToString("N"));
+        var unrelatedStaging = Path.Combine(root, ".install-not-a-guid");
+        var otherEngineStaging = Path.Combine(root, ".install-singbox-" + Guid.NewGuid().ToString("N"));
+
+        Directory.CreateDirectory(staleStaging);
+        Directory.CreateDirectory(unrelatedStaging);
+        Directory.CreateDirectory(otherEngineStaging);
+        File.WriteAllText(Path.Combine(unrelatedStaging, "keep.bin"), "keep");
+        File.WriteAllText(Path.Combine(otherEngineStaging, "keep.bin"), "other");
+
+        try
+        {
+            BrokerProgram.CleanupStaleStagingDirectories(root, ".install-");
+
+            Assert.False(Directory.Exists(staleStaging));
+            Assert.True(Directory.Exists(unrelatedStaging));
+            Assert.True(Directory.Exists(otherEngineStaging));
+            Assert.Equal("keep", File.ReadAllText(Path.Combine(unrelatedStaging, "keep.bin")));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static byte[] CreateArchive(string entryName, byte[] contents)
     {
         using var stream = new MemoryStream();
