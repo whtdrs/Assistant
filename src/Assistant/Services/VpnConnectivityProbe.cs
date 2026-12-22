@@ -121,12 +121,18 @@ internal static class VpnConnectivityProbe
         IEnumerable<Func<Task<bool>>> probes)
     {
         ArgumentNullException.ThrowIfNull(probes);
-        var tasks = probes.Select(probe => probe()).ToArray();
+        // Wrap invocation in an async method so a probe that throws before its
+        // first await is still represented by a task. This ensures every already
+        // started probe is observed and awaited when cancellation or setup fails.
+        var tasks = probes.Select(InvokeProbeAsync).ToArray();
         if (tasks.Length == 0)
             return false;
 
         var results = await Task.WhenAll(tasks);
         return results.Any(result => result);
+
+        static async Task<bool> InvokeProbeAsync(Func<Task<bool>> probe) =>
+            await probe();
     }
 
     internal static SocketOptionLevel GetOutgoingInterfaceOptionLevel(AddressFamily addressFamily) =>
