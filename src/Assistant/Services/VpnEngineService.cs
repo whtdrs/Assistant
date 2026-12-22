@@ -268,7 +268,7 @@ public sealed class VpnEngineService : IVpnEngine
         try
         {
             _intentionalDisconnect = true;
-            if (_writer is null || _pipe is null)
+            if (_writer is null && _pipe is null && _brokerProcess is null)
             {
                 IsConnected = false;
                 return;
@@ -278,24 +278,26 @@ public sealed class VpnEngineService : IVpnEngine
 
             try
             {
-                _brokerExit ??= new TaskCompletionSource<string>(
-                    TaskCreationOptions.RunContinuationsAsynchronously);
+                if (_writer is not null && _pipe is not null)
+                {
+                    _brokerExit ??= new TaskCompletionSource<string>(
+                        TaskCreationOptions.RunContinuationsAsynchronously);
 
-                await _writer.WriteLineAsync(
-                    JsonSerializer.Serialize(new BrokerCommand("stop"), JsonOptions));
+                    await _writer.WriteLineAsync(
+                        JsonSerializer.Serialize(new BrokerCommand("stop"), JsonOptions));
 
-                await _brokerExit.Task.WaitAsync(TimeSpan.FromSeconds(15));
+                    await _brokerExit.Task.WaitAsync(TimeSpan.FromSeconds(15));
+                }
             }
             catch
             {
                 // Closing the pipe makes the elevated broker terminate the active engine through its job object.
             }
-            finally
-            {
-                await CloseBrokerPipeAsync(sessionId);
-                IsConnected = false;
-                StatusChanged?.Invoke("VPN отключён.");
-            }
+
+            // Do not report a successful disconnect unless the broker process has exited.
+            await CloseBrokerPipeAsync(sessionId);
+            IsConnected = false;
+            StatusChanged?.Invoke("VPN отключён.");
         }
         finally
         {
@@ -576,7 +578,6 @@ public sealed class VpnEngineService : IVpnEngine
             _writer = null;
             _reader = null;
             _pipe = null;
-            _brokerProcess = null;
             _monitorTask = null;
             _brokerExit = null;
 
@@ -586,17 +587,15 @@ public sealed class VpnEngineService : IVpnEngine
 
             if (brokerProcess is not null)
             {
-                try
-                {
-                    await WaitForBrokerExitOrKillAsync(
-                        brokerProcess,
-                        TimeSpan.FromSeconds(5),
-                        TimeSpan.FromSeconds(5));
-                }
-                finally
-                {
-                    brokerProcess.Dispose();
-                }
+                await WaitForBrokerExitOrKillAsync(
+                    brokerProcess,
+                    TimeSpan.FromSeconds(5),
+                    TimeSpan.FromSeconds(5));
+
+                if (ReferenceEquals(_brokerProcess, brokerProcess))
+                    _brokerProcess = null;
+
+                brokerProcess.Dispose();
             }
         }
         finally
