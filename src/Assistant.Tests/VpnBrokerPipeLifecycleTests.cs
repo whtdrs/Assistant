@@ -76,6 +76,33 @@ public sealed class VpnBrokerPipeLifecycleTests
     }
 
     [Fact]
+    public async Task PendingBrokerReadCanBeCancelledWhenEngineExits()
+    {
+        Assert.True(OperatingSystem.IsWindows());
+
+        var pipeName = "AssistantVpn_CancelRead_" + Guid.NewGuid().ToString("N");
+        var userSid = new SecurityIdentifier(WindowsIdentity.GetCurrent().User!.Value);
+        var serverTask = Task.Run(() => BrokerProgram.CreateConnectedPipe(pipeName, userSid));
+
+        using var client = new NamedPipeClientStream(
+            ".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+
+        await client.ConnectAsync(5_000);
+        using var server = await serverTask.WaitAsync(TimeSpan.FromSeconds(5));
+        using var reader = new StreamReader(
+            server, System.Text.Encoding.UTF8, false, 4096, leaveOpen: true);
+        using var cancellation = new CancellationTokenSource();
+
+        var pendingRead = BrokerProgram.ReadBoundedLineAsync(
+            reader, 128 * 1024, cancellation.Token);
+
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            async () => await pendingRead.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
     public async Task BrokerDetectsClientProcessTerminationAsPipeEof()
     {
         Assert.True(OperatingSystem.IsWindows());
