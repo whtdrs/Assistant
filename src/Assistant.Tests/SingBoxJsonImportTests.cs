@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Text.Json;
 using Assistant.Services;
 using Xunit;
 
@@ -288,6 +289,43 @@ public sealed class SingBoxJsonImportTests
                 if (File.Exists(path))
                     File.Delete(path);
             }
+        }
+    }
+
+    [Fact]
+    public async Task ImportedSingBoxOutboundsBuildValidEngineConfigurations()
+    {
+        const string json = """
+        {
+          "outbounds": [
+            { "type": "vless", "server": "vless.example", "server_port": 443,
+              "uuid": "d4c3b2a1-1111-2222-3333-0123456789ab",
+              "tls": { "enabled": true } },
+            { "type": "vmess", "server": "vmess.example", "server_port": 443,
+              "uuid": "d4c3b2a1-1111-2222-3333-0123456789ab" },
+            { "type": "trojan", "server": "trojan.example", "server_port": 443,
+              "password": "dummy-password", "tls": { "enabled": true } },
+            { "type": "shadowsocks", "server": "ss.example", "server_port": 8388,
+              "method": "aes-256-gcm", "password": "dummy-password" },
+            { "type": "hysteria2", "server": "hy.example", "server_port": 443,
+              "password": "dummy-password", "tls": { "enabled": true } },
+            { "type": "tuic", "server": "tuic.example", "server_port": 443,
+              "uuid": "d4c3b2a1-1111-2222-3333-0123456789ab",
+              "password": "dummy-password", "tls": { "enabled": true } }
+          ]
+        }
+        """;
+        var subscription = new VpnSubscription(Guid.NewGuid(), "json", json, "json", DateTimeOffset.UtcNow);
+        var servers = await _loader.LoadAsync(subscription);
+        Assert.Equal(6, servers.Count);
+
+        foreach (var server in servers)
+        {
+            var config = server.Protocol is "HYSTERIA2" or "TUIC"
+                ? new SingBoxConfigBuilder().BuildTunnelConfig(server.Protocol, server.Address)
+                : new XrayConfigBuilder().BuildTunnelConfig(server.Protocol, server.Address);
+            using var document = JsonDocument.Parse(config);
+            Assert.Equal(1, document.RootElement.GetProperty("outbounds").GetArrayLength());
         }
     }
 }
