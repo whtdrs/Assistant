@@ -550,7 +550,7 @@ public sealed class VpnEngineService : IVpnEngine
             return;
 
         using var cancellation = new CancellationTokenSource();
-        _reconnectCancellation = cancellation;
+        Volatile.Write(ref _reconnectCancellation, cancellation);
         var delays = new[] { 2, 4, 8, 16, 30 };
 
         try
@@ -599,8 +599,7 @@ public sealed class VpnEngineService : IVpnEngine
         }
         finally
         {
-            if (ReferenceEquals(_reconnectCancellation, cancellation))
-                _reconnectCancellation = null;
+            Interlocked.CompareExchange(ref _reconnectCancellation, null, cancellation);
             _reconnectGate.Release();
         }
     }
