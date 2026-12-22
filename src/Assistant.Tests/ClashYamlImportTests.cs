@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using Assistant.Services;
 using Xunit;
 
@@ -204,5 +205,57 @@ public sealed class ClashYamlImportTests
         var subscription = new VpnSubscription(Guid.NewGuid(), "clash", yaml, "yaml", DateTimeOffset.UtcNow);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => _loader.LoadAsync(subscription));
+    }
+
+    [Fact]
+    public async Task ImportedClashServersBuildValidEngineConfigurations()
+    {
+        const string yaml = """
+        proxies:
+          - type: vless
+            server: vless.example
+            port: 443
+            uuid: d4c3b2a1-1111-2222-3333-0123456789ab
+            tls: true
+          - type: vmess
+            server: vmess.example
+            port: 443
+            uuid: d4c3b2a1-1111-2222-3333-0123456789ab
+            alterId: 0
+            tls: true
+          - type: trojan
+            server: trojan.example
+            port: 443
+            password: dummy-password
+            tls: true
+          - type: ss
+            server: ss.example
+            port: 8388
+            cipher: aes-256-gcm
+            password: dummy-password
+          - type: hysteria2
+            server: hy.example
+            port: 443
+            password: dummy-password
+            sni: hy.example
+          - type: tuic
+            server: tuic.example
+            port: 443
+            uuid: d4c3b2a1-1111-2222-3333-0123456789ab
+            password: dummy-password
+            sni: tuic.example
+        """;
+        var subscription = new VpnSubscription(Guid.NewGuid(), "clash", yaml, "yaml", DateTimeOffset.UtcNow);
+        var servers = await _loader.LoadAsync(subscription);
+        Assert.Equal(6, servers.Count);
+
+        foreach (var server in servers)
+        {
+            var config = server.Protocol is "HYSTERIA2" or "TUIC"
+                ? new SingBoxConfigBuilder().BuildTunnelConfig(server.Protocol, server.Address)
+                : new XrayConfigBuilder().BuildTunnelConfig(server.Protocol, server.Address);
+            using var document = JsonDocument.Parse(config);
+            Assert.Equal(1, document.RootElement.GetProperty("outbounds").GetArrayLength());
+        }
     }
 }
