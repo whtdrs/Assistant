@@ -239,6 +239,43 @@ public sealed class VpnEngineServiceLifecycleTests
     }
 
     [Fact]
+    public async Task DisposePreventsQueuedConnectFromStarting()
+    {
+        var service = new VpnEngineService();
+        var operationGate = (SemaphoreSlim)typeof(VpnEngineService)
+            .GetField("_operationGate", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(service)!;
+        var server = new VpnServer(
+            "Queued", "vless://user@example.com:443?security=tls", "vless", Guid.NewGuid().ToString("D"));
+
+        await operationGate.WaitAsync();
+        try
+        {
+            var connectTask = service.ConnectAsync(server);
+            var disposeTask = service.DisposeAsync().AsTask();
+
+            Assert.True((bool)typeof(VpnEngineService)
+                .GetField("_disposed", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(service)!);
+
+            operationGate.Release();
+
+            await Assert.ThrowsAsync<ObjectDisposedException>(() => connectTask);
+            await disposeTask;
+            Assert.False(service.IsConnected);
+            Assert.Null(typeof(VpnEngineService)
+                .GetField("_lastServer", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(service));
+        }
+        finally
+        {
+            if (operationGate.CurrentCount == 0)
+                operationGate.Release();
+            await service.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task DisconnectSupersedesConnectWaitingForOperationGate()
     {
         var service = new VpnEngineService();
