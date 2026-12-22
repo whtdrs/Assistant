@@ -188,7 +188,8 @@ public sealed class VpnSubscriptionLoader
                 continue;
 
             if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
-                continue;
+                throw new InvalidOperationException(
+                    $"Подписка содержит некорректную ссылку протокола {scheme}.");
 
             var name = Uri.UnescapeDataString(uri.Fragment.TrimStart('#'));
             if (scheme.Equals("vmess", StringComparison.OrdinalIgnoreCase))
