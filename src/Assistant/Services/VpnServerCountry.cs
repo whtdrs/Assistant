@@ -58,7 +58,7 @@ public static class VpnServerCountry
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static readonly Regex AttachedCountryCode = new(
-        @"(?<=\d)([A-Za-z]{2})(?=$|[\s._-])",
+        @"(?<=\d)([A-Za-z]{2})",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     public static string GetFlag(string? serverName)
