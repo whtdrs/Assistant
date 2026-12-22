@@ -701,6 +701,7 @@ internal static class Program
                 // The new installation is committed and verified. Failure to remove
                 // the old backup must never roll back the working installation.
                 TryDeleteBackupDirectory(backupPath);
+                CleanupStaleBackupDirectories(installPath);
             }
             finally
             {
