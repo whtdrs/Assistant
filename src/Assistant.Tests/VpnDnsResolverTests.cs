@@ -36,6 +36,10 @@ public sealed class VpnDnsResolverTests
     [InlineData("198.51.100.53")]
     [InlineData("203.0.113.53")]
     [InlineData("2001:db8::53")]
+    [InlineData("2001:1::53")]
+    [InlineData("2001:20::53")]
+    [InlineData("2002::53")]
+    [InlineData("3fff::53")]
     public void SystemProfileRejectsDocumentationAndSpecialUseResolvers(string address)
     {
         var exception = Assert.Throws<InvalidOperationException>(() =>
