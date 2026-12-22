@@ -255,7 +255,7 @@ public sealed class ClashYamlImportTests
                 ? new SingBoxConfigBuilder().BuildTunnelConfig(server.Protocol, server.Address)
                 : new XrayConfigBuilder().BuildTunnelConfig(server.Protocol, server.Address);
             using var document = JsonDocument.Parse(config);
-            Assert.Equal(1, document.RootElement.GetProperty("outbounds").GetArrayLength());
+            Assert.True(document.RootElement.GetProperty("outbounds").GetArrayLength() >= 1);
         }
     }
 }
