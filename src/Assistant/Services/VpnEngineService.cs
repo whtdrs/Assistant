@@ -677,22 +677,19 @@ public sealed class VpnEngineService : IVpnEngine
         await _disposeGate.WaitAsync();
         try
         {
-            if (_disposed)
-                return;
-
-            // Mark disposal before disconnecting so broker-monitor continuations cannot
-            // schedule a new reconnect while application shutdown is in progress.
-            _disposed = true;
-            try
+            if (!_disposed)
             {
-                await DisconnectAsync();
-            }
-            finally
-            {
+                // Mark disposal before disconnecting so broker-monitor continuations cannot
+                // schedule a new reconnect while application shutdown is in progress.
+                _disposed = true;
                 NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
                 NetworkChange.NetworkAvailabilityChanged -= OnNetworkAvailabilityChanged;
                 SystemEvents.PowerModeChanged -= OnPowerModeChanged;
             }
+
+            // Retry cleanup on repeated DisposeAsync calls if a previous attempt could not
+            // confirm broker termination. Do not make a failed first attempt permanent.
+            await DisconnectAsync();
         }
         finally
         {
