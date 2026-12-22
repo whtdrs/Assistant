@@ -539,6 +539,10 @@ public partial class VpnPanel : UserControl
         SetBusy(true, "Обновляю подписки…");
         var updatedCount = 0;
         var failedCount = 0;
+        var selectedSubscriptionId = (SubscriptionsList.SelectedItem as VpnSubscription)?.Id;
+        var selectedServerFingerprint = (ServersList.SelectedItem as VpnServer) is { } selectedServer
+            ? VpnServerIdentity.CreateFingerprint(selectedServer.Address)
+            : null;
 
         try
         {
@@ -576,6 +580,18 @@ public partial class VpnPanel : UserControl
                 _engine.ReconcileSubscriptionServers(refreshed.SubscriptionId, refreshed.Servers);
 
             RefreshList();
+            if (selectedSubscriptionId is { } selectedId &&
+                selectedServerFingerprint is not null)
+            {
+                var refreshedSelection = _subscriptions.FirstOrDefault(item => item.Id == selectedId);
+                var restoredServer = refreshedSelection?.Servers?.FirstOrDefault(server =>
+                    string.Equals(
+                        VpnServerIdentity.CreateFingerprint(server.Address),
+                        selectedServerFingerprint,
+                        StringComparison.Ordinal));
+                ServersList.SelectedItem = restoredServer;
+            }
+
             SubscriptionStatusText.Text = failedCount == 0
                 ? $"Обновление завершено. Обработано подписок: {updatedCount}."
                 : $"Обновлено: {updatedCount}. Не удалось обновить: {failedCount}. Старые серверы сохранены.";
