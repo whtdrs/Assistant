@@ -80,6 +80,11 @@ public sealed class VpnEngineService : IVpnEngine
             if (IsConnected || _pipe is not null)
                 throw new InvalidOperationException("VPN уже подключается или подключён.");
 
+            // A previous shutdown may have failed to confirm broker termination.
+            // Retry that cleanup before starting another broker so its Process handle
+            // cannot be overwritten by a new connection attempt.
+            await RetryUnconfirmedBrokerCleanupAsync();
+
             lock (_connectionStateGate)
             {
                 if (connectionIntentGeneration != _connectionIntentGeneration)
@@ -706,6 +711,22 @@ public sealed class VpnEngineService : IVpnEngine
             Interlocked.CompareExchange(ref _reconnectCancellation, null, cancellation);
             _reconnectGate.Release();
         }
+    }
+
+    internal async Task RetryUnconfirmedBrokerCleanupAsync()
+    {
+        if (IsConnected || _pipe is not null)
+            throw new InvalidOperationException(
+                "Cannot retry broker cleanup while a VPN session is active.");
+
+        if (_brokerProcess is null)
+            return;
+
+        await CloseBrokerPipeAsync(Volatile.Read(ref _sessionGeneration));
+
+        if (_brokerProcess is not null)
+            throw new InvalidOperationException(
+                "The previous VPN broker is still running. A new connection cannot be started.");
     }
 
     private async Task CloseBrokerPipeAsync(int sessionId)
