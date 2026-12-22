@@ -1,6 +1,7 @@
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -102,16 +103,33 @@ public sealed class VpnSubscriptionLoader
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
             using var output = new MemoryStream();
             var buffer = new byte[8192];
-            while (true)
+            try
             {
-                var read = await stream.ReadAsync(buffer, cancellationToken);
-                if (read == 0) break;
-                if (output.Length + read > MaximumResponseBytes)
-                    throw new InvalidOperationException("Файл подписки превышает допустимый размер 2 МБ.");
-                output.Write(buffer, 0, read);
-            }
+                while (true)
+                {
+                    var read = await stream.ReadAsync(buffer, cancellationToken);
+                    if (read == 0) break;
+                    if (output.Length + read > MaximumResponseBytes)
+                        throw new InvalidOperationException("Файл подписки превышает допустимый размер 2 МБ.");
+                    output.Write(buffer, 0, read);
+                }
 
-            return Encoding.UTF8.GetString(output.ToArray()).Trim();
+                var responseBytes = output.ToArray();
+                try
+                {
+                    return new UTF8Encoding(false, true).GetString(responseBytes).Trim();
+                }
+                finally
+                {
+                    CryptographicOperations.ZeroMemory(responseBytes);
+                }
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(buffer);
+                if (output.TryGetBuffer(out var segment))
+                    CryptographicOperations.ZeroMemory(segment.AsSpan());
+            }
         }
 
         throw new InvalidOperationException("Не удалось загрузить подписку.");
