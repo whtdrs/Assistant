@@ -93,29 +93,9 @@ public sealed class VpnBrokerInstallTreeAclTests
         }
     }
 
-    private static async Task RunIcaclsAsync(string path, params string[] arguments)
+    private static Task RunIcaclsAsync(string path, params string[] arguments)
     {
         var icaclsPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.System), "icacls.exe");
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = icaclsPath,
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true
-        };
-        startInfo.ArgumentList.Add(path);
-        foreach (var argument in arguments)
-            startInfo.ArgumentList.Add(argument);
-
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Could not start icacls for the ACL test.");
-        var outputTask = process.StandardOutput.ReadToEndAsync();
-        var errorTask = process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        var output = await outputTask;
-        var error = await errorTask;
-        Assert.True(process.ExitCode == 0, $"icacls failed: {output} {error}");
-    }
-}
+        return BrokerProgram.RunIcaclsAsync(icaclsPath, path, arguments);
+    }}
