@@ -53,45 +53,45 @@ public sealed class VpnSubscriptionLoader
         if (subscription.Address.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("VPN-подписки можно загружать только по HTTPS.");
 
+        var address = VpnDeepLinkUnwrapper.Unwrap(subscription.Address);
+
+        if (address.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("VPN-подписки можно загружать только по HTTPS.");
+
         string text;
-        if (Uri.TryCreate(subscription.Address, UriKind.Absolute, out var source) &&
+        if (Uri.TryCreate(address, UriKind.Absolute, out var source) &&
             source.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-        {
             text = await DownloadAsync(source, cancellationToken);
-        }
-        else if (subscription.Address.StartsWith("happ://crypt5/", StringComparison.OrdinalIgnoreCase))
+        else if (address.StartsWith("happ://crypt", StringComparison.OrdinalIgnoreCase))
         {
-            var decrypted = HappCrypt5Decryptor.DecryptLink(subscription.Address);
+            var decrypted = HappLinkDecryptor.DecryptLink(address);
             if (Uri.TryCreate(decrypted, UriKind.Absolute, out var decryptedUri) &&
                 decryptedUri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-            {
                 text = await DownloadAsync(decryptedUri, cancellationToken);
-            }
             else if (Uri.TryCreate(decrypted, UriKind.Absolute, out decryptedUri) &&
                      decryptedUri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase))
-            {
                 throw new InvalidOperationException("Расшифрованная VPN-подписка использует незащищённый HTTP.");
-            }
-            else
-            {
-                text = decrypted;
-            }
+            else text = decrypted;
         }
-        else if (subscription.Address.StartsWith("happ://", StringComparison.OrdinalIgnoreCase))
+        else if (address.StartsWith("v2raytun://crypt/", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException(
-                "Этот вариант ссылки Happ пока не поддерживается. Сейчас поддерживается Happ crypt5.");
+            var decrypted = V2RayTunLinkDecryptor.DecryptLink(address);
+            if (Uri.TryCreate(decrypted, UriKind.Absolute, out var decryptedUri) &&
+                decryptedUri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+                text = await DownloadAsync(decryptedUri, cancellationToken);
+            else if (Uri.TryCreate(decrypted, UriKind.Absolute, out decryptedUri) &&
+                     decryptedUri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Расшифрованная VPN-подписка использует незащищённый HTTP.");
+            else text = decrypted;
         }
-        else if (Uri.TryCreate(subscription.Address, UriKind.Absolute, out source) &&
-                 SupportedSchemes.Contains(source.Scheme))
-        {
-            text = subscription.Address;
-        }
+        else if (address.StartsWith("happ://", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Эта ссылка Happ не поддерживается. Поддерживаются crypt, crypt2, crypt3, crypt4 и crypt5.");
+        else if (address.StartsWith("v2raytun://", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Эта ссылка v2rayTun не поддерживается. Поддерживаются crypt, import и add.");
+        else if (Uri.TryCreate(address, UriKind.Absolute, out source) && SupportedSchemes.Contains(source.Scheme))
+            text = address;
         else
-        {
-            // Inline JSON, YAML and Base64 subscription bodies are content, not URLs.
-            text = subscription.Address;
-        }
+            text = address;
 
         return ParseContent(text, subscription.Id.ToString("D"));
     }

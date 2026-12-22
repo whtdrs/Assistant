@@ -23,6 +23,93 @@ const MAX_OUTPUT_BYTES: usize = 2 * 1024 * 1024;
 const HAPP_PREFIX: &str = "happ://crypt5/";
 
 static PRIVATE_KEYS: OnceLock<Mutex<HashMap<&'static str, Arc<RsaPrivateKey>>>> = OnceLock::new();
+static HAPP_RSA_CACHE: OnceLock<Mutex<HashMap<usize, Arc<RsaPrivateKey>>>> = OnceLock::new();
+static V2RAYTUN_RSA_CACHE: OnceLock<Mutex<HashMap<usize, Arc<RsaPrivateKey>>>> = OnceLock::new();
+
+fn load_indexed_key(
+    cache: &'static OnceLock<Mutex<HashMap<usize, Arc<RsaPrivateKey>>>>,
+    encoded_keys: &'static [&'static str],
+    ordinal: usize,
+) -> Result<Arc<RsaPrivateKey>, &'static str> {
+    let encoded = encoded_keys.get(ordinal).ok_or("RSA key ordinal out of range")?;
+    let cache_lock = cache.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut guard = cache_lock.lock().map_err(|_| "RSA key cache unavailable")?;
+    if let Some(key) = guard.get(&ordinal) { return Ok(Arc::clone(key)); }
+    let der = Zeroizing::new(STANDARD.decode(encoded).map_err(|_| "bundled RSA key data invalid")?);
+    let parsed = RsaPrivateKey::from_pkcs8_der(&der).map_err(|_| "bundled RSA key invalid")?;
+    let parsed = Arc::new(parsed);
+    guard.insert(ordinal, Arc::clone(&parsed));
+    Ok(parsed)
+}
+
+fn looks_like_scheme_link(text: &str) -> bool {
+    let Some((scheme, remainder)) = text.split_once("://") else { return false; };
+    if remainder.is_empty() || scheme.is_empty() { return false; }
+    let mut chars = scheme.chars();
+    if !chars.next().is_some_and(|c| c.is_ascii_alphabetic()) { return false; }
+    chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '.' | '-'))
+}
+
+fn decrypt_rsa_blocks(ciphertext: &[u8], private_key: &RsaPrivateKey) -> Result<Vec<u8>, &'static str> {
+    let block_size = private_key.size();
+    if ciphertext.is_empty() || ciphertext.len() % block_size != 0 { return Err("RSA ciphertext length is invalid"); }
+    if ciphertext.len() / block_size > 256 { return Err("RSA ciphertext exceeds the 256-block limit"); }
+    let mut plaintext = Zeroizing::new(Vec::new());
+    for block in ciphertext.chunks_exact(block_size) {
+        let decrypted = Zeroizing::new(
+            private_key.decrypt(Pkcs1v15Encrypt, block).map_err(|_| "RSA decryption failed")?
+        );
+        plaintext.extend_from_slice(&decrypted);
+        if plaintext.len() > MAX_OUTPUT_BYTES { return Err("decrypted output exceeds limit"); }
+    }
+    Ok(plaintext.to_vec())
+}
+
+fn decrypt_happ(link: &str) -> Result<Vec<u8>, &'static str> {
+    if link.len() > MAX_INPUT_BYTES { return Err("input exceeds limit"); }
+    let trimmed = link.trim();
+    let rest = trimmed.get("happ://".len()..)
+        .filter(|_| trimmed.get(.."happ://".len()).is_some_and(|p| p.eq_ignore_ascii_case("happ://")))
+        .ok_or("not a Happ link")?;
+    let (mode, payload) = rest.split_once('/').ok_or("Happ link payload is missing")?;
+    let mode = mode.to_ascii_lowercase();
+    if mode == "crypt5" { return decrypt_crypt5(trimmed); }
+    let ordinal = match mode.as_str() {
+        "crypt" => 0, "crypt2" => 1, "crypt3" => 2, "crypt4" => 3,
+        _ => return Err("unsupported Happ crypt version"),
+    };
+    let ciphertext = decode_b64_lenient(payload)?;
+    let private_key = load_indexed_key(&HAPP_RSA_CACHE, keys::HAPP_RSA_KEYS, ordinal)?;
+    let plaintext = decrypt_rsa_blocks(&ciphertext, private_key.as_ref())?;
+    let text = str::from_utf8(&plaintext).map_err(|_| "Happ plaintext is not UTF-8")?.trim();
+    if !looks_like_scheme_link(text) { return Err("Happ plaintext is not a valid link"); }
+    Ok(text.as_bytes().to_vec())
+}
+
+fn decrypt_v2raytun(link: &str) -> Result<Vec<u8>, &'static str> {
+    if link.len() > MAX_INPUT_BYTES { return Err("input exceeds limit"); }
+    let trimmed = link.trim();
+    let rest = trimmed.get("v2raytun://crypt/".len()..)
+        .filter(|_| trimmed.get(.."v2raytun://crypt/".len()).is_some_and(|p| p.eq_ignore_ascii_case("v2raytun://crypt/")))
+        .ok_or("not a v2rayTun crypt link")?;
+    let ciphertext = decode_b64_lenient(rest.trim())?;
+    if ciphertext.is_empty() { return Err("v2rayTun ciphertext is empty"); }
+    let mut last_error = "no v2rayTun key could decrypt the link";
+    for ordinal in 0..keys::V2RAYTUN_RSA_KEYS.len() {
+        let private_key = match load_indexed_key(&V2RAYTUN_RSA_CACHE, keys::V2RAYTUN_RSA_KEYS, ordinal) {
+            Ok(key) => key,
+            Err(_) => { last_error = "a bundled v2rayTun key is invalid"; continue; }
+        };
+        let plaintext = match decrypt_rsa_blocks(&ciphertext, private_key.as_ref()) {
+            Ok(value) => value, Err(reason) => { last_error = reason; continue; }
+        };
+        let Ok(text) = str::from_utf8(&plaintext) else { continue; };
+        let candidate = text.trim();
+        if looks_like_scheme_link(candidate) { return Ok(candidate.as_bytes().to_vec()); }
+    }
+    Err(last_error)
+}
+
 
 fn private_key(marker: &str) -> Result<Arc<RsaPrivateKey>, &'static str> {
     let (known_marker, encoded) = keys::CRYPT5_KEYS.iter()
@@ -162,28 +249,20 @@ fn decrypt_crypt5(link: &str) -> Result<Vec<u8>, &'static str> {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn assistant_happ_crypt5_decrypt(
-    input_ptr: *const u8,
-    input_len: usize,
-    output_ptr: *mut *mut u8,
-    output_len: *mut usize,
+unsafe fn ffi_decrypt(
+    input_ptr: *const u8, input_len: usize, output_ptr: *mut *mut u8, output_len: *mut usize,
+    decryptor: fn(&str) -> Result<Vec<u8>, &'static str>,
 ) -> i32 {
-    if input_ptr.is_null() || output_ptr.is_null() || output_len.is_null() || input_len == 0 || input_len > MAX_INPUT_BYTES {
-        return -1;
-    }
+    if input_ptr.is_null() || output_ptr.is_null() || output_len.is_null() || input_len == 0 || input_len > MAX_INPUT_BYTES { return -1; }
     unsafe { *output_ptr = ptr::null_mut(); *output_len = 0; }
     let result = catch_unwind(AssertUnwindSafe(|| {
         let input = unsafe { slice::from_raw_parts(input_ptr, input_len) };
         let link = str::from_utf8(input).map_err(|_| "input is not UTF-8")?;
-        decrypt_crypt5(link)
+        decryptor(link)
     }));
     match result {
         Ok(Ok(mut plaintext)) => {
-            if plaintext.is_empty() || plaintext.len() > MAX_OUTPUT_BYTES {
-                plaintext.zeroize();
-                return -2;
-            }
+            if plaintext.is_empty() || plaintext.len() > MAX_OUTPUT_BYTES { plaintext.zeroize(); return -2; }
             let boxed = plaintext.into_boxed_slice();
             let len = boxed.len();
             let raw = Box::into_raw(boxed) as *mut u8;
@@ -192,6 +271,20 @@ pub unsafe extern "C" fn assistant_happ_crypt5_decrypt(
         }
         _ => -2,
     }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn assistant_happ_link_decrypt(
+    input_ptr: *const u8, input_len: usize, output_ptr: *mut *mut u8, output_len: *mut usize,
+) -> i32 {
+    unsafe { ffi_decrypt(input_ptr, input_len, output_ptr, output_len, decrypt_happ) }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn assistant_v2raytun_crypt_decrypt(
+    input_ptr: *const u8, input_len: usize, output_ptr: *mut *mut u8, output_len: *mut usize,
+) -> i32 {
+    unsafe { ffi_decrypt(input_ptr, input_len, output_ptr, output_len, decrypt_v2raytun) }
 }
 
 #[no_mangle]
@@ -237,6 +330,51 @@ mod tests {
         let marker_full = format!("{}{}{}", &marker[..4], body, &marker[4..]);
         let payload = block_pair_swap(marker_full.as_bytes());
         (format!("{}{}", HAPP_PREFIX, std::str::from_utf8(&payload).unwrap()), url.to_string())
+    }
+
+    fn encrypt_rsa_link(private: &RsaPrivateKey, plaintext: &[u8]) -> String {
+        let public = RsaPublicKey::from(private);
+        let block_size = private.size() - 11;
+        let mut ciphertext = Vec::new();
+        for block in plaintext.chunks(block_size) {
+            ciphertext.extend_from_slice(&public.encrypt(&mut OsRng, Pkcs1v15Encrypt, block).unwrap());
+        }
+        STANDARD.encode(ciphertext)
+    }
+
+    #[test]
+    fn decrypts_happ_crypt_through_crypt4_over_multiple_rsa_blocks() {
+        let expected = format!("https://sub.example.test/profile?token={}", "a".repeat(900));
+        for (ordinal, mode) in ["crypt", "crypt2", "crypt3", "crypt4"].iter().enumerate() {
+            let private = load_indexed_key(&HAPP_RSA_CACHE, keys::HAPP_RSA_KEYS, ordinal).unwrap();
+            let encrypted = encrypt_rsa_link(private.as_ref(), expected.as_bytes());
+            let link = format!("happ://{mode}/{encrypted}");
+            assert_eq!(decrypt_happ(&link).unwrap(), expected.as_bytes());
+        }
+    }
+
+    #[test]
+    fn decrypts_v2raytun_crypt_with_each_bundled_key() {
+        let expected = "https://sub.example.test/profile?token=synthetic-fixture";
+        for ordinal in 0..keys::V2RAYTUN_RSA_KEYS.len() {
+            let private = load_indexed_key(&V2RAYTUN_RSA_CACHE, keys::V2RAYTUN_RSA_KEYS, ordinal).unwrap();
+            let encrypted = encrypt_rsa_link(private.as_ref(), expected.as_bytes());
+            let link = format!("v2raytun://crypt/{encrypted}");
+            assert_eq!(decrypt_v2raytun(&link).unwrap(), expected.as_bytes());
+        }
+    }
+
+    #[test]
+    fn ffi_exports_decrypt_happ_links() {
+        let expected = "https://sub.example.test/profile?token=ffi-fixture";
+        let private = load_indexed_key(&HAPP_RSA_CACHE, keys::HAPP_RSA_KEYS, 0).unwrap();
+        let link = format!("happ://crypt/{}", encrypt_rsa_link(private.as_ref(), expected.as_bytes()));
+        let mut output = ptr::null_mut();
+        let mut output_len = 0usize;
+        let status = unsafe { assistant_happ_link_decrypt(link.as_ptr(), link.len(), &mut output, &mut output_len) };
+        assert_eq!(status, 0);
+        assert_eq!(unsafe { slice::from_raw_parts(output, output_len) }, expected.as_bytes());
+        unsafe { assistant_happ_free(output, output_len); }
     }
 
     #[test]

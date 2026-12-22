@@ -4,13 +4,13 @@ using System.Text;
 
 namespace Assistant.Services;
 
-internal static class HappCrypt5Decryptor
+internal static class HappLinkDecryptor
 {
     private const int MaximumInputBytes = 3 * 1024 * 1024;
     private const int MaximumOutputBytes = 2 * 1024 * 1024;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
-    [DllImport("assistant_happ", EntryPoint = "assistant_happ_crypt5_decrypt",
+    [DllImport("assistant_happ", EntryPoint = "assistant_happ_link_decrypt",
         CallingConvention = CallingConvention.Cdecl)]
     private static extern int DecryptNative(
         byte[] input, nuint inputLength, out IntPtr output, out nuint outputLength);
@@ -22,7 +22,7 @@ internal static class HappCrypt5Decryptor
     internal static string DecryptLink(string link)
     {
         ArgumentNullException.ThrowIfNull(link);
-        if (!link.StartsWith("happ://crypt5/", StringComparison.OrdinalIgnoreCase))
+        if (!link.StartsWith("happ://crypt", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Поддерживается только формат Happ crypt5.");
 
         var input = Encoding.UTF8.GetBytes(link);
