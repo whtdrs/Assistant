@@ -456,7 +456,7 @@
                                                         BorderThickness="1" Background="#21182B"
                                                         VerticalAlignment="Center" ClipToBounds="True">
                                                     <Grid>
-                                                        <TextBlock Text="{Binding CountryCode}" Foreground="#E9D5FF"
+                                                        <TextBlock x:Name="CountryCodeFallback" Text="{Binding CountryCode}" Foreground="#E9D5FF"
                                                                    FontSize="9" FontWeight="Bold"
                                                                    HorizontalAlignment="Center"
                                                                    VerticalAlignment="Center"/>
@@ -470,16 +470,17 @@
                                                             <Border Grid.Row="1" Background="#DD0000"/>
                                                             <Border Grid.Row="2" Background="#FFCE00"/>
                                                         </Grid>
+                                                        <Grid.Style>
+                                                            <Style TargetType="Grid">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding CountryCode}" Value="DE">
+                                                                        <Setter TargetName="GermanFlag" Property="Visibility" Value="Visible"/>
+                                                                        <Setter TargetName="CountryCodeFallback" Property="Visibility" Value="Collapsed"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Grid.Style>
                                                     </Grid>
-                                                    <Border.Style>
-                                                        <Style TargetType="Border">
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding CountryCode}" Value="DE">
-                                                                    <Setter Property="Background" Value="#111111"/>
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </Border.Style>
                                                 </Border>
                                                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding DisplayName}" Foreground="#F5EFFA"
