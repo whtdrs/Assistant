@@ -59,6 +59,29 @@ public sealed class VpnSubscriptionLoader
         {
             text = await DownloadAsync(source, cancellationToken);
         }
+        else if (subscription.Address.StartsWith("happ://crypt5/", StringComparison.OrdinalIgnoreCase))
+        {
+            var decrypted = HappCrypt5Decryptor.DecryptLink(subscription.Address);
+            if (Uri.TryCreate(decrypted, UriKind.Absolute, out var decryptedUri) &&
+                decryptedUri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            {
+                text = await DownloadAsync(decryptedUri, cancellationToken);
+            }
+            else if (Uri.TryCreate(decrypted, UriKind.Absolute, out decryptedUri) &&
+                     decryptedUri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("Расшифрованная VPN-подписка использует незащищённый HTTP.");
+            }
+            else
+            {
+                text = decrypted;
+            }
+        }
+        else if (subscription.Address.StartsWith("happ://", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                "Этот вариант ссылки Happ пока не поддерживается. Сейчас поддерживается Happ crypt5.");
+        }
         else if (Uri.TryCreate(subscription.Address, UriKind.Absolute, out source) &&
                  SupportedSchemes.Contains(source.Scheme))
         {

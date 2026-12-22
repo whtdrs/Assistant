@@ -42,6 +42,22 @@
     <Error Condition="!Exists('$(PublishDir)VpnBroker.exe')" Text="VpnBroker.exe was not copied to the Assistant publish output." />
   </Target>
 
+  <Target Name="BuildVpnCryptoNative" BeforeTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Exec Command="cargo build --manifest-path &quot;$(MSBuildProjectDirectory)\..\VpnCrypto\Cargo.toml&quot; --release --target x86_64-pc-windows-msvc" />
+  </Target>
+
+  <Target Name="CopyVpnCryptoNativeToBuildOutput" AfterTargets="Build">
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\VpnCrypto\target\x86_64-pc-windows-msvc\release\assistant_happ.dll"
+          DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Error Condition="!Exists('$(OutDir)assistant_happ.dll')" Text="Assistant VPN crypto native library was not copied to the build output." />
+  </Target>
+
+  <Target Name="CopyVpnCryptoNativeToPublishOutput" AfterTargets="Publish">
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\VpnCrypto\target\x86_64-pc-windows-msvc\release\assistant_happ.dll"
+          DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+    <Error Condition="!Exists('$(PublishDir)assistant_happ.dll')" Text="Assistant VPN crypto native library was not copied to the publish output." />
+  </Target>
+
   <ItemGroup>
     <PackageReference Include="System.Management" Version="11.0.1" />
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
