@@ -26,6 +26,22 @@ public sealed class VpnSubscriptionLoaderVmessTests
     }
 
     [Fact]
+    public async Task NonObjectVmessPayloadDoesNotAbortSubscriptionImport()
+    {
+        var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes("123"));
+        var subscription = new VpnSubscription(
+            Guid.NewGuid(),
+            "Non-object payload",
+            "vmess://" + encoded,
+            "links",
+            DateTimeOffset.UtcNow);
+
+        var servers = await new VpnSubscriptionLoader().LoadAsync(subscription);
+
+        Assert.Equal("VMess сервер", Assert.Single(servers).Name);
+    }
+
+    [Fact]
     public async Task StringVmessDisplayNameIsPreserved()
     {
         const string payload = """{"ps":"Frankfurt","add":"node.example","port":"443","id":"d4c3b2a1-1111-2222-3333-0123456789ab"}""";
