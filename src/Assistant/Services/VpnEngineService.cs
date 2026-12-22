@@ -265,6 +265,38 @@ public sealed class VpnEngineService : IVpnEngine
         CancelPendingReconnect();
     }
 
+    public void ReconcileSubscriptionServers(Guid subscriptionId, IReadOnlyList<VpnServer> availableServers)
+    {
+        ArgumentNullException.ThrowIfNull(availableServers);
+        if (subscriptionId == Guid.Empty)
+            return;
+
+        var server = Volatile.Read(ref _lastServer);
+        if (server is null ||
+            !Guid.TryParse(server.SourceSubscriptionId, out var sourceId) ||
+            sourceId != subscriptionId)
+        {
+            return;
+        }
+
+        var fingerprint = VpnServerIdentity.CreateFingerprint(server.Address);
+        var stillAvailable = availableServers.Any(candidate =>
+            candidate is not null &&
+            string.Equals(candidate.SourceSubscriptionId, subscriptionId.ToString("D"),
+                StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(VpnServerIdentity.CreateFingerprint(candidate.Address), fingerprint,
+                StringComparison.Ordinal));
+
+        if (stillAvailable)
+            return;
+
+        // A successful subscription refresh removed or changed the selected endpoint.
+        // Do not let a reconnect use credentials that are no longer in the subscription.
+        var removed = Interlocked.CompareExchange(ref _lastServer, null, server);
+        if (ReferenceEquals(removed, server))
+            CancelPendingReconnect();
+    }
+
     public void CancelPendingReconnect()
     {
         try { Volatile.Read(ref _reconnectCancellation)?.Cancel(); }
