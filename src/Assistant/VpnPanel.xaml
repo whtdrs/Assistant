@@ -341,9 +341,10 @@
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel VerticalAlignment="Center">
                                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Name}" Foreground="#F5EFFA"
+                                                        <TextBlock Text="{Binding DisplayName}" Foreground="#F5EFFA"
                                                                    FontSize="12" FontWeight="SemiBold"
-                                                                   TextTrimming="CharacterEllipsis"/>
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   VerticalAlignment="Center"/>
                                                         <TextBox Tag="{Binding Id}" Visibility="Collapsed"
                                                                  MinWidth="150" MaxWidth="320" Height="30"
                                                                  Padding="9,3" Margin="0" FontSize="12"
@@ -375,10 +376,11 @@
                                                                 </ControlTemplate>
                                                             </TextBox.Template>
                                                         </TextBox>
-                                                        <Button Content="✎" Tag="{Binding Id}" ToolTip="Изменить название"
+                                                        <Button Tag="{Binding Id}" ToolTip="Изменить название"
                                                                 Width="26" Height="26" Padding="0" Margin="5,0,0,0"
+                                                                VerticalAlignment="Center"
                                                                 Background="Transparent" BorderThickness="0"
-                                                                Foreground="#C084FC" FontSize="16" Cursor="Hand"
+                                                                Foreground="#C084FC" FontSize="14" Cursor="Hand"
                                                                 FocusVisualStyle="{x:Null}"
                                                                 Click="EditSubscriptionName_Click">
                                                             <Button.Template>
@@ -386,7 +388,8 @@
                                                                     <Border x:Name="PencilSurface" Background="Transparent"
                                                                             CornerRadius="7">
                                                                         <ContentPresenter HorizontalAlignment="Center"
-                                                                                          VerticalAlignment="Center"/>
+                                                                                          VerticalAlignment="Center"
+                                                                                          RecognizesAccessKey="False"/>
                                                                     </Border>
                                                                     <ControlTemplate.Triggers>
                                                                         <Trigger Property="IsMouseOver" Value="True">
@@ -401,6 +404,11 @@
                                                                     </ControlTemplate.Triggers>
                                                                 </ControlTemplate>
                                                             </Button.Template>
+                                                            <TextBlock Text="✎" FontFamily="Segoe UI Symbol"
+                                                                       FontSize="14" Foreground="#C084FC"
+                                                                       HorizontalAlignment="Center"
+                                                                       VerticalAlignment="Center"
+                                                                       Margin="0,-2,0,0"/>
                                                         </Button>
                                                     </StackPanel>
                                                     <TextBlock Text="{Binding Format}" Foreground="#A99EAF"
@@ -444,9 +452,35 @@
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding CountryFlag}" FontFamily="Segoe UI Emoji"
-                                                           FontSize="23" VerticalAlignment="Center"
-                                                           MinWidth="30" TextAlignment="Center"/>
+                                                <Border Width="30" Height="20" CornerRadius="3" BorderBrush="#59436B"
+                                                        BorderThickness="1" Background="#21182B"
+                                                        VerticalAlignment="Center" ClipToBounds="True">
+                                                    <Grid>
+                                                        <TextBlock Text="{Binding CountryCode}" Foreground="#E9D5FF"
+                                                                   FontSize="9" FontWeight="Bold"
+                                                                   HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center"/>
+                                                        <Grid x:Name="GermanFlag" Visibility="Collapsed">
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition/>
+                                                                <RowDefinition/>
+                                                                <RowDefinition/>
+                                                            </Grid.RowDefinitions>
+                                                            <Border Grid.Row="0" Background="#111111"/>
+                                                            <Border Grid.Row="1" Background="#DD0000"/>
+                                                            <Border Grid.Row="2" Background="#FFCE00"/>
+                                                        </Grid>
+                                                    </Grid>
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding CountryCode}" Value="DE">
+                                                                    <Setter Property="Background" Value="#111111"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                </Border>
                                                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding DisplayName}" Foreground="#F5EFFA"
                                                                FontSize="12" FontWeight="SemiBold"
