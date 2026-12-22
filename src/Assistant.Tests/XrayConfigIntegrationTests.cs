@@ -141,13 +141,13 @@ public sealed class XrayConfigIntegrationTests
         }
     }
     [Theory]
-    [InlineData("security=tls&security=none")]
-    [InlineData("type=tcp&type=ws")]
-    [InlineData("sni=example.com&%73ni=attacker.example")]
+    [InlineData("security=tls&security=none&sni=example.com&type=tcp")]
+    [InlineData("security=tls&sni=example.com&type=tcp&type=ws")]
+    [InlineData("security=tls&sni=example.com&%73ni=attacker.example&type=tcp")]
     public void RejectsDuplicateXrayLinkQueryParameters(string query)
     {
         var link = "vless://d4c3b2a1-1111-2222-3333-0123456789ab@example.com:443?encryption=none&" +
-                   query + "&security=tls&sni=example.com&type=tcp";
+                   query;
 
         Assert.Throws<InvalidOperationException>(() =>
             new XrayConfigBuilder().BuildTunnelConfig("VLESS", link));
