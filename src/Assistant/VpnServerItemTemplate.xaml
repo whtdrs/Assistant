@@ -1,35 +1,31 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:local="clr-namespace:Assistant">
-    <local:VpnServerDisplayNameConverter x:Key="VpnServerDisplayNameConverter"/>
-    <local:VpnCountryCodeToLipisImageSourceConverter x:Key="VpnCountryCodeToLipisImageSourceConverter"/>
-
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DataTemplate x:Key="VpnServerItemTemplate">
-        <Border Background="#100B18" BorderBrush="#2B1D38"
-                BorderThickness="1" CornerRadius="10" Padding="12">
+        <Border Background="#100D17" BorderBrush="#2A2035"
+                BorderThickness="1" CornerRadius="12" Padding="13">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="38"/>
+                    <ColumnDefinition Width="12"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <Image Grid.Column="0"
-                       Source="{Binding CountryCode, Converter={StaticResource VpnCountryCodeToLipisImageSourceConverter}}"
-                       Width="34" Height="26"
-                       Stretch="Uniform"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       ToolTip="{Binding CountryCode}"/>
+                <Border Grid.Column="0" Width="36" Height="36" CornerRadius="11"
+                        Background="#21132F" BorderBrush="#4C2B69" BorderThickness="1"
+                        VerticalAlignment="Center">
+                    <TextBlock Text="⌁" Foreground="#C084FC" FontSize="23"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Margin="0,-3,0,0"/>
+                </Border>
                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Name, Converter={StaticResource VpnServerDisplayNameConverter}}"
+                    <TextBlock Text="{Binding Name}"
                                Foreground="#F5EFFA" FontSize="12" FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Text="{Binding Protocol}" Foreground="#A99EAF"
+                    <TextBlock Text="{Binding Protocol}" Foreground="#95899F"
                                FontSize="10" Margin="0,4,0,0"/>
                 </StackPanel>
                 <TextBlock Grid.Column="3" Text="›" Foreground="#A855F7"
-                           FontSize="21" VerticalAlignment="Center" Margin="8,0,2,0"/>
+                           FontSize="22" VerticalAlignment="Center" Margin="10,0,2,0"/>
             </Grid>
         </Border>
     </DataTemplate>
