@@ -632,8 +632,10 @@ public sealed class VpnEngineService : IVpnEngine
             if (!brokerProcess.HasExited)
                 brokerProcess.Kill();
         }
-        catch (InvalidOperationException) when (brokerProcess.HasExited)
+        catch (Exception) when (brokerProcess.HasExited)
         {
+            // The broker can exit between HasExited and Kill(). In that race,
+            // the observed process exit is the required confirmation.
             return;
         }
         catch (Exception exception)
