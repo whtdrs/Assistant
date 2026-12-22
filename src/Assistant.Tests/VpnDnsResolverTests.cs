@@ -39,6 +39,7 @@ public sealed class VpnDnsResolverTests
     [InlineData("2001:1::53")]
     [InlineData("2001:20::53")]
     [InlineData("2002::53")]
+    [InlineData("3ffe::53")]
     [InlineData("3fff::53")]
     public void SystemProfileRejectsDocumentationAndSpecialUseResolvers(string address)
     {
