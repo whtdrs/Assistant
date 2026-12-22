@@ -660,7 +660,7 @@ internal static class Program
             throw new InvalidOperationException("sing-box rejected the generated server configuration.");
     }
 
-    private static string WriteProtectedConfig(
+    internal static string WriteProtectedConfig(
         string engineDirectory,
         SecurityIdentifier userSid,
         string configJson)
@@ -719,7 +719,7 @@ internal static class Program
         }
     }
 
-    private static void CleanupStaleConfigFiles(string engineDirectory)
+    internal static void CleanupStaleConfigFiles(string engineDirectory)
     {
         foreach (var path in Directory.EnumerateFiles(engineDirectory, "active-*.json"))
         {
