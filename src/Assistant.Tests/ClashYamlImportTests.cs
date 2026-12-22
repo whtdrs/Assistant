@@ -258,4 +258,33 @@ public sealed class ClashYamlImportTests
             Assert.True(document.RootElement.GetProperty("outbounds").GetArrayLength() >= 1);
         }
     }
+
+    [Fact]
+    public async Task ClashWebSocketTransportFieldsSurviveConversionIntoXrayConfig()
+    {
+        const string yaml = """
+        proxies:
+          - name: VLESS WS
+            type: vless
+            server: vless.example
+            port: 443
+            uuid: d4c3b2a1-1111-2222-3333-0123456789ab
+            tls: true
+            servername: tls.example
+            network: ws
+            ws-opts:
+              path: /gateway
+              headers:
+                Host: cdn.example
+        """;
+        var subscription = new VpnSubscription(Guid.NewGuid(), "clash", yaml, "yaml", DateTimeOffset.UtcNow);
+        var server = Assert.Single(await _loader.LoadAsync(subscription));
+        using var document = JsonDocument.Parse(
+            new XrayConfigBuilder().BuildTunnelConfig(server.Protocol, server.Address));
+        var stream = document.RootElement.GetProperty("outbounds")[0].GetProperty("streamSettings");
+        Assert.Equal("tls.example", stream.GetProperty("tlsSettings").GetProperty("serverName").GetString());
+        var websocket = stream.GetProperty("wsSettings");
+        Assert.Equal("/gateway", websocket.GetProperty("path").GetString());
+        Assert.Equal("cdn.example", websocket.GetProperty("headers").GetProperty("Host").GetString());
+    }
 }
