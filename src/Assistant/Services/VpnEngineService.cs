@@ -106,6 +106,9 @@ public sealed class VpnEngineService : IVpnEngine
             var brokerPath = VpnBrokerPathPolicy.GetTrustedBrokerPath(
                 brokerCandidates, programFilesRoots);
 
+            // Auto-reconnect cancellation must be honored before prompting for elevation.
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (brokerPath is null)
                 throw new InvalidOperationException(
                     "Защищённый VPN-помощник не установлен. Соберите Assistant и выполните " +
@@ -198,6 +201,9 @@ public sealed class VpnEngineService : IVpnEngine
                 throw new InvalidOperationException(
                     "VPN-маршрут потерян во время проверки подключения. Подключение остановлено.");
             }
+
+            // The user may disable auto-reconnect while the initial connectivity probe runs.
+            cancellationToken.ThrowIfCancellationRequested();
 
             IsConnected = true;
             var brokerExit = new TaskCompletionSource<string>(
