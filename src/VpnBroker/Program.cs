@@ -457,8 +457,14 @@ internal static class Program
                     $"{ComputeFileSha256(stagedXrayPath)}\n{ComputeFileSha256(stagedWintunPath)}\n",
                     new UTF8Encoding(false));
 
+                await SecureVpnSubtreeAsync(stagingPath, Path.Combine(programFiles, "Assistant", "Vpn"));
+                if (!HasOnlyExpectedFiles(stagingPath, ".assistant-xray-install", "xray.exe", "wintun.dll"))
+                    throw new InvalidOperationException("Xray staging directory contains unexpected files.");
+
                 var backupPath = installPath + ".old-" + Guid.NewGuid().ToString("N");
-                Directory.CreateDirectory(Path.GetDirectoryName(installPath)!);
+                var installParent = Path.GetDirectoryName(installPath)!;
+                Directory.CreateDirectory(installParent);
+                await SecureVpnSubtreeAsync(installParent, Path.Combine(programFiles, "Assistant", "Vpn"));
 
                 if (Directory.Exists(installPath))
                     Directory.Move(installPath, backupPath);
@@ -585,8 +591,14 @@ internal static class Program
                     $"{ComputeFileSha256(stagedExecutablePath)}\n{ComputeFileSha256(stagedCronetPath)}\n",
                     new UTF8Encoding(false));
 
+                await SecureVpnSubtreeAsync(stagingPath, Path.Combine(assistantRoot, "Vpn"));
+                if (!HasOnlyExpectedFiles(stagingPath, ".assistant-singbox-install", "sing-box.exe", "libcronet.dll"))
+                    throw new InvalidOperationException("sing-box staging directory contains unexpected files.");
+
                 var backupPath = installPath + ".old-" + Guid.NewGuid().ToString("N");
-                Directory.CreateDirectory(Path.GetDirectoryName(installPath)!);
+                var installParent = Path.GetDirectoryName(installPath)!;
+                Directory.CreateDirectory(installParent);
+                await SecureVpnSubtreeAsync(installParent, Path.Combine(assistantRoot, "Vpn"));
                 if (Directory.Exists(installPath))
                     Directory.Move(installPath, backupPath);
                 try
