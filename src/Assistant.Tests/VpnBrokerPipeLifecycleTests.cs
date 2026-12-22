@@ -216,7 +216,7 @@ public sealed class VpnBrokerPipeLifecycleTests
                 reader, writer, engineProcess);
 
             var responseLine = await clientReader.ReadLineAsync()
-                .AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+                .WaitAsync(TimeSpan.FromSeconds(10));
             await brokerLoop.WaitAsync(TimeSpan.FromSeconds(10));
 
             Assert.NotNull(responseLine);
