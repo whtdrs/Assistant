@@ -342,7 +342,7 @@ public sealed class ClashYamlImportTests
     [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "unknown-fingerprint")]
     public async Task RejectsClashRealityWithInvalidKeyOrFingerprint(string publicKey, string fingerprint)
     {
-        var yaml = $"""
+        var yaml = $$"""
         proxies:
           - name: VLESS REALITY
             type: vless
