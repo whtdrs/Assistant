@@ -483,30 +483,37 @@ public static class ClashYamlImporter
         HashSet<YamlNode> visited)
     {
         // YAML aliases can point back to an ancestor and form a cyclic object graph.
-        // Reject repeated node identities instead of recursively walking an alias cycle.
+        // Track only the active recursion path: shared, non-cyclic aliases remain valid.
         if (!visited.Add(node))
-            throw new NotSupportedException("Clash YAML aliases are not supported.");
+            throw new NotSupportedException("Clash YAML contains a cyclic alias.");
 
-        if (depth > MaximumYamlDepth || ++nodeCount > MaximumYamlNodes)
-            throw new InvalidOperationException("Clash YAML превышает допустимую сложность структуры.");
-
-        if (node is YamlMappingNode mapping)
+        try
         {
-            var keys = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var pair in mapping.Children)
-            {
-                if (pair.Key is not YamlScalarNode key || key.Value is null)
-                    throw new NotSupportedException("Clash YAML поддерживает только простые строковые ключи.");
-                if (!keys.Add(key.Value))
-                    throw new InvalidOperationException($"Clash YAML содержит повторяющийся ключ «{key.Value}».");
+            if (depth > MaximumYamlDepth || ++nodeCount > MaximumYamlNodes)
+                throw new InvalidOperationException("Clash YAML превышает допустимую сложность структуры.");
 
-                EnsureSafeYamlStructure(pair.Value, depth + 1, ref nodeCount, visited);
+            if (node is YamlMappingNode mapping)
+            {
+                var keys = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var pair in mapping.Children)
+                {
+                    if (pair.Key is not YamlScalarNode key || key.Value is null)
+                        throw new NotSupportedException("Clash YAML поддерживает только простые строковые ключи.");
+                    if (!keys.Add(key.Value))
+                        throw new InvalidOperationException($"Clash YAML содержит повторяющийся ключ «{key.Value}».");
+
+                    EnsureSafeYamlStructure(pair.Value, depth + 1, ref nodeCount, visited);
+                }
+            }
+            else if (node is YamlSequenceNode sequence)
+            {
+                foreach (var child in sequence.Children)
+                    EnsureSafeYamlStructure(child, depth + 1, ref nodeCount, visited);
             }
         }
-        else if (node is YamlSequenceNode sequence)
+        finally
         {
-            foreach (var child in sequence.Children)
-                EnsureSafeYamlStructure(child, depth + 1, ref nodeCount, visited);
+            visited.Remove(node);
         }
     }
 
