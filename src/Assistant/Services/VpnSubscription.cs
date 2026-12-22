@@ -26,4 +26,7 @@ public sealed record VpnServer(
 {
     [JsonIgnore]
     public string CountryFlag => VpnServerCountry.GetFlag(Name);
+
+    [JsonIgnore]
+    public string DisplayName => VpnServerCountry.GetDisplayName(Name);
 }
