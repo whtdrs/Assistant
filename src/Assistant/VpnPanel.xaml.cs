@@ -1,6 +1,7 @@
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Threading;
 using Assistant.Services;
 
@@ -194,6 +195,7 @@ public partial class VpnPanel : UserControl
             .SelectMany(subscription => subscription.Servers)
             .ToList();
         ServersList.ItemsSource = allServers;
+        ApplyServerSearchFilter();
         EmptyServersText.Visibility = allServers.Count == 0
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -221,6 +223,39 @@ public partial class VpnPanel : UserControl
         // Subscription selection is for managing the source only. The server browser
         // always contains servers from all subscriptions and is not filtered by this list.
         UpdateConnectionControls();
+    }
+
+    private void VpnServerSearchInput_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        ApplyServerSearchFilter();
+    }
+
+    private void ClearVpnServerSearch_Click(object sender, RoutedEventArgs e)
+    {
+        VpnServerSearchInput.Clear();
+        VpnServerSearchInput.Focus();
+    }
+
+    private void ApplyServerSearchFilter()
+    {
+        if (ServersList.ItemsSource is null)
+            return;
+
+        var query = VpnServerSearchInput.Text.Trim();
+        var view = CollectionViewSource.GetDefaultView(ServersList.ItemsSource);
+        view.Filter = item =>
+        {
+            if (item is not VpnServer server)
+                return false;
+
+            if (string.IsNullOrWhiteSpace(query))
+                return true;
+
+            return server.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                   server.Protocol.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                   server.Address.Contains(query, StringComparison.OrdinalIgnoreCase);
+        };
+        view.Refresh();
     }
 
     private void ServersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
