@@ -12,5 +12,7 @@ public interface IVpnEngine : IAsyncDisposable
 
     void ForgetSubscription(Guid subscriptionId);
 
+    void ReconcileSubscriptionServers(Guid subscriptionId, IReadOnlyList<VpnServer> availableServers);
+
     void CancelPendingReconnect();
 }
