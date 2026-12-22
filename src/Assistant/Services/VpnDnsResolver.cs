@@ -67,9 +67,17 @@ internal static class VpnDnsResolver
             return false;
 
         var ipv6 = address.GetAddressBytes();
-        return (ipv6[0] & 0xE0) == 0x20 &&
-               !(ipv6[0] == 0x20 && ipv6[1] == 0x01 &&
-                 ipv6[2] == 0x0D && ipv6[3] == 0xB8);
+        var isGlobalUnicast = (ipv6[0] & 0xE0) == 0x20;
+        var isIetfSpecialPurpose = ipv6[0] == 0x20 && ipv6[1] == 0x01 && ipv6[2] <= 0x01;
+        var isDocumentation = ipv6[0] == 0x20 && ipv6[1] == 0x01 &&
+                              ipv6[2] == 0x0D && ipv6[3] == 0xB8;
+        var isSixToFour = ipv6[0] == 0x20 && ipv6[1] == 0x02;
+        var isDocumentationV2 = ipv6[0] == 0x3F && (ipv6[1] & 0xF0) == 0xF0;
+
+        // A 2000::/3 address is not necessarily a globally reachable unicast endpoint:
+        // exclude IETF protocol assignments, documentation, deprecated 6to4 and 3fff::/20.
+        return isGlobalUnicast && !isIetfSpecialPurpose && !isDocumentation &&
+               !isSixToFour && !isDocumentationV2;
     }
 
     private static IReadOnlyList<IPAddress> GetWindowsSystemDnsAddresses()
