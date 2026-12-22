@@ -11,4 +11,6 @@ public interface IVpnEngine : IAsyncDisposable
     Task DisconnectAsync();
 
     void ForgetSubscription(Guid subscriptionId);
+
+    void CancelPendingReconnect();
 }
