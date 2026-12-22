@@ -94,4 +94,57 @@ public sealed class VpnSubscriptionLoaderDownloadTests
         Assert.Equal("Node", Assert.Single(servers).Name);
         Assert.Equal(2, handler.RequestCount);
     }
+    private sealed class UnknownLengthContent(byte[] body) : HttpContent
+    {
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
+            stream.WriteAsync(body).AsTask();
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+    }
+
+    [Fact]
+    public async Task RejectsChunkedResponseLargerThanTwoMegabytes()
+    {
+        var body = Encoding.UTF8.GetBytes(new string('x', 2 * 1024 * 1024 + 1));
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new UnknownLengthContent(body)
+        });
+        using var client = new HttpClient(handler);
+        var loader = new VpnSubscriptionLoader(client);
+        var subscription = new VpnSubscription(
+            Guid.NewGuid(), "chunked-oversized", "https://subscriptions.example/list",
+            "url", DateTimeOffset.UtcNow);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => loader.LoadAsync(subscription));
+
+        Assert.Contains("2 МБ", exception.Message);
+        Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task RejectsMoreThanThreeRedirects()
+    {
+        var handler = new StubHandler(request => new HttpResponseMessage(HttpStatusCode.Redirect)
+        {
+            Headers = { Location = new Uri("/next", UriKind.Relative) }
+        });
+        using var client = new HttpClient(handler);
+        var loader = new VpnSubscriptionLoader(client);
+        var subscription = new VpnSubscription(
+            Guid.NewGuid(), "redirect-loop", "https://subscriptions.example/start",
+            "url", DateTimeOffset.UtcNow);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => loader.LoadAsync(subscription));
+
+        Assert.Contains("перенаправлений", exception.Message);
+        Assert.Equal(4, handler.RequestCount);
+    }
+
 }
