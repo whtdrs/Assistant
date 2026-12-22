@@ -1,0 +1,97 @@
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using Assistant.Services;
+using Xunit;
+
+namespace Assistant.Tests;
+
+public sealed class VpnSubscriptionLoaderDownloadTests
+{
+    private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> responseFactory)
+        : HttpMessageHandler
+    {
+        public int RequestCount { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            RequestCount++;
+            return Task.FromResult(responseFactory(request));
+        }
+    }
+
+    [Fact]
+    public async Task RejectsHttpsRedirectToHttpWithoutFollowingIt()
+    {
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.Found)
+        {
+            Headers = { Location = new Uri("http://localhost/private") }
+        });
+        using var client = new HttpClient(handler);
+        var loader = new VpnSubscriptionLoader(client);
+        var subscription = new VpnSubscription(
+            Guid.NewGuid(), "downgrade", "https://subscriptions.example/list",
+            "url", DateTimeOffset.UtcNow);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => loader.LoadAsync(subscription));
+
+        Assert.Contains("незащищённый", exception.Message);
+        Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task RejectsDownloadedResponseLargerThanTwoMegabytes()
+    {
+        var body = Encoding.UTF8.GetBytes(new string('x', 2 * 1024 * 1024 + 1));
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent(body)
+        });
+        using var client = new HttpClient(handler);
+        var loader = new VpnSubscriptionLoader(client);
+        var subscription = new VpnSubscription(
+            Guid.NewGuid(), "oversized-response", "https://subscriptions.example/list",
+            "url", DateTimeOffset.UtcNow);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => loader.LoadAsync(subscription));
+
+        Assert.Contains("2 МБ", exception.Message);
+        Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task FollowsRelativeHttpsRedirectAndParsesSubscription()
+    {
+        const string uuid = "d4c3b2a1-1111-2222-3333-0123456789ab";
+        var handler = new StubHandler(request =>
+        {
+            if (request.RequestUri!.AbsolutePath == "/start")
+                return new HttpResponseMessage(HttpStatusCode.Redirect)
+                {
+                    Headers = { Location = new Uri("/final", UriKind.Relative) }
+                };
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    $"vless://{uuid}@node.example:443?encryption=none&security=tls&sni=node.example#Node",
+                    Encoding.UTF8,
+                    "text/plain")
+            };
+        });
+        using var client = new HttpClient(handler);
+        var loader = new VpnSubscriptionLoader(client);
+        var subscription = new VpnSubscription(
+            Guid.NewGuid(), "redirect", "https://subscriptions.example/start",
+            "url", DateTimeOffset.UtcNow);
+
+        var servers = await loader.LoadAsync(subscription);
+
+        Assert.Equal("Node", Assert.Single(servers).Name);
+        Assert.Equal(2, handler.RequestCount);
+    }
+}
