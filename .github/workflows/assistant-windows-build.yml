@@ -42,6 +42,44 @@ jobs:
       - name: Build Release
         run: dotnet build .\src\Assistant\Assistant.csproj --configuration Release --no-restore
 
+      - name: Validate protected VPN broker installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $source = Join-Path $env:RUNNER_TEMP "assistant-vpn-broker-installer-fixture"
+          New-Item -ItemType Directory -Path $source -Force | Out-Null
+          foreach ($name in @("VpnBroker.exe", "VpnBroker.dll", "VpnBroker.deps.json", "VpnBroker.runtimeconfig.json")) {
+            Set-Content -LiteralPath (Join-Path $source $name) -Value "installer-test-fixture" -NoNewline
+          }
+
+          $destination = Join-Path $env:ProgramFiles "Assistant\VpnBroker"
+          try {
+            & .\scripts\install-vpn-broker.ps1 -SourceDirectory $source
+            if ($LASTEXITCODE -ne 0) {
+              throw "VPN broker installer returned a non-zero exit code."
+            }
+
+            $usersSid = [Security.Principal.SecurityIdentifier]::new("S-1-5-32-545")
+            $writeRights = [Security.AccessControl.FileSystemRights]::WriteData -bor [Security.AccessControl.FileSystemRights]::AppendData -bor [Security.AccessControl.FileSystemRights]::CreateFiles -bor [Security.AccessControl.FileSystemRights]::CreateDirectories -bor [Security.AccessControl.FileSystemRights]::WriteAttributes -bor [Security.AccessControl.FileSystemRights]::WriteExtendedAttributes -bor [Security.AccessControl.FileSystemRights]::Delete -bor [Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles -bor [Security.AccessControl.FileSystemRights]::ChangePermissions -bor [Security.AccessControl.FileSystemRights]::TakeOwnership
+
+            $paths = @((Join-Path $env:ProgramFiles "Assistant"), $destination)
+            $paths += Get-ChildItem -LiteralPath $destination -File | Select-Object -ExpandProperty FullName
+            foreach ($path in $paths) {
+              $acl = Get-Acl -LiteralPath $path
+              foreach ($rule in $acl.Access) {
+                if ($rule.IdentityReference -eq $usersSid -and $rule.AccessControlType -eq [Security.AccessControl.AccessControlType]::Allow -and (($rule.FileSystemRights -band $writeRights) -ne 0)) {
+                  throw "BUILTIN\Users has write-capable permissions on protected broker path: $path"
+                }
+              }
+            }
+          }
+          finally {
+            Remove-Item -LiteralPath $source -Recurse -Force -ErrorAction SilentlyContinue
+            if (Test-Path -LiteralPath (Split-Path -Parent $destination)) {
+              Remove-Item -LiteralPath (Split-Path -Parent $destination) -Recurse -Force -ErrorAction SilentlyContinue
+            }
+          }
+
       - name: Download pinned sing-box validator
         shell: pwsh
         run: |
