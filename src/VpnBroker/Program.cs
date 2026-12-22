@@ -1125,7 +1125,7 @@ internal static class Program
         }
     }
 
-    private static async Task RunIcaclsAsync(
+    internal static async Task RunIcaclsAsync(
         string icaclsPath,
         string targetPath,
         params string[] arguments)
