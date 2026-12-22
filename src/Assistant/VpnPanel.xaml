@@ -5,9 +5,10 @@
              xmlns:flag="clr-namespace:Flags.Icons.WPF;assembly=Flags.Icons.WPF"
              Background="Transparent">
     <UserControl.Resources>
-        <ResourceDictionary.MergedDictionaries>
-            <ResourceDictionary Source="/Assistant;component/VpnServerItemTemplate.xaml"/>
-        </ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Assistant;component/VpnServerItemTemplate.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
         <SolidColorBrush x:Key="VpnSurface" Color="#09070D"/>
         <SolidColorBrush x:Key="VpnSurfaceRaised" Color="#100B18"/>
         <SolidColorBrush x:Key="VpnStroke" Color="#2B1D38"/>
@@ -140,6 +141,7 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        </ResourceDictionary>
     </UserControl.Resources>
 
     <Grid>
@@ -446,7 +448,10 @@
                                      Margin="0,14,0,0"
                                      SelectionChanged="ServersList_SelectionChanged">
                                 <ListBox.ItemTemplate>
-                                    <StaticResource ResourceKey="VpnServerItemTemplate"/>
+                                    <DataTemplate>
+                                        <ContentPresenter Content="{Binding}"
+                                                          ContentTemplate="{StaticResource VpnServerItemTemplate}"/>
+                                    </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
                             <TextBlock x:Name="EmptyServersText" Text="Сначала добавьте подписку и выберите её слева."
