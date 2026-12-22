@@ -298,4 +298,29 @@ public sealed class ClashYamlImportTests
         await Assert.ThrowsAsync<NotSupportedException>(() => _loader.LoadAsync(subscription));
     }
 
+
+    [Fact]
+    public async Task AllowsSharedNonCyclicClashYamlAliases()
+    {
+        const string yaml = """
+        proxy: &shared
+          name: Shared Trojan
+          type: trojan
+          server: trojan.example
+          port: 443
+          password: dummy-password
+          tls: true
+        proxies:
+          - *shared
+          - *shared
+        """;
+        var subscription = new VpnSubscription(
+            Guid.NewGuid(), "shared-alias", yaml, "yaml", DateTimeOffset.UtcNow);
+
+        var servers = await _loader.LoadAsync(subscription);
+
+        Assert.Equal(2, servers.Count);
+        Assert.All(servers, server => Assert.Equal("TROJAN", server.Protocol));
+    }
+
 }
