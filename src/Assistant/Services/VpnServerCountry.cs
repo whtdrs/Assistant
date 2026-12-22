@@ -33,7 +33,7 @@ public static class VpnServerCountry
         WF WS
         YE YT
         ZA ZM ZW
-        """.Split(' ', StringSplitOptions.RemoveEmptyEntries),
+        """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries),
         StringComparer.OrdinalIgnoreCase);
 
     private static readonly (string Name, string Code)[] CountryNames =
