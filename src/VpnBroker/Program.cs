@@ -174,11 +174,24 @@ internal static class Program
             var processExit = engineProcess.WaitForExitAsync();
             while (true)
             {
-                var readCommand = ReadBoundedLineAsync(reader, 128 * 1024);
+                using var readCancellation = new CancellationTokenSource();
+                var readCommand = ReadBoundedLineAsync(
+                    reader, 128 * 1024, readCancellation.Token);
                 var completed = await Task.WhenAny(processExit, readCommand);
 
                 if (completed == processExit)
                 {
+                    // Do not leave a pending pipe read behind when the engine exits.
+                    // Cancellation is observed before the broker sends its final response.
+                    readCancellation.Cancel();
+                    try
+                    {
+                        await readCommand;
+                    }
+                    catch (OperationCanceledException)
+                    {
+                    }
+
                     await processExit;
                     await SendAsync(writer, "exited", null);
                     break;
@@ -250,14 +263,17 @@ internal static class Program
         }
     }
 
-    internal static async Task<string?> ReadBoundedLineAsync(StreamReader reader, int maximumCharacters)
+    internal static async Task<string?> ReadBoundedLineAsync(
+        StreamReader reader,
+        int maximumCharacters,
+        CancellationToken cancellationToken = default)
     {
         var line = new StringBuilder(Math.Min(maximumCharacters, 4096));
         var characterBuffer = new char[1];
 
         while (true)
         {
-            var count = await reader.ReadAsync(characterBuffer.AsMemory(0, 1));
+            var count = await reader.ReadAsync(characterBuffer.AsMemory(0, 1), cancellationToken);
             if (count == 0)
                 return line.Length == 0 ? null : line.ToString();
 
