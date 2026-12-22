@@ -345,19 +345,63 @@
                                                                    FontSize="12" FontWeight="SemiBold"
                                                                    TextTrimming="CharacterEllipsis"/>
                                                         <TextBox Tag="{Binding Id}" Visibility="Collapsed"
-                                                                 MinWidth="150" MaxWidth="320" Height="27"
-                                                                 Padding="5,2" Margin="0" FontSize="12"
+                                                                 MinWidth="150" MaxWidth="320" Height="30"
+                                                                 Padding="9,3" Margin="0" FontSize="12"
                                                                  FontWeight="SemiBold" Foreground="#F5EFFA"
-                                                                 CaretBrush="#C084FC" Background="#100B18"
-                                                                 BorderBrush="#A855F7" BorderThickness="1"
+                                                                 CaretBrush="#C084FC" Background="#0B0811"
+                                                                 BorderBrush="#39264B" BorderThickness="1"
                                                                  VerticalContentAlignment="Center"
                                                                  KeyDown="SubscriptionNameEditor_KeyDown"
-                                                                 LostKeyboardFocus="SubscriptionNameEditor_LostKeyboardFocus"/>
-                                                        <Button Content="✏️" Tag="{Binding Id}" ToolTip="Изменить название"
-                                                                Width="24" Height="22" Padding="0" Margin="5,0,0,0"
+                                                                 LostKeyboardFocus="SubscriptionNameEditor_LostKeyboardFocus">
+                                                            <TextBox.Template>
+                                                                <ControlTemplate TargetType="TextBox">
+                                                                    <Border x:Name="EditorSurface"
+                                                                            Background="{TemplateBinding Background}"
+                                                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                                                            BorderThickness="{TemplateBinding BorderThickness}"
+                                                                            CornerRadius="8">
+                                                                        <ScrollViewer x:Name="PART_ContentHost"
+                                                                                      Margin="{TemplateBinding Padding}"
+                                                                                      VerticalAlignment="Center"/>
+                                                                    </Border>
+                                                                    <ControlTemplate.Triggers>
+                                                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                                                            <Setter TargetName="EditorSurface" Property="BorderBrush" Value="#A855F7"/>
+                                                                        </Trigger>
+                                                                        <Trigger Property="IsEnabled" Value="False">
+                                                                            <Setter TargetName="EditorSurface" Property="Opacity" Value="0.45"/>
+                                                                        </Trigger>
+                                                                    </ControlTemplate.Triggers>
+                                                                </ControlTemplate>
+                                                            </TextBox.Template>
+                                                        </TextBox>
+                                                        <Button Content="✎" Tag="{Binding Id}" ToolTip="Изменить название"
+                                                                Width="26" Height="26" Padding="0" Margin="5,0,0,0"
                                                                 Background="Transparent" BorderThickness="0"
-                                                                Foreground="#C084FC" FontSize="13" Cursor="Hand"
-                                                                Click="EditSubscriptionName_Click"/>
+                                                                Foreground="#C084FC" FontSize="16" Cursor="Hand"
+                                                                FocusVisualStyle="{x:Null}"
+                                                                Click="EditSubscriptionName_Click">
+                                                            <Button.Template>
+                                                                <ControlTemplate TargetType="Button">
+                                                                    <Border x:Name="PencilSurface" Background="Transparent"
+                                                                            CornerRadius="7">
+                                                                        <ContentPresenter HorizontalAlignment="Center"
+                                                                                          VerticalAlignment="Center"/>
+                                                                    </Border>
+                                                                    <ControlTemplate.Triggers>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter TargetName="PencilSurface" Property="Background" Value="#241333"/>
+                                                                        </Trigger>
+                                                                        <Trigger Property="IsPressed" Value="True">
+                                                                            <Setter TargetName="PencilSurface" Property="Opacity" Value="0.7"/>
+                                                                        </Trigger>
+                                                                        <Trigger Property="IsEnabled" Value="False">
+                                                                            <Setter TargetName="PencilSurface" Property="Opacity" Value="0.4"/>
+                                                                        </Trigger>
+                                                                    </ControlTemplate.Triggers>
+                                                                </ControlTemplate>
+                                                            </Button.Template>
+                                                        </Button>
                                                     </StackPanel>
                                                     <TextBlock Text="{Binding Format}" Foreground="#A99EAF"
                                                                FontSize="10" Margin="0,4,0,0"/>
