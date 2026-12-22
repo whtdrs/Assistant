@@ -102,9 +102,15 @@ internal static class Program
             }
 
             var userLocalAppData = ResolveUserLocalAppData(userSid);
-            var engineRoot = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-                "Assistant", "Vpn", "Engine");
+            var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            var assistantRoot = Path.Combine(programFiles, "Assistant");
+            var vpnRoot = Path.Combine(assistantRoot, "Vpn");
+
+            EnsureNoReparsePointInPath(assistantRoot, programFiles);
+            Directory.CreateDirectory(vpnRoot);
+            await SecureVpnInstallTreeAsync(vpnRoot, assistantRoot);
+
+            var engineRoot = Path.Combine(vpnRoot, "Engine");
             Directory.CreateDirectory(engineRoot);
 
             try
@@ -861,6 +867,127 @@ internal static class Program
         {
             return false;
         }
+    }
+
+    internal static async Task SecureVpnInstallTreeAsync(string vpnRoot, string assistantRoot)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(vpnRoot);
+        ArgumentException.ThrowIfNullOrWhiteSpace(assistantRoot);
+
+        var trustedAssistantRoot = Path.GetFullPath(assistantRoot)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var fullVpnRoot = Path.GetFullPath(vpnRoot);
+        if (!fullVpnRoot.StartsWith(
+                trustedAssistantRoot + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("VPN install tree must be below the protected Assistant directory.");
+
+        if (!Directory.Exists(trustedAssistantRoot))
+            throw new DirectoryNotFoundException("Protected Assistant directory is missing.");
+
+        EnsureNoReparsePointInPath(trustedAssistantRoot, Path.GetPathRoot(trustedAssistantRoot)!);
+        Directory.CreateDirectory(fullVpnRoot);
+        EnsureNoReparsePointInPath(fullVpnRoot, trustedAssistantRoot);
+
+        var systemDirectory = Environment.GetFolderPath(Environment.SpecialFolder.System);
+        var icaclsPath = Path.Combine(systemDirectory, "icacls.exe");
+        if (!File.Exists(icaclsPath) ||
+            (File.GetAttributes(icaclsPath) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidOperationException("The trusted Windows ACL utility is unavailable.");
+
+        // First lock the VPN root itself. This prevents ordinary users from adding,
+        // replacing, or renaming child entries while the existing tree is repaired.
+        await RunIcaclsAsync(icaclsPath, fullVpnRoot, "/reset");
+        await RunIcaclsAsync(icaclsPath, fullVpnRoot, "/setowner", "*S-1-5-32-544");
+        await RunIcaclsAsync(icaclsPath, fullVpnRoot,
+            "/inheritance:r",
+            "/grant:r",
+            "*S-1-5-18:(OI)(CI)(F)",
+            "*S-1-5-32-544:(OI)(CI)(F)",
+            "*S-1-5-32-545:(OI)(CI)(RX)");
+
+        EnsureNoReparsePointsRecursively(fullVpnRoot);
+
+        // Reset stale explicit ACEs throughout the tree, set a trusted owner, then
+        // apply a protected DACL. Do not follow junctions or symbolic links.
+        await RunIcaclsAsync(icaclsPath, fullVpnRoot, "/reset", "/T", "/C");
+        await RunIcaclsAsync(icaclsPath, fullVpnRoot, "/setowner", "*S-1-5-32-544", "/T", "/C");
+        await RunIcaclsAsync(icaclsPath, fullVpnRoot,
+            "/inheritance:r",
+            "/grant:r",
+            "*S-1-5-18:(OI)(CI)(F)",
+            "*S-1-5-32-544:(OI)(CI)(F)",
+            "*S-1-5-32-545:(OI)(CI)(RX)",
+            "/T",
+            "/C");
+
+        EnsureNoReparsePointsRecursively(fullVpnRoot);
+    }
+
+    private static void EnsureNoReparsePointsRecursively(string directoryPath)
+    {
+        var attributes = File.GetAttributes(directoryPath);
+        if ((attributes & FileAttributes.ReparsePoint) != 0 ||
+            (attributes & FileAttributes.Directory) == 0)
+            throw new InvalidOperationException("VPN install tree contains an unexpected reparse point or non-directory root.");
+
+        foreach (var entry in Directory.EnumerateFileSystemEntries(directoryPath))
+        {
+            var entryAttributes = File.GetAttributes(entry);
+            if ((entryAttributes & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidOperationException("VPN install tree contains a reparse point.");
+
+            if ((entryAttributes & FileAttributes.Directory) != 0)
+                EnsureNoReparsePointsRecursively(entry);
+        }
+    }
+
+    private static async Task RunIcaclsAsync(
+        string icaclsPath,
+        string targetPath,
+        params string[] arguments)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = icaclsPath,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            WorkingDirectory = Path.GetDirectoryName(icaclsPath)!
+        };
+        startInfo.ArgumentList.Add(targetPath);
+        foreach (var argument in arguments)
+            startInfo.ArgumentList.Add(argument);
+
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("Could not start the Windows ACL utility.");
+
+        var outputTask = process.StandardOutput.ReadToEndAsync();
+        var errorTask = process.StandardError.ReadToEndAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            try
+            {
+                process.Kill(entireProcessTree: true);
+            }
+            catch
+            {
+            }
+
+            throw new TimeoutException("Updating VPN install directory permissions timed out.");
+        }
+
+        var output = await outputTask;
+        var error = await errorTask;
+        if (process.ExitCode != 0)
+            throw new InvalidOperationException(
+                $"Could not secure VPN install permissions (icacls exit {process.ExitCode}): {output} {error}");
     }
 
     private static void EnsureNoReparsePointInPath(string path, string trustedRoot)
