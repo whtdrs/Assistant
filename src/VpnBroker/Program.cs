@@ -107,7 +107,6 @@ internal static class Program
             var vpnRoot = Path.Combine(assistantRoot, "Vpn");
 
             EnsureNoReparsePointInPath(assistantRoot, programFiles);
-            Directory.CreateDirectory(vpnRoot);
             await SecureVpnInstallTreeAsync(vpnRoot, assistantRoot);
 
             var engineRoot = Path.Combine(vpnRoot, "Engine");
