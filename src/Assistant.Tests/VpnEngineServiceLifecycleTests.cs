@@ -64,6 +64,46 @@ public sealed class VpnEngineServiceLifecycleTests
     }
 
     [Fact]
+    public async Task ConcurrentDisconnectAndDisposeBothCompleteBrokerCleanup()
+    {
+        Assert.True(OperatingSystem.IsWindows());
+
+        var pingPath = Path.Combine(Environment.SystemDirectory, "ping.exe");
+        Assert.True(File.Exists(pingPath));
+
+        using var broker = Process.Start(new ProcessStartInfo
+        {
+            FileName = pingPath,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            ArgumentList = { "-n", "120", "-w", "1000", "127.0.0.1" }
+        }) ?? throw new InvalidOperationException("Could not start broker lifecycle fixture.");
+
+        var service = new VpnEngineService();
+        try
+        {
+            typeof(VpnEngineService)
+                .GetField("_brokerProcess", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(service, broker);
+
+            var disconnectTask = service.DisconnectAsync();
+            var disposeTask = service.DisposeAsync().AsTask();
+
+            await Task.WhenAll(disconnectTask, disposeTask)
+                .WaitAsync(TimeSpan.FromSeconds(15));
+
+            Assert.True(broker.HasExited,
+                "Concurrent disconnect and disposal must not lose the broker process handle.");
+        }
+        finally
+        {
+            await service.DisposeAsync();
+            if (!broker.HasExited)
+                broker.Kill();
+        }
+    }
+
+    [Fact]
     public async Task BrokerExitTimeoutTerminatesUnresponsiveBrokerProcess()
     {
         Assert.True(OperatingSystem.IsWindows());
