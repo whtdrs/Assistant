@@ -23,6 +23,28 @@ public sealed class VpnEngineServiceLifecycleTests
 
 
     [Fact]
+    public async Task DisablingAutoReconnectCancelsAnInFlightRetry()
+    {
+        var service = new VpnEngineService();
+        using var reconnectCancellation = new CancellationTokenSource();
+
+        try
+        {
+            typeof(VpnEngineService)
+                .GetField("_reconnectCancellation", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(service, reconnectCancellation);
+
+            service.CancelPendingReconnect();
+
+            Assert.True(reconnectCancellation.IsCancellationRequested);
+        }
+        finally
+        {
+            await service.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task DisposeRetriesBrokerCleanupAfterAnEarlierDisposeAttempt()
     {
         Assert.True(OperatingSystem.IsWindows());
