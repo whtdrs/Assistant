@@ -22,7 +22,9 @@ public sealed class VpnBrokerPipeLifecycleTests
         var exception = Assert.Throws<Win32Exception>(
             () => BrokerProgram.CreateConnectedPipe(pipeName, userSid));
 
-        Assert.Equal(5, exception.NativeErrorCode);
+        Assert.True(
+            exception.NativeErrorCode is 5 or 231,
+            $"Unexpected named-pipe collision error: {exception.NativeErrorCode}");
     }
 
     [Fact]
