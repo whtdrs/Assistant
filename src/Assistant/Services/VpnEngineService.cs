@@ -265,7 +265,7 @@ public sealed class VpnEngineService : IVpnEngine
         CancelPendingReconnect();
     }
 
-    internal void CancelPendingReconnect()
+    public void CancelPendingReconnect()
     {
         try { Volatile.Read(ref _reconnectCancellation)?.Cancel(); }
         catch (ObjectDisposedException) { }
