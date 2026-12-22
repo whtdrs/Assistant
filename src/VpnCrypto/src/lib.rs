@@ -7,13 +7,14 @@ use chacha20poly1305::{
     aead::{Aead, KeyInit, Payload},
     ChaCha20Poly1305, Nonce,
 };
-use rsa::{pkcs8::DecodePrivateKey, Pkcs1v15Encrypt, RsaPrivateKey, RsaPublicKey};
+use rsa::{pkcs8::DecodePrivateKey, traits::PublicKeyParts, Pkcs1v15Encrypt, RsaPrivateKey, RsaPublicKey};
 use std::{
+    collections::HashMap,
     panic::{catch_unwind, AssertUnwindSafe},
     ptr,
     slice,
     str,
-    sync::OnceLock,
+    sync::{Arc, Mutex, OnceLock},
 };
 use zeroize::{Zeroize, Zeroizing};
 
@@ -21,16 +22,25 @@ const MAX_INPUT_BYTES: usize = 3 * 1024 * 1024;
 const MAX_OUTPUT_BYTES: usize = 2 * 1024 * 1024;
 const HAPP_PREFIX: &str = "happ://crypt5/";
 
-static PRIVATE_KEYS: OnceLock<Vec<(&'static str, RsaPrivateKey)>> = OnceLock::new();
+static PRIVATE_KEYS: OnceLock<Mutex<HashMap<&'static str, Arc<RsaPrivateKey>>>> = OnceLock::new();
 
-fn private_keys() -> &'static [(&'static str, RsaPrivateKey)] {
-    PRIVATE_KEYS.get_or_init(|| {
-        keys::CRYPT5_KEYS.iter().filter_map(|(marker, encoded)| {
-            let der = STANDARD.decode(encoded).ok()?;
-            let parsed = RsaPrivateKey::from_pkcs8_der(&der).ok()?;
-            Some((*marker, parsed))
-        }).collect()
-    })
+fn private_key(marker: &str) -> Result<Arc<RsaPrivateKey>, &'static str> {
+    let (known_marker, encoded) = keys::CRYPT5_KEYS.iter()
+        .find(|(candidate, _)| *candidate == marker)
+        .copied()
+        .ok_or("unknown crypt5 marker")?;
+
+    let cache = PRIVATE_KEYS.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut guard = cache.lock().map_err(|_| "crypt5 key cache unavailable")?;
+    if let Some(key) = guard.get(known_marker) {
+        return Ok(Arc::clone(key));
+    }
+
+    let der = Zeroizing::new(STANDARD.decode(encoded).map_err(|_| "bundled crypt5 key data invalid")?);
+    let parsed = RsaPrivateKey::from_pkcs8_der(&der).map_err(|_| "bundled crypt5 key invalid")?;
+    let parsed = Arc::new(parsed);
+    guard.insert(known_marker, Arc::clone(&parsed));
+    Ok(parsed)
 }
 
 fn decode_b64_lenient(input: &str) -> Result<Vec<u8>, &'static str> {
@@ -143,13 +153,12 @@ fn decrypt_crypt5(link: &str) -> Result<Vec<u8>, &'static str> {
     let body = str::from_utf8(body_bytes).map_err(|_| "crypt5 body invalid")?;
     if body.len() < 13 { return Err("crypt5 body too short"); }
 
-    let private_key = private_keys().iter().find(|(candidate, _)| *candidate == marker)
-        .map(|(_, key)| key).ok_or("unknown crypt5 marker")?;
+    let private_key = private_key(marker)?;
 
     let prefer_salted = !body.as_bytes()[12].is_ascii_digit();
-    match decrypt_body(body, private_key, prefer_salted) {
+    match decrypt_body(body, private_key.as_ref(), prefer_salted) {
         Ok(value) => Ok(value),
-        Err(_) => decrypt_body(body, private_key, !prefer_salted),
+        Err(_) => decrypt_body(body, private_key.as_ref(), !prefer_salted),
     }
 }
 
@@ -201,8 +210,8 @@ mod tests {
     use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 
     fn test_link(marker: &str, salted: bool, tag: &str) -> (String, String) {
-        let private = private_keys().iter().find(|(candidate, _)| *candidate == marker).unwrap().1.clone();
-        let public = RsaPublicKey::from(&private);
+        let private = private_key(marker).unwrap();
+        let public = RsaPublicKey::from(private.as_ref());
         let url = "https://sub.example.test/profile?token=synthetic-fixture";
         let wrapped = [0x42u8; 32];
         let salt = b"s4ltS4Lt";
@@ -232,7 +241,7 @@ mod tests {
 
     #[test]
     fn decrypts_salted_and_legacy_links_for_multiple_markers() {
-        let all = private_keys();
+        let all = keys::CRYPT5_KEYS;
         assert!(all.len() >= 3);
         for marker in [all[0].0, all[all.len()/2].0, all[all.len()-1].0] {
             for salted in [false, true] {
@@ -244,7 +253,7 @@ mod tests {
 
     #[test]
     fn retries_salted_layout_when_the_tag_starts_with_a_digit() {
-        let marker = private_keys()[0].0;
+        let marker = keys::CRYPT5_KEYS[0].0;
         let (link, expected) = test_link(marker, true, "7g");
         assert_eq!(decrypt_crypt5(&link).unwrap(), expected.as_bytes());
     }
@@ -252,7 +261,7 @@ mod tests {
     #[test]
     fn rejects_unknown_markers_tampering_and_oversized_input() {
         assert!(decrypt_crypt5("happ://crypt5/not-a-real-payload").is_err());
-        let (mut link, _) = test_link(private_keys()[0].0, true, "tg");
+        let (mut link, _) = test_link(keys::CRYPT5_KEYS[0].0, true, "tg");
         let index = link.len() / 2;
         link.replace_range(index..index+1, if &link[index..index+1] == "A" { "B" } else { "A" });
         assert!(decrypt_crypt5(&link).is_err());

@@ -38,7 +38,7 @@ internal static class HappCrypt5Decryptor
         {
             var status = DecryptNative(input, (nuint)input.Length, out output, out outputLength);
             if (status != 0 || output == IntPtr.Zero || outputLength == 0 ||
-                outputLength > MaximumOutputBytes)
+                outputLength > (nuint)MaximumOutputBytes)
                 throw new InvalidOperationException(
                     "Не удалось расшифровать Happ crypt5. Проверьте ссылку и её целостность.");
 
