@@ -538,19 +538,30 @@ internal static class Program
                 {
                     Directory.Move(stagingPath, installPath);
                     await SecureVpnSubtreeAsync(installPath, Path.Combine(programFiles, "Assistant", "Vpn"));
-                    if (!HasOnlyExpectedFiles(installPath, ".assistant-xray-install", "xray.exe", "wintun.dll"))
-                        throw new InvalidOperationException("Xray install directory contains unexpected files.");
-                    if (Directory.Exists(backupPath))
-                        Directory.Delete(backupPath, recursive: true);
+                    if (!HasOnlyExpectedFiles(installPath, ".assistant-xray-install", "xray.exe", "wintun.dll") ||
+                        !IsTrustedInstall(
+                            markerPath, xrayPath, wintunPath, package.Sha256,
+                            expectedXrayHash, expectedWintunHash))
+                        throw new InvalidOperationException("Xray install directory failed post-install integrity validation.");
                 }
                 catch
                 {
                     if (Directory.Exists(installPath))
                         Directory.Delete(installPath, recursive: true);
-                    if (Directory.Exists(backupPath))
+                    if (Directory.Exists(backupPath) && !Directory.Exists(installPath))
                         Directory.Move(backupPath, installPath);
                     throw;
                 }
+
+                // The new installation is committed and verified. Failure to remove
+                // the old backup must never roll back the working installation.
+                try
+                {
+                    if (Directory.Exists(backupPath))
+                        Directory.Delete(backupPath, recursive: true);
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
             }
             finally
             {
@@ -670,19 +681,31 @@ internal static class Program
                 {
                     Directory.Move(stagingPath, installPath);
                     await SecureVpnSubtreeAsync(installPath, Path.Combine(assistantRoot, "Vpn"));
-                    if (!HasOnlyExpectedFiles(installPath, ".assistant-singbox-install", "sing-box.exe", "libcronet.dll"))
-                        throw new InvalidOperationException("sing-box install directory contains unexpected files.");
-                    if (Directory.Exists(backupPath))
-                        Directory.Delete(backupPath, recursive: true);
+                    if (!HasOnlyExpectedFiles(installPath, ".assistant-singbox-install", "sing-box.exe", "libcronet.dll") ||
+                        !HasValidInstallMarker(
+                            markerPath, executablePath, cronetPath, SingBoxVersion, package.Sha256) ||
+                        !FixedTimeHexEquals(ComputeFileSha256(executablePath), expectedExecutableHash) ||
+                        !FixedTimeHexEquals(ComputeFileSha256(cronetPath), expectedCronetHash))
+                        throw new CryptographicException("sing-box post-install integrity validation failed.");
                 }
                 catch
                 {
                     if (Directory.Exists(installPath))
                         Directory.Delete(installPath, recursive: true);
-                    if (Directory.Exists(backupPath))
+                    if (Directory.Exists(backupPath) && !Directory.Exists(installPath))
                         Directory.Move(backupPath, installPath);
                     throw;
                 }
+
+                // The new installation is committed and verified. Failure to remove
+                // the old backup must never roll back the working installation.
+                try
+                {
+                    if (Directory.Exists(backupPath))
+                        Directory.Delete(backupPath, recursive: true);
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
             }
             finally
             {
