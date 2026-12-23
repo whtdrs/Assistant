@@ -1573,6 +1573,132 @@ public partial class VpnPanel : UserControl
     private void SubscriptionMenuSettings_Click(object sender, RoutedEventArgs e) =>
         OpenVpnSettings_Click(sender, e);
 
+    private void SubscriptionMenuRouting_Click(object sender, RoutedEventArgs e)
+    {
+        var subscription = GetSubscriptionFromMenu(sender);
+        if (subscription is null)
+            return;
+
+        var enabled = new CheckBox
+        {
+            Content = "Включить маршрутизацию приложений напрямую",
+            IsChecked = subscription.RoutingEnabled,
+            Foreground = new SolidColorBrush(Color.FromRgb(216, 180, 254)),
+            Margin = new Thickness(0, 0, 0, 12),
+            FontSize = 12
+        };
+        var ignoreImported = new CheckBox
+        {
+            Content = "Игнорировать импорт роутинга",
+            IsChecked = subscription.IgnoreImportedRouting,
+            Foreground = new SolidColorBrush(Color.FromRgb(216, 180, 254)),
+            Margin = new Thickness(0, 0, 0, 8),
+            FontSize = 12
+        };
+        var processNames = new TextBox
+        {
+            Text = subscription.RoutingProcessNames,
+            MinHeight = 86,
+            Padding = new Thickness(12, 9, 12, 9),
+            Background = new SolidColorBrush(Color.FromRgb(8, 6, 13)),
+            Foreground = new SolidColorBrush(Color.FromRgb(248, 244, 250)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(57, 38, 75)),
+            BorderThickness = new Thickness(1),
+            CaretBrush = new SolidColorBrush(Color.FromRgb(192, 132, 252)),
+            FontSize = 12,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+        };
+        var note = new TextBlock
+        {
+            Text = "Профиль: RU apps direct. Укажите имена .exe через точку с запятой, например telegram.exe; vk.exe. Эти приложения пойдут напрямую, остальной трафик — через VPN. Для маршрутизации нужен sing-box.",
+            Foreground = new SolidColorBrush(Color.FromRgb(169, 158, 175)),
+            FontSize = 10,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 8, 0, 12)
+        };
+        var importNote = new TextBlock
+        {
+            Text = "Примечание: текущий импортёр Assistant пока не загружает правила маршрутизации из подписок. Переключатель сохранён для совместимости, но сейчас нечего игнорировать.",
+            Foreground = new SolidColorBrush(Color.FromRgb(169, 158, 175)),
+            FontSize = 10,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 14)
+        };
+        var save = new Button
+        {
+            Content = "Сохранить", Width = 112, Height = 36, IsDefault = true,
+            Background = new SolidColorBrush(Color.FromRgb(124, 58, 237)),
+            Foreground = Brushes.White, BorderThickness = new Thickness(0),
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+        var cancel = new Button
+        {
+            Content = "Отмена", Width = 92, Height = 36, IsCancel = true,
+            Background = new SolidColorBrush(Color.FromRgb(19, 13, 28)),
+            Foreground = new SolidColorBrush(Color.FromRgb(216, 180, 254)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(57, 38, 75)),
+            BorderThickness = new Thickness(1), Cursor = System.Windows.Input.Cursors.Hand
+        };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        actions.Children.Add(cancel);
+        actions.Children.Add(save);
+        var content = new StackPanel { Margin = new Thickness(20) };
+        content.Children.Add(new TextBlock { Text = subscription.Name, Foreground = Brushes.White, FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 16) });
+        content.Children.Add(enabled);
+        content.Children.Add(new TextBlock { Text = "Имена процессов (.exe)", Foreground = new SolidColorBrush(Color.FromRgb(196, 160, 232)), FontSize = 11, Margin = new Thickness(0, 0, 0, 7) });
+        content.Children.Add(processNames);
+        content.Children.Add(note);
+        content.Children.Add(ignoreImported);
+        content.Children.Add(importNote);
+        content.Children.Add(actions);
+        var dialog = new Window
+        {
+            Title = "Маршрутизация подписки", Width = 560, SizeToContent = SizeToContent.Height,
+            MinHeight = 360, MaxHeight = 620, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Owner = Window.GetWindow(this), Background = new SolidColorBrush(Color.FromRgb(5, 4, 7)),
+            Foreground = Brushes.White, ResizeMode = ResizeMode.NoResize, Content = content
+        };
+        save.Click += (_, _) =>
+        {
+            var names = processNames.Text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (enabled.IsChecked == true && names.Length == 0)
+            {
+                MessageBox.Show(dialog, "Укажите хотя бы один .exe-процесс для маршрутизации.", "Assistant VPN", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            var index = _subscriptions.FindIndex(item => item.Id == subscription.Id);
+            if (index < 0)
+                return;
+            var previous = _subscriptions[index];
+            var updated = previous with
+            {
+                RoutingEnabled = enabled.IsChecked == true,
+                IgnoreImportedRouting = ignoreImported.IsChecked == true,
+                RoutingRuleProfileId = "ru-apps-direct",
+                RoutingProcessNames = string.Join(';', names)
+            };
+            _subscriptions[index] = updated;
+            try
+            {
+                _store.Save(_subscriptions);
+                RefreshList();
+                SubscriptionsList.SelectedItem = updated;
+                SubscriptionStatusText.Text = updated.RoutingEnabled
+                    ? $"Маршрутизация для «{updated.Name}» сохранена. Правила применятся при следующем подключении через sing-box."
+                    : $"Маршрутизация для «{updated.Name}» отключена.";
+                dialog.DialogResult = true;
+            }
+            catch
+            {
+                _subscriptions[index] = previous;
+                MessageBox.Show(dialog, "Не удалось сохранить настройки маршрутизации.", "Assistant VPN", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        };
+        dialog.ShowDialog();
+    }
+
     private void SubscriptionMenuPin_Click(object sender, RoutedEventArgs e)
     {
         if (GetSubscriptionFromMenu(sender) is not { } subscription)
