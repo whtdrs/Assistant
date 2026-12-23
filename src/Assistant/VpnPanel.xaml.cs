@@ -180,10 +180,11 @@ public partial class VpnPanel : UserControl
         try
         {
             await DisconnectVpnAsync();
-            if (_engine.IsConnected)
+            if (_engine.IsConnected ||
+                ConnectionStatusText.Text == "Не удалось корректно отключить VPN.")
             {
                 DnsSettingsStatusText.Text =
-                    "Не удалось подтвердить отключение VPN. Новое DNS-настройка не применена.";
+                    "Не удалось подтвердить отключение VPN. Новая настройка DNS не применена.";
                 return;
             }
 
