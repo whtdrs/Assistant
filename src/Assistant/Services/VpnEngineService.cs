@@ -146,6 +146,11 @@ public sealed class VpnEngineService : IVpnEngine
             {
                 FileName = brokerPath,
                 Arguments = "--vpn-broker " + pipeName + " " + userSid,
+                // The caller may have been launched from a user-controlled directory
+                // (for example, the Git checkout). The elevated broker must not inherit
+                // that working directory: it may be inaccessible to the elevated token
+                // and is not part of the trusted installation tree.
+                WorkingDirectory = Path.GetDirectoryName(brokerPath)!,
                 UseShellExecute = true,
                 Verb = "runas",
                 WindowStyle = ProcessWindowStyle.Hidden
@@ -158,7 +163,15 @@ public sealed class VpnEngineService : IVpnEngine
             }
             catch (Win32Exception exception) when (exception.NativeErrorCode == 1223)
             {
-                throw new InvalidOperationException("Запрос прав администратора был отменён.");
+                throw new InvalidOperationException("Запрос прав администратора был отменён.", exception);
+            }
+            catch (Win32Exception exception)
+            {
+                throw new InvalidOperationException(
+                    $"Windows не разрешила запустить защищённый VPN-помощник. " +
+                    $"Код Win32: {exception.NativeErrorCode} (0x{exception.NativeErrorCode:X8}). " +
+                    $"Файл: {brokerPath}. Рабочая папка: {startInfo.WorkingDirectory}.",
+                    exception);
             }
 
             _pipe = new NamedPipeClientStream(
