@@ -240,7 +240,8 @@ public sealed class VpnEngineService : IVpnEngine
                 server.Address,
                 engine,
                 vpnSettings.DnsProfile,
-                vpnSettings.KillSwitchEnabled);
+                vpnSettings.KillSwitchEnabled,
+                vpnSettings.CustomDnsAddresses);
 
             await _writer.WriteLineAsync(JsonSerializer.Serialize(command, JsonOptions));
 
