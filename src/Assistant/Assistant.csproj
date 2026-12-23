@@ -75,6 +75,13 @@
   </Target>
 
   <ItemGroup>
+    <Content Include="Assets\vpn-network-map.webp.b64">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="System.Management" Version="11.0.1" />
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
