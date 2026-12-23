@@ -455,9 +455,10 @@ public partial class VpnPanel : UserControl
         CockpitCoreGlow.Fill = new System.Windows.Media.RadialGradientBrush(
             new System.Windows.Media.GradientStopCollection
             {
-                new(coreColor, 0),
-                new(edgeColor, 0.68),
-                new(System.Windows.Media.Color.FromRgb(9, 5, 16), 1)
+                new System.Windows.Media.GradientStop(coreColor, 0),
+                new System.Windows.Media.GradientStop(edgeColor, 0.68),
+                new System.Windows.Media.GradientStop(
+                    System.Windows.Media.Color.FromRgb(9, 5, 16), 1)
             });
         CockpitCorePulse.Stroke = new System.Windows.Media.SolidColorBrush(
             connected
