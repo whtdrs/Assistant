@@ -78,7 +78,7 @@ internal static class Program
         }
     }
 
-    private static async Task<int> DisarmKillSwitchAsync()
+    internal static async Task<int> DisarmKillSwitchAsync()
     {
         if (!IsAdministrator())
             return 5;
@@ -362,7 +362,7 @@ internal static class Program
     }
 
 
-    private static async Task ReconcileDisabledKillSwitchPolicyAsync()
+    internal static async Task ReconcileDisabledKillSwitchPolicyAsync()
     {
         WfpKillSwitchServiceResponse status;
         try
