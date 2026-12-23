@@ -1,0 +1,82 @@
+# VPN Kill Switch: implementation decision
+
+Status: design checkpoint; no network filters are installed by this document.
+
+## Current implementation boundary
+
+The VPN Broker is a short-lived elevated process. It accepts one authenticated named-pipe client, starts Xray or sing-box, and places the engine in a Windows Job Object configured with `KILL_ON_JOB_CLOSE`. The Assistant build and publish targets copy the Broker executable alongside the desktop application. The repository currently has no Windows Service project, service registration/removal script, or WFP policy implementation.
+
+The Job Object protects process lifetime. It does not prevent other applications or Windows components from opening direct network connections when the tunnel disappears. The current route monitor is detection/reconnect logic, not a network-enforcement boundary.
+
+## Decision
+
+Implement Kill Switch as a separately installed, auto-start Windows service that owns a narrowly scoped Windows Filtering Platform (WFP) policy. Do not implement it as a set of ordinary Windows Firewall rules owned by the desktop process.
+
+The first enforcement version must cover both IPv4 and IPv6 outbound connection authorization. WFP ALE authorization layers are the supported point for stateful per-application outbound connection decisions; they expose application identity and user identity conditions. The VPN engine's bootstrap connection must be explicitly permitted without permitting unrelated direct traffic.
+
+References:
+- Microsoft, Application Layer Enforcement: https://learn.microsoft.com/en-us/windows/win32/fwp/application-layer-enforcement--ale-
+- Microsoft, ALE layers: https://learn.microsoft.com/en-us/windows/win32/fwp/ale-layers
+- Microsoft, ALE stateful filtering: https://learn.microsoft.com/en-us/windows/win32/fwp/ale-stateful-filtering
+
+## Filter lifetime and crash policy
+
+Do not assume that a dynamic WFP session is fail-closed. Microsoft documents that dynamic-session objects are deleted when the owning session ends, including when its process terminates. That behavior is useful for cleanup but would remove the block policy if the service crashes.
+
+Persistent filters survive until explicitly deleted. This is the more appropriate basis for crash-safe enforcement, but it creates a recovery obligation: service upgrade, uninstall, disable, corrupted state, or an incomplete transition must not leave stale filters that strand the machine offline.
+
+The service must therefore:
+1. Use a dedicated WFP provider and sublayer with stable, versioned identifiers.
+2. Install and remove the complete IPv4 + IPv6 policy in explicit WFP transactions.
+3. Persist a small, authenticated policy-state record outside the user-writable application directory.
+4. On service start, reconcile actual provider-owned filters with the recorded desired state before reporting readiness.
+5. Keep the VPN server bootstrap exception narrow: executable identity plus validated remote endpoint(s), protocol and port; refresh it atomically when the selected server changes.
+6. Include a documented, administrator-only recovery command that removes only this product's provider/sublayer/filters. It must not reset Windows Firewall or unrelated WFP policy.
+7. Make service uninstall remove only product-owned policy, and verify removal.
+8. Never expose an enabled UI state until the service confirms the effective policy is installed and queryable.
+
+References:
+- Microsoft, WFP object management (dynamic vs persistent lifetime): https://learn.microsoft.com/en-us/windows/win32/fwp/object-management
+- Microsoft, WFP operation and boot-time/persistent handoff: https://learn.microsoft.com/en-us/windows/win32/fwp/basic-operation
+- Microsoft, WFP best practices (transactions and dynamic sessions): https://learn.microsoft.com/en-us/windows/win32/fwp/best-practices
+
+## State machine contract
+
+The service protocol must expose only authoritative states:
+- `Disabled`: no product-owned block policy is present.
+- `Arming`: policy transaction is being prepared; UI must not claim protection.
+- `Protected`: both address families are blocked except validated tunnel bootstrap and explicitly documented local exceptions.
+- `TunnelReady`: the VPN interface and routes are verified while the protective policy remains active.
+- `Recovering`: tunnel was lost; direct traffic remains blocked while the engine is restarted.
+- `Disarming`: explicit user disconnect or disable is removing the product policy transactionally.
+- `RecoveryRequired`: service cannot prove the policy state; do not silently claim protection or silently clear filters.
+
+The desktop app may request transitions, but only the service may report effective state. Closing the desktop app must not disable an armed policy. An explicit disconnect must be a service-mediated transition, not direct filter deletion by the UI.
+
+## Required validation before enabling the feature
+
+Automated tests:
+- Provider/sublayer/filter ownership isolation; recovery never deletes foreign filters.
+- Atomic IPv4 + IPv6 install and rollback on failure at every transaction step.
+- Reconciliation of missing, duplicated, stale-version and partially present product filters.
+- Bootstrap allow-list rejects malformed, wildcard, stale and unrelated endpoints.
+- Service restart, process termination and desktop termination preserve the intended policy state.
+- Upgrade, uninstall and recovery command are idempotent.
+- UI cannot display `Protected` from a request/acknowledgement alone; it requires queried effective state.
+
+Windows integration tests on a disposable VM:
+- IPv4 and IPv6 direct traffic blocked while armed.
+- VPN bootstrap connection remains possible and tunnel traffic works.
+- Tunnel process crash, Broker crash, Assistant exit, service crash/restart and sleep/resume.
+- Wi-Fi/Ethernet handoff, DHCP/address changes, DNS changes and IPv6 availability changes.
+- Service stop/disable, repair install, upgrade, uninstall and forced power interruption.
+- Recovery command restores ordinary connectivity without changing unrelated firewall policy.
+
+## Explicit non-goals for this checkpoint
+
+- No Kill Switch toggle or success messaging in the UI.
+- No global firewall reset or broad allow/deny rules.
+- No claim of protection before the Windows VM matrix passes.
+- No changes to `main` or PR base branch.
+
+This checkpoint records the implementation contract. It is not a Kill Switch implementation and does not change network behavior.
