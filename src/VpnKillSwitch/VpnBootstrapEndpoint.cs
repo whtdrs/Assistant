@@ -29,7 +29,7 @@ public sealed record VpnBootstrapEndpoint
         endpoint = null;
 
         if (port is < 1 or > ushort.MaxValue ||
-            protocol is not (VpnTransportProtocol.Tcp or VpnTransportProtocol.Udp) ||
+            protocol is not (VpnTransportProtocol.Tcp or VpnTransportProtocol.Udp or VpnTransportProtocol.TcpAndUdp) ||
             string.IsNullOrWhiteSpace(address) ||
             !IPAddress.TryParse(address.Trim(), out var parsed))
             return false;
@@ -75,5 +75,6 @@ public sealed record VpnBootstrapEndpoint
 public enum VpnTransportProtocol
 {
     Tcp = 6,
-    Udp = 17
+    Udp = 17,
+    TcpAndUdp = 0
 }

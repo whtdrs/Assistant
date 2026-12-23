@@ -18,6 +18,7 @@ internal static class Program
     private const uint ControlStop = 0x00000001;
     private const uint ControlShutdown = 0x00000005;
     private const uint WaitObject0 = 0;
+    private const uint WaitTimeout = 0x00000102;
     private static IntPtr _statusHandle;
     private static IntPtr _stopEvent;
     private static IntPtr _commandEvent;
@@ -88,7 +89,12 @@ internal static class Program
             while (true)
             {
                 var waitResult = WaitForMultipleObjects(
-                    checked((uint)waitHandles.Length), waitHandles, false, uint.MaxValue);
+                    checked((uint)waitHandles.Length), waitHandles, false, 1_000);
+                if (waitResult == WaitTimeout)
+                {
+                    host.MonitorTunnel();
+                    continue;
+                }
                 if (waitResult == WaitObject0)
                     break;
                 if (waitResult == WaitObject0 + 1)

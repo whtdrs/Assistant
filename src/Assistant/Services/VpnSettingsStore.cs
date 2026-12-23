@@ -11,7 +11,8 @@ public sealed record VpnSettings(
     bool AutoReconnect = false,
     bool AutoConnect = false,
     Guid? LastServerSubscriptionId = null,
-    string? LastServerFingerprint = null);
+    string? LastServerFingerprint = null,
+    bool KillSwitchEnabled = false);
 
 public static class VpnSettingsStore
 {

@@ -12,6 +12,7 @@ public sealed class VpnBootstrapEndpointTests
     [InlineData("2606:4700:4700::1111", VpnTransportProtocol.Udp, 51820)]
     [InlineData("fd12:3456:789a::5", VpnTransportProtocol.Udp, 51820)]
     [InlineData("::ffff:1.1.1.1", VpnTransportProtocol.Tcp, 443)]
+    [InlineData("1.1.1.1", VpnTransportProtocol.TcpAndUdp, 8388)]
     public void AcceptsLiteralRemoteUnicastEndpoint(
         string address, VpnTransportProtocol protocol, int port)
     {

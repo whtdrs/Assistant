@@ -50,28 +50,55 @@ public sealed class WfpPolicyPlanBuilderTests
     }
 
     [Theory]
-    [InlineData("1.1.1.1", VpnTransportProtocol.Tcp, 443, WfpAleLayer.AuthConnectV4)]
-    [InlineData("2606:4700:4700::1111", VpnTransportProtocol.Udp, 51820, WfpAleLayer.AuthConnectV6)]
-    public void BootstrapPermitIsNarrowAndOnlyOnTheMatchingConnectLayer(
-        string address, VpnTransportProtocol protocol, int port, WfpAleLayer expectedLayer)
+    [InlineData("1.1.1.1", VpnTransportProtocol.Tcp, 443,
+        WfpAleLayer.AuthConnectV4, WfpAleLayer.AuthRecvAcceptV4)]
+    [InlineData("2606:4700:4700::1111", VpnTransportProtocol.Udp, 51820,
+        WfpAleLayer.AuthConnectV6, WfpAleLayer.AuthRecvAcceptV6)]
+    public void BootstrapPermitIsNarrowOnOutboundAndInboundAleLayers(
+        string address, VpnTransportProtocol protocol, int port,
+        WfpAleLayer expectedConnectLayer, WfpAleLayer expectedReceiveLayer)
     {
         var plan = CreatePlan(address, protocol, port);
-        var bootstrap = Assert.Single(plan.Rules.Where(rule => rule.Purpose == "bootstrap"));
+        var bootstraps = plan.Rules.Where(rule => rule.Purpose == "bootstrap").ToArray();
 
-        Assert.Equal(expectedLayer, bootstrap.Layer);
-        Assert.Equal(WfpFilterAction.Permit, bootstrap.Action);
-        Assert.False(bootstrap.ClearActionRight);
-        Assert.Contains(bootstrap.Conditions, condition =>
-            condition.Field == WfpConditionField.ApplicationId &&
-            condition.TextValue == EnginePath);
-        Assert.Contains(bootstrap.Conditions, condition =>
-            condition.Field == WfpConditionField.RemoteAddress &&
-            condition.Address!.Equals(IPAddress.Parse(address)) &&
-            condition.PrefixLength == IPAddress.Parse(address).GetAddressBytes().Length * 8);
-        Assert.Contains(bootstrap.Conditions, condition =>
-            condition.Field == WfpConditionField.IpProtocol && condition.NumericValue == (ulong)protocol);
-        Assert.Contains(bootstrap.Conditions, condition =>
-            condition.Field == WfpConditionField.RemotePort && condition.NumericValue == (ulong)port);
+        Assert.Equal(2, bootstraps.Length);
+        Assert.Contains(bootstraps, rule => rule.Layer == expectedConnectLayer);
+        Assert.Contains(bootstraps, rule => rule.Layer == expectedReceiveLayer);
+        foreach (var bootstrap in bootstraps)
+        {
+            Assert.Equal(WfpFilterAction.Permit, bootstrap.Action);
+            Assert.False(bootstrap.ClearActionRight);
+            Assert.Contains(bootstrap.Conditions, condition =>
+                condition.Field == WfpConditionField.ApplicationId &&
+                condition.TextValue == EnginePath);
+            Assert.Contains(bootstrap.Conditions, condition =>
+                condition.Field == WfpConditionField.RemoteAddress &&
+                condition.Address!.Equals(IPAddress.Parse(address)) &&
+                condition.PrefixLength == IPAddress.Parse(address).GetAddressBytes().Length * 8);
+            Assert.Contains(bootstrap.Conditions, condition =>
+                condition.Field == WfpConditionField.IpProtocol &&
+                condition.NumericValue == (ulong)protocol);
+            Assert.Contains(bootstrap.Conditions, condition =>
+                condition.Field == WfpConditionField.RemotePort &&
+                condition.NumericValue == (ulong)port);
+        }
+    }
+
+    [Fact]
+    public void TcpAndUdpBootstrapPermitIsBoundToApplicationAddressAndPort()
+    {
+        var plan = CreatePlan("1.1.1.1", VpnTransportProtocol.TcpAndUdp, 8388);
+        var bootstraps = plan.Rules.Where(rule => rule.Purpose == "bootstrap").ToArray();
+
+        Assert.Equal(2, bootstraps.Length);
+        Assert.All(bootstraps, rule =>
+        {
+            Assert.Contains(rule.Conditions, condition => condition.Field == WfpConditionField.ApplicationId);
+            Assert.Contains(rule.Conditions, condition => condition.Field == WfpConditionField.RemoteAddress);
+            Assert.Contains(rule.Conditions, condition =>
+                condition.Field == WfpConditionField.RemotePort && condition.NumericValue == 8388);
+            Assert.DoesNotContain(rule.Conditions, condition => condition.Field == WfpConditionField.IpProtocol);
+        });
     }
 
 

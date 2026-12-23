@@ -153,10 +153,10 @@ internal static class WfpFilterInstaller
                 var closeStatus = WfpNative.FwpmEngineClose(engine);
                 if (closeStatus != 0)
                 {
-                    throw new AggregateException(
+                    throw new DynamicSessionCloseException(
+                        new DynamicTunnelPermitSession(engine),
                         operationError,
-                        new Win32Exception(unchecked((int)closeStatus),
-                            $"Close failed dynamic WFP session (0x{closeStatus:X8})."));
+                        closeStatus);
                 }
 
                 throw;
@@ -704,6 +704,22 @@ internal static class WfpFilterInstaller
         }
     }
 
+
+
+    internal sealed class DynamicSessionCloseException : Exception
+    {
+        public DynamicSessionCloseException(
+            IDisposable session, Exception operationError, uint closeStatus)
+            : base($"Could not close the dynamic WFP session (0x{closeStatus:X8}); the service must retain and retry its session handle.",
+                new AggregateException(
+                    operationError,
+                    new Win32Exception(unchecked((int)closeStatus))))
+        {
+            Session = session;
+        }
+
+        public IDisposable Session { get; }
+    }
 
     private sealed class DynamicTunnelPermitSession : IDisposable
     {

@@ -138,6 +138,30 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
         }
     }
 
+
+    public void MonitorTunnel()
+    {
+        if (_tunnelPermitSession is null)
+            return;
+
+        if (_needsRecovery)
+        {
+            try { CloseTunnel(); }
+            catch { }
+            return;
+        }
+
+        try
+        {
+            VerifyTunnelInterface(_activeTunnelLuid);
+        }
+        catch
+        {
+            try { CloseTunnel(); }
+            catch { _needsRecovery = true; }
+        }
+    }
+
     public void Stop()
     {
         if (_tunnelPermitSession is null)
@@ -187,8 +211,16 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
                 StringComparison.OrdinalIgnoreCase) &&
             _basePlan.BootstrapEndpoint == plan.BootstrapEndpoint)
         {
-            WfpFilterInstaller.VerifyPersistentBasePolicy(plan);
-            return "Persistent base policy is already armed.";
+            try
+            {
+                WfpFilterInstaller.VerifyPersistentBasePolicy(plan);
+                return "Persistent base policy is already armed.";
+            }
+            catch
+            {
+                _needsRecovery = true;
+                throw;
+            }
         }
 
         if (_tunnelPermitSession is not null)
@@ -242,7 +274,19 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
         if (command.TunnelLuid is null or 0)
             throw new InvalidDataException("A verified non-zero VPN interface LUID is required.");
 
-        VerifyTunnelInterface(command.TunnelLuid.Value);
+        try
+        {
+            VerifyTunnelInterface(command.TunnelLuid.Value);
+        }
+        catch
+        {
+            if (_tunnelPermitSession is not null)
+            {
+                try { CloseTunnel(); }
+                catch { _needsRecovery = true; }
+            }
+            throw;
+        }
 
         if (_tunnelPermitSession is not null)
         {
@@ -256,9 +300,19 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
             command.TunnelLuid.Value,
             _basePlan.EngineExecutablePath,
             _basePlan.BootstrapEndpoint);
-        _tunnelPermitSession = WfpFilterInstaller.OpenTunnelPermitSession(fullPlan);
-        _activeTunnelLuid = command.TunnelLuid.Value;
-        return "Dynamic tunnel permits activated.";
+        try
+        {
+            _tunnelPermitSession = WfpFilterInstaller.OpenTunnelPermitSession(fullPlan);
+            _activeTunnelLuid = command.TunnelLuid.Value;
+            return "Dynamic tunnel permits activated.";
+        }
+        catch (WfpFilterInstaller.DynamicSessionCloseException exception)
+        {
+            _tunnelPermitSession = exception.Session;
+            _activeTunnelLuid = command.TunnelLuid.Value;
+            _needsRecovery = true;
+            throw;
+        }
     }
 
     private string? CloseTunnel()
@@ -266,9 +320,22 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
         if (_tunnelPermitSession is null)
             return "No dynamic tunnel-permit session is active.";
 
-        _tunnelPermitSession.Dispose();
+        try
+        {
+            _tunnelPermitSession.Dispose();
+            if (_basePlan is not null)
+                WfpFilterInstaller.VerifyPersistentBasePolicy(_basePlan);
+        }
+        catch
+        {
+            _needsRecovery = true;
+            throw;
+        }
+
         _tunnelPermitSession = null;
         _activeTunnelLuid = 0;
+        if (_basePlan is not null)
+            _needsRecovery = false;
         return "Dynamic tunnel permits removed; persistent base policy remains armed.";
     }
 

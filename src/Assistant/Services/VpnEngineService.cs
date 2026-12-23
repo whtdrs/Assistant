@@ -33,6 +33,7 @@ public sealed class VpnEngineService : IVpnEngine
     private CancellationTokenSource? _tunnelMonitorCancellation;
     private TaskCompletionSource<string>? _brokerExit;
     private int _sessionGeneration;
+    private int _killSwitchEnabledForSession;
     private volatile bool _disposed;
     private volatile bool _intentionalDisconnect;
     private VpnServer? _lastServer;
@@ -174,13 +175,16 @@ public sealed class VpnEngineService : IVpnEngine
                 AutoFlush = true
             };
 
+            var vpnSettings = VpnSettingsStore.Load();
+            Volatile.Write(ref _killSwitchEnabledForSession, vpnSettings.KillSwitchEnabled ? 1 : 0);
             var command = new BrokerCommand(
                 "start",
                 archivePath,
                 server.Protocol,
                 server.Address,
                 engine,
-                VpnSettingsStore.Load().DnsProfile);
+                vpnSettings.DnsProfile,
+                vpnSettings.KillSwitchEnabled);
 
             await _writer.WriteLineAsync(JsonSerializer.Serialize(command, JsonOptions));
 
@@ -397,8 +401,12 @@ public sealed class VpnEngineService : IVpnEngine
                     _brokerExit ??= new TaskCompletionSource<string>(
                         TaskCreationOptions.RunContinuationsAsynchronously);
 
+                    var disarmKillSwitch =
+                        Volatile.Read(ref _killSwitchEnabledForSession) != 0 &&
+                        !VpnSettingsStore.Load().KillSwitchEnabled;
                     await _writer.WriteLineAsync(
-                        JsonSerializer.Serialize(new BrokerCommand("stop"), JsonOptions));
+                        JsonSerializer.Serialize(
+                            new BrokerCommand(disarmKillSwitch ? "disarm" : "stop"), JsonOptions));
 
                     await _brokerExit.Task.WaitAsync(TimeSpan.FromSeconds(15));
                 }
@@ -411,6 +419,7 @@ public sealed class VpnEngineService : IVpnEngine
             // Do not report a successful disconnect unless the broker process has exited.
             await CloseBrokerPipeAsync(sessionId);
             IsConnected = false;
+            Volatile.Write(ref _killSwitchEnabledForSession, 0);
             StatusChanged?.Invoke("VPN отключён.");
         }
         finally
@@ -879,7 +888,8 @@ public sealed class VpnEngineService : IVpnEngine
         string? Protocol = null,
         string? Address = null,
         string? Engine = null,
-        string? DnsProfile = null);
+        string? DnsProfile = null,
+        bool KillSwitchEnabled = false);
 
     private sealed record BrokerResponse(string Status, string? Message);
 }

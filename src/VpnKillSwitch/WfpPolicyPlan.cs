@@ -243,18 +243,29 @@ public static class WfpPolicyPlanBuilder
                 }
             }
 
-            if (isConnect && bootstrapEndpoint.Address.AddressFamily == family)
+            if (bootstrapEndpoint.Address.AddressFamily == family)
             {
+                var bootstrapConditions = new List<WfpPolicyCondition>
+                {
+                    new(WfpConditionField.ApplicationId,
+                        TextValue: Path.GetFullPath(engineExecutablePath)),
+                    new(WfpConditionField.RemoteAddress,
+                        Address: bootstrapEndpoint.Address,
+                        PrefixLength: bootstrapEndpoint.Address.GetAddressBytes().Length * 8)
+                };
+                if (bootstrapEndpoint.Protocol != VpnTransportProtocol.TcpAndUdp)
+                {
+                    bootstrapConditions.Add(new WfpPolicyCondition(
+                        WfpConditionField.IpProtocol,
+                        NumericValue: (ulong)bootstrapEndpoint.Protocol));
+                }
+                bootstrapConditions.Add(new WfpPolicyCondition(
+                    WfpConditionField.RemotePort,
+                    NumericValue: bootstrapEndpoint.Port));
+
                 Add(layer, "bootstrap", "Permit VPN server bootstrap endpoint",
                     WfpFilterAction.Permit, BootstrapPermitWeight,
-                    [
-                        new(WfpConditionField.ApplicationId, TextValue: Path.GetFullPath(engineExecutablePath)),
-                        new(WfpConditionField.RemoteAddress,
-                            Address: bootstrapEndpoint.Address,
-                            PrefixLength: bootstrapEndpoint.Address.GetAddressBytes().Length * 8),
-                        new(WfpConditionField.IpProtocol, NumericValue: (ulong)bootstrapEndpoint.Protocol),
-                        new(WfpConditionField.RemotePort, NumericValue: bootstrapEndpoint.Port)
-                    ],
+                    bootstrapConditions,
                     clearActionRight: false);
             }
 

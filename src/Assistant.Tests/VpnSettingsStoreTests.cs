@@ -15,7 +15,8 @@ public sealed class VpnSettingsStoreTests
             var settings = new VpnSettings(
                 "quad9", AutoReconnect: true, AutoConnect: true,
                 LastServerSubscriptionId: Guid.NewGuid(),
-                LastServerFingerprint: VpnServerIdentity.CreateFingerprint(privateServerLink));
+                LastServerFingerprint: VpnServerIdentity.CreateFingerprint(privateServerLink),
+                KillSwitchEnabled: true);
 
             VpnSettingsStore.Save(path, settings);
 
@@ -24,6 +25,23 @@ public sealed class VpnSettingsStoreTests
             Assert.DoesNotContain("private-credential", serialized, StringComparison.Ordinal);
             Assert.Contains(settings.LastServerFingerprint!, serialized, StringComparison.Ordinal);
             Assert.Equal(settings, VpnSettingsStore.Load(path));
+        }
+        finally
+        {
+            DeleteSettingsDirectory(path);
+        }
+    }
+
+    [Fact]
+    public void KillSwitchPreferenceDefaultsToDisabledForExistingSettings()
+    {
+        var path = CreateSettingsPath();
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, """{"dnsProfile":"cloudflare","autoReconnect":true}""");
+
+            Assert.False(VpnSettingsStore.Load(path).KillSwitchEnabled);
         }
         finally
         {

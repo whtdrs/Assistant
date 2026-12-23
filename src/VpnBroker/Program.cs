@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Net;
+using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using Microsoft.Win32;
@@ -9,6 +11,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Win32.SafeHandles;
 using Assistant.Services;
+using Assistant.Vpn.KillSwitch;
 
 namespace VpnBroker;
 
@@ -107,6 +110,9 @@ internal static class Program
         Process? engineProcess = null;
         SafeFileHandle? jobHandle = null;
         FileStream? vpnLock = null;
+        var killSwitchEnabled = false;
+        var killSwitchArmAttempted = false;
+        var tunnelPermitsActivated = false;
 
         try
         {
@@ -129,6 +135,7 @@ internal static class Program
                 return;
             }
 
+            killSwitchEnabled = command.KillSwitchEnabled;
             var userLocalAppData = ResolveUserLocalAppData(userSid);
             var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
             var assistantRoot = Path.Combine(programFiles, "Assistant");
@@ -183,6 +190,21 @@ internal static class Program
                 }
             }
 
+            if (killSwitchEnabled)
+            {
+                var prepared = await VpnBootstrapConfigRewriter.PrepareAsync(engine, configJson);
+                configJson = prepared.ConfigJson;
+                killSwitchArmAttempted = true;
+
+                var armResponse = await SendKillSwitchServiceCommandAsync(
+                    "arm-base",
+                    enginePath,
+                    prepared.BootstrapEndpoint);
+                if (!armResponse.BaseArmed || armResponse.NeedsRecovery)
+                    throw new InvalidOperationException(
+                        armResponse.Message ?? "Kill Switch base policy could not be verified.");
+            }
+
             configPath = WriteProtectedConfig(Path.GetDirectoryName(enginePath)!, userSid, configJson);
 
             // Put every engine process, including short-lived config validators, in the
@@ -197,9 +219,23 @@ internal static class Program
             // before its primary thread resumes.
             engineProcess = StartEngineInKillOnCloseJob(enginePath, new[] { "run", "-c", configPath }, jobHandle);
 
+            if (killSwitchEnabled)
+            {
+                var tunnelLuid = await WaitForAssistantTunnelLuidAsync(
+                    engineProcess, TimeSpan.FromSeconds(25));
+                var openResponse = await SendKillSwitchServiceCommandAsync(
+                    "open-tunnel",
+                    tunnelLuid: tunnelLuid);
+                if (!openResponse.BaseArmed || !openResponse.TunnelPermitsActive ||
+                    openResponse.NeedsRecovery)
+                    throw new InvalidOperationException(
+                        openResponse.Message ?? "Kill Switch tunnel permits could not be verified.");
+                tunnelPermitsActivated = true;
+            }
+
             await SendAsync(writer, "started", null);
 
-            await RunEngineCommandLoopAsync(reader, writer, engineProcess);
+            await RunEngineCommandLoopAsync(reader, writer, engineProcess, killSwitchEnabled);
         }
         catch
         {
@@ -228,6 +264,23 @@ internal static class Program
                 engineProcess.Dispose();
             }
 
+            if (killSwitchArmAttempted)
+            {
+                try
+                {
+                    await SendKillSwitchServiceCommandAsync("close-tunnel");
+                    if (!tunnelPermitsActivated)
+                    {
+                        await WaitForAssistantTunnelRouteRemovalAsync(TimeSpan.FromSeconds(5));
+                        await SendKillSwitchServiceCommandAsync("disarm-base");
+                    }
+                }
+                catch
+                {
+                    // Keep the persistent policy fail-closed if service cleanup cannot be confirmed.
+                }
+            }
+
             // Close the job first so no engine process can still hold the config open.
             // Keep the exclusive install lock until cleanup has been attempted; otherwise a
             // second broker could enter stale-file cleanup while this broker is deleting it.
@@ -251,10 +304,111 @@ internal static class Program
         }
     }
 
+
+    private static async Task<WfpKillSwitchServiceResponse> SendKillSwitchServiceCommandAsync(
+        string command,
+        string? enginePath = null,
+        VpnBootstrapEndpoint? bootstrapEndpoint = null,
+        ulong? tunnelLuid = null)
+    {
+        var response = await WfpKillSwitchServiceClient.SendAsync(
+            new WfpKillSwitchServiceCommand(
+                Guid.Empty,
+                command,
+                default,
+                enginePath,
+                bootstrapEndpoint?.Address.ToString(),
+                bootstrapEndpoint?.Port,
+                bootstrapEndpoint?.Protocol,
+                tunnelLuid));
+        if (!response.Success)
+            throw new InvalidOperationException(
+                response.Message ?? $"Kill Switch service command '{command}' failed.");
+        return response;
+    }
+
+    private static async Task<ulong> WaitForAssistantTunnelLuidAsync(
+        Process engineProcess,
+        TimeSpan timeout)
+    {
+        var deadline = DateTimeOffset.UtcNow + timeout;
+        var expectedAddresses = new[]
+        {
+            IPAddress.Parse("172.19.0.1"),
+            IPAddress.Parse("fdfe:dcba:9876::1")
+        };
+
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            if (engineProcess.HasExited)
+                throw new InvalidOperationException("VPN engine exited before its tunnel was ready.");
+
+            var candidates = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(network =>
+                    network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
+                    network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+
+            if (candidates.Length > 1)
+                throw new InvalidOperationException("Multiple Assistant VPN tunnel interfaces were found.");
+
+            if (candidates.Length == 1)
+            {
+                var tunnel = candidates[0];
+                if (tunnel.OperationalStatus == OperationalStatus.Up)
+                {
+                    var properties = tunnel.GetIPProperties();
+                    var hasAddresses = expectedAddresses.All(expected =>
+                        properties.UnicastAddresses.Any(unicast => expected.Equals(unicast.Address)));
+                    if (hasAddresses && VpnRouteMonitor.IsTrafficRoutedThrough(tunnel))
+                    {
+                        var ipv4 = properties.GetIPv4Properties()
+                            ?? throw new InvalidOperationException("VPN tunnel has no IPv4 interface index.");
+                        var ipv6 = properties.GetIPv6Properties()
+                            ?? throw new InvalidOperationException("VPN tunnel has no IPv6 interface index.");
+                        var ipv4Status = ConvertInterfaceIndexToLuid(
+                            checked((uint)ipv4.Index), out var ipv4Luid);
+                        var ipv6Status = ConvertInterfaceIndexToLuid(
+                            checked((uint)ipv6.Index), out var ipv6Luid);
+                        if (ipv4Status == 0 && ipv6Status == 0 && ipv4Luid != 0 &&
+                            ipv4Luid == ipv6Luid)
+                            return ipv4Luid;
+                    }
+                }
+            }
+
+            await Task.Delay(250);
+        }
+
+        throw new TimeoutException(
+            "VPN tunnel interface and verified Windows routes did not become ready in time.");
+    }
+
+    private static async Task WaitForAssistantTunnelRouteRemovalAsync(TimeSpan timeout)
+    {
+        var deadline = DateTimeOffset.UtcNow + timeout;
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            var tunnel = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(network =>
+                network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
+                network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase));
+            if (tunnel is null || tunnel.OperationalStatus != OperationalStatus.Up ||
+                !VpnRouteMonitor.IsTrafficRoutedThrough(tunnel))
+                return;
+
+            await Task.Delay(200);
+        }
+    }
+
+    [DllImport("iphlpapi.dll", ExactSpelling = true)]
+    private static extern uint ConvertInterfaceIndexToLuid(
+        uint interfaceIndex, out ulong interfaceLuid);
+
     internal static async Task RunEngineCommandLoopAsync(
         StreamReader reader,
         StreamWriter writer,
-        Process engineProcess)
+        Process engineProcess,
+        bool killSwitchEnabled = false)
     {
         ArgumentNullException.ThrowIfNull(reader);
         ArgumentNullException.ThrowIfNull(writer);
@@ -270,16 +424,9 @@ internal static class Program
 
             if (completed == processExit)
             {
-                // Do not leave a pending pipe read behind when the engine exits.
-                // Cancellation is observed before the broker sends its final response.
                 readCancellation.Cancel();
-                try
-                {
-                    await readCommand;
-                }
-                catch (OperationCanceledException)
-                {
-                }
+                try { await readCommand; }
+                catch (OperationCanceledException) { }
 
                 await processExit;
                 await SendAsync(writer, "exited", null);
@@ -291,13 +438,24 @@ internal static class Program
                 break;
 
             var nextCommand = JsonSerializer.Deserialize<BrokerCommand>(nextLine, JsonOptions);
-            if (nextCommand?.Command != "stop")
+            var command = nextCommand?.Command;
+            if (command is not ("stop" or "disarm"))
                 continue;
 
             if (!engineProcess.HasExited)
                 engineProcess.Kill(entireProcessTree: true);
-
             await engineProcess.WaitForExitAsync();
+
+            if (killSwitchEnabled || command == "disarm")
+            {
+                await SendKillSwitchServiceCommandAsync("close-tunnel");
+                if (command == "disarm")
+                {
+                    await WaitForAssistantTunnelRouteRemovalAsync(TimeSpan.FromSeconds(5));
+                    await SendKillSwitchServiceCommandAsync("disarm-base");
+                }
+            }
+
             await SendAsync(writer, "stopped", null);
             break;
         }
@@ -1514,7 +1672,8 @@ internal static class Program
         string? Protocol = null,
         string? Address = null,
         string? Engine = null,
-        string? DnsProfile = null);
+        string? DnsProfile = null,
+        bool KillSwitchEnabled = false);
 
     private sealed record BrokerResponse(string Status, string? Message);
 
