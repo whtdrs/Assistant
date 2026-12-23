@@ -1538,16 +1538,17 @@ public partial class VpnPanel : UserControl
             _isRefreshing || _isPinging || _isConnecting || _isDisconnecting)
             return;
 
+        var index = _subscriptions.FindIndex(item => item.Id == subscription.Id);
+        if (index < 0)
+            return;
+
+        var previous = _subscriptions[index];
         _isRefreshing = true;
         SetBusy(true, $"Обновляю «{subscription.Name}»…");
         try
         {
-            var servers = await _loader.LoadAsync(subscription);
-            var index = _subscriptions.FindIndex(item => item.Id == subscription.Id);
-            if (index < 0)
-                return;
-
-            var updated = subscription with
+            var servers = await _loader.LoadAsync(previous);
+            var updated = previous with
             {
                 Servers = servers,
                 LastUpdatedAt = DateTimeOffset.UtcNow
@@ -1561,8 +1562,11 @@ public partial class VpnPanel : UserControl
         }
         catch (Exception exception)
         {
+            _subscriptions[index] = previous;
+            RefreshList();
+            SubscriptionsList.SelectedItem = previous;
             SubscriptionStatusText.Text =
-                $"Не удалось обновить «{subscription.Name}». Сохранён предыдущий список серверов. {exception.Message}";
+                $"Не удалось обновить «{subscription.Name}». Предыдущие данные сохранены. {exception.Message}";
         }
         finally
         {
@@ -1570,7 +1574,6 @@ public partial class VpnPanel : UserControl
             SetBusy(false, string.Empty);
         }
     }
-
     private void SubscriptionMenuPing_Click(object sender, RoutedEventArgs e)
     {
         if (GetSubscriptionFromMenu(sender) is not { } subscription)
