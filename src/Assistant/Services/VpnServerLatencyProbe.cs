@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net.Sockets;
+using System.Net.NetworkInformation;
 using System.Text.Json;
 
 namespace Assistant.Services;
@@ -22,6 +23,30 @@ public static class VpnServerLatencyProbe
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(ProbeTimeout);
+
+        if (server.Protocol.Equals("hysteria2", StringComparison.OrdinalIgnoreCase) ||
+            server.Protocol.Equals("hy2", StringComparison.OrdinalIgnoreCase) ||
+            server.Protocol.Equals("tuic", StringComparison.OrdinalIgnoreCase))
+        {
+            using var ping = new Ping();
+            try
+            {
+                var reply = await ping.SendPingAsync(host, (int)ProbeTimeout.TotalMilliseconds)
+                    .WaitAsync(timeout.Token);
+                return reply.Status == IPStatus.Success
+                    ? Math.Max(1, (int)reply.RoundtripTime)
+                    : null;
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return null;
+            }
+            catch (PingException)
+            {
+                return null;
+            }
+        }
+
         using var client = new TcpClient();
         var stopwatch = Stopwatch.StartNew();
         try
