@@ -66,4 +66,24 @@ public sealed class KillSwitchStateEvaluatorTests
         Assert.Equal(KillSwitchStatus.RecoveryRequired,
             KillSwitchStateEvaluator.Evaluate(
                 true, false, false, new(true, true, true, true, true, false)));
+    [Fact]
+    public void RemainingBootstrapRulePreventsDisabledStatus()
+    {
+        var observation = new WfpPolicyObservation(
+            false, false, false, false, true, true);
+
+        Assert.Equal(KillSwitchStatus.Disarming,
+            KillSwitchStateEvaluator.Evaluate(false, false, false, observation));
+    }
+
+    [Fact]
+    public void BootstrapRuleWithoutBlockPolicyIsNotReportedAsProtected()
+    {
+        var observation = new WfpPolicyObservation(
+            false, false, false, false, true, true);
+
+        Assert.Equal(KillSwitchStatus.RecoveryRequired,
+            KillSwitchStateEvaluator.Evaluate(true, false, false, observation));
+    }
+
 }
