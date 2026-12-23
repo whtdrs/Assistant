@@ -221,9 +221,9 @@
                                 <!-- Minimal world-map network: muted landmasses and fine route lines, no labels or glow. -->
                                 <Path x:Name="CockpitCoreGlow" Opacity="0"
                                       IsHitTestVisible="False"/>
-                                <Viewbox Stretch="Fill" IsHitTestVisible="False" Opacity="0.86">
+                                <Viewbox Stretch="UniformToFill" IsHitTestVisible="False" Opacity="0.88">
                                     <Viewbox.Effect>
-                                        <BlurEffect Radius="1.35" KernelType="Gaussian"/>
+                                        <BlurEffect Radius="2.6" KernelType="Gaussian"/>
                                     </Viewbox.Effect>
                                     <Canvas Width="820" Height="500">
                                         <!-- Fine latitude / longitude guides extend to the full panel edges -->
@@ -304,23 +304,13 @@
                                             <Button.Template>
                                                 <ControlTemplate TargetType="Button">
                                                     <Grid>
-                                                        <Ellipse x:Name="PowerHalo" Margin="-16"
-                                                                 Stroke="#8B5CF6" StrokeThickness="1.4"
-                                                                 Fill="#26143B" Opacity="0.38">
-                                                            <Ellipse.Effect>
-                                                                <DropShadowEffect Color="#A855F7" BlurRadius="34"
-                                                                                  ShadowDepth="0" Opacity="0.72"/>
-                                                            </Ellipse.Effect>
-                                                        </Ellipse>
+                                                        <Ellipse x:Name="PowerHalo" Margin="-10"
+                                                                 Stroke="#574269" StrokeThickness="1"
+                                                                 Fill="Transparent" Opacity="0.82"/>
                                                         <Ellipse x:Name="PowerSurface"
                                                                  Fill="{TemplateBinding Background}"
                                                                  Stroke="{TemplateBinding BorderBrush}"
-                                                                 StrokeThickness="{TemplateBinding BorderThickness}">
-                                                            <Ellipse.Effect>
-                                                                <DropShadowEffect Color="#8B5CF6" BlurRadius="25"
-                                                                                  ShadowDepth="0" Opacity="0.32"/>
-                                                            </Ellipse.Effect>
-                                                        </Ellipse>
+                                                                 StrokeThickness="{TemplateBinding BorderThickness}"/>
                                                         <Ellipse x:Name="PowerInnerRing" Margin="8"
                                                                  Stroke="#49345F" StrokeThickness="1"
                                                                  Fill="Transparent"/>
@@ -329,7 +319,8 @@
                                                     </Grid>
                                                     <ControlTemplate.Triggers>
                                                         <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="PowerHalo" Property="Opacity" Value="0.78"/>
+                                                            <Setter TargetName="PowerHalo" Property="Stroke" Value="#9A7BB8"/>
+                                                            <Setter TargetName="PowerHalo" Property="Opacity" Value="1"/>
                                                             <Setter TargetName="PowerSurface" Property="Stroke" Value="#E9D5FF"/>
                                                             <Setter TargetName="PowerInnerRing" Property="Stroke" Value="#A879D7"/>
                                                         </Trigger>
@@ -338,7 +329,7 @@
                                                         </Trigger>
                                                         <Trigger Property="IsEnabled" Value="False">
                                                             <Setter TargetName="PowerSurface" Property="Opacity" Value="0.88"/>
-                                                            <Setter TargetName="PowerHalo" Property="Opacity" Value="0.24"/>
+                                                            <Setter TargetName="PowerHalo" Property="Opacity" Value="0.5"/>
                                                         </Trigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>
