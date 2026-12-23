@@ -176,6 +176,21 @@ public sealed class WfpPolicyPlanBuilderTests
 
 
     [Fact]
+    public void RejectsLinkLocalIpv4AddressForExternalTunnelPermits()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            WfpPolicyPlanBuilder.Create(
+                TunnelLuid,
+                EnginePath,
+                Endpoint("1.1.1.1"),
+                new[]
+                {
+                    IPAddress.Parse("169.254.10.20"),
+                    IPAddress.Parse("fd77:77::2")
+                }));
+    }
+
+    [Fact]
     public void BindsTun2ProxyPermitsToItsVerifiedRuntimeAddresses()
     {
         var addresses = new[]
