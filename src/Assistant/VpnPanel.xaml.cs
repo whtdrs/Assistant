@@ -661,7 +661,10 @@ public partial class VpnPanel : UserControl
             : VpnServerIdentity.CreateFingerprint(selectedServer.Address);
 
         SubscriptionsList.ItemsSource = null;
-        SubscriptionsList.ItemsSource = _subscriptions.ToList();
+        SubscriptionsList.ItemsSource = _subscriptions
+            .OrderByDescending(item => item.IsPinned)
+            .ThenByDescending(item => item.AddedAt)
+            .ToList();
         EmptySubscriptionsText.Visibility = _subscriptions.Count == 0
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -1171,6 +1174,7 @@ public partial class VpnPanel : UserControl
             return;
         }
 
+        var allowInsecureConnection = AllowInsecureSubscriptionCheckBox.IsChecked == true;
         var isInlineConfig = LooksLikeConfigContent(value);
         Uri? uri = null;
         var hasUri = !isInlineConfig && Uri.TryCreate(value, UriKind.Absolute, out uri);
@@ -1178,7 +1182,8 @@ public partial class VpnPanel : UserControl
         var isBase64Feed = !hasUri && !isInlineConfig && IsBase64Feed(value);
 
         if (!isInlineConfig && !isBase64Feed &&
-            (!hasUri || !VpnSubscriptionLoader.IsSupportedInputScheme(scheme) ||
+            (!hasUri || !(VpnSubscriptionLoader.IsSupportedInputScheme(scheme) ||
+                           (scheme == "http" && allowInsecureConnection)) ||
              (scheme == "https" && string.IsNullOrWhiteSpace(uri!.Host)) ||
              (scheme is "happ" or "v2raytun" && string.IsNullOrWhiteSpace(uri!.Host))))
         {
@@ -1221,7 +1226,8 @@ public partial class VpnPanel : UserControl
                 : scheme.ToUpperInvariant() + " · " + uri!.Host;
 
         var subscription = new VpnSubscription(
-            Guid.NewGuid(), name, value, format, DateTimeOffset.UtcNow);
+            Guid.NewGuid(), name, value, format, DateTimeOffset.UtcNow,
+            AllowInsecureConnection: allowInsecureConnection);
 
         _subscriptions.Add(subscription);
         try
@@ -1236,6 +1242,7 @@ public partial class VpnPanel : UserControl
         }
 
         SubscriptionInput.Clear();
+        AllowInsecureSubscriptionCheckBox.IsChecked = false;
         RefreshList();
         SubscriptionsList.SelectedItem = subscription;
 
@@ -1540,6 +1547,11 @@ public partial class VpnPanel : UserControl
     {
         if (sender is Button button && button.ContextMenu is ContextMenu menu)
         {
+            if (button.DataContext is VpnSubscription subscription &&
+                menu.Items.OfType<MenuItem>().FirstOrDefault(item =>
+                    string.Equals(item.Tag as string, "pin", StringComparison.Ordinal)) is { } pinItem)
+                pinItem.Header = subscription.IsPinned ? "Открепить" : "Закрепить";
+
             menu.PlacementTarget = button;
             menu.IsOpen = true;
         }
@@ -1556,6 +1568,36 @@ public partial class VpnPanel : UserControl
 
     private void SubscriptionMenuSettings_Click(object sender, RoutedEventArgs e) =>
         OpenVpnSettings_Click(sender, e);
+
+    private void SubscriptionMenuPin_Click(object sender, RoutedEventArgs e)
+    {
+        if (GetSubscriptionFromMenu(sender) is not { } subscription)
+            return;
+
+        var index = _subscriptions.FindIndex(item => item.Id == subscription.Id);
+        if (index < 0)
+            return;
+
+        var previous = _subscriptions[index];
+        _subscriptions[index] = previous with { IsPinned = !previous.IsPinned };
+        try
+        {
+            _store.Save(_subscriptions);
+            RefreshList();
+            SubscriptionsList.SelectedItem = _subscriptions.FirstOrDefault(item => item.Id == subscription.Id);
+            SubscriptionStatusText.Text = _subscriptions[index].IsPinned
+                ? $"«{subscription.Name}» закреплена в начале списка."
+                : $"«{subscription.Name}» откреплена.";
+        }
+        catch
+        {
+            _subscriptions[index] = previous;
+            RefreshList();
+            SubscriptionsList.SelectedItem = previous;
+            SubscriptionStatusText.Text = "Не удалось сохранить порядок подписок.";
+        }
+    }
+
 
     private async void SubscriptionMenuRefresh_Click(object sender, RoutedEventArgs e)
     {
@@ -1654,14 +1696,38 @@ public partial class VpnPanel : UserControl
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 10)
         };
+        var hideServerSettingsInput = new CheckBox
+        {
+            Content = "Скрыть настройки сервера",
+            IsChecked = subscription.HideServerSettings,
+            Foreground = new SolidColorBrush(Color.FromRgb(216, 180, 254)),
+            FontSize = 11,
+            Margin = new Thickness(0, 12, 0, 0),
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+        var allowInsecureInput = new CheckBox
+        {
+            Content = "Разрешить небезопасное подключение (HTTP)",
+            IsChecked = subscription.AllowInsecureConnection,
+            Foreground = new SolidColorBrush(Color.FromRgb(216, 180, 254)),
+            FontSize = 11,
+            Margin = new Thickness(0, 10, 0, 0),
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
         var securityInfo = new TextBlock
         {
-            Text = "Незащищённые HTTP-источники блокируются политикой безопасности Assistant.",
+            Text = subscription.AllowInsecureConnection
+                ? "HTTP включён для этой подписки. Адрес и содержимое могут быть перехвачены или изменены в сети."
+                : "HTTP заблокирован. Включайте разрешение только для источника, которому доверяете.",
             Foreground = new SolidColorBrush(Color.FromRgb(169, 158, 175)),
             FontSize = 10,
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 0, 0, 18)
+            Margin = new Thickness(0, 8, 0, 18)
         };
+        allowInsecureInput.Checked += (_, _) =>
+            securityInfo.Text = "Внимание: HTTP не шифрует запросы и ответы. Содержимое подписки может быть подменено.";
+        allowInsecureInput.Unchecked += (_, _) =>
+            securityInfo.Text = "HTTP заблокирован. Включайте разрешение только для источника, которому доверяете.";
         var saveButton = new Button
         {
             Content = "Сохранить",
@@ -1714,6 +1780,8 @@ public partial class VpnPanel : UserControl
             Margin = new Thickness(0, 14, 0, 7)
         });
         dialogContent.Children.Add(addressInput);
+        dialogContent.Children.Add(hideServerSettingsInput);
+        dialogContent.Children.Add(allowInsecureInput);
         dialogContent.Children.Add(encryptionInfo);
         dialogContent.Children.Add(securityInfo);
         var actions = new StackPanel
@@ -1778,8 +1846,16 @@ public partial class VpnPanel : UserControl
             saveButton.Content = "Проверка…";
             try
             {
-                var updated = previous with { Name = name, Address = address };
-                if (!string.Equals(previous.Address, address, StringComparison.Ordinal))
+                var allowInsecureConnection = allowInsecureInput.IsChecked == true;
+                var updated = previous with
+                {
+                    Name = name,
+                    Address = address,
+                    HideServerSettings = hideServerSettingsInput.IsChecked == true,
+                    AllowInsecureConnection = allowInsecureConnection
+                };
+                if (!string.Equals(previous.Address, address, StringComparison.Ordinal) ||
+                    previous.AllowInsecureConnection != allowInsecureConnection)
                 {
                     var servers = await _loader.LoadAsync(updated);
                     updated = updated with
