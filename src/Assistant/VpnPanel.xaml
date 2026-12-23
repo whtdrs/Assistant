@@ -285,91 +285,99 @@
                                     </Canvas>
                                 </Grid>
 
-                                <!-- Living energy core: layered liquid-glass forms and slow internal flow. -->
-                                <Grid Width="310" Height="310"
+                                <!-- PRISM CORE: a faceted energy reactor, deliberately not an organic blob. -->
+                                <Grid Width="330" Height="330"
                                       HorizontalAlignment="Center" VerticalAlignment="Center"
                                       IsHitTestVisible="False">
-                                    <Ellipse Width="284" Height="284" Fill="#16071F"
-                                             HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Ellipse Width="270" Height="270" Fill="#16091F"
+                                             HorizontalAlignment="Center" VerticalAlignment="Center"
+                                             Opacity="0.88">
                                         <Ellipse.Effect>
-                                            <DropShadowEffect Color="#A855F7" BlurRadius="58"
-                                                              ShadowDepth="0" Opacity="0.55"/>
+                                            <DropShadowEffect Color="#9333EA" BlurRadius="58"
+                                                              ShadowDepth="0" Opacity="0.58"/>
                                         </Ellipse.Effect>
                                     </Ellipse>
 
+                                    <!-- Outer glass frame -->
+                                    <Path Data="M 165,22 L 263,82 L 294,165 L 250,258 L 165,308 L 70,258 L 36,165 L 70,75 Z"
+                                          Fill="#160C24" Stroke="#A855F7"
+                                          StrokeThickness="1.2" Opacity="0.82"/>
+                                    <Path Data="M 165,35 L 250,88 L 278,165 L 238,245 L 165,286 L 87,245 L 52,165 L 87,91 Z"
+                                          Fill="#28113F" Stroke="#D8B4FE"
+                                          StrokeThickness="0.8" Opacity="0.62"/>
+
+                                    <!-- Faceted glass planes -->
                                     <Path x:Name="CockpitCoreGlow"
-                                          Data="M 155,18 C 204,12 259,61 270,111 C 282,165 244,233 196,266 C 151,297 83,273 48,229 C 12,183 23,111 57,65 C 82,31 119,21 155,18 Z"
-                                          Stroke="#D8B4FE" StrokeThickness="1.1" Opacity="0.96">
+                                          Data="M 165,48 L 250,165 L 165,280 L 80,165 Z"
+                                          Stroke="#E9D5FF" StrokeThickness="1.1" Opacity="0.96">
                                         <Path.Fill>
-                                            <RadialGradientBrush Center="0.47,0.42" GradientOrigin="0.34,0.28"
-                                                                 RadiusX="0.78" RadiusY="0.8">
-                                                <GradientStop Color="#F3D9FF" Offset="0"/>
-                                                <GradientStop Color="#C98AF2" Offset="0.2"/>
-                                                <GradientStop Color="#873CC1" Offset="0.48"/>
-                                                <GradientStop Color="#3B175D" Offset="0.78"/>
-                                                <GradientStop Color="#16091F" Offset="1"/>
-                                            </RadialGradientBrush>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                <GradientStop Color="#E9D5FF" Offset="0"/>
+                                                <GradientStop Color="#A855F7" Offset="0.34"/>
+                                                <GradientStop Color="#552080" Offset="0.72"/>
+                                                <GradientStop Color="#1A0B2A" Offset="1"/>
+                                            </LinearGradientBrush>
                                         </Path.Fill>
                                         <Path.Effect>
-                                            <DropShadowEffect Color="#A855F7" BlurRadius="32"
-                                                              ShadowDepth="0" Opacity="0.4"/>
+                                            <DropShadowEffect Color="#A855F7" BlurRadius="30"
+                                                              ShadowDepth="0" Opacity="0.48"/>
                                         </Path.Effect>
                                     </Path>
+                                    <Path Data="M 165,48 L 165,165 L 80,165 Z"
+                                          Fill="#F5D0FE" Opacity="0.18"/>
+                                    <Path Data="M 165,48 L 250,165 L 165,165 Z"
+                                          Fill="#FFFFFF" Opacity="0.12"/>
+                                    <Path Data="M 80,165 L 165,165 L 165,280 Z"
+                                          Fill="#7E22CE" Opacity="0.26"/>
+                                    <Path Data="M 250,165 L 165,165 L 165,280 Z"
+                                          Fill="#C084FC" Opacity="0.2"/>
 
-                                    <!-- Floating glass ribbons. Their motion is deliberately subtle. -->
-                                    <Canvas Width="300" Height="300"
+                                    <!-- Fine structural edges -->
+                                    <Path Data="M 165,48 L 165,280 M 80,165 L 250,165 M 70,75 L 165,165 L 263,82 M 70,258 L 165,165 L 250,258"
+                                          Stroke="#F3E8FF" StrokeThickness="0.9"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          Opacity="0.42"/>
+
+                                    <!-- Moving light sweep across the prism -->
+                                    <Canvas Width="330" Height="330"
                                             HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <Path x:Name="CoreRibbonA"
-                                              Data="M 38,188 C 73,63 126,39 166,79 C 205,118 219,209 268,112"
-                                              Stroke="#F5D0FE" StrokeThickness="13"
+                                        <Path x:Name="CoreLightSweepA"
+                                              Data="M 83,224 L 165,112 L 248,224"
+                                              Stroke="#FFFFFF" StrokeThickness="3"
                                               StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                              Opacity="0.2">
+                                              Opacity="0.5">
                                             <Path.Effect>
-                                                <BlurEffect Radius="10"/>
+                                                <BlurEffect Radius="5"/>
                                             </Path.Effect>
                                             <Path.RenderTransform>
-                                                <RotateTransform x:Name="CoreRibbonRotationA" CenterX="150" CenterY="150"/>
+                                                <RotateTransform x:Name="CoreSweepRotationA"
+                                                                 CenterX="165" CenterY="165"/>
                                             </Path.RenderTransform>
                                         </Path>
-                                        <Path x:Name="CoreRibbonB"
-                                              Data="M 27,117 C 83,242 139,260 168,194 C 198,128 228,63 276,157"
-                                              Stroke="#E9D5FF" StrokeThickness="9"
+                                        <Path x:Name="CoreLightSweepB"
+                                              Data="M 95,125 L 165,215 L 235,125"
+                                              Stroke="#E9D5FF" StrokeThickness="2"
                                               StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                              Opacity="0.22">
-                                            <Path.Effect>
-                                                <BlurEffect Radius="8"/>
-                                            </Path.Effect>
+                                              Opacity="0.38">
                                             <Path.RenderTransform>
-                                                <RotateTransform x:Name="CoreRibbonRotationB" CenterX="150" CenterY="150"/>
+                                                <RotateTransform x:Name="CoreSweepRotationB"
+                                                                 CenterX="165" CenterY="165"/>
                                             </Path.RenderTransform>
                                         </Path>
-                                        <Path x:Name="CoreRibbonC"
-                                              Data="M 56,224 C 91,162 103,74 155,67 C 208,60 218,159 250,205"
-                                              Stroke="#FFFFFF" StrokeThickness="2.2"
-                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                              Opacity="0.42">
-                                            <Path.RenderTransform>
-                                                <RotateTransform x:Name="CoreRibbonRotationC" CenterX="150" CenterY="150"/>
-                                            </Path.RenderTransform>
-                                        </Path>
-                                        <Path Data="M 45,150 C 91,112 115,112 150,150 C 185,188 216,187 255,145"
-                                              Stroke="#F5D0FE" StrokeThickness="1.4"
-                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                              Opacity="0.32"/>
-                                        <Ellipse x:Name="CoreDriftLightA" Width="9" Height="9"
-                                                 Fill="#FFFFFF" Opacity="0.92">
+                                        <Ellipse x:Name="CoreDriftLightA" Width="7" Height="7"
+                                                 Fill="#FFFFFF" Opacity="0.95">
                                             <Ellipse.Effect>
-                                                <DropShadowEffect Color="#FFFFFF" BlurRadius="13"
-                                                                  ShadowDepth="0" Opacity="0.85"/>
+                                                <DropShadowEffect Color="#FFFFFF" BlurRadius="14"
+                                                                  ShadowDepth="0" Opacity="0.9"/>
                                             </Ellipse.Effect>
                                         </Ellipse>
                                         <Ellipse x:Name="CoreDriftLightB" Width="5" Height="5"
-                                                 Fill="#F5D0FE" Opacity="0.82"/>
-                                        <Ellipse Canvas.Left="145" Canvas.Top="145" Width="10" Height="10"
-                                                 Fill="#FFFFFF" Opacity="0.95">
+                                                 Fill="#E9D5FF" Opacity="0.9"/>
+                                        <Ellipse Canvas.Left="159" Canvas.Top="159" Width="12" Height="12"
+                                                 Fill="#FFFFFF" Opacity="0.96">
                                             <Ellipse.Effect>
-                                                <DropShadowEffect Color="#F5D0FE" BlurRadius="18"
-                                                                  ShadowDepth="0" Opacity="0.9"/>
+                                                <DropShadowEffect Color="#E9D5FF" BlurRadius="20"
+                                                                  ShadowDepth="0" Opacity="0.95"/>
                                             </Ellipse.Effect>
                                         </Ellipse>
                                     </Canvas>
