@@ -28,7 +28,11 @@ public sealed class VpnSubscriptionStorePersistenceTests
             {
                 IsPinned = false,
                 HideServerSettings = true,
-                AllowInsecureConnection = true
+                AllowInsecureConnection = true,
+                RoutingEnabled = true,
+                IgnoreImportedRouting = true,
+                RoutingRuleProfileId = "ru-apps-direct",
+                RoutingProcessNames = "telegram.exe;vk.exe"
             };
 
             var store = new VpnSubscriptionStore(path);
@@ -51,6 +55,10 @@ public sealed class VpnSubscriptionStorePersistenceTests
             Assert.Equal(expected.IsPinned, restored.IsPinned);
             Assert.Equal(expected.HideServerSettings, restored.HideServerSettings);
             Assert.Equal(expected.AllowInsecureConnection, restored.AllowInsecureConnection);
+            Assert.Equal(expected.RoutingEnabled, restored.RoutingEnabled);
+            Assert.Equal(expected.IgnoreImportedRouting, restored.IgnoreImportedRouting);
+            Assert.Equal(expected.RoutingRuleProfileId, restored.RoutingRuleProfileId);
+            Assert.Equal(expected.RoutingProcessNames, restored.RoutingProcessNames);
             var restoredServer = Assert.Single(restored.Servers!);
             Assert.Equal("Example", restoredServer.Name);
             Assert.Equal(secretLink, restoredServer.Address);
