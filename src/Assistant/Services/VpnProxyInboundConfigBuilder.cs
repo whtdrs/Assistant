@@ -19,7 +19,8 @@ public static class VpnProxyInboundConfigBuilder
 
     private static string BuildSocksConfig(string tunnelConfigJson, int socksPort, bool isSingBox)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(tunnelConfigJson);
+        if (string.IsNullOrWhiteSpace(tunnelConfigJson))
+            throw new InvalidOperationException("VPN core configuration is empty.");
         if (socksPort is < 1 or > 65535)
             throw new ArgumentOutOfRangeException(nameof(socksPort));
 
