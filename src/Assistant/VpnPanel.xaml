@@ -324,7 +324,7 @@
                                             </RadialGradientBrush>
                                         </Ellipse.Fill>
                                         <Ellipse.Effect>
-                                            <System.Windows.Media.Effects.DropShadowEffect Color="#D946EF"
+                                            <DropShadowEffect Color="#D946EF"
                                                 BlurRadius="42" ShadowDepth="0" Opacity="0.48"/>
                                         </Ellipse.Effect>
                                     </Ellipse>
