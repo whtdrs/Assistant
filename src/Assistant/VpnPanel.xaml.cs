@@ -1612,7 +1612,7 @@ public partial class VpnPanel : UserControl
         };
         var note = new TextBlock
         {
-            Text = "Профиль: RU apps direct. Укажите имена .exe через точку с запятой, например telegram.exe; vk.exe. Эти приложения пойдут напрямую, остальной трафик — через VPN. Для маршрутизации нужен sing-box.",
+            Text = "Профиль: RU apps direct. Укажите имена .exe через точку с запятой, например telegram.exe; vk.exe. Эти приложения пойдут напрямую, остальной трафик — через VPN. Требуются sing-box и штатный TUN backend; сейчас профиль применяется к Hysteria2 и TUIC.",
             Foreground = new SolidColorBrush(Color.FromRgb(169, 158, 175)),
             FontSize = 10,
             TextWrapping = TextWrapping.Wrap,
