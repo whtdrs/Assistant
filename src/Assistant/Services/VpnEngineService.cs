@@ -17,6 +17,7 @@ public sealed class VpnEngineService : IVpnEngine
 
     private readonly XrayCoreInstaller _installer = new();
     private readonly SingBoxCoreInstaller _singBoxInstaller = new();
+    private readonly Tun2ProxyPackageInstaller _tun2ProxyInstaller = new();
     private readonly SemaphoreSlim _operationGate = new(1, 1);
     private readonly object _connectionStateGate = new();
     private readonly SemaphoreSlim _cleanupGate = new(1, 1);
@@ -133,6 +134,8 @@ public sealed class VpnEngineService : IVpnEngine
                 archivePath = _installer.GetPackageDescriptor().ArchivePath;
             }
 
+            var tun2ProxyPackages = await _tun2ProxyInstaller.EnsurePackagesAvailableAsync(cancellationToken);
+
             var programFilesRoots = new[]
             {
                 Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
@@ -241,7 +244,9 @@ public sealed class VpnEngineService : IVpnEngine
                 engine,
                 vpnSettings.DnsProfile,
                 vpnSettings.KillSwitchEnabled,
-                vpnSettings.CustomDnsAddresses);
+                vpnSettings.CustomDnsAddresses,
+                tun2ProxyPackages.Tun2ProxyArchivePath,
+                tun2ProxyPackages.WintunArchivePath);
 
             await _writer.WriteLineAsync(JsonSerializer.Serialize(command, JsonOptions));
 
@@ -969,7 +974,9 @@ public sealed class VpnEngineService : IVpnEngine
         string? Engine = null,
         string? DnsProfile = null,
         bool KillSwitchEnabled = false,
-        string? CustomDnsAddresses = null);
+        string? CustomDnsAddresses = null,
+        string? Tun2ProxyArchivePath = null,
+        string? WintunArchivePath = null);
 
     private sealed record BrokerResponse(string Status, string? Message);
 }
