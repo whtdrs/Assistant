@@ -381,12 +381,6 @@
                                 <!-- Retained code-behind targets; the visual no longer uses side cards. -->
                                 <Border x:Name="SelectedNodeCard" Visibility="Collapsed"/>
                                 <Grid x:Name="RouteVpnNodePanel" Visibility="Collapsed"/>
-                                <Border x:Name="SessionHeaderBadge" Visibility="Collapsed">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Ellipse x:Name="RouteStatusIndicator" Width="6" Height="6" Fill="#8B5CF6"/>
-                                        <TextBlock Text="{Binding ElementName=ConnectionElapsedText, Path=Text}"/>
-                                    </StackPanel>
-                                </Border>
                                 <Grid Width="1" Height="1" Opacity="0" IsHitTestVisible="False">
                                     <Grid x:Name="FluxOrbitLayer" Width="540" Height="340">
                                         <Canvas x:Name="FluxOrbitParticles" Width="540" Height="340">
