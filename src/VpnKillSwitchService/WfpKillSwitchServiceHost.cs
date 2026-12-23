@@ -526,7 +526,10 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
                 !address.IsIPv6Multicast &&
                 !address.IsIPv4MappedToIPv6 &&
                 (address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetworkV6 ||
-                 address.ScopeId == 0))
+                 address.ScopeId == 0) &&
+                !(address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
+                  address.GetAddressBytes()[0] == 169 &&
+                  address.GetAddressBytes()[1] == 254))
             .Distinct()
             .OrderBy(address => address.AddressFamily)
             .ThenBy(address => address.ToString(), StringComparer.Ordinal)
