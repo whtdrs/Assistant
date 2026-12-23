@@ -74,6 +74,34 @@ function Set-ProtectedDirectoryAcl {
     }
 }
 
+function Set-ProtectedFileAcl {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path
+    )
+
+    # File ACEs must grant rights directly. OI/CI are inheritance flags for
+    # child objects; applying them to a file creates inherit-only entries and
+    # can leave the executable with an empty effective DACL.
+    & icacls.exe $Path "/reset"
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not reset the existing VPN broker file ACL on: $Path"
+    }
+
+    $arguments = @(
+        $Path,
+        "/inheritance:r",
+        "/grant:r",
+        "*S-1-5-18:(F)",
+        "*S-1-5-32-544:(F)",
+        "*S-1-5-32-545:(RX)"
+    )
+    & icacls.exe @arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not apply the protected VPN broker file ACL to: $Path"
+    }
+}
+
 $source = (Resolve-Path -LiteralPath $SourceDirectory).Path
 Assert-NoReparsePoint -Path $source
 
@@ -116,8 +144,12 @@ foreach ($file in $requiredFiles) {
     Copy-Item -LiteralPath (Join-Path $source $file) -Destination (Join-Path $destination $file) -Force
 }
 
-# Re-apply recursively so every copied file has the expected protected ACL.
-Set-ProtectedDirectoryAcl -Path $destination -Recurse
+# Keep directory inheritance rules on directories only. Files need direct
+# effective ACEs; applying (OI)(CI) to files leaves them without usable rights.
+foreach ($file in $requiredFiles) {
+    $installedFile = Join-Path $destination $file
+    Set-ProtectedFileAcl -Path $installedFile
+}
 
 Assert-NoReparsePoint -Path $destination
 foreach ($file in $requiredFiles) {
