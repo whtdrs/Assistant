@@ -666,21 +666,33 @@
                                                Foreground="#E9D5FF" FontSize="11"
                                                FontWeight="Bold"/>
                                     <TextBlock Text="Профили, сохранённые на этом устройстве"
-                                               Foreground="#8E7C9B" FontSize="10"
-                                               Margin="0,5,0,12"/>
+                                               Foreground="#A18EAF" FontSize="10"
+                                               Margin="0,5,0,14"/>
                         <ListBox x:Name="SubscriptionsList" Style="{StaticResource VpnListBox}"
                                  Margin="0,0,0,0"
                                  SelectionChanged="SubscriptionsList_SelectionChanged">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Background="#100B18" BorderBrush="#2B1D38"
-                                            BorderThickness="1" CornerRadius="11" Padding="11">
+                                    <Border Background="#0C0812" BorderBrush="#3A284C"
+                                            BorderThickness="1" CornerRadius="14" Padding="13">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="38"/>
+                                                <ColumnDefinition Width="12"/>
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <StackPanel>
+                                            <Border Width="38" Height="38" CornerRadius="12"
+                                                    Background="#1B1028" BorderBrush="#573875"
+                                                    BorderThickness="1" VerticalAlignment="Top">
+                                                <Viewbox Margin="9">
+                                                    <Path Data="M 3,6 L 17,6 L 17,17 L 3,17 Z M 6,3 L 14,3 M 6,10 L 14,10 M 6,13 L 11,13"
+                                                          Stroke="#D8B4FE" StrokeThickness="1.4"
+                                                          Fill="Transparent" StrokeLineJoin="Round"
+                                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                                </Viewbox>
+                                            </Border>
+                                            <StackPanel Grid.Column="2">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="{Binding Name}" Foreground="#F5EFFA"
                                                                FontSize="12" FontWeight="SemiBold"
@@ -693,18 +705,27 @@
                                                              KeyDown="SubscriptionNameEditor_KeyDown"
                                                              LostKeyboardFocus="SubscriptionNameEditor_LostKeyboardFocus"/>
                                                     <Button Tag="{Binding Id}" ToolTip="Изменить название"
-                                                            Width="22" Height="22" Padding="0"
+                                                            Width="24" Height="24" Padding="0"
                                                             Background="Transparent" BorderThickness="0"
                                                             Foreground="#C084FC" Click="EditSubscriptionName_Click">
-                                                        <TextBlock Text="✎" FontSize="13"/>
+                                                        <Viewbox Width="12" Height="12">
+                                                            <Path Data="M 3,15 L 4,11 L 13,2 L 17,6 L 8,15 Z M 3,15 L 8,15"
+                                                                  Stroke="#D8B4FE" StrokeThickness="1.5"
+                                                                  Fill="Transparent" StrokeLineJoin="Round"/>
+                                                        </Viewbox>
                                                     </Button>
                                                 </StackPanel>
-                                                <TextBlock Text="{Binding Format}" Foreground="#A99EAF"
-                                                           FontSize="10" Margin="0,4,0,0"/>
-                                                <TextBlock Text="{Binding ServerCountLabel}" Foreground="#8B7B98"
-                                                           FontSize="10" Margin="0,3,0,0"/>
+                                                <TextBlock Text="{Binding Format}" Foreground="#BDA9CE"
+                                                           FontSize="10" Margin="0,5,0,0"/>
+                                                <Border Background="#1A1025" CornerRadius="6"
+                                                        Padding="7,4" HorizontalAlignment="Left"
+                                                        Margin="0,8,0,0">
+                                                    <TextBlock Text="{Binding ServerCountLabel}"
+                                                               Foreground="#D8B4FE" FontSize="9"
+                                                               FontWeight="SemiBold"/>
+                                                </Border>
                                             </StackPanel>
-                                            <Button Grid.Column="1" Content="Удалить" Tag="{Binding Id}"
+                                            <Button Grid.Column="3" Content="Удалить" Tag="{Binding Id}"
                                                     Padding="9,6" Style="{StaticResource VpnSecondaryButton}"
                                                     Height="30" FontSize="10" VerticalAlignment="Center"
                                                     Click="RemoveSubscription_Click"/>
