@@ -21,8 +21,11 @@ public sealed class WfpPolicyPlanBuilderTests
             Assert.Contains(rules, rule => rule.Purpose == "block-all");
             Assert.Contains(rules, rule => rule.Purpose == "tunnel");
             Assert.Contains(rules, rule => rule.Purpose == "loopback");
-            Assert.Equal(6, rules.Count(rule => rule.Purpose.StartsWith("lan-v4-", StringComparison.Ordinal)));
-            Assert.Equal(3, rules.Count(rule => rule.Purpose.StartsWith("lan-v6-", StringComparison.Ordinal)));
+            var isIpv6 = layer is WfpAleLayer.AuthConnectV6 or WfpAleLayer.AuthRecvAcceptV6;
+            Assert.Equal(isIpv6 ? 0 : 6,
+                rules.Count(rule => rule.Purpose.StartsWith("lan-v4-", StringComparison.Ordinal)));
+            Assert.Equal(isIpv6 ? 3 : 0,
+                rules.Count(rule => rule.Purpose.StartsWith("lan-v6-", StringComparison.Ordinal)));
         }
     }
 
@@ -113,8 +116,12 @@ public sealed class WfpPolicyPlanBuilderTests
         Assert.Contains(plan.Rules, rule => rule.Purpose == "dhcpv6" &&
             rule.Layer == WfpAleLayer.AuthRecvAcceptV6 &&
             rule.Conditions.All(condition => condition.Field != WfpConditionField.RemoteAddress));
-        Assert.Equal(9, plan.Rules.Count(rule =>
-            rule.Purpose.StartsWith("ipv6-discovery-", StringComparison.Ordinal)));
+        foreach (var layer in new[] { WfpAleLayer.AuthConnectV6, WfpAleLayer.AuthRecvAcceptV6 })
+        {
+            Assert.Equal(9, plan.Rules.Count(rule =>
+                rule.Layer == layer &&
+                rule.Purpose.StartsWith("ipv6-discovery-", StringComparison.Ordinal)));
+        }
     }
 
     [Fact]
