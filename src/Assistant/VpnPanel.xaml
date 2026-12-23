@@ -251,14 +251,17 @@
                                     BorderThickness="1" CornerRadius="12"
                                     Padding="12,7" VerticalAlignment="Center"
                                     Visibility="Collapsed">
-                                <StackPanel>
-                                    <TextBlock Text="ВРЕМЯ СЕССИИ" Foreground="#A98BC5"
-                                               FontSize="7" FontWeight="Bold"
-                                               HorizontalAlignment="Right"/>
-                                    <TextBlock Text="{Binding ElementName=ConnectionElapsedText, Path=Text}"
-                                               Foreground="#E8DDF5" FontSize="10"
-                                               FontWeight="SemiBold" Margin="0,3,0,0"
-                                               HorizontalAlignment="Right"/>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse x:Name="RouteStatusIndicator" Width="6" Height="6"
+                                             Fill="#8B5CF6" Margin="0,0,9,0"
+                                             VerticalAlignment="Center"/>
+                                    <StackPanel>
+                                        <TextBlock Text="ВРЕМЯ СЕССИИ" Foreground="#A98BC5"
+                                                   FontSize="7" FontWeight="Bold"/>
+                                        <TextBlock Text="{Binding ElementName=ConnectionElapsedText, Path=Text}"
+                                                   Foreground="#E8DDF5" FontSize="10"
+                                                   FontWeight="SemiBold" Margin="0,3,0,0"/>
+                                    </StackPanel>
                                 </StackPanel>
                             </Border>
                         </Grid>
