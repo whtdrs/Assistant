@@ -620,14 +620,36 @@ public partial class VpnPanel : UserControl
         {
             ConnectionStatusText.Text = FormatConnectionError(exception);
             // Keep the complete exception, including the stack and nested Win32 error,
-            // available from the status text's tooltip for diagnosis.
+            // available from the status text's tooltip and a durable local log. The
+            // failure may happen in the UI process before the broker receives a command,
+            // so broker-only logging is not sufficient.
             ConnectionStatusText.ToolTip = exception.ToString();
+            WriteConnectionFailureLog(exception);
         }
         finally
         {
             _isConnecting = false;
             UpdateConnectionControls();
             UpdateKillSwitchStatus();
+        }
+    }
+
+    private static void WriteConnectionFailureLog(Exception exception)
+    {
+        try
+        {
+            var logDirectory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Assistant", "Logs");
+            Directory.CreateDirectory(logDirectory);
+            var logPath = Path.Combine(logDirectory, "VpnConnection.log");
+            var entry = $"[{DateTimeOffset.UtcNow:O}] VPN connection failed{Environment.NewLine}" +
+                        exception + Environment.NewLine + Environment.NewLine;
+            File.AppendAllText(logPath, entry, new System.Text.UTF8Encoding(false));
+        }
+        catch
+        {
+            // Diagnostics must never interfere with connection cleanup or Kill Switch.
         }
     }
 
