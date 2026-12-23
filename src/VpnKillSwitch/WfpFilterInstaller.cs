@@ -38,9 +38,9 @@ internal static class WfpFilterInstaller
                     RemoveStalePersistentDynamicFiltersCore(engine);
                     VerifyNoDynamicFilters(engine);
                     RemovePersistentFiltersCore(engine);
-                var persistentRules = plan.Rules.Where(rule => rule.Persistent).ToArray();
-                foreach (var rule in persistentRules)
-                    AddFilter(engine, rule);
+                    var persistentRules = plan.Rules.Where(rule => rule.Persistent).ToArray();
+                    foreach (var rule in persistentRules)
+                        AddFilter(engine, rule);
 
                     foreach (var rule in persistentRules)
                         VerifyInstalledFilter(engine, rule);
@@ -241,7 +241,8 @@ internal static class WfpFilterInstaller
         }
     }
 
-    private static void BeginTransaction(IntPtr engine) =>        ThrowIfFailed(WfpNative.FwpmTransactionBegin(engine, 0), "Begin WFP filter transaction");
+    private static void BeginTransaction(IntPtr engine) =>
+        ThrowIfFailed(WfpNative.FwpmTransactionBegin(engine, 0), "Begin WFP filter transaction");
 
     private static void CommitTransaction(IntPtr engine) =>
         ThrowIfFailed(WfpNative.FwpmTransactionCommit(engine), "Commit WFP filter transaction");

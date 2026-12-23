@@ -57,6 +57,23 @@ public sealed class WfpNativeLayoutTests
             WfpFilterInstaller.ValidatePlan(plan with { Rules = changed }));
     }
 
+
+    [Fact]
+    public void PolicyInstallerRejectsPersistentTunnelPermits()
+    {
+        Assert.True(VpnBootstrapEndpoint.TryCreate(
+            "1.1.1.1", VpnTransportProtocol.Tcp, 443, out var endpoint));
+        var plan = WfpPolicyPlanBuilder.Create(
+            0x12345678, @"C:\Program Files\Assistant\Vpn\Engine\xray.exe", endpoint!);
+        var changed = plan.Rules.ToArray();
+        var tunnelIndex = Array.FindIndex(changed, rule => rule.Purpose == "tunnel");
+        Assert.True(tunnelIndex >= 0);
+        changed[tunnelIndex] = changed[tunnelIndex] with { Persistent = true };
+
+        Assert.Throws<InvalidOperationException>(() =>
+            WfpFilterInstaller.ValidatePlan(plan with { Rules = changed }));
+    }
+
     [Fact]
     public void LayerAndConditionMappingsAreStableAndNonEmpty()
     {
