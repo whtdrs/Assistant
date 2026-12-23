@@ -1,5 +1,6 @@
 using System.Net;
 using Assistant.Services;
+using Xunit;
 
 namespace Assistant.Tests;
 
