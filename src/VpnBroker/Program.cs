@@ -2244,7 +2244,11 @@ internal static class Program
         string? CustomDnsAddresses = null,
         string? Tun2ProxyArchivePath = null,
         string? WintunArchivePath = null,
-        string? TunnelBackend = "native");
+        string? TunnelBackend = "native",
+        bool RoutingEnabled = false,
+        bool IgnoreImportedRouting = false,
+        string? RoutingRuleProfileId = null,
+        string? RoutingProcessNames = null);
 
     private sealed record BrokerResponse(string Status, string? Message);
 
