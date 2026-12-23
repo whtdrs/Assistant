@@ -23,6 +23,7 @@ public enum WfpConditionField
     LocalInterface,
     NextHopInterface,
     ArrivalInterface,
+    LocalAddress,
     IpProtocol,
     LocalPort,
     RemotePort,
@@ -46,6 +47,7 @@ public sealed record WfpPolicyCondition(
 
 public sealed record WfpPolicyRule(
     Guid Key,
+    string Purpose,
     string Name,
     WfpAleLayer Layer,
     WfpFilterAction Action,
@@ -61,7 +63,7 @@ public sealed record WfpPolicyPlan(
 
 /// <summary>
 /// Produces a deterministic, reviewable WFP policy matching Xray's allexceptlan
-/// semantics, with a narrower endpoint-bound bootstrap exception.
+/// semantics, with endpoint-bound bootstrap exceptions.
 /// This planner does not install filters or change network traffic.
 /// </summary>
 public static class WfpPolicyPlanBuilder
@@ -75,8 +77,9 @@ public static class WfpPolicyPlanBuilder
     private const ulong Udp = (byte)VpnTransportProtocol.Udp;
     private const ulong IcmpV6 = 58;
 
-    private static readonly IPAddress DhcpV6Servers =
-        IPAddress.Parse("ff02::1:2");
+    private static readonly IPAddress DhcpV6Servers = IPAddress.Parse("ff02::1:2");
+    private static readonly IPAddress TunnelIpv4Address = IPAddress.Parse("172.19.0.1");
+    private static readonly IPAddress TunnelIpv6Address = IPAddress.Parse("fdfe:dcba:9876::1");
 
     private static readonly (IPAddress Address, int PrefixLength)[] Ipv4Lan =
     [
@@ -94,6 +97,9 @@ public static class WfpPolicyPlanBuilder
         (IPAddress.Parse("fe80::"), 10),
         (IPAddress.Parse("ff00::"), 8)
     ];
+
+    private static readonly byte[] Ipv6DiscoveryTypes =
+        [130, 131, 132, 133, 134, 135, 136, 137, 143];
 
     public static WfpPolicyPlan Create(
         ulong tunnelLuid,
@@ -113,43 +119,55 @@ public static class WfpPolicyPlanBuilder
 
         ArgumentNullException.ThrowIfNull(bootstrapEndpoint);
 
-        var rules = new List<WfpPolicyRule>(32);
+        var rules = new List<WfpPolicyRule>(96);
         foreach (var layer in Enum.GetValues<WfpAleLayer>())
         {
             var isIpv6 = layer is WfpAleLayer.AuthConnectV6 or WfpAleLayer.AuthRecvAcceptV6;
             var isConnect = layer is WfpAleLayer.AuthConnectV4 or WfpAleLayer.AuthConnectV6;
             var family = isIpv6 ? AddressFamily.InterNetworkV6 : AddressFamily.InterNetwork;
+            var tunnelAddress = isIpv6 ? TunnelIpv6Address : TunnelIpv4Address;
 
             Add(layer, "loopback", "Permit loopback", WfpFilterAction.Permit,
                 SystemPermitWeight,
-                [new(WfpConditionField.Flags, WfpConditionMatch.AllSet, IsLoopbackFlag)]);
+                [new(WfpConditionField.Flags, WfpConditionMatch.AllSet, IsLoopbackFlag)],
+                clearActionRight: true);
 
-            Add(layer, "tunnel", "Permit traffic through the VPN interface", WfpFilterAction.Permit,
+            Add(layer, "tunnel", "Permit traffic through the verified VPN interface", WfpFilterAction.Permit,
                 TunnelPermitWeight,
                 [
                     new(WfpConditionField.LocalInterface, NumericValue: tunnelLuid),
+                    new(WfpConditionField.LocalAddress, Address: tunnelAddress,
+                        PrefixLength: tunnelAddress.GetAddressBytes().Length * 8),
                     new(isConnect ? WfpConditionField.NextHopInterface : WfpConditionField.ArrivalInterface,
                         NumericValue: tunnelLuid)
-                ]);
+                ],
+                clearActionRight: true);
 
-            var lan = (isIpv6 ? Ipv6Lan : Ipv4Lan)
-                .Select(prefix => new WfpPolicyCondition(
-                    WfpConditionField.RemoteAddress,
-                    Address: prefix.Address,
-                    PrefixLength: prefix.PrefixLength))
-                .ToArray();
-            Add(layer, "lan", "Permit local-network destinations", WfpFilterAction.Permit,
-                LanPermitWeight, lan);
+            var lanPrefixes = isIpv6 ? Ipv6Lan : Ipv4Lan;
+            for (var index = 0; index < lanPrefixes.Length; index++)
+            {
+                var prefix = lanPrefixes[index];
+                var purpose = $"lan-{(isIpv6 ? "v6" : "v4")}-{index}";
+                Add(layer, purpose, $"Permit local-network prefix {prefix.Address}/{prefix.PrefixLength}",
+                    WfpFilterAction.Permit, LanPermitWeight,
+                    [
+                        new(WfpConditionField.RemoteAddress,
+                            Address: prefix.Address,
+                            PrefixLength: prefix.PrefixLength)
+                    ],
+                    clearActionRight: true);
+            }
 
             if (!isIpv6)
             {
-                Add(layer, "dhcp", "Permit DHCP", WfpFilterAction.Permit,
+                Add(layer, "dhcp", "Permit DHCP client traffic", WfpFilterAction.Permit,
                     SystemPermitWeight,
                     [
                         new(WfpConditionField.IpProtocol, NumericValue: Udp),
                         new(WfpConditionField.LocalPort, NumericValue: 68),
                         new(WfpConditionField.RemotePort, NumericValue: 67)
-                    ]);
+                    ],
+                    clearActionRight: true);
             }
             else
             {
@@ -164,19 +182,23 @@ public static class WfpPolicyPlanBuilder
                     dhcpV6.Add(new(WfpConditionField.RemoteAddress,
                         Address: DhcpV6Servers, PrefixLength: 128));
                 }
-                Add(layer, "dhcpv6", "Permit DHCPv6", WfpFilterAction.Permit,
-                    SystemPermitWeight, dhcpV6);
 
-                var discovery = new List<WfpPolicyCondition>
+                Add(layer, "dhcpv6", "Permit DHCPv6 client traffic", WfpFilterAction.Permit,
+                    SystemPermitWeight, dhcpV6, clearActionRight: true);
+
+                for (var index = 0; index < Ipv6DiscoveryTypes.Length; index++)
                 {
-                    new(WfpConditionField.IpProtocol, NumericValue: IcmpV6)
-                };
-                discovery.AddRange(new[] { 130, 131, 132, 133, 134, 135, 136, 137, 143 }
-                    .Select(type => new WfpPolicyCondition(
-                        WfpConditionField.LocalPort, NumericValue: (ulong)type)));
-                discovery.Add(new(WfpConditionField.RemotePort, NumericValue: 0));
-                Add(layer, "ipv6-discovery", "Permit IPv6 neighbor and multicast discovery",
-                    WfpFilterAction.Permit, SystemPermitWeight, discovery);
+                    var icmpType = Ipv6DiscoveryTypes[index];
+                    Add(layer, $"ipv6-discovery-{index}",
+                        $"Permit IPv6 control message type {icmpType}",
+                        WfpFilterAction.Permit, SystemPermitWeight,
+                        [
+                            new(WfpConditionField.IpProtocol, NumericValue: IcmpV6),
+                            new(WfpConditionField.LocalPort, NumericValue: icmpType),
+                            new(WfpConditionField.RemotePort, NumericValue: 0)
+                        ],
+                        clearActionRight: true);
+                }
             }
 
             if (isConnect && bootstrapEndpoint.Address.AddressFamily == family)
@@ -186,14 +208,16 @@ public static class WfpPolicyPlanBuilder
                     [
                         new(WfpConditionField.ApplicationId, TextValue: Path.GetFullPath(engineExecutablePath)),
                         new(WfpConditionField.RemoteAddress,
-                            Address: bootstrapEndpoint.Address, PrefixLength: bootstrapEndpoint.Address.GetAddressBytes().Length * 8),
+                            Address: bootstrapEndpoint.Address,
+                            PrefixLength: bootstrapEndpoint.Address.GetAddressBytes().Length * 8),
                         new(WfpConditionField.IpProtocol, NumericValue: (ulong)bootstrapEndpoint.Protocol),
                         new(WfpConditionField.RemotePort, NumericValue: bootstrapEndpoint.Port)
-                    ]);
+                    ],
+                    clearActionRight: true);
             }
 
             Add(layer, "block-all", "Block traffic outside the VPN and explicit exceptions",
-                WfpFilterAction.Block, BlockWeight, []);
+                WfpFilterAction.Block, BlockWeight, [], clearActionRight: false);
 
             void Add(
                 WfpAleLayer ruleLayer,
@@ -201,15 +225,17 @@ public static class WfpPolicyPlanBuilder
                 string name,
                 WfpFilterAction action,
                 byte weight,
-                IReadOnlyList<WfpPolicyCondition> conditions)
+                IReadOnlyList<WfpPolicyCondition> conditions,
+                bool clearActionRight)
             {
                 rules.Add(new WfpPolicyRule(
                     WfpPolicyIdentity.GetFilterKey(ruleLayer, purpose),
+                    purpose,
                     name,
                     ruleLayer,
                     action,
                     weight,
-                    ClearActionRight: false,
+                    clearActionRight,
                     conditions));
             }
         }

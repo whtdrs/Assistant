@@ -36,6 +36,15 @@ References:
 - sing-box TUN `strict_route`: https://sing-box.sagernet.org/configuration/inbound/tun/
 
 
+
+## ALE policy-plan correctness hardening
+
+The policy planner emits one filter per LAN prefix because WFP combines the conditions within one filter with logical AND; multiple remote-address prefix conditions in one filter would not implement the intended OR. Each permitted prefix has its own stable purpose-derived key.
+
+Tunnel permits now require the expected TUN interface LUID, the direction-appropriate next-hop/arrival interface, and the configured local TUN address (`172.19.0.1` or `fdfe:dcba:9876::1`). This reduces the risk of a stale interface LUID being reused by another adapter. The addresses must remain synchronized with both engine config builders.
+
+Every explicit permit exception clears the action right only after its conditions match. In particular, the Xray process is not granted a broad application-wide permit: its bootstrap exception remains bound to one literal endpoint, protocol, and port. The persistent Assistant policy and Xray's dynamic leak filters must not be active together because Xray's own engine permit can defeat the endpoint restriction.
+
 ## Deterministic ALE policy planning checkpoint
 
 `WfpPolicyPlanBuilder` now produces a deterministic policy description for all four ALE authorization layers: outbound connect and inbound receive/accept for IPv4 and IPv6. The plan includes a default block, explicit TUN-interface permit conditions, loopback, DHCP/DHCPv6, IPv6 neighbor/multicast discovery, local-network exceptions, and a bootstrap permit constrained by engine executable identity, literal remote address, transport protocol, and port. Filter keys are deterministic and product-owned for reconciliation.

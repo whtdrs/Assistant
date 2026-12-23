@@ -18,10 +18,11 @@ public sealed class WfpPolicyPlanBuilderTests
         foreach (var layer in Enum.GetValues<WfpAleLayer>())
         {
             var rules = plan.Rules.Where(rule => rule.Layer == layer).ToArray();
-            Assert.Contains(rules, rule => rule.PurposeIs("block-all"));
-            Assert.Contains(rules, rule => rule.PurposeIs("tunnel"));
-            Assert.Contains(rules, rule => rule.PurposeIs("loopback"));
-            Assert.Contains(rules, rule => rule.PurposeIs("lan"));
+            Assert.Contains(rules, rule => rule.Purpose == "block-all");
+            Assert.Contains(rules, rule => rule.Purpose == "tunnel");
+            Assert.Contains(rules, rule => rule.Purpose == "loopback");
+            Assert.Equal(6, rules.Count(rule => rule.Purpose.StartsWith("lan-v4-", StringComparison.Ordinal)));
+            Assert.Equal(3, rules.Count(rule => rule.Purpose.StartsWith("lan-v6-", StringComparison.Ordinal)));
         }
     }
 
@@ -32,11 +33,11 @@ public sealed class WfpPolicyPlanBuilderTests
         string address, VpnTransportProtocol protocol, int port, WfpAleLayer expectedLayer)
     {
         var plan = CreatePlan(address, protocol, port);
-        var bootstrap = Assert.Single(plan.Rules.Where(rule => rule.PurposeIs("bootstrap")));
+        var bootstrap = Assert.Single(plan.Rules.Where(rule => rule.Purpose == "bootstrap"));
 
         Assert.Equal(expectedLayer, bootstrap.Layer);
         Assert.Equal(WfpFilterAction.Permit, bootstrap.Action);
-        Assert.False(bootstrap.ClearActionRight);
+        Assert.True(bootstrap.ClearActionRight);
         Assert.Contains(bootstrap.Conditions, condition =>
             condition.Field == WfpConditionField.ApplicationId &&
             condition.TextValue == EnginePath);
@@ -62,15 +63,20 @@ public sealed class WfpPolicyPlanBuilderTests
     }
 
     [Fact]
-    public void TunnelPermitRequiresBothLocalAndEgressOrArrivalInterface()
+    public void TunnelPermitRequiresLuidAndExactLocalTunnelAddress()
     {
         var plan = CreatePlan("1.1.1.1", VpnTransportProtocol.Tcp, 443);
 
-        foreach (var rule in plan.Rules.Where(rule => rule.PurposeIs("tunnel")))
+        foreach (var rule in plan.Rules.Where(rule => rule.Purpose == "tunnel"))
         {
             Assert.Contains(rule.Conditions, condition =>
                 condition.Field == WfpConditionField.LocalInterface &&
                 condition.NumericValue == TunnelLuid);
+            Assert.Contains(rule.Conditions, condition =>
+                condition.Field == WfpConditionField.LocalAddress &&
+                condition.PrefixLength == condition.Address!.GetAddressBytes().Length * 8 &&
+                (condition.Address.Equals(IPAddress.Parse("172.19.0.1")) ||
+                 condition.Address.Equals(IPAddress.Parse("fdfe:dcba:9876::1"))));
             Assert.Contains(rule.Conditions, condition =>
                 condition.Field == (rule.Layer is WfpAleLayer.AuthConnectV4 or WfpAleLayer.AuthConnectV6
                     ? WfpConditionField.NextHopInterface
@@ -80,14 +86,46 @@ public sealed class WfpPolicyPlanBuilderTests
     }
 
     [Fact]
-    public void Ipv6PolicyPreservesDhcpv6AndNeighborDiscovery()
+    public void LanPrefixesAreSeparateOrAlternativesNotAnImpossibleAndSet()
+    {
+        var plan = CreatePlan("1.1.1.1", VpnTransportProtocol.Tcp, 443);
+        var outboundV4 = plan.Rules.Where(rule =>
+            rule.Layer == WfpAleLayer.AuthConnectV4 &&
+            rule.Purpose.StartsWith("lan-v4-", StringComparison.Ordinal)).ToArray();
+
+        Assert.Equal(6, outboundV4.Length);
+        Assert.All(outboundV4, rule =>
+            Assert.Single(rule.Conditions.Where(condition =>
+                condition.Field == WfpConditionField.RemoteAddress)));
+        Assert.Contains(outboundV4, rule =>
+            rule.Conditions[0].Address!.Equals(IPAddress.Parse("10.0.0.0")));
+    }
+
+    [Fact]
+    public void Ipv6PolicyPreservesDhcpv6AndNeighborDiscoveryPerMessageType()
     {
         var plan = CreatePlan("2606:4700:4700::1111", VpnTransportProtocol.Udp, 51820);
 
-        Assert.Contains(plan.Rules, rule => rule.PurposeIs("dhcpv6") &&
-            rule.Layer == WfpAleLayer.AuthConnectV6);
-        Assert.Contains(plan.Rules, rule => rule.PurposeIs("ipv6-discovery") &&
-            rule.Layer == WfpAleLayer.AuthRecvAcceptV6);
+        Assert.Contains(plan.Rules, rule => rule.Purpose == "dhcpv6" &&
+            rule.Layer == WfpAleLayer.AuthConnectV6 &&
+            rule.Conditions.Any(condition => condition.Field == WfpConditionField.RemoteAddress &&
+                condition.Address!.Equals(IPAddress.Parse("ff02::1:2"))));
+        Assert.Contains(plan.Rules, rule => rule.Purpose == "dhcpv6" &&
+            rule.Layer == WfpAleLayer.AuthRecvAcceptV6 &&
+            rule.Conditions.All(condition => condition.Field != WfpConditionField.RemoteAddress));
+        Assert.Equal(9, plan.Rules.Count(rule =>
+            rule.Purpose.StartsWith("ipv6-discovery-", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void EveryPermitExceptionClearsLowerLayerBlockRight()
+    {
+        var plan = CreatePlan("1.1.1.1", VpnTransportProtocol.Tcp, 443);
+
+        Assert.All(plan.Rules.Where(rule => rule.Action == WfpFilterAction.Permit),
+            rule => Assert.True(rule.ClearActionRight));
+        Assert.All(plan.Rules.Where(rule => rule.Action == WfpFilterAction.Block),
+            rule => Assert.False(rule.ClearActionRight));
     }
 
     [Fact]
@@ -129,10 +167,4 @@ public sealed class WfpPolicyPlanBuilderTests
         Assert.True(VpnBootstrapEndpoint.TryCreate(address, protocol, port, out var endpoint));
         return endpoint!;
     }
-}
-
-internal static class WfpPolicyRuleTestExtensions
-{
-    public static bool PurposeIs(this WfpPolicyRule rule, string purpose) =>
-        rule.Key == WfpPolicyIdentity.GetFilterKey(rule.Layer, purpose);
 }
