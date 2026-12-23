@@ -20,7 +20,7 @@ public sealed class SingBoxConfigBuilder
         string dnsProfile = "cloudflare",
         string? customDnsAddresses = null) =>
         BuildTunnelConfig(protocol, address, dnsProfile,
-            systemDnsAddresses: null, customDnsAddresses);
+            systemDnsAddresses: null, customDnsAddresses: customDnsAddresses);
 
     internal string BuildTunnelConfig(
         string protocol,
