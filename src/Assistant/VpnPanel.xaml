@@ -160,22 +160,6 @@
                            FontFamily="Segoe UI Semibold" FontSize="25"/>
                 <TextBlock Text="Защищённое подключение и управление серверами"
                            Foreground="{StaticResource VpnMuted}" FontSize="13" Margin="0,5,0,0"/>
-                <StackPanel Orientation="Horizontal" Margin="0,11,0,0">
-                    <Ellipse Width="7" Height="7" Fill="#8B5CF6"
-                             VerticalAlignment="Center" Margin="0,0,7,0"/>
-                    <TextBlock Text="{Binding ElementName=ConnectionStatusText, Path=Text}"
-                               Foreground="#D8B4FE" FontSize="10"
-                               VerticalAlignment="Center"/>
-                    <TextBlock Text="  ·  " Foreground="#62536E" FontSize="10"/>
-                    <TextBlock Text="{Binding ElementName=ConnectionElapsedText, Path=Text}"
-                               Foreground="#A99AB5" FontSize="10"
-                               VerticalAlignment="Center"/>
-                    <TextBlock Text="  ·  " Foreground="#62536E" FontSize="10"/>
-                    <TextBlock Text="{Binding ElementName=SelectedServerSummaryText, Path=Text}"
-                               Foreground="#A99AB5" FontSize="10"
-                               VerticalAlignment="Center" MaxWidth="260"
-                               TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
             </StackPanel>
             <Button Grid.Column="1" Width="42" Height="42" Margin="0,2,2,0"
                     Click="OpenVpnSettings_Click" ToolTip="Настройки VPN"
@@ -269,30 +253,38 @@
                         <!-- Main stage: one focal point, restrained status, no decorative side cards. -->
                         <Grid Grid.Row="1" Margin="20,0,20,14" ClipToBounds="True">
                             <Grid>
-                                <!-- Keep the thin flowing contour lines; remove the filled wave backdrop. -->
-                                <Path x:Name="CockpitCoreGlow" Opacity="0"
-                                      IsHitTestVisible="False"/>
-                                <Path Data="M 0,270 C 95,220 135,300 225,260 C 315,220 390,305 500,245"
-                                      Stretch="Fill" Stroke="#B98AE8" StrokeThickness="1.25"
-                                      Opacity="0.52" IsHitTestVisible="False">
+                                <!-- Soft violet atmospheric glow beneath crisp, blurred contour lines. -->
+                                <Path x:Name="CockpitCoreGlow"
+                                      Data="M 0,270 C 95,220 135,300 225,260 C 315,220 390,305 500,245 L 500,390 L 0,390 Z"
+                                      Stretch="Fill" Opacity="0.58" IsHitTestVisible="False">
+                                    <Path.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="#050208" Offset="0"/>
+                                            <GradientStop Color="#6924D6" Offset="0.55"/>
+                                            <GradientStop Color="#32105F" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Path.Fill>
                                     <Path.Effect>
-                                        <BlurEffect Radius="3" KernelType="Gaussian"/>
+                                        <BlurEffect Radius="34" KernelType="Gaussian"/>
+                                    </Path.Effect>
+                                </Path>
+                                <Path Data="M 0,270 C 95,220 135,300 225,260 C 315,220 390,305 500,245"
+                                      Stretch="Fill" Stroke="#C78BFF" StrokeThickness="1.5"
+                                      Opacity="0.78" IsHitTestVisible="False">
+                                    <Path.Effect>
+                                        <BlurEffect Radius="2.4" KernelType="Gaussian"/>
                                     </Path.Effect>
                                 </Path>
                                 <Path Data="M 0,292 C 95,250 140,320 230,280 C 320,245 395,325 500,268"
-                                      Stretch="Fill" Stroke="#7541B2" StrokeThickness="0.8"
-                                      Opacity="0.42" IsHitTestVisible="False">
+                                      Stretch="Fill" Stroke="#9B55F5" StrokeThickness="1"
+                                      Opacity="0.64" IsHitTestVisible="False">
                                     <Path.Effect>
-                                        <BlurEffect Radius="3" KernelType="Gaussian"/>
+                                        <BlurEffect Radius="2.8" KernelType="Gaussian"/>
                                     </Path.Effect>
                                 </Path>
 
                                 <StackPanel VerticalAlignment="Center"
                                             HorizontalAlignment="Center" Width="280">
-                                    <TextBlock Text="ЗАЩИЩЁННОЕ СОЕДИНЕНИЕ"
-                                               Foreground="#A994B8" FontSize="9"
-                                               FontWeight="SemiBold"
-                                               HorizontalAlignment="Center"/>
                                     <Grid Width="226" Height="226" Margin="0,20,0,14">
                                         <Button x:Name="ConnectVpnButton" Width="142" Height="142"
                                                 HorizontalAlignment="Center"
@@ -351,28 +343,20 @@
                                             </StackPanel>
                                         </Button>
                                     </Grid>
-                                    <!-- Dark translucent glass backing separates labels from the contour lines. -->
-                                    <Border Margin="0,2,0,0" Padding="18,10"
-                                            Background="#D9080610" CornerRadius="10"
-                                            BorderBrush="#241A30" BorderThickness="1"
-                                            HorizontalAlignment="Center">
-                                        <StackPanel HorizontalAlignment="Center">
-                                            <TextBlock Text="{Binding ElementName=ConnectionStatusText, Path=Text}"
-                                                       Foreground="#F1E8FA" FontSize="17"
-                                                       FontWeight="SemiBold"
-                                                       HorizontalAlignment="Center"
-                                                       TextAlignment="Center"/>
-                                            <TextBlock Text="{Binding ElementName=ServersList, Path=SelectedItem.DisplayName, TargetNullValue=Выберите сервер справа}"
-                                                       Foreground="#C5B6D2" FontSize="11"
-                                                       Margin="0,7,0,0" MaxWidth="260"
-                                                       TextTrimming="CharacterEllipsis"
-                                                       HorizontalAlignment="Center"/>
-                                            <TextBlock Text="КНОПКА УПРАВЛЯЕТ ПОДКЛЮЧЕНИЕМ"
-                                                       Foreground="#9A8AA7" FontSize="8"
-                                                       FontWeight="SemiBold" Margin="0,10,0,0"
-                                                       HorizontalAlignment="Center"/>
-                                        </StackPanel>
-                                    </Border>
+                                    <TextBlock Text="{Binding ElementName=ConnectionStatusText, Path=Text}"
+                                               Foreground="#F1E8FA" FontSize="18"
+                                               FontWeight="SemiBold" Margin="0,4,0,0"
+                                               HorizontalAlignment="Center"
+                                               TextAlignment="Center"/>
+                                    <TextBlock Text="НАЖМИТЕ ДЛЯ ПОДКЛЮЧЕНИЯ"
+                                               Foreground="#C78BFF" FontSize="9"
+                                               FontWeight="SemiBold" Margin="0,12,0,0"
+                                               HorizontalAlignment="Center"/>
+                                    <TextBlock Text="{Binding ElementName=ServersList, Path=SelectedItem.DisplayName, TargetNullValue=Сервер не выбран}"
+                                               Foreground="#A99AB5" FontSize="10"
+                                               Margin="6,7,6,0" MaxWidth="260"
+                                               TextTrimming="CharacterEllipsis"
+                                               HorizontalAlignment="Center"/>
                                 </StackPanel>
 
                                 <!-- Retained code-behind targets; the visual no longer uses side cards. -->
