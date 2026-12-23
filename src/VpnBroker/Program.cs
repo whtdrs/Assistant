@@ -421,10 +421,10 @@ internal static class Program
         var wintunBytes = await ReadPinnedArchiveAsync(wintunArchive, WintunSha256);
         try
         {
-            var tunEntry = FindUniqueArchiveEntry(tunBytes, "tun2proxy-bin.exe");
-            var wintunEntry = FindUniqueArchiveEntry(wintunBytes, "wintun/bin/amd64/wintun.dll");
-            var expectedTunHash = ComputeArchiveEntrySha256(tunEntry);
-            var expectedWintunHash = ComputeArchiveEntrySha256(wintunEntry);
+            var tunFileBytes = ReadUniqueArchiveEntry(tunBytes, "tun2proxy-bin.exe");
+            var wintunFileBytes = ReadUniqueArchiveEntry(wintunBytes, "wintun/bin/amd64/wintun.dll");
+            var expectedTunHash = Convert.ToHexString(SHA256.HashData(tunFileBytes)).ToLowerInvariant();
+            var expectedWintunHash = Convert.ToHexString(SHA256.HashData(wintunFileBytes)).ToLowerInvariant();
 
             var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
             var assistantRoot = Path.Combine(programFiles, "Assistant");
@@ -457,20 +457,20 @@ internal static class Program
             Directory.CreateDirectory(stagingPath);
             try
             {
-                await ExtractArchiveEntryAsync(tunEntry, Path.Combine(stagingPath, "tun2proxy-bin.exe"));
-                await ExtractArchiveEntryAsync(wintunEntry, Path.Combine(stagingPath, "wintun.dll"));
+                await File.WriteAllBytesAsync(Path.Combine(stagingPath, "tun2proxy-bin.exe"), tunFileBytes);
+                await File.WriteAllBytesAsync(Path.Combine(stagingPath, "wintun.dll"), wintunFileBytes);
                 var stagedTun = Path.Combine(stagingPath, "tun2proxy-bin.exe");
                 var stagedWintun = Path.Combine(stagingPath, "wintun.dll");
                 if (!FixedTimeHexEquals(ComputeFileSha256(stagedTun), expectedTunHash) ||
                     !FixedTimeHexEquals(ComputeFileSha256(stagedWintun), expectedWintunHash))
                     throw new CryptographicException("TUN proxy extracted files failed integrity validation.");
 
-                await File.WriteAllLinesAsync(markerPath: Path.Combine(stagingPath, ".assistant-tun2proxy-install"),
-                    contents: new[]
+                await File.WriteAllLinesAsync(Path.Combine(stagingPath, ".assistant-tun2proxy-install"),
+                    new[]
                     {
                         Tun2ProxyVersion, Tun2ProxySha256, WintunVersion, WintunSha256,
                         expectedTunHash, expectedWintunHash
-                    }, encoding: new UTF8Encoding(false));
+                    }, new UTF8Encoding(false));
 
                 await SecureVpnSubtreeAsync(stagingPath, vpnRoot);
                 if (!HasOnlyExpectedFiles(stagingPath, ".assistant-tun2proxy-install", "tun2proxy-bin.exe", "wintun.dll"))
@@ -528,7 +528,7 @@ internal static class Program
         return bytes;
     }
 
-    private static ZipArchiveEntry FindUniqueArchiveEntry(byte[] archiveBytes, string expectedPath)
+    private static byte[] ReadUniqueArchiveEntry(byte[] archiveBytes, string expectedPath)
     {
         using var stream = new MemoryStream(archiveBytes, writable: false);
         using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
@@ -538,8 +538,13 @@ internal static class Program
             .ToArray();
         if (matches.Length != 1 || matches[0].Length is <= 0 or > MaximumArchiveBytes)
             throw new InvalidOperationException($"Required TUN proxy archive entry '{expectedPath}' is missing or ambiguous.");
-        // Return a detached copy so the archive lifetime does not escape.
-        throw new NotSupportedException("Archive entry extraction helper requires an open archive.");
+
+        using var input = matches[0].Open();
+        using var output = new MemoryStream();
+        input.CopyTo(output);
+        if (output.Length != matches[0].Length)
+            throw new InvalidDataException($"TUN proxy archive entry '{expectedPath}' was truncated.");
+        return output.ToArray();
     }
 
     internal static async Task ReconcileDisabledKillSwitchPolicyAsync()
