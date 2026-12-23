@@ -241,6 +241,9 @@ internal static class Program
                 }
             }
 
+            if (!killSwitchEnabled)
+                await ReconcileDisabledKillSwitchPolicyAsync();
+
             if (killSwitchEnabled)
             {
                 var prepared = await VpnBootstrapConfigRewriter.PrepareAsync(engine, configJson);
@@ -358,6 +361,37 @@ internal static class Program
         }
     }
 
+
+    private static async Task ReconcileDisabledKillSwitchPolicyAsync()
+    {
+        WfpKillSwitchServiceResponse status;
+        try
+        {
+            status = await SendKillSwitchServiceCommandAsync("status");
+        }
+        catch (DirectoryNotFoundException)
+        {
+            if (WfpPolicyDiagnostics.HasAnyOwnedFilters())
+                throw new InvalidOperationException(
+                    "Assistant WFP filters remain, but the protection service is not installed. Reinstall the protected VPN broker and service before connecting.");
+            return;
+        }
+        catch (Win32Exception exception) when (exception.NativeErrorCode == 1060)
+        {
+            if (WfpPolicyDiagnostics.HasAnyOwnedFilters())
+                throw new InvalidOperationException(
+                    "Assistant WFP filters remain, but the protection service is not registered. Reinstall the protected VPN broker and service before connecting.");
+            return;
+        }
+
+        if (!status.BaseArmed && !status.TunnelPermitsActive && !status.NeedsRecovery)
+            return;
+
+        var disarm = await SendKillSwitchServiceCommandAsync("disarm-base");
+        if (disarm.BaseArmed || disarm.TunnelPermitsActive || disarm.NeedsRecovery)
+            throw new InvalidOperationException(
+                disarm.Message ?? "A previous Kill Switch policy could not be safely disarmed.");
+    }
 
     private static async Task<WfpKillSwitchServiceResponse> SendKillSwitchServiceCommandAsync(
         string command,
