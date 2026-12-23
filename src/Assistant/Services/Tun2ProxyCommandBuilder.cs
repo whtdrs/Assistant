@@ -24,7 +24,10 @@ public static class Tun2ProxyCommandBuilder
 
         if (dnsAddress.Equals(IPAddress.Any) ||
             dnsAddress.Equals(IPAddress.IPv6Any) ||
-            IPAddress.IsLoopback(dnsAddress))
+            IPAddress.IsLoopback(dnsAddress) ||
+            (dnsAddress.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
+             (dnsAddress.GetAddressBytes()[0] == 0 ||
+              (dnsAddress.GetAddressBytes()[0] == 169 && dnsAddress.GetAddressBytes()[1] == 254))))
             throw new ArgumentException("DNS resolver must be a non-loopback unicast IP address.", nameof(dnsAddress));
 
         var bypass = bypassAddresses
@@ -39,7 +42,8 @@ public static class Tun2ProxyCommandBuilder
                 address.IsIPv6LinkLocal ||
                 address.IsIPv6Multicast ||
                 (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
-                 address.GetAddressBytes()[0] is >= 224)))
+                 (address.GetAddressBytes()[0] is 0 or >= 224 ||
+                  (address.GetAddressBytes()[0] == 169 && address.GetAddressBytes()[1] == 254)))))
             throw new ArgumentException(
                 "One to sixteen valid unicast VPN server endpoint addresses are required for route bypass.",
                 nameof(bypassAddresses));
