@@ -25,6 +25,7 @@ public partial class VpnPanel : UserControl
     private readonly Stopwatch _fluxOrbitClock = Stopwatch.StartNew();
     private TimeSpan _lastFluxOrbitFrame;
     private double _fluxOrbitDegreesPerSecond = 24;
+    private double _fluxOrbitPhaseDegrees;
 
     public VpnPanel()
     {
@@ -471,8 +472,33 @@ public partial class VpnPanel : UserControl
         _fluxOrbitDegreesPerSecond +=
             (targetSpeed - _fluxOrbitDegreesPerSecond) * easing;
 
-        FluxOrbitRotation.Angle =
-            (FluxOrbitRotation.Angle + _fluxOrbitDegreesPerSecond * deltaSeconds) % 360d;
+        _fluxOrbitPhaseDegrees =
+            (_fluxOrbitPhaseDegrees + _fluxOrbitDegreesPerSecond * deltaSeconds) % 360d;
+
+        // The orbital paths remain fixed and horizontal. Individual satellites
+        // travel around the elliptical paths, creating actual orbital motion.
+        PositionFluxSatellite(FluxSatellite1, 260, 125, _fluxOrbitPhaseDegrees);
+        PositionFluxSatellite(FluxSatellite2, 252, 119, _fluxOrbitPhaseDegrees + 45);
+        PositionFluxSatellite(FluxSatellite3, 244, 111, _fluxOrbitPhaseDegrees + 112);
+        PositionFluxSatellite(FluxSatellite4, 235, 102, _fluxOrbitPhaseDegrees + 188);
+        PositionFluxSatellite(FluxSatellite5, 224, 92, _fluxOrbitPhaseDegrees + 236);
+        PositionFluxSatellite(FluxSatellite6, 252, 119, _fluxOrbitPhaseDegrees + 284);
+        PositionFluxSatellite(FluxSatellite7, 235, 102, _fluxOrbitPhaseDegrees + 326);
+        PositionFluxSatellite(FluxSatellite8, 244, 111, _fluxOrbitPhaseDegrees + 68);
+    }
+
+    private static void PositionFluxSatellite(
+        System.Windows.Shapes.Ellipse satellite,
+        double radiusX,
+        double radiusY,
+        double phaseDegrees)
+    {
+        var radians = phaseDegrees * Math.PI / 180d;
+        var left = 270d + radiusX * Math.Cos(radians) - satellite.Width / 2d;
+        var top = 170d + radiusY * Math.Sin(radians) - satellite.Height / 2d;
+        System.Windows.Controls.Canvas.SetLeft(satellite, left);
+        System.Windows.Controls.Canvas.SetTop(satellite, top);
+    }
     }
 
     private void UpdateCockpitVisualState(bool connected)
