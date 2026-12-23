@@ -244,10 +244,15 @@ public partial class VpnPanel : UserControl
             KillSwitchStatusText.Text =
                 "Выключение запрошено. Защита остаётся активной до отключения VPN.";
         }
+        else if (!_engine.IsConnected && enabled && _killSwitchEnabledForSession)
+        {
+            KillSwitchStatusText.Text =
+                "Активен. VPN отключён, поэтому внешний сетевой трафик остаётся заблокированным до следующего подключения или снятия защиты.";
+        }
         else if (!_engine.IsConnected && enabled && _killSwitchPolicyMayBeArmed)
         {
             KillSwitchStatusText.Text =
-                "Включён. При отключённом VPN сетевой доступ остаётся заблокированным до следующего подключения или безопасного отключения защиты.";
+                "Настройка включена. Если политика уже активировалась ранее, внешний трафик может оставаться заблокированным; при следующем подключении защита будет восстановлена.";
         }
         else if (!_engine.IsConnected && enabled)
         {
