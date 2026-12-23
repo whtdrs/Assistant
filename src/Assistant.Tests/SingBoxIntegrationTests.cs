@@ -219,4 +219,32 @@ public sealed class SingBoxIntegrationTests
 
         Assert.Equal("HYSTERIA2", Assert.Single(servers).Protocol);
     }
+    [Fact]
+    public void ProcessRoutingSendsConfiguredWindowsApplicationsDirectAndKeepsOtherTrafficOnProxy()
+    {
+        const string link = "hysteria2://secret@example.com:443?sni=example.com";
+        var config = _builder.BuildTunnelConfig(
+            "hysteria2", link, "cloudflare", systemDnsAddresses: null,
+            customDnsAddresses: null, routingEnabled: true,
+            routingProcessNames: "telegram.exe;vk.exe");
+        using var document = JsonDocument.Parse(config);
+        var root = document.RootElement;
+        Assert.Equal("proxy", root.GetProperty("route").GetProperty("final").GetString());
+        var rule = Assert.Single(root.GetProperty("route").GetProperty("rules").EnumerateArray());
+        Assert.Equal(new[] { "telegram.exe", "vk.exe" },
+            rule.GetProperty("process_name").EnumerateArray().Select(value => value.GetString()).ToArray());
+        Assert.Equal("direct", rule.GetProperty("outbound").GetString());
+    }
+
+    [Fact]
+    public void ProcessRoutingRejectsEmptyOrUnsafeProcessNames()
+    {
+        const string link = "hysteria2://secret@example.com:443?sni=example.com";
+        Assert.Throws<InvalidOperationException>(() => _builder.BuildTunnelConfig(
+            "hysteria2", link, "cloudflare", systemDnsAddresses: null,
+            customDnsAddresses: null, routingEnabled: true, routingProcessNames: ""));
+        Assert.Throws<InvalidOperationException>(() => _builder.BuildTunnelConfig(
+            "hysteria2", link, "cloudflare", systemDnsAddresses: null,
+            customDnsAddresses: null, routingEnabled: true, routingProcessNames: "../app.exe"));
+    }
 }
