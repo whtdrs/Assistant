@@ -80,3 +80,9 @@ Windows integration tests on a disposable VM:
 - No changes to `main` or PR base branch.
 
 This checkpoint records the implementation contract. It is not a Kill Switch implementation and does not change network behavior.
+
+## Stable WFP ownership identifiers
+
+The implementation reserves fixed provider, sublayer and per-filter GUIDs in `src/VpnKillSwitch/WfpPolicyIdentity.cs`. The identifiers distinguish the IPv4 and IPv6 block filters from their respective bootstrap allow filters. They are an ownership boundary for future reconciliation and recovery: cleanup code must delete only filter keys recognized by this manifest and must never infer ownership from a display name or broad layer match. The schema version is explicit so a future service can migrate policy state deliberately.
+
+This is identity metadata only. It does not register a provider, create a sublayer, install filters, or change network traffic.
