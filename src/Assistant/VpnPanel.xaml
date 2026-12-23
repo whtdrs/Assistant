@@ -218,8 +218,8 @@
                     <ColumnDefinition Width="0.88*"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- FLUX left stage: a quiet tunnel instrument, not a pulsing button inside a blob. -->
-                <Border Grid.Row="0" Grid.Column="0" Background="#050309"
+                <!-- FLUX plasma-orbit stage. The server drawer to the right is intentionally untouched. -->
+                <Border Grid.Row="0" Grid.Column="0" Background="#030207"
                         BorderBrush="#352044" BorderThickness="1" CornerRadius="26"
                         MinHeight="650" ClipToBounds="True">
                     <Grid>
@@ -235,13 +235,13 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Text="FLUX" Foreground="#E0B7FF"
+                                <TextBlock Text="FLUX" Foreground="#E8C8FF"
                                            FontSize="11" FontWeight="Bold"/>
                                 <TextBlock Text="PRIVATE NETWORK  /  ENCRYPTED TUNNEL"
                                            Foreground="#796A88" FontSize="9"
                                            Margin="0,5,0,0"/>
                             </StackPanel>
-                            <Border Grid.Column="1" Background="#120B1B"
+                            <Border Grid.Column="1" Background="#10091A"
                                     BorderBrush="#55366E" BorderThickness="1"
                                     CornerRadius="20" Padding="13,8"
                                     VerticalAlignment="Center">
@@ -250,199 +250,185 @@
                                             CornerRadius="3" Background="#6D2890"
                                             VerticalAlignment="Center" Margin="0,0,8,0"/>
                                     <TextBlock Text="{Binding ElementName=ConnectionStatusText, Path=Text}"
-                                               Foreground="#E4CCF7" FontSize="9"
+                                               Foreground="#EAD9F8" FontSize="9"
                                                FontWeight="SemiBold"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
 
-                        <Grid Grid.Row="1" Margin="12,0,12,0" ClipToBounds="True">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="112"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="112"/>
-                            </Grid.ColumnDefinitions>
-
-                            <!-- The route is a restrained horizontal signal. The orbit stays the moving focal point. -->
-                            <Border Grid.ColumnSpan="3" Height="1" VerticalAlignment="Center"
-                                    Margin="48,0" Background="#39234C" Opacity="0.9"/>
-                            <Border Grid.ColumnSpan="3" Height="1" VerticalAlignment="Center"
-                                    Margin="48,0" Background="#9D5BCE" Opacity="0.22"/>
-
-                            <StackPanel Grid.Column="0" HorizontalAlignment="Center"
-                                        VerticalAlignment="Center" Margin="0,0,0,0">
-                                <Border Width="42" Height="42" CornerRadius="14"
-                                        Background="#110B19" BorderBrush="#56376F"
-                                        BorderThickness="1" HorizontalAlignment="Center">
-                                    <TextBlock Text="PC" Foreground="#D8B4FE"
-                                               FontSize="11" FontWeight="Bold"
-                                               HorizontalAlignment="Center"
-                                               VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Text="УСТРОЙСТВО" Foreground="#8E7B9C"
-                                           FontSize="8" FontWeight="Bold"
-                                           HorizontalAlignment="Center" Margin="0,10,0,0"/>
-                                <TextBlock Text="Этот ПК" Foreground="#DCC8EA"
-                                           FontSize="9" HorizontalAlignment="Center"
-                                           Margin="0,4,0,0"/>
-                            </StackPanel>
-
-                            <Grid Grid.Column="1" Width="370" Height="390"
+                        <Grid Grid.Row="1" Margin="8,4,8,0" ClipToBounds="True">
+                            <Grid Width="560" Height="390"
                                   HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <Ellipse Width="350" Height="350"
-                                         HorizontalAlignment="Center" VerticalAlignment="Center"
-                                         Fill="#160A22" Opacity="0.55"/>
-                                <Ellipse Width="326" Height="326"
-                                         HorizontalAlignment="Center" VerticalAlignment="Center"
-                                         Stroke="#37204D" StrokeThickness="1" Opacity="0.78"/>
-                                <Ellipse Width="294" Height="294"
-                                         HorizontalAlignment="Center" VerticalAlignment="Center"
-                                         Stroke="#A855F7" StrokeThickness="1.1"
-                                         StrokeDashArray="1.2,5.2" Opacity="0.88">
-                                    <Ellipse.RenderTransform>
-                                        <RotateTransform CenterX="147" CenterY="147"/>
-                                    </Ellipse.RenderTransform>
-                                    <Ellipse.Triggers>
-                                        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                                            <BeginStoryboard>
-                                                <Storyboard>
-                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
-                                                                     From="360" To="0" Duration="0:0:32"
-                                                                     RepeatBehavior="Forever"/>
-                                                </Storyboard>
-                                            </BeginStoryboard>
-                                        </EventTrigger>
-                                    </Ellipse.Triggers>
-                                </Ellipse>
-                                <Ellipse Width="252" Height="252"
-                                         HorizontalAlignment="Center" VerticalAlignment="Center"
-                                         Stroke="#75449A" StrokeThickness="1" Opacity="0.55">
-                                    <Ellipse.RenderTransform>
-                                        <RotateTransform CenterX="126" CenterY="126"/>
-                                    </Ellipse.RenderTransform>
-                                    <Ellipse.Triggers>
-                                        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                                            <BeginStoryboard>
-                                                <Storyboard>
-                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
-                                                                     From="0" To="360" Duration="0:0:54"
-                                                                     RepeatBehavior="Forever"/>
-                                                </Storyboard>
-                                            </BeginStoryboard>
-                                        </EventTrigger>
-                                    </Ellipse.Triggers>
-                                </Ellipse>
-                                <Ellipse Width="208" Height="208"
-                                         HorizontalAlignment="Center" VerticalAlignment="Center"
-                                         Fill="#10091A" Stroke="#5B3478" StrokeThickness="1.2"/>
-                                <Ellipse x:Name="CockpitCoreGlow" Width="174" Height="174"
-                                         HorizontalAlignment="Center" VerticalAlignment="Center"
-                                         Opacity="1">
-                                    <Ellipse.Fill>
-                                        <RadialGradientBrush RadiusX="0.76" RadiusY="0.76">
-                                            <GradientStop Color="#6D3C91" Offset="0"/>
-                                            <GradientStop Color="#351A4E" Offset="0.55"/>
-                                            <GradientStop Color="#120A1C" Offset="1"/>
-                                        </RadialGradientBrush>
-                                    </Ellipse.Fill>
-                                </Ellipse>
-                                <Ellipse Width="142" Height="142"
-                                         HorizontalAlignment="Center" VerticalAlignment="Center"
-                                         Stroke="#DCC0F5" StrokeThickness="1"
-                                         Opacity="0.72"/>
-                                <Button x:Name="ConnectVpnButton" Width="116" Height="116"
-                                        HorizontalAlignment="Center" VerticalAlignment="Center"
-                                        Click="ConnectVpn_Click" IsEnabled="False"
-                                        Background="#1B0D2B" Foreground="#FFFFFF"
-                                        BorderBrush="#E9D5FF" BorderThickness="1.2"
-                                        Cursor="Hand" ToolTip="Подключить или отключить VPN">
-                                    <Button.Template>
-                                        <ControlTemplate TargetType="Button">
-                                            <Border x:Name="PowerSurface"
-                                                    Background="{TemplateBinding Background}"
-                                                    BorderBrush="{TemplateBinding BorderBrush}"
-                                                    BorderThickness="{TemplateBinding BorderThickness}"
-                                                    CornerRadius="58">
-                                                <ContentPresenter HorizontalAlignment="Center"
-                                                                  VerticalAlignment="Center"/>
-                                            </Border>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="PowerSurface" Property="BorderBrush" Value="#FFFFFF"/>
-                                                    <Setter TargetName="PowerSurface" Property="Background" Value="#28143B"/>
-                                                </Trigger>
-                                                <Trigger Property="IsPressed" Value="True">
-                                                    <Setter TargetName="PowerSurface" Property="Opacity" Value="0.78"/>
-                                                </Trigger>
-                                                <Trigger Property="IsEnabled" Value="False">
-                                                    <Setter TargetName="PowerSurface" Property="Opacity" Value="0.5"/>
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
-                                        </ControlTemplate>
-                                    </Button.Template>
-                                    <StackPanel HorizontalAlignment="Center">
-                                        <Viewbox Width="23" Height="23" HorizontalAlignment="Center">
-                                            <Path Data="M 10,1 L 10,9 M 4.2,4.7 A 8,8 0 1 0 15.8,4.7"
-                                                  Stroke="#FFFFFF" StrokeThickness="1.8"
-                                                  Fill="Transparent" StrokeStartLineCap="Round"
-                                                  StrokeEndLineCap="Round"/>
-                                        </Viewbox>
-                                        <TextBlock Text="ПОДКЛЮЧИТЬ" Foreground="#FFFFFF"
-                                                   FontSize="9" FontWeight="Bold"
-                                                   HorizontalAlignment="Center" Margin="0,8,0,0"/>
-                                    </StackPanel>
-                                </Button>
-                                <Button x:Name="DisconnectVpnButton" Visibility="Collapsed"
-                                        IsEnabled="False" Click="DisconnectVpn_Click"/>
-                            </Grid>
+                                <!-- Rotating orbit tracks and satellites -->
+                                <Grid x:Name="FluxOrbitLayer" Width="540" Height="340"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Grid.RenderTransform>
+                                        <RotateTransform x:Name="FluxOrbitRotation" CenterX="270" CenterY="170"/>
+                                    </Grid.RenderTransform>
+                                    <Ellipse Width="520" Height="250"
+                                             HorizontalAlignment="Center" VerticalAlignment="Center"
+                                             Stroke="#D946EF" StrokeThickness="1.8" Opacity="0.9"/>
+                                    <Ellipse Width="500" Height="232"
+                                             HorizontalAlignment="Center" VerticalAlignment="Center"
+                                             Stroke="#A855F7" StrokeThickness="1.3" Opacity="0.82"/>
+                                    <Ellipse Width="480" Height="214"
+                                             HorizontalAlignment="Center" VerticalAlignment="Center"
+                                             Stroke="#E879F9" StrokeThickness="0.9" Opacity="0.66"/>
+                                    <Ellipse Width="456" Height="194"
+                                             HorizontalAlignment="Center" VerticalAlignment="Center"
+                                             Stroke="#7E22CE" StrokeThickness="1" Opacity="0.58"/>
+                                    <Ellipse Width="432" Height="174"
+                                             HorizontalAlignment="Center" VerticalAlignment="Center"
+                                             Stroke="#C026D3" StrokeThickness="0.8" Opacity="0.48"/>
+                                    <Ellipse Width="520" Height="250" HorizontalAlignment="Center"
+                                             VerticalAlignment="Center" Stroke="#F0ABFC"
+                                             StrokeThickness="1" StrokeDashArray="1,8" Opacity="0.5"/>
+                                    <!-- Orbit satellites -->
+                                    <Ellipse Width="11" Height="11" Fill="#F5D0FE"
+                                             HorizontalAlignment="Left" VerticalAlignment="Center"
+                                             Margin="8,0,0,0"/>
+                                    <Ellipse Width="7" Height="7" Fill="#D946EF"
+                                             HorizontalAlignment="Right" VerticalAlignment="Center"
+                                             Margin="0,0,9,0"/>
+                                    <Ellipse Width="8" Height="8" Fill="#E9D5FF"
+                                             HorizontalAlignment="Center" VerticalAlignment="Top"
+                                             Margin="0,8,0,0"/>
+                                    <Ellipse Width="6" Height="6" Fill="#C084FC"
+                                             HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                                             Margin="0,0,0,9"/>
+                                    <Ellipse Width="5" Height="5" Fill="#F0ABFC"
+                                             HorizontalAlignment="Left" VerticalAlignment="Top"
+                                             Margin="85,65,0,0"/>
+                                    <Ellipse Width="5" Height="5" Fill="#F0ABFC"
+                                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                             Margin="0,0,85,65"/>
+                                </Grid>
 
-                            <StackPanel Grid.Column="2" HorizontalAlignment="Center"
-                                        VerticalAlignment="Center">
-                                <Border Width="42" Height="42" CornerRadius="14"
-                                        Background="#110B19" BorderBrush="#56376F"
-                                        BorderThickness="1" HorizontalAlignment="Center">
-                                    <TextBlock Text="↗" Foreground="#D8B4FE"
-                                               FontSize="20" HorizontalAlignment="Center"
-                                               VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Text="МАРШРУТ" Foreground="#8E7B9C"
-                                           FontSize="8" FontWeight="Bold"
-                                           HorizontalAlignment="Center" Margin="0,10,0,0"/>
-                                <TextBlock Text="Интернет" Foreground="#DCC8EA"
-                                           FontSize="9" HorizontalAlignment="Center"
-                                           Margin="0,4,0,0"/>
-                            </StackPanel>
+                                <!-- Plasma core: layered translucent volume, not a pulsing button. -->
+                                <Grid Width="260" Height="260"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Ellipse Width="252" Height="252"
+                                             HorizontalAlignment="Center" VerticalAlignment="Center"
+                                             Fill="#281039" Opacity="0.44"/>
+                                    <Ellipse x:Name="CockpitCoreGlow" Width="226" Height="226"
+                                             HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Ellipse.Fill>
+                                            <RadialGradientBrush Center="0.48,0.46"
+                                                                 GradientOrigin="0.43,0.4"
+                                                                 RadiusX="0.72" RadiusY="0.72">
+                                                <GradientStop Color="#F5D0FE" Offset="0"/>
+                                                <GradientStop Color="#D8A4F5" Offset="0.22"/>
+                                                <GradientStop Color="#A855D8" Offset="0.55"/>
+                                                <GradientStop Color="#552477" Offset="0.82"/>
+                                                <GradientStop Color="#170B25" Offset="1"/>
+                                            </RadialGradientBrush>
+                                        </Ellipse.Fill>
+                                        <Ellipse.Effect>
+                                            <System.Windows.Media.Effects.DropShadowEffect Color="#D946EF"
+                                                BlurRadius="42" ShadowDepth="0" Opacity="0.48"/>
+                                        </Ellipse.Effect>
+                                    </Ellipse>
+                                    <Ellipse Width="190" Height="190" HorizontalAlignment="Center"
+                                             VerticalAlignment="Center" Stroke="#F5D0FE"
+                                             StrokeThickness="0.8" Opacity="0.32"/>
+                                    <Canvas Width="220" Height="220" HorizontalAlignment="Center"
+                                            VerticalAlignment="Center" IsHitTestVisible="False">
+                                        <Path Data="M 110,110 C 78,92 66,54 39,31 M 110,110 C 91,75 97,43 86,12 M 110,110 C 129,76 148,48 176,23 M 110,110 C 143,96 178,92 210,76 M 110,110 C 144,127 172,151 199,185 M 110,110 C 91,143 79,174 63,209 M 110,110 C 76,126 48,148 20,178 M 110,110 C 76,102 42,101 8,111"
+                                              Stroke="#FCE7FF" StrokeThickness="2.1"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                              Opacity="0.62"/>
+                                        <Path Data="M 110,110 C 88,83 91,55 72,26 M 110,110 C 128,86 131,56 151,31 M 110,110 C 145,116 174,132 205,151 M 110,110 C 92,145 102,178 89,211 M 110,110 C 77,115 52,132 24,151"
+                                              Stroke="#E9D5FF" StrokeThickness="1.2"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                              Opacity="0.46"/>
+                                        <Ellipse Canvas.Left="104" Canvas.Top="104" Width="12" Height="12"
+                                                 Fill="#FFFFFF" Opacity="0.9"/>
+                                    </Canvas>
+                                </Grid>
+
+                                <!-- Horizontal particle stream, kept level while the orbital field rotates. -->
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
+                                            VerticalAlignment="Center" IsHitTestVisible="False">
+                                    <Ellipse Width="12" Height="12" Fill="#E9D5FF" Opacity="0.92"/>
+                                    <Ellipse Width="9" Height="9" Fill="#D8B4FE" Opacity="0.85" Margin="5,0"/>
+                                    <Ellipse Width="7" Height="7" Fill="#C084FC" Opacity="0.8" Margin="5,0"/>
+                                    <Ellipse Width="5" Height="5" Fill="#F0ABFC" Opacity="0.75" Margin="5,0"/>
+                                    <Ellipse Width="3" Height="3" Fill="#E9D5FF" Opacity="0.7" Margin="5,0"/>
+                                    <Ellipse Width="2" Height="2" Fill="#FFFFFF" Opacity="0.65" Margin="5,0"/>
+                                    <Ellipse Width="3" Height="3" Fill="#E9D5FF" Opacity="0.7" Margin="5,0"/>
+                                    <Ellipse Width="5" Height="5" Fill="#F0ABFC" Opacity="0.75" Margin="5,0"/>
+                                    <Ellipse Width="7" Height="7" Fill="#C084FC" Opacity="0.8" Margin="5,0"/>
+                                    <Ellipse Width="9" Height="9" Fill="#D8B4FE" Opacity="0.85" Margin="5,0"/>
+                                    <Ellipse Width="12" Height="12" Fill="#E9D5FF" Opacity="0.92"/>
+                                </StackPanel>
+                            </Grid>
                         </Grid>
 
-                        <Grid Grid.Row="2" Margin="26,0,26,22">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
+                        <Grid Grid.Row="2" Margin="30,0,30,26">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <StackPanel HorizontalAlignment="Center" Margin="0,0,0,18">
                                 <TextBlock x:Name="ConnectionStatusText" Text="Не подключено"
-                                           Foreground="#F7F1FC" FontSize="23"
-                                           FontWeight="SemiBold"/>
+                                           Foreground="#F8F0FF" FontSize="22"
+                                           FontWeight="SemiBold" HorizontalAlignment="Center"/>
                                 <TextBlock x:Name="ConnectionElapsedText" Text=""
                                            Foreground="#CBA6F3" FontSize="10"
-                                           Margin="0,6,0,0"/>
+                                           Margin="0,6,0,0" HorizontalAlignment="Center"/>
                             </StackPanel>
-                            <Border Grid.Column="1" Background="#0D0914"
+                            <Border Grid.Row="1" Background="#0D0914"
                                     BorderBrush="#352044" BorderThickness="1"
-                                    CornerRadius="12" Padding="14,11"
-                                    VerticalAlignment="Center">
-                                <StackPanel>
-                                    <TextBlock Text="ВЫБРАННЫЙ УЗЕЛ" Foreground="#796A88"
-                                               FontSize="8" FontWeight="Bold"/>
+                                    CornerRadius="12" Padding="15,10"
+                                    HorizontalAlignment="Center" Margin="0,0,0,15">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="УЗЕЛ" Foreground="#796A88"
+                                               FontSize="8" FontWeight="Bold"
+                                               VerticalAlignment="Center" Margin="0,0,10,0"/>
                                     <TextBlock Text="{Binding ElementName=ServersList, Path=SelectedItem.DisplayName, TargetNullValue=Не выбран}"
                                                Foreground="#E9D5FF" FontSize="10"
-                                               FontWeight="SemiBold" Margin="0,5,0,0"
-                                               MaxWidth="180" TextTrimming="CharacterEllipsis"/>
+                                               FontWeight="SemiBold" MaxWidth="220"
+                                               TextTrimming="CharacterEllipsis"/>
                                     <TextBlock Text="{Binding ElementName=ServersList, Path=SelectedItem.Protocol}"
                                                Foreground="#B78AE0" FontSize="9"
-                                               Margin="0,3,0,0"/>
+                                               Margin="9,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Border>
+                            <Button x:Name="ConnectVpnButton" Grid.Row="2" Width="220" Height="48"
+                                    HorizontalAlignment="Center" Click="ConnectVpn_Click"
+                                    IsEnabled="False" Background="#7C3AED" Foreground="#FFFFFF"
+                                    BorderBrush="#D8B4FE" BorderThickness="1"
+                                    Cursor="Hand" ToolTip="Подключить или отключить VPN">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="PowerSurface"
+                                                Background="{TemplateBinding Background}"
+                                                BorderBrush="{TemplateBinding BorderBrush}"
+                                                BorderThickness="{TemplateBinding BorderThickness}"
+                                                CornerRadius="15">
+                                            <ContentPresenter HorizontalAlignment="Center"
+                                                              VerticalAlignment="Center"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="PowerSurface" Property="Background" Value="#9333EA"/>
+                                                <Setter TargetName="PowerSurface" Property="BorderBrush" Value="#F5D0FE"/>
+                                            </Trigger>
+                                            <Trigger Property="IsPressed" Value="True">
+                                                <Setter TargetName="PowerSurface" Property="Opacity" Value="0.82"/>
+                                            </Trigger>
+                                            <Trigger Property="IsEnabled" Value="False">
+                                                <Setter TargetName="PowerSurface" Property="Opacity" Value="0.42"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <TextBlock Text="ПОДКЛЮЧИТЬ" FontSize="11"
+                                           FontWeight="Bold" LetterSpacing="1"/>
+                            </Button>
+                            <Button x:Name="DisconnectVpnButton" Visibility="Collapsed"
+                                    IsEnabled="False" Click="DisconnectVpn_Click"/>
                         </Grid>
                     </Grid>
                 </Border>
