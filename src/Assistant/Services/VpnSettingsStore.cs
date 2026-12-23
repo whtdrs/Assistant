@@ -47,6 +47,8 @@ public static class VpnSettingsStore
                     settings = settings with { AutoUpdateSubscriptions = true };
                 if (!propertyNames.Contains("subscriptionUpdateIntervalHours"))
                     settings = settings with { SubscriptionUpdateIntervalHours = 12 };
+                if (!propertyNames.Contains("engineMode"))
+                    settings = settings with { EngineMode = "automatic" };
             }
 
             return IsValid(settings) ? settings : new VpnSettings();
