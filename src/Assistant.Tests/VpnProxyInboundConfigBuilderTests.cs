@@ -23,7 +23,7 @@ public sealed class VpnProxyInboundConfigBuilderTests
         Assert.Equal("socks", inbound["protocol"]!.GetValue<string>());
         Assert.Equal("127.0.0.1", inbound["listen"]!.GetValue<string>());
         Assert.Equal(23456, inbound["port"]!.GetValue<int>());
-        Assert.Equal(true, inbound["settings"]!["udp"]!.GetValue<bool>());
+        Assert.True(inbound["settings"]!["udp"]!.GetValue<bool>());
         Assert.Equal("vless", result["outbounds"]![0]!["protocol"]!.GetValue<string>());
     }
 
