@@ -270,7 +270,7 @@
                                 </Grid.ColumnDefinitions>
 
                                 <!-- Soft atmospheric wave behind the power control -->
-                                <Path x:Name="CockpitCoreGlow"
+                                <Path x:Name="CockpitCoreGlow" Grid.ColumnSpan="3"
                                       Data="M 0,285 C 95,125 150,390 245,230 C 335,75 385,100 470,235 C 515,310 555,270 620,185 L 620,430 L 0,430 Z"
                                       Stretch="Fill" Opacity="0.58" IsHitTestVisible="False">
                                     <Path.Fill>
@@ -284,7 +284,8 @@
                                         <BlurEffect Radius="24"/>
                                     </Path.Effect>
                                 </Path>
-                                <Path Data="M 0,285 C 95,125 150,390 245,230 C 335,75 385,100 470,235 C 515,310 555,270 620,185"
+                                <Path Grid.ColumnSpan="3"
+                                      Data="M 0,285 C 95,125 150,390 245,230 C 335,75 385,100 470,235 C 515,310 555,270 620,185"
                                       Stretch="Fill" Stroke="#B98AFF" StrokeThickness="2"
                                       Opacity="0.7" IsHitTestVisible="False">
                                     <Path.Effect>
