@@ -553,15 +553,20 @@ internal static class Program
         else
             addresses = await Dns.GetHostAddressesAsync(host);
 
-        var usable = addresses.Distinct().Where(address =>
-            !address.Equals(IPAddress.Any) &&
-            !address.Equals(IPAddress.IPv6Any) &&
-            !IPAddress.IsLoopback(address) &&
-            !address.IsIPv6LinkLocal &&
-            !address.IsIPv6Multicast &&
-            !(address.AddressFamily == AddressFamily.InterNetwork &&
-              (address.GetAddressBytes()[0] is 0 or >= 224 ||
-               (address.GetAddressBytes()[0] == 169 && address.GetAddressBytes()[1] == 254))))
+        var usable = addresses
+            .Select(address => address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address)
+            .Distinct()
+            .Where(address =>
+                !address.Equals(IPAddress.Any) &&
+                !address.Equals(IPAddress.IPv6Any) &&
+                !IPAddress.IsLoopback(address) &&
+                !address.IsIPv6LinkLocal &&
+                !address.IsIPv6SiteLocal &&
+                !address.IsIPv6Multicast &&
+                !(address.AddressFamily == AddressFamily.InterNetworkV6 && address.ScopeId != 0) &&
+                !(address.AddressFamily == AddressFamily.InterNetwork &&
+                  (address.GetAddressBytes()[0] is 0 or >= 224 ||
+                   (address.GetAddressBytes()[0] == 169 && address.GetAddressBytes()[1] == 254))))
             .Take(17)
             .ToArray();
 
