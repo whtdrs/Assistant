@@ -8,11 +8,11 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/Assistant;component/VpnServerItemTemplate.xaml"/>
             </ResourceDictionary.MergedDictionaries>
-        <SolidColorBrush x:Key="VpnSurface" Color="#09070D"/>
-        <SolidColorBrush x:Key="VpnSurfaceRaised" Color="#100B18"/>
-        <SolidColorBrush x:Key="VpnStroke" Color="#2B1D38"/>
-        <SolidColorBrush x:Key="VpnMuted" Color="#988BA5"/>
-        <SolidColorBrush x:Key="VpnText" Color="#F5EFFA"/>
+        <SolidColorBrush x:Key="VpnSurface" Color="#000000"/>
+        <SolidColorBrush x:Key="VpnSurfaceRaised" Color="#050505"/>
+        <SolidColorBrush x:Key="VpnStroke" Color="#352044"/>
+        <SolidColorBrush x:Key="VpnMuted" Color="#A99EAF"/>
+        <SolidColorBrush x:Key="VpnText" Color="#F8F4FA"/>
         <SolidColorBrush x:Key="VpnAccent" Color="#A855F7"/>
 
         <Style x:Key="VpnCard" TargetType="Border">
@@ -106,9 +106,10 @@
         </Style>
 
         <Style x:Key="VpnSectionTitle" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource VpnText}"/>
-            <Setter Property="FontFamily" Value="Segoe UI Semibold"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/>
             <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
 
         <Style x:Key="VpnActionButton" TargetType="Button">
