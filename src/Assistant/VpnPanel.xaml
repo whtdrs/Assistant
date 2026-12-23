@@ -291,7 +291,7 @@
                                             HorizontalAlignment="Center" Width="280">
                                     <TextBlock Text="ЗАЩИЩЁННОЕ СОЕДИНЕНИЕ"
                                                Foreground="#A994B8" FontSize="9"
-                                               FontWeight="SemiBold" CharacterSpacing="1.4"
+                                               FontWeight="SemiBold"
                                                HorizontalAlignment="Center"/>
                                     <Grid Width="226" Height="226" Margin="0,20,0,14">
                                         <Ellipse Width="218" Height="218" Stroke="#241632"
