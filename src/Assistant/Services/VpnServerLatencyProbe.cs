@@ -120,7 +120,7 @@ public static class VpnServerLatencyProbe
     private static bool IsValidEndpoint(string value, string portText, out int port)
     {
         port = 0;
-        host = value.Trim();
+        var host = value.Trim();
         return host.Length is > 0 and <= 253 &&
                !host.Any(char.IsWhiteSpace) &&
                int.TryParse(portText, out port) &&
