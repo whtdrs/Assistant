@@ -618,6 +618,8 @@
                                                                        FontSize="9" Margin="0,3,0,0"/>
                                                             <TextBlock Text="{Binding ServerCountLabel}" Foreground="#C4A0E8"
                                                                        FontSize="9" Margin="0,4,0,0"/>
+                                                            <TextBlock Text="{Binding LastUpdatedLabel}" Foreground="#81758D"
+                                                                       FontSize="8" Margin="0,3,0,0"/>
                                                         </StackPanel>
                                                         <Button Grid.Column="3" Content="⋯" Tag="{Binding Id}"
                                                                 Width="34" Height="34" Padding="0"
