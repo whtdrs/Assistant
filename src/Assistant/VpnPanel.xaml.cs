@@ -220,10 +220,28 @@ public partial class VpnPanel : UserControl
         }
 
 
+        // Restore the last selected endpoint even when AutoConnect is disabled.
+        // AutoConnect controls tunnel startup only; it must not control UI selection persistence.
+        if (ServersList.SelectedItem is null)
+            RestoreLastSelectedServer();
+
         if (ServersList.SelectedItem is null)
             SelectedServerText.Text = string.Empty;
 
         UpdateConnectionControls();
+    }
+
+    private void RestoreLastSelectedServer()
+    {
+        var settings = VpnSettingsStore.Load();
+        if (settings.LastServerSubscriptionId is not { } subscriptionId ||
+            string.IsNullOrWhiteSpace(settings.LastServerFingerprint))
+            return;
+
+        var server = VpnServerIdentity.FindServer(
+            _subscriptions, subscriptionId, settings.LastServerFingerprint);
+        if (server is not null)
+            ServersList.SelectedItem = server;
     }
 
     private void SubscriptionsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
