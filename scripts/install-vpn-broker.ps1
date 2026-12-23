@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory = $true)]
     [ValidateNotNullOrEmpty()]
-    [string]$SourceDirectory
+    [string]$SourceDirectory,
+    [switch]$SkipKillSwitchService
 )
 
 $ErrorActionPreference = "Stop"
@@ -124,4 +125,18 @@ foreach ($file in $requiredFiles) {
 }
 
 Write-Host "Protected VPN broker installed to: $destination"
+
+if (-not $SkipKillSwitchService) {
+    $killSwitchInstaller = Join-Path $PSScriptRoot "install-vpn-killswitch-service.ps1"
+    if (-not (Test-Path -LiteralPath $killSwitchInstaller -PathType Leaf)) {
+        throw "The VPN protection service installer is missing: $killSwitchInstaller"
+    }
+
+    # The published Assistant output already contains the service binaries.
+    # Install the service alongside the broker so enabling Kill Switch in the UI
+    # never depends on a separate manual setup step.
+    & $killSwitchInstaller -SourceDirectory $source
+    Write-Host "Assistant VPN protection service installed and running."
+}
+
 Write-Host "Assistant can now be run from its normal build or publish directory."
