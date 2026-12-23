@@ -373,6 +373,9 @@ internal static class WfpFilterInstaller
                 filter.SubLayerKey != WfpPolicyIdentity.SublayerKey ||
                 (filter.Flags & FilterPersistent) == 0 ||
                 ((filter.Flags & FilterClearActionRight) != 0) != rule.ClearActionRight ||
+                filter.Weight.Type != WfpNative.FwpUint8 ||
+                filter.Weight.UInt8 != rule.Weight ||
+                filter.FilterId == 0 ||
                 filter.Action.Type != (rule.Action == WfpFilterAction.Block
                     ? WfpNative.FwpActionBlock
                     : WfpNative.FwpActionPermit) ||
