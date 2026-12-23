@@ -149,6 +149,8 @@ public static class WfpPolicyPlanBuilder
             : Array.Empty<IPAddress>();
         if (includeTunnelPermits &&
             (tunnelAddresses.Length is < 1 or > 16 ||
+             tunnelAddresses.Count(address => address.AddressFamily == AddressFamily.InterNetwork) > 8 ||
+             tunnelAddresses.Count(address => address.AddressFamily == AddressFamily.InterNetworkV6) > 8 ||
              !tunnelAddresses.Any(address => address.AddressFamily == AddressFamily.InterNetwork) ||
              tunnelAddresses.Any(address =>
                  IPAddress.IsLoopback(address) ||
@@ -156,7 +158,9 @@ public static class WfpPolicyPlanBuilder
                  address.Equals(IPAddress.IPv6Any) ||
                  address.IsIPv6Multicast ||
                  address.IsIPv6LinkLocal ||
+                 address.IsIPv6SiteLocal ||
                  address.IsIPv4MappedToIPv6 ||
+                 (address.AddressFamily == AddressFamily.InterNetworkV6 && address.ScopeId != 0) ||
                  (address.AddressFamily == AddressFamily.InterNetwork &&
                   (address.GetAddressBytes()[0] is 0 or >= 224)))))
             throw new ArgumentException("The verified tunnel must have one to sixteen usable unicast addresses.", nameof(requestedTunnelAddresses));
