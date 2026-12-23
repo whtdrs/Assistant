@@ -57,12 +57,15 @@ try {
 
     & .\scripts\install-vpn-killswitch-service.ps1 -SourceDirectory $serviceOutput
 
+    # Opt in only for this isolated, elevated runtime-test invocation.
+    $env:ASSISTANT_RUN_WFP_RUNTIME_TESTS = "1"
     dotnet test .\src\Assistant.Tests\Assistant.Tests.csproj --configuration Release --no-build --no-restore --filter "Category=WfpRuntime"
     if ($LASTEXITCODE -ne 0) {
         throw "WFP runtime integration tests failed."
     }
 }
 finally {
+    Remove-Item Env:ASSISTANT_RUN_WFP_RUNTIME_TESTS -ErrorAction SilentlyContinue
     $serviceExecutable = Join-Path $serviceDirectory "AssistantVpnKillSwitchService.exe"
     if (Test-Path -LiteralPath $serviceExecutable -PathType Leaf) {
         & $serviceExecutable --recover
