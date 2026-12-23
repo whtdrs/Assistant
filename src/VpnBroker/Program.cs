@@ -921,8 +921,8 @@ internal static class Program
                 try { await readCommand; }
                 catch (OperationCanceledException) { }
 
-                await StopProcessAsync(engineProcess);
                 await StopProcessAsync(tunnelProcess);
+                await StopProcessAsync(engineProcess);
                 await SendAsync(writer, "exited", null);
                 break;
             }
@@ -930,8 +930,8 @@ internal static class Program
             var nextLine = await readCommand;
             if (nextLine is null)
             {
-                await StopProcessAsync(engineProcess);
                 await StopProcessAsync(tunnelProcess);
+                await StopProcessAsync(engineProcess);
                 break;
             }
 
