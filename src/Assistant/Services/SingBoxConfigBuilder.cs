@@ -27,7 +27,9 @@ public sealed class SingBoxConfigBuilder
         string address,
         string dnsProfile,
         IReadOnlyList<System.Net.IPAddress>? systemDnsAddresses,
-        string? customDnsAddresses = null)
+        string? customDnsAddresses = null,
+        bool routingEnabled = false,
+        string? routingProcessNames = null)
     {
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri))
             throw new InvalidOperationException("Некорректная VPN-ссылка.");
@@ -57,6 +59,33 @@ public sealed class SingBoxConfigBuilder
                 "Этот протокол пока не подключён к sing-box. Поддерживаются Hysteria2 и TUIC.")
         };
 
+        var route = new JsonObject
+        {
+            ["default_domain_resolver"] = "dns-remote",
+            ["auto_detect_interface"] = true,
+            ["final"] = "proxy"
+        };
+
+        if (routingEnabled)
+        {
+            var processNames = (routingProcessNames ?? string.Empty)
+                .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (processNames.Length == 0)
+                throw new InvalidOperationException("Для маршрутизации укажите хотя бы одно имя процесса (например, telegram.exe).");
+            if (processNames.Length > 128 || processNames.Any(name => name.Length > 128 || name.Contains('\\') || name.Contains('/') || name.Any(char.IsControl) || name.Contains('*') || name.Contains('?')))
+                throw new InvalidOperationException("Список процессов маршрутизации содержит недопустимое имя или превышает 128 процессов.");
+            route["rules"] = new JsonArray
+            {
+                new JsonObject
+                {
+                    ["process_name"] = new JsonArray(processNames.Select(name => (JsonNode?)JsonValue.Create(name)).ToArray()),
+                    ["outbound"] = "direct"
+                }
+            };
+        }
+
         var root = new JsonObject
         {
             ["log"] = new JsonObject { ["level"] = "warn" },
@@ -85,13 +114,7 @@ public sealed class SingBoxConfigBuilder
                 outbound,
                 new JsonObject { ["type"] = "direct", ["tag"] = "direct" }
             },
-            ["route"] = new JsonObject
-            {
-                // sing-box 1.14 requires an explicit resolver for domain-based proxy endpoints.
-                ["default_domain_resolver"] = "dns-remote",
-                ["auto_detect_interface"] = true,
-                ["final"] = "proxy"
-            }
+            ["route"] = route
         };
 
         return root.ToJsonString(JsonOptions);
