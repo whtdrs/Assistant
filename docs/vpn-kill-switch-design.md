@@ -146,3 +146,21 @@ The setting defaults off and is not exposed in the UI. No claim of production re
 The implementation reserves fixed provider, sublayer and per-filter GUIDs in `src/VpnKillSwitch/WfpPolicyIdentity.cs`. The identifiers distinguish the IPv4 and IPv6 block filters from their respective bootstrap allow filters. They are an ownership boundary for future reconciliation and recovery: cleanup code must delete only filter keys recognized by this manifest and must never infer ownership from a display name or broad layer match. The schema version is explicit so a future service can migrate policy state deliberately.
 
 This is identity metadata only. It does not register a provider, create a sublayer, install filters, or change network traffic.
+
+
+## Windows runtime validation checkpoint
+
+The Windows build workflow now runs destructive WFP integration checks only on its disposable, elevated GitHub-hosted Windows runner, after all network-dependent build and integration steps have completed. The regular unit/integration suite explicitly excludes these tests.
+
+The runtime checks exercise the native WFP API rather than only the policy planner:
+
+- Install and read back the persistent base policy across all four ALE authorization layers.
+- Verify that the probe process can connect to its exact IPv4 bootstrap endpoint (application ID, address, TCP protocol and port), while a second reachable public IPv4 endpoint is blocked.
+- Remove the persistent policy and verify that no Assistant-owned filters remain.
+- In a separate child process, install the persistent base policy and a dynamic tunnel-permit session, then forcibly terminate that process.
+- Verify that the dynamic tunnel permits disappear with the owning process while the persistent base block policy remains installed and queryable; finally remove the persistent policy and verify cleanup.
+
+The dynamic-session crash test uses a synthetic non-zero interface LUID. It validates WFP filter installation, readback and session lifetime only; it does not claim that packets traverse a real Wintun/TUN adapter. The live traffic assertion currently covers IPv4 TCP only. IPv6 filters are installed and read back, but live IPv6 blocking, actual tunnel-route traffic, service SCM restart with an armed policy, reboot, sleep/resume, network handoff, upgrade and uninstall remain separate validation requirements.
+
+The WFP runtime test registers Assistant's provider and sublayer on the disposable runner. It removes all Assistant-owned filters before the job completes; the runner itself is discarded after the job. No test is intended to run against an existing user installation or an ordinary developer workstation.
+
