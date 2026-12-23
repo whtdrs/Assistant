@@ -81,6 +81,8 @@ public sealed class Tun2ProxyCommandBuilderTests
 
     [Theory]
     [InlineData("224.0.0.1")]
+    [InlineData("240.0.0.1")]
+    [InlineData("255.255.255.255")]
     [InlineData("ff02::1")]
     public void RejectsMulticastBypassAddresses(string address)
     {
