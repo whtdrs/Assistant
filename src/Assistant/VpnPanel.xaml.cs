@@ -446,6 +446,22 @@ public partial class VpnPanel : UserControl
     private void UpdateConnectionControls()
     {
         var connected = _engine.IsConnected;
+        var hasSelectedServer = ServersList.SelectedItem is VpnServer;
+        SessionHeaderBadge.Visibility = connected
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        SessionMetricPanel.Visibility = connected
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        ProtocolMetricPanel.Visibility = hasSelectedServer
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        SelectedNodeCard.Visibility = hasSelectedServer
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        RouteVpnNodePanel.Visibility = hasSelectedServer
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         UpdateCockpitVisualState(connected);
         ConnectButtonStateText.Text = _isDisconnecting
             ? "Отключение…"
