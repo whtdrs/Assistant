@@ -30,6 +30,7 @@ public partial class VpnPanel : UserControl
     private readonly DispatcherTimer _connectionTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer _subscriptionUpdateTimer = new() { Interval = TimeSpan.FromMinutes(1) };
     private CancellationTokenSource? _pingCancellation;
+    private bool _isPinging;
     private readonly Stopwatch _fluxOrbitClock = Stopwatch.StartNew();
     private TimeSpan _lastFluxOrbitFrame;
     private double _fluxOrbitDegreesPerSecond = 24;
@@ -417,9 +418,10 @@ public partial class VpnPanel : UserControl
 
     private async void PingServers_Click(object sender, RoutedEventArgs e)
     {
-        if (_isRefreshing || _subscriptions.Count == 0)
+        if (_isRefreshing || _isPinging || _subscriptions.Count == 0)
             return;
 
+        _isPinging = true;
         _pingCancellation?.Cancel();
         _pingCancellation?.Dispose();
         _pingCancellation = new CancellationTokenSource();
@@ -430,7 +432,7 @@ public partial class VpnPanel : UserControl
 
         try
         {
-            var semaphore = new SemaphoreSlim(4, 4);
+            using var semaphore = new SemaphoreSlim(4, 4);
             var measured = new System.Collections.Concurrent.ConcurrentDictionary<string, int?>();
             var servers = _subscriptions
                 .SelectMany(subscription => subscription.Servers ?? Array.Empty<VpnServer>())
@@ -473,11 +475,19 @@ public partial class VpnPanel : UserControl
         {
             SelectedServerText.Text = "Проверка пинга отменена.";
         }
+        catch (OperationCanceledException)
+        {
+            SelectedServerText.Text = "Проверка пинга отменена.";
+        }
+        catch (Exception exception)
+        {
+            SelectedServerText.Text = "Не удалось проверить серверы: " + exception.Message;
+        }
         finally
         {
-            semaphoreCleanup:
+            _isPinging = false;
             PingServersButton.Content = "Проверить пинг";
-            PingServersButton.IsEnabled = true;
+            PingServersButton.IsEnabled = !_isRefreshing;
         }
     }
 
@@ -1230,7 +1240,7 @@ public partial class VpnPanel : UserControl
 
     private async Task RefreshSubscriptionsAsync(bool automatic)
     {
-        if (_isRefreshing || _subscriptions.Count == 0)
+        if (_isRefreshing || _isPinging || _subscriptions.Count == 0)
             return;
 
         _isRefreshing = true;
@@ -1464,7 +1474,7 @@ public partial class VpnPanel : UserControl
     {
         AddSubscriptionButton.IsEnabled = !busy;
         RefreshSubscriptionsButton.IsEnabled = !busy;
-        PingServersButton.IsEnabled = !busy;
+        PingServersButton.IsEnabled = !busy && !_isPinging;
         SubscriptionInput.IsEnabled = !busy;
         SubscriptionsList.IsEnabled = !busy;
         ServersList.IsEnabled = !busy;
