@@ -47,7 +47,7 @@ public partial class VpnPanel : UserControl
         AutoConnectCheckBox.IsChecked = vpnSettings.AutoConnect;
         KillSwitchCheckBox.IsChecked = vpnSettings.KillSwitchEnabled;
         AutoUpdateSubscriptionsCheckBox.IsChecked = vpnSettings.AutoUpdateSubscriptions;
-        SubscriptionUpdateIntervalCombo.SelectedValue = vpnSettings.SubscriptionUpdateIntervalHours;
+        SubscriptionUpdateIntervalCombo.SelectedValue = vpnSettings.SubscriptionUpdateIntervalHours.ToString();
         SubscriptionUpdateIntervalCombo.IsEnabled = vpnSettings.AutoUpdateSubscriptions;
         AutoUpdateStatusText.Text = vpnSettings.AutoUpdateSubscriptions
             ? $"Автообновление включено: каждые {vpnSettings.SubscriptionUpdateIntervalHours} ч."
@@ -399,7 +399,7 @@ public partial class VpnPanel : UserControl
         catch
         {
             SubscriptionUpdateIntervalCombo.SelectedValue =
-                VpnSettingsStore.Load().SubscriptionUpdateIntervalHours;
+                VpnSettingsStore.Load().SubscriptionUpdateIntervalHours.ToString();
             AutoUpdateStatusText.Text = "Не удалось сохранить интервал обновления.";
         }
     }
