@@ -34,7 +34,7 @@ public static class WfpPolicyIdentity
         isIpv6 ? Ipv6BootstrapAllowFilterKey : Ipv4BootstrapAllowFilterKey;
 
     private static readonly string[] RulePurposes =
-        new[] { "block-all", "tunnel", "loopback", "bootstrap", "dhcp", "dhcpv6" }
+        new[] { "block-all", "tunnel", "tunnel-reauth", "loopback", "bootstrap", "dhcp", "dhcpv6" }
             .Concat(Enumerable.Range(0, 6).Select(index => $"lan-v4-{index}"))
             .Concat(Enumerable.Range(0, 3).Select(index => $"lan-v6-{index}"))
             .Concat(Enumerable.Range(0, 9).Select(index => $"ipv6-discovery-{index}"))

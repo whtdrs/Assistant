@@ -54,7 +54,7 @@ public sealed class WfpPolicyIdentityTests
     {
         var keys = WfpPolicyIdentity.GetAllOwnedFilterKeys();
 
-        Assert.Equal(100, keys.Count);
+        Assert.Equal(104, keys.Count);
         Assert.Equal(keys.Count, keys.Distinct().Count());
         Assert.All(keys, key => Assert.True(WfpPolicyIdentity.OwnsFilter(key)));
         Assert.DoesNotContain(WfpPolicyIdentity.ProviderKey, keys);

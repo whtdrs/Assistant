@@ -20,6 +20,7 @@ public sealed class WfpPolicyPlanBuilderTests
             var rules = plan.Rules.Where(rule => rule.Layer == layer).ToArray();
             Assert.Contains(rules, rule => rule.Purpose == "block-all");
             Assert.Contains(rules, rule => rule.Purpose == "tunnel");
+            Assert.Contains(rules, rule => rule.Purpose == "tunnel-reauth");
             Assert.Contains(rules, rule => rule.Purpose == "loopback");
             var isIpv6 = layer is WfpAleLayer.AuthConnectV6 or WfpAleLayer.AuthRecvAcceptV6;
             Assert.Equal(isIpv6 ? 0 : 6,
@@ -85,6 +86,31 @@ public sealed class WfpPolicyPlanBuilderTests
                     ? WfpConditionField.NextHopInterface
                     : WfpConditionField.ArrivalInterface) &&
                 condition.NumericValue == TunnelLuid);
+        }
+    }
+
+
+    [Fact]
+    public void TunnelReauthorizationUsesOppositeDirectionInterfaceAndExplicitFlag()
+    {
+        var plan = CreatePlan("1.1.1.1", VpnTransportProtocol.Tcp, 443);
+
+        foreach (var rule in plan.Rules.Where(rule => rule.Purpose == "tunnel-reauth"))
+        {
+            var isConnect = rule.Layer is WfpAleLayer.AuthConnectV4 or WfpAleLayer.AuthConnectV6;
+            Assert.Contains(rule.Conditions, condition =>
+                condition.Field == WfpConditionField.Flags &&
+                condition.Match == WfpConditionMatch.AllSet &&
+                condition.NumericValue == 4);
+            Assert.Contains(rule.Conditions, condition =>
+                condition.Field == (isConnect
+                    ? WfpConditionField.ArrivalInterface
+                    : WfpConditionField.NextHopInterface) &&
+                condition.NumericValue == TunnelLuid);
+            Assert.DoesNotContain(rule.Conditions, condition =>
+                condition.Field == (isConnect
+                    ? WfpConditionField.NextHopInterface
+                    : WfpConditionField.ArrivalInterface));
         }
     }
 

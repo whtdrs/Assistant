@@ -74,6 +74,7 @@ public static class WfpPolicyPlanBuilder
     private const byte SystemPermitWeight = 4;
     private const byte BootstrapPermitWeight = 5;
     private const ulong IsLoopbackFlag = 1;
+    private const ulong IsReauthorizeFlag = 4;
     private const ulong Udp = (byte)VpnTransportProtocol.Udp;
     private const ulong IcmpV6 = 58;
 
@@ -140,6 +141,22 @@ public static class WfpPolicyPlanBuilder
                         PrefixLength: tunnelAddress.GetAddressBytes().Length * 8),
                     new(isConnect ? WfpConditionField.NextHopInterface : WfpConditionField.ArrivalInterface,
                         NumericValue: tunnelLuid)
+                ],
+                clearActionRight: false);
+
+            // ALE interface metadata is direction-asymmetric during flow reauthorization:
+            // outbound flows have ArrivalInterface (not NextHopInterface) on response packets,
+            // while inbound flows have NextHopInterface (not ArrivalInterface). Match only
+            // reauthorization traffic on the opposite interface field.
+            Add(layer, "tunnel-reauth", "Permit reauthorized traffic through the verified VPN interface",
+                WfpFilterAction.Permit, TunnelPermitWeight,
+                [
+                    new(WfpConditionField.LocalInterface, NumericValue: tunnelLuid),
+                    new(WfpConditionField.LocalAddress, Address: tunnelAddress,
+                        PrefixLength: tunnelAddress.GetAddressBytes().Length * 8),
+                    new(isConnect ? WfpConditionField.ArrivalInterface : WfpConditionField.NextHopInterface,
+                        NumericValue: tunnelLuid),
+                    new(WfpConditionField.Flags, WfpConditionMatch.AllSet, IsReauthorizeFlag)
                 ],
                 clearActionRight: false);
 
