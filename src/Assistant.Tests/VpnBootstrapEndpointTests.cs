@@ -33,6 +33,8 @@ public sealed class VpnBootstrapEndpointTests
     [InlineData("::1")]
     [InlineData("ff02::1")]
     [InlineData("fe80::1")]
+    [InlineData("fec0::1")]
+    [InlineData("::192.0.2.1")]
     [InlineData("not-an-ip")]
     public void RejectsHostnamesAndNonRemoteAddresses(string address)
     {
