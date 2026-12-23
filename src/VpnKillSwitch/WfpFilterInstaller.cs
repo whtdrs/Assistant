@@ -1,0 +1,452 @@
+using System.ComponentModel;
+using System.Net;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+
+namespace Assistant.Vpn.KillSwitch;
+
+/// <summary>
+/// Installs Assistant-owned persistent WFP filters as one transaction.
+/// This is service-only infrastructure: callers must confirm the TUN route before
+/// arming, and must stop the engine and remove its routes before disarming.
+/// </summary>
+internal static class WfpFilterInstaller
+{
+    private const uint FilterPersistent = WfpNative.FilterPersistent;
+    private const uint FilterClearActionRight = WfpNative.FilterClearActionRight;
+
+    internal static void Install(WfpPolicyPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ValidatePlan(plan);
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("WFP filters are available only on Windows.");
+
+        WfpProviderRegistration.EnsureRegistered();
+        var engine = OpenEngine();
+        try
+        {
+            BeginTransaction(engine);
+            var transactionOpen = true;
+            try
+            {
+                RemoveOwnedFiltersCore(engine);
+                foreach (var rule in plan.Rules)
+                    AddFilter(engine, rule);
+
+                foreach (var rule in plan.Rules)
+                    VerifyInstalledFilter(engine, rule);
+
+                CommitTransaction(engine);
+                transactionOpen = false;
+            }
+            finally
+            {
+                if (transactionOpen)
+                    _ = WfpNative.FwpmTransactionAbort(engine);
+            }
+        }
+        finally
+        {
+            _ = WfpNative.FwpmEngineClose(engine);
+        }
+    }
+
+    /// <summary>
+    /// Removes only the exact stable filter keys owned by Assistant.
+    /// The service must call this only after the broker confirms engine shutdown
+    /// and VPN route removal.
+    /// </summary>
+    internal static void RemoveOwnedFilters()
+    {
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("WFP filters are available only on Windows.");
+
+        var engine = OpenEngine();
+        try
+        {
+            BeginTransaction(engine);
+            var transactionOpen = true;
+            try
+            {
+                RemoveOwnedFiltersCore(engine);
+                VerifyNoOwnedFilters(engine);
+                CommitTransaction(engine);
+                transactionOpen = false;
+            }
+            finally
+            {
+                if (transactionOpen)
+                    _ = WfpNative.FwpmTransactionAbort(engine);
+            }
+        }
+        finally
+        {
+            _ = WfpNative.FwpmEngineClose(engine);
+        }
+    }
+
+    private static void ValidatePlan(WfpPolicyPlan plan)
+    {
+        if (plan.TunnelLuid == 0)
+            throw new ArgumentOutOfRangeException(nameof(plan), "A verified tunnel LUID is required.");
+        if (string.IsNullOrWhiteSpace(plan.EngineExecutablePath) ||
+            !Path.IsPathFullyQualified(plan.EngineExecutablePath))
+            throw new ArgumentException("The VPN engine path must be absolute.", nameof(plan));
+        if (plan.Rules.Count == 0)
+            throw new ArgumentException("The WFP policy plan contains no filters.", nameof(plan));
+
+        var keys = new HashSet<Guid>();
+        foreach (var rule in plan.Rules)
+        {
+            if (!WfpPolicyIdentity.OwnsFilter(rule.Key) ||
+                rule.Key != WfpPolicyIdentity.GetFilterKey(rule.Layer, rule.Purpose))
+                throw new InvalidOperationException("The policy contains a filter key not owned by Assistant.");
+            if (!keys.Add(rule.Key))
+                throw new InvalidOperationException("The policy contains duplicate filter keys.");
+            if (rule.Weight > 15)
+                throw new InvalidOperationException("WFP UINT8 filter weights must be in the range 0 through 15.");
+            if (rule.ClearActionRight)
+                throw new InvalidOperationException(
+                    "Assistant VPN policy must not install hard permits that bypass Windows Firewall.");
+        }
+    }
+
+    private static IntPtr OpenEngine()
+    {
+        var status = WfpNative.FwpmEngineOpen(
+            null, WfpNative.RpcCAuthnWinnt, IntPtr.Zero, IntPtr.Zero, out var engine);
+        ThrowIfFailed(status, "Open WFP engine");
+        return engine;
+    }
+
+    private static void BeginTransaction(IntPtr engine) =>
+        ThrowIfFailed(WfpNative.FwpmTransactionBegin(engine, 0), "Begin WFP filter transaction");
+
+    private static void CommitTransaction(IntPtr engine) =>
+        ThrowIfFailed(WfpNative.FwpmTransactionCommit(engine), "Commit WFP filter transaction");
+
+    private static void RemoveOwnedFiltersCore(IntPtr engine)
+    {
+        foreach (var filterKey in WfpPolicyIdentity.GetAllOwnedFilterKeys())
+        {
+            var key = filterKey;
+            var status = WfpNative.FwpmFilterDeleteByKey(engine, ref key);
+            if (status != 0 && status != WfpNative.FwpEFilterNotFound)
+                ThrowIfFailed(status, $"Remove Assistant WFP filter {key:D}");
+        }
+    }
+
+    private static void VerifyNoOwnedFilters(IntPtr engine)
+    {
+        foreach (var filterKey in WfpPolicyIdentity.GetAllOwnedFilterKeys())
+        {
+            var key = filterKey;
+            var status = WfpNative.FwpmFilterGetByKey(engine, ref key, out var filter);
+            if (status == 0)
+            {
+                WfpNative.FwpmFreeMemory(ref filter);
+                throw new InvalidOperationException($"Assistant WFP filter {key:D} remains after cleanup.");
+            }
+
+            if (status != WfpNative.FwpEFilterNotFound)
+                ThrowIfFailed(status, $"Verify removal of Assistant WFP filter {key:D}");
+        }
+    }
+
+    private static void AddFilter(IntPtr engine, WfpPolicyRule rule)
+    {
+        using var buffers = new NativeBufferScope();
+        var appIdAllocations = new List<IntPtr>();
+        try
+        {
+            var nativeConditions = new WfpNative.FwpmFilterCondition0[rule.Conditions.Count];
+            for (var index = 0; index < rule.Conditions.Count; index++)
+            {
+                nativeConditions[index] = BuildCondition(
+                    buffers, appIdAllocations, rule.Conditions[index]);
+            }
+
+            var conditionPointer = buffers.AllocateArray(nativeConditions);
+            var providerPointer = buffers.Allocate(WfpPolicyIdentity.ProviderKey);
+            var namePointer = buffers.AllocateString($"Assistant VPN {rule.Purpose}");
+            var descriptionPointer = buffers.AllocateString(rule.Name);
+
+            var native = new WfpNative.FwpmFilter0
+            {
+                FilterKey = rule.Key,
+                DisplayData = new WfpNative.FwpmDisplayData0
+                {
+                    Name = namePointer,
+                    Description = descriptionPointer
+                },
+                Flags = FilterPersistent | (rule.ClearActionRight ? FilterClearActionRight : 0),
+                ProviderKey = providerPointer,
+                ProviderData = default,
+                LayerKey = WfpNative.GetLayerKey(rule.Layer),
+                SubLayerKey = WfpPolicyIdentity.SublayerKey,
+                Weight = new WfpNative.FwpValue0
+                {
+                    Type = WfpNative.FwpUint8,
+                    UInt8 = rule.Weight
+                },
+                NumFilterConditions = checked((uint)nativeConditions.Length),
+                FilterCondition = conditionPointer,
+                Action = new WfpNative.FwpmAction0
+                {
+                    Type = rule.Action == WfpFilterAction.Block
+                        ? WfpNative.FwpActionBlock
+                        : WfpNative.FwpActionPermit,
+                    CalloutKey = Guid.Empty
+                },
+                Context = default,
+                Reserved = IntPtr.Zero,
+                FilterId = 0,
+                EffectiveWeight = default
+            };
+
+            var status = WfpNative.FwpmFilterAdd(engine, ref native, IntPtr.Zero, out _);
+            ThrowIfFailed(status, $"Install Assistant WFP filter {rule.Purpose}");
+        }
+        finally
+        {
+            foreach (var allocation in appIdAllocations)
+            {
+                var pointer = allocation;
+                WfpNative.FwpmFreeMemory(ref pointer);
+            }
+        }
+    }
+
+    private static WfpNative.FwpmFilterCondition0 BuildCondition(
+        NativeBufferScope buffers,
+        ICollection<IntPtr> appIdAllocations,
+        WfpPolicyCondition condition)
+    {
+        var value = new WfpNative.FwpConditionValue0();
+        switch (condition.Field)
+        {
+            case WfpConditionField.Flags:
+                value.Type = WfpNative.FwpUint32;
+                value.UInt32 = checked((uint)condition.NumericValue);
+                break;
+
+            case WfpConditionField.IpProtocol:
+                value.Type = WfpNative.FwpUint8;
+                value.UInt8 = checked((byte)condition.NumericValue);
+                break;
+
+            case WfpConditionField.LocalPort:
+            case WfpConditionField.RemotePort:
+                value.Type = WfpNative.FwpUint16;
+                value.UInt16 = checked((ushort)condition.NumericValue);
+                break;
+
+            case WfpConditionField.LocalInterface:
+            case WfpConditionField.NextHopInterface:
+            case WfpConditionField.ArrivalInterface:
+                value.Type = WfpNative.FwpUint64;
+                value.Pointer = buffers.Allocate((ulong)condition.NumericValue);
+                break;
+
+            case WfpConditionField.LocalAddress:
+            case WfpConditionField.RemoteAddress:
+                value = BuildAddressCondition(buffers, condition);
+                break;
+
+            case WfpConditionField.ApplicationId:
+                if (string.IsNullOrWhiteSpace(condition.TextValue) ||
+                    !Path.IsPathFullyQualified(condition.TextValue))
+                    throw new InvalidOperationException("A bootstrap application ID requires an absolute executable path.");
+                var appIdStatus = WfpNative.FwpmGetAppIdFromFileName(
+                    Path.GetFullPath(condition.TextValue), out var appId);
+                ThrowIfFailed(appIdStatus, "Resolve VPN engine WFP application ID");
+                appIdAllocations.Add(appId);
+                value.Type = WfpNative.FwpByteBlobType;
+                value.Pointer = appId;
+                break;
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(condition));
+        }
+
+        return new WfpNative.FwpmFilterCondition0
+        {
+            FieldKey = WfpNative.GetConditionKey(condition.Field),
+            MatchType = condition.Match == WfpConditionMatch.AllSet
+                ? WfpNative.FwpMatchFlagsAllSet
+                : WfpNative.FwpMatchEqual,
+            ConditionValue = value
+        };
+    }
+
+    private static WfpNative.FwpConditionValue0 BuildAddressCondition(
+        NativeBufferScope buffers,
+        WfpPolicyCondition condition)
+    {
+        var address = condition.Address ??
+            throw new InvalidOperationException("An address filter condition requires an IP address.");
+        var bytes = address.GetAddressBytes();
+
+        if (address.AddressFamily == AddressFamily.InterNetwork)
+        {
+            if (condition.PrefixLength is < 0 or > 32)
+                throw new InvalidOperationException("Invalid IPv4 prefix length.");
+            var mask = condition.PrefixLength == 0
+                ? 0u
+                : uint.MaxValue << (32 - condition.PrefixLength);
+            var value = new WfpNative.FwpV4AddrAndMask
+            {
+                Address = ReadUInt32NetworkOrder(bytes),
+                Mask = mask
+            };
+            return new WfpNative.FwpConditionValue0
+            {
+                Type = WfpNative.FwpV4AddrMask,
+                Pointer = buffers.Allocate(value)
+            };
+        }
+
+        if (address.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            if (condition.PrefixLength is < 0 or > 128)
+                throw new InvalidOperationException("Invalid IPv6 prefix length.");
+            var value = new WfpNative.FwpV6AddrAndMask
+            {
+                Address = bytes,
+                PrefixLength = checked((byte)condition.PrefixLength)
+            };
+            return new WfpNative.FwpConditionValue0
+            {
+                Type = WfpNative.FwpV6AddrMask,
+                Pointer = buffers.Allocate(value)
+            };
+        }
+
+        throw new InvalidOperationException("WFP address conditions support only IPv4 and IPv6.");
+    }
+
+    private static uint ReadUInt32NetworkOrder(byte[] bytes)
+    {
+        if (bytes.Length != 4)
+            throw new ArgumentException("An IPv4 address must contain four bytes.", nameof(bytes));
+        return ((uint)bytes[0] << 24) |
+               ((uint)bytes[1] << 16) |
+               ((uint)bytes[2] << 8) |
+               bytes[3];
+    }
+
+    private static void VerifyInstalledFilter(IntPtr engine, WfpPolicyRule rule)
+    {
+        var key = rule.Key;
+        var status = WfpNative.FwpmFilterGetByKey(engine, ref key, out var filterPointer);
+        ThrowIfFailed(status, $"Read back Assistant WFP filter {rule.Purpose}");
+
+        try
+        {
+            var filter = Marshal.PtrToStructure<WfpNative.FwpmFilter0>(filterPointer);
+            if (filter.FilterKey != rule.Key ||
+                filter.ProviderKey == IntPtr.Zero ||
+                Marshal.PtrToStructure<Guid>(filter.ProviderKey) != WfpPolicyIdentity.ProviderKey ||
+                filter.LayerKey != WfpNative.GetLayerKey(rule.Layer) ||
+                filter.SubLayerKey != WfpPolicyIdentity.SublayerKey ||
+                (filter.Flags & FilterPersistent) == 0 ||
+                ((filter.Flags & FilterClearActionRight) != 0) != rule.ClearActionRight ||
+                filter.Action.Type != (rule.Action == WfpFilterAction.Block
+                    ? WfpNative.FwpActionBlock
+                    : WfpNative.FwpActionPermit) ||
+                filter.NumFilterConditions != rule.Conditions.Count ||
+                (filter.NumFilterConditions > 0 && filter.FilterCondition == IntPtr.Zero))
+            {
+                throw new InvalidOperationException(
+                    $"Assistant WFP filter {rule.Purpose} did not match the requested persistent policy.");
+            }
+
+            var conditionSize = Marshal.SizeOf<WfpNative.FwpmFilterCondition0>();
+            for (var index = 0; index < rule.Conditions.Count; index++)
+            {
+                var expected = rule.Conditions[index];
+                var pointer = IntPtr.Add(filter.FilterCondition, checked(index * conditionSize));
+                var actual = Marshal.PtrToStructure<WfpNative.FwpmFilterCondition0>(pointer);
+                var expectedType = WfpNative.GetConditionValueType(
+                    expected.Field, expected.Address?.AddressFamily);
+                var expectedMatch = expected.Match == WfpConditionMatch.AllSet
+                    ? WfpNative.FwpMatchFlagsAllSet
+                    : WfpNative.FwpMatchEqual;
+                if (actual.FieldKey != WfpNative.GetConditionKey(expected.Field) ||
+                    actual.MatchType != expectedMatch ||
+                    actual.ConditionValue.Type != expectedType)
+                {
+                    throw new InvalidOperationException(
+                        $"Assistant WFP filter {rule.Purpose} has an unexpected condition layout.");
+                }
+            }
+        }
+        finally
+        {
+            WfpNative.FwpmFreeMemory(ref filterPointer);
+        }
+    }
+
+    private static void ThrowIfFailed(uint status, string operation)
+    {
+        if (status != 0)
+            throw new Win32Exception(unchecked((int)status), $"{operation} failed (0x{status:X8}).");
+    }
+
+    private sealed class NativeBufferScope : IDisposable
+    {
+        private readonly List<IntPtr> _allocations = [];
+
+        public IntPtr Allocate<T>(T value) where T : struct
+        {
+            var pointer = Marshal.AllocHGlobal(Marshal.SizeOf<T>());
+            try
+            {
+                Marshal.StructureToPtr(value, pointer, false);
+                _allocations.Add(pointer);
+                return pointer;
+            }
+            catch
+            {
+                Marshal.FreeHGlobal(pointer);
+                throw;
+            }
+        }
+
+        public IntPtr AllocateArray<T>(IReadOnlyList<T> values) where T : struct
+        {
+            if (values.Count == 0)
+                return IntPtr.Zero;
+
+            var size = Marshal.SizeOf<T>();
+            var pointer = Marshal.AllocHGlobal(checked(size * values.Count));
+            try
+            {
+                for (var index = 0; index < values.Count; index++)
+                    Marshal.StructureToPtr(values[index], IntPtr.Add(pointer, checked(index * size)), false);
+                _allocations.Add(pointer);
+                return pointer;
+            }
+            catch
+            {
+                Marshal.FreeHGlobal(pointer);
+                throw;
+            }
+        }
+
+        public IntPtr AllocateString(string value)
+        {
+            var pointer = Marshal.StringToHGlobalUni(value);
+            _allocations.Add(pointer);
+            return pointer;
+        }
+
+        public void Dispose()
+        {
+            for (var index = _allocations.Count - 1; index >= 0; index--)
+                Marshal.FreeHGlobal(_allocations[index]);
+            _allocations.Clear();
+        }
+    }
+}
