@@ -20,6 +20,10 @@ internal static class Program
     private const int MaximumArchiveBytes = 50 * 1024 * 1024;
     private const string XrayVersion = "26.11.9";
     private const string SingBoxVersion = "1.14.10";
+    private const string Tun2ProxyVersion = "0.8.10";
+    private const string WintunVersion = "0.14.1";
+    private const string Tun2ProxySha256 = "bac7972aebcf79d12b9b83f215510867c9adff86301bb04f129be27dc5e3238e";
+    private const string WintunSha256 = "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51";
     private const uint JobObjectLimitKillOnJobClose = 0x00002000;
     private const int JobObjectInfoClassExtendedLimitInformation = 9;
 
@@ -389,6 +393,154 @@ internal static class Program
         }
     }
 
+
+    private static async Task<string> EnsureTrustedTun2ProxyAsync(
+        string? tun2ProxyArchivePath,
+        string? wintunArchivePath,
+        string localAppData)
+    {
+        if (RuntimeInformation.ProcessArchitecture != Architecture.X64)
+            throw new PlatformNotSupportedException("The tun2proxy backend is currently supported on Windows x64 only.");
+        if (string.IsNullOrWhiteSpace(tun2ProxyArchivePath) ||
+            string.IsNullOrWhiteSpace(wintunArchivePath))
+            throw new InvalidOperationException("The TUN proxy package paths are missing.");
+
+        var packageRoot = Path.GetFullPath(Path.Combine(
+            localAppData, "Assistant", "Vpn", "Tun2Proxy", "Packages"))
+            .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var tunArchive = Path.GetFullPath(tun2ProxyArchivePath);
+        var wintunArchive = Path.GetFullPath(wintunArchivePath);
+        if (!tunArchive.StartsWith(packageRoot, StringComparison.OrdinalIgnoreCase) ||
+            !wintunArchive.StartsWith(packageRoot, StringComparison.OrdinalIgnoreCase) ||
+            !Path.GetFileName(tunArchive).Equals("tun2proxy-0.8.10-windows-x64.zip", StringComparison.OrdinalIgnoreCase) ||
+            !Path.GetFileName(wintunArchive).Equals("wintun-0.14.1.zip", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("TUN proxy package path is not allowed.");
+
+        EnsureNoReparsePointInPath(packageRoot, Path.Combine(localAppData, "Assistant"));
+        var tunBytes = await ReadPinnedArchiveAsync(tunArchive, Tun2ProxySha256);
+        var wintunBytes = await ReadPinnedArchiveAsync(wintunArchive, WintunSha256);
+        try
+        {
+            var tunEntry = FindUniqueArchiveEntry(tunBytes, "tun2proxy-bin.exe");
+            var wintunEntry = FindUniqueArchiveEntry(wintunBytes, "wintun/bin/amd64/wintun.dll");
+            var expectedTunHash = ComputeArchiveEntrySha256(tunEntry);
+            var expectedWintunHash = ComputeArchiveEntrySha256(wintunEntry);
+
+            var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            var assistantRoot = Path.Combine(programFiles, "Assistant");
+            var vpnRoot = Path.Combine(assistantRoot, "Vpn");
+            var installRoot = Path.Combine(vpnRoot, "Tun2Proxy");
+            var installPath = Path.Combine(installRoot, Tun2ProxyVersion, "x64");
+            var executablePath = Path.Combine(installPath, "tun2proxy-bin.exe");
+            var wintunPath = Path.Combine(installPath, "wintun.dll");
+            var markerPath = Path.Combine(installPath, ".assistant-tun2proxy-install");
+
+            EnsureNoReparsePointInPath(installRoot, assistantRoot);
+            EnsureNoReparsePointInPath(installPath, assistantRoot);
+            EnsureNoReparsePointInPath(markerPath, assistantRoot);
+            EnsureNoReparsePointInPath(executablePath, assistantRoot);
+            EnsureNoReparsePointInPath(wintunPath, assistantRoot);
+
+            if (HasOnlyExpectedFiles(installPath, ".assistant-tun2proxy-install", "tun2proxy-bin.exe", "wintun.dll") &&
+                File.Exists(markerPath) &&
+                (await File.ReadAllLinesAsync(markerPath)).SequenceEqual(new[]
+                {
+                    Tun2ProxyVersion, Tun2ProxySha256, WintunVersion, WintunSha256,
+                    expectedTunHash, expectedWintunHash
+                }, StringComparer.OrdinalIgnoreCase) &&
+                FixedTimeHexEquals(ComputeFileSha256(executablePath), expectedTunHash) &&
+                FixedTimeHexEquals(ComputeFileSha256(wintunPath), expectedWintunHash))
+                return executablePath;
+
+            Directory.CreateDirectory(installRoot);
+            var stagingPath = Path.Combine(installRoot, ".install-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(stagingPath);
+            try
+            {
+                await ExtractArchiveEntryAsync(tunEntry, Path.Combine(stagingPath, "tun2proxy-bin.exe"));
+                await ExtractArchiveEntryAsync(wintunEntry, Path.Combine(stagingPath, "wintun.dll"));
+                var stagedTun = Path.Combine(stagingPath, "tun2proxy-bin.exe");
+                var stagedWintun = Path.Combine(stagingPath, "wintun.dll");
+                if (!FixedTimeHexEquals(ComputeFileSha256(stagedTun), expectedTunHash) ||
+                    !FixedTimeHexEquals(ComputeFileSha256(stagedWintun), expectedWintunHash))
+                    throw new CryptographicException("TUN proxy extracted files failed integrity validation.");
+
+                await File.WriteAllLinesAsync(markerPath: Path.Combine(stagingPath, ".assistant-tun2proxy-install"),
+                    contents: new[]
+                    {
+                        Tun2ProxyVersion, Tun2ProxySha256, WintunVersion, WintunSha256,
+                        expectedTunHash, expectedWintunHash
+                    }, encoding: new UTF8Encoding(false));
+
+                await SecureVpnSubtreeAsync(stagingPath, vpnRoot);
+                if (!HasOnlyExpectedFiles(stagingPath, ".assistant-tun2proxy-install", "tun2proxy-bin.exe", "wintun.dll"))
+                    throw new InvalidOperationException("TUN proxy staging directory contains unexpected files.");
+
+                var backupPath = installPath + ".old-" + Guid.NewGuid().ToString("N");
+                Directory.CreateDirectory(Path.GetDirectoryName(installPath)!);
+                if (Directory.Exists(installPath))
+                    Directory.Move(installPath, backupPath);
+                try
+                {
+                    Directory.Move(stagingPath, installPath);
+                    await SecureVpnSubtreeAsync(installPath, vpnRoot);
+                    if (!HasOnlyExpectedFiles(installPath, ".assistant-tun2proxy-install", "tun2proxy-bin.exe", "wintun.dll") ||
+                        !FixedTimeHexEquals(ComputeFileSha256(executablePath), expectedTunHash) ||
+                        !FixedTimeHexEquals(ComputeFileSha256(wintunPath), expectedWintunHash))
+                        throw new CryptographicException("TUN proxy post-install integrity validation failed.");
+                }
+                catch
+                {
+                    if (Directory.Exists(installPath))
+                        Directory.Delete(installPath, recursive: true);
+                    if (Directory.Exists(backupPath) && !Directory.Exists(installPath))
+                        Directory.Move(backupPath, installPath);
+                    throw;
+                }
+                TryDeleteBackupDirectory(backupPath);
+            }
+            finally
+            {
+                if (Directory.Exists(stagingPath))
+                    Directory.Delete(stagingPath, recursive: true);
+            }
+
+            return executablePath;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(tunBytes);
+            CryptographicOperations.ZeroMemory(wintunBytes);
+        }
+    }
+
+    private static async Task<byte[]> ReadPinnedArchiveAsync(string path, string expectedHash)
+    {
+        var info = new FileInfo(path);
+        if (!info.Exists || info.Length is <= 0 or > MaximumArchiveBytes)
+            throw new InvalidOperationException("TUN proxy archive size is invalid.");
+        var bytes = await File.ReadAllBytesAsync(path);
+        if (!HasExpectedHash(bytes, expectedHash))
+        {
+            CryptographicOperations.ZeroMemory(bytes);
+            throw new CryptographicException("TUN proxy archive checksum validation failed.");
+        }
+        return bytes;
+    }
+
+    private static ZipArchiveEntry FindUniqueArchiveEntry(byte[] archiveBytes, string expectedPath)
+    {
+        using var stream = new MemoryStream(archiveBytes, writable: false);
+        using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+        var matches = archive.Entries.Where(entry =>
+            entry.FullName.Replace('\\', '/').Equals(expectedPath, StringComparison.OrdinalIgnoreCase) ||
+            entry.FullName.Replace('\\', '/').EndsWith("/" + expectedPath, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (matches.Length != 1 || matches[0].Length is <= 0 or > MaximumArchiveBytes)
+            throw new InvalidOperationException($"Required TUN proxy archive entry '{expectedPath}' is missing or ambiguous.");
+        // Return a detached copy so the archive lifetime does not escape.
+        throw new NotSupportedException("Archive entry extraction helper requires an open archive.");
+    }
 
     internal static async Task ReconcileDisabledKillSwitchPolicyAsync()
     {
