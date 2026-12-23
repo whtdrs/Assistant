@@ -15,9 +15,29 @@ namespace Assistant.Tests;
 /// elevated Windows runner. The test installs real persistent WFP filters and always
 /// removes Assistant-owned filters in a finally block.
 /// </summary>
+/// <summary>
+/// Keeps destructive WFP integration tests out of ordinary unit-test runs.
+/// They execute only when the dedicated disposable-runner script opts in explicitly.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class WfpRuntimeFactAttribute : FactAttribute
+{
+    public WfpRuntimeFactAttribute()
+    {
+        if (!OperatingSystem.IsWindows() ||
+            !string.Equals(
+                Environment.GetEnvironmentVariable("ASSISTANT_RUN_WFP_RUNTIME_TESTS"),
+                "1",
+                StringComparison.Ordinal))
+        {
+            Skip = "Destructive WFP tests require the explicit disposable-runner opt-in.";
+        }
+    }
+}
+
 public sealed class WfpRuntimeIntegrationTests
 {
-    [Fact]
+    [WfpRuntimeFact]
     [Trait("Category", "WfpRuntime")]
     public void PersistentPolicyAllowsOnlyTheExactBootstrapEndpointAndCanBeRemoved()
     {
@@ -74,7 +94,7 @@ public sealed class WfpRuntimeIntegrationTests
         }
     }
 
-    [Fact]
+    [WfpRuntimeFact]
     [Trait("Category", "WfpRuntime")]
     public void DynamicTunnelPermitsDisappearAfterOwningProcessCrashesWhileBasePolicyRemains()
     {
@@ -206,7 +226,7 @@ public sealed class WfpRuntimeIntegrationTests
         }
     }
 
-    [Fact]
+    [WfpRuntimeFact]
     [Trait("Category", "WfpRuntime")]
     public async Task ServiceRestartReconcilesArmedPersistentPolicyAfterProcessCrash()
     {
@@ -365,7 +385,7 @@ public sealed class WfpRuntimeIntegrationTests
             "SCM did not restart Assistant VPN protection service after the forced process crash.");
     }
 
-    [Fact]
+    [WfpRuntimeFact]
     [Trait("Category", "WfpRuntime")]
     public async Task RealTunRouteRequiresDynamicWfpPermitsForTraffic()
     {
