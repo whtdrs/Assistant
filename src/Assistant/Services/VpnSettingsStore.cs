@@ -12,7 +12,9 @@ public sealed record VpnSettings(
     bool AutoConnect = false,
     Guid? LastServerSubscriptionId = null,
     string? LastServerFingerprint = null,
-    bool KillSwitchEnabled = false);
+    bool KillSwitchEnabled = false,
+    bool AutoUpdateSubscriptions = true,
+    int SubscriptionUpdateIntervalHours = 12);
 
 public static class VpnSettingsStore
 {
@@ -72,6 +74,7 @@ public static class VpnSettingsStore
 
     private static bool IsValid(VpnSettings settings) =>
         IsSupportedDnsProfile(settings.DnsProfile) &&
+        settings.SubscriptionUpdateIntervalHours is 1 or 3 or 6 or 12 or 24 &&
         (settings.LastServerSubscriptionId is null) == (settings.LastServerFingerprint is null) &&
         (settings.LastServerFingerprint is not { } fingerprint ||
          (fingerprint.Length == 64 && fingerprint.All(Uri.IsHexDigit)));
