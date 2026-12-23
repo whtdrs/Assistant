@@ -320,7 +320,7 @@
                                               StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                               StrokeLineJoin="Round" Fill="Transparent"
                                               HorizontalAlignment="Center"/>
-                                        <TextBlock x:Name="ConnectionStatusText" Text="Не подключено"
+                                        <TextBlock x:Name="ConnectButtonStateText" Text="Отключено"
                                                    Foreground="#D8D5E8" FontSize="11"
                                                    HorizontalAlignment="Center"/>
                                         <TextBlock x:Name="ConnectionElapsedText" Text=""
@@ -360,6 +360,7 @@
                         </Grid>
 
                         <Grid Grid.Row="2">
+                            <TextBlock x:Name="ConnectionStatusText" Visibility="Collapsed"/>
                             <Button x:Name="DisconnectVpnButton" Visibility="Collapsed"
                                     IsEnabled="False" Click="DisconnectVpn_Click"/>
                         </Grid>
