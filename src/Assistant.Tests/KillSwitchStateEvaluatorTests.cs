@@ -1,4 +1,5 @@
 using Assistant.Vpn.KillSwitch;
+using Xunit;
 
 namespace Assistant.Tests;
 
