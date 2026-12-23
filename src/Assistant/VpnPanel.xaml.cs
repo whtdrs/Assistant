@@ -1188,7 +1188,7 @@ public partial class VpnPanel : UserControl
              (scheme is "happ" or "v2raytun" && string.IsNullOrWhiteSpace(uri!.Host))))
         {
             SubscriptionStatusText.Text =
-                "Поддерживаются HTTPS-подписки, HAPP crypt, v2rayTun crypt/import, VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC, sing-box JSON и Clash YAML.";
+                "Поддерживаются HTTPS-подписки, HAPP crypt, v2rayTun crypt/import, VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC, sing-box JSON и Clash YAML. HTTP доступен только при явном разрешении.";
             return;
         }
 
@@ -1698,6 +1698,15 @@ public partial class VpnPanel : UserControl
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 10)
         };
+        var encryptedSubscriptionStatus = new CheckBox
+        {
+            Content = "Зашифрованная подписка",
+            IsChecked = subscription.IsEncrypted,
+            IsEnabled = false,
+            Foreground = new SolidColorBrush(Color.FromRgb(196, 160, 232)),
+            FontSize = 11,
+            Margin = new Thickness(0, 10, 0, 0)
+        };
         var hideServerSettingsInput = new CheckBox
         {
             Content = "Скрыть настройки сервера",
@@ -1782,6 +1791,7 @@ public partial class VpnPanel : UserControl
             Margin = new Thickness(0, 14, 0, 7)
         });
         dialogContent.Children.Add(addressInput);
+        dialogContent.Children.Add(encryptedSubscriptionStatus);
         dialogContent.Children.Add(hideServerSettingsInput);
         dialogContent.Children.Add(allowInsecureInput);
         dialogContent.Children.Add(encryptionInfo);
