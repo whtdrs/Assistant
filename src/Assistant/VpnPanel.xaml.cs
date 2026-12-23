@@ -28,6 +28,8 @@ public partial class VpnPanel : UserControl
     private bool _autoConnectAttempted;
     private DateTimeOffset? _connectedAt;
     private readonly DispatcherTimer _connectionTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _subscriptionUpdateTimer = new() { Interval = TimeSpan.FromMinutes(1) };
+    private CancellationTokenSource? _pingCancellation;
     private readonly Stopwatch _fluxOrbitClock = Stopwatch.StartNew();
     private TimeSpan _lastFluxOrbitFrame;
     private double _fluxOrbitDegreesPerSecond = 24;
@@ -43,14 +45,19 @@ public partial class VpnPanel : UserControl
         AutoReconnectCheckBox.IsChecked = vpnSettings.AutoReconnect;
         AutoConnectCheckBox.IsChecked = vpnSettings.AutoConnect;
         KillSwitchCheckBox.IsChecked = vpnSettings.KillSwitchEnabled;
+        AutoUpdateSubscriptionsCheckBox.IsChecked = vpnSettings.AutoUpdateSubscriptions;
+        SubscriptionUpdateIntervalCombo.SelectedValue = vpnSettings.SubscriptionUpdateIntervalHours;
+        SubscriptionUpdateIntervalCombo.IsEnabled = vpnSettings.AutoUpdateSubscriptions;
         _killSwitchPolicyMayBeArmed = vpnSettings.KillSwitchEnabled;
         if (DnsProfileCombo.SelectedValue is null)
             DnsProfileCombo.SelectedIndex = 1;
         _isInitializingSettings = false;
         _engine.StatusChanged += Engine_StatusChanged;
         _connectionTimer.Tick += (_, _) => UpdateConnectionTimer();
+        _subscriptionUpdateTimer.Tick += SubscriptionUpdateTimer_Tick;
         UpdateKillSwitchStatus();
         LoadSubscriptions();
+        _subscriptionUpdateTimer.Start();
     }
 
     private void LoadNetworkMapImage()
@@ -79,6 +86,10 @@ public partial class VpnPanel : UserControl
 
         _shutdownStarted = true;
         _connectionTimer.Stop();
+        _subscriptionUpdateTimer.Stop();
+        _pingCancellation?.Cancel();
+        _pingCancellation?.Dispose();
+        _pingCancellation = null;
         CompositionTarget.Rendering -= UpdateFluxOrbitAnimation;
         _engine.StatusChanged -= Engine_StatusChanged;
         try
@@ -344,6 +355,131 @@ public partial class VpnPanel : UserControl
         await ConnectToServerAsync(server);
     }
 
+
+    private void AutoUpdateSubscriptions_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isInitializingSettings)
+            return;
+
+        try
+        {
+            var current = VpnSettingsStore.Load();
+            var enabled = AutoUpdateSubscriptionsCheckBox.IsChecked == true;
+            VpnSettingsStore.Save(current with { AutoUpdateSubscriptions = enabled });
+            SubscriptionUpdateIntervalCombo.IsEnabled = enabled;
+            AutoUpdateStatusText.Text = enabled
+                ? $"Автообновление включено: каждые {current.SubscriptionUpdateIntervalHours} ч. Пока Assistant закрыт, обновление не выполняется."
+                : "Автообновление отключено. Подписки можно обновить вручную.";
+        }
+        catch
+        {
+            AutoUpdateSubscriptionsCheckBox.IsChecked = VpnSettingsStore.Load().AutoUpdateSubscriptions;
+            AutoUpdateStatusText.Text = "Не удалось сохранить настройку автообновления.";
+        }
+    }
+
+    private void SubscriptionUpdateInterval_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitializingSettings || SubscriptionUpdateIntervalCombo.SelectedValue is null)
+            return;
+
+        if (!int.TryParse(SubscriptionUpdateIntervalCombo.SelectedValue.ToString(), out var hours))
+            return;
+
+        try
+        {
+            var current = VpnSettingsStore.Load();
+            VpnSettingsStore.Save(current with { SubscriptionUpdateIntervalHours = hours });
+            AutoUpdateStatusText.Text = $"Интервал обновления: каждые {hours} ч.";
+        }
+        catch
+        {
+            SubscriptionUpdateIntervalCombo.SelectedValue =
+                VpnSettingsStore.Load().SubscriptionUpdateIntervalHours;
+            AutoUpdateStatusText.Text = "Не удалось сохранить интервал обновления.";
+        }
+    }
+
+    private async void SubscriptionUpdateTimer_Tick(object? sender, EventArgs e)
+    {
+        if (_shutdownStarted || _isRefreshing || _isConnecting || _isDisconnecting ||
+            !VpnSettingsStore.Load().AutoUpdateSubscriptions || _subscriptions.Count == 0)
+            return;
+
+        var settings = VpnSettingsStore.Load();
+        var now = DateTimeOffset.UtcNow;
+        var isDue = _subscriptions.Any(subscription =>
+            now - (subscription.LastUpdatedAt ?? subscription.AddedAt) >=
+            TimeSpan.FromHours(settings.SubscriptionUpdateIntervalHours));
+        if (isDue)
+            await RefreshSubscriptionsAsync(automatic: true);
+    }
+
+    private async void PingServers_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isRefreshing || _subscriptions.Count == 0)
+            return;
+
+        _pingCancellation?.Cancel();
+        _pingCancellation?.Dispose();
+        _pingCancellation = new CancellationTokenSource();
+        var cancellationToken = _pingCancellation.Token;
+        PingServersButton.IsEnabled = false;
+        PingServersButton.Content = "Проверяю…";
+        SelectedServerText.Text = "Измеряю TCP-задержку серверов…";
+
+        try
+        {
+            var semaphore = new SemaphoreSlim(4, 4);
+            var measured = new System.Collections.Concurrent.ConcurrentDictionary<string, int?>();
+            var servers = _subscriptions
+                .SelectMany(subscription => subscription.Servers ?? Array.Empty<VpnServer>())
+                .ToList();
+            await Task.WhenAll(servers.Select(async server =>
+            {
+                await semaphore.WaitAsync(cancellationToken);
+                try
+                {
+                    var latency = await VpnServerLatencyProbe.MeasureAsync(server, cancellationToken);
+                    measured[server.SourceSubscriptionId + "|" +
+                             VpnServerIdentity.CreateFingerprint(server.Address)] = latency;
+                }
+                finally
+                {
+                    semaphore.Release();
+                }
+            }));
+
+            foreach (var subscription in _subscriptions.ToList())
+            {
+                var updatedServers = (subscription.Servers ?? Array.Empty<VpnServer>())
+                    .Select(server =>
+                    {
+                        var key = server.SourceSubscriptionId + "|" +
+                                  VpnServerIdentity.CreateFingerprint(server.Address);
+                        return measured.TryGetValue(key, out var latency)
+                            ? server with { LatencyMs = latency }
+                            : server;
+                    })
+                    .ToList();
+                ReplaceSubscription(subscription with { Servers = updatedServers });
+            }
+
+            RefreshList();
+            var reachable = measured.Values.Count(value => value.HasValue);
+            SelectedServerText.Text = $"Проверка завершена: доступно {reachable} из {measured.Count} серверов. Время измерено по TCP.";
+        }
+        catch (OperationCanceledException)
+        {
+            SelectedServerText.Text = "Проверка пинга отменена.";
+        }
+        finally
+        {
+            semaphoreCleanup:
+            PingServersButton.Content = "Проверить пинг";
+            PingServersButton.IsEnabled = true;
+        }
+    }
 
     private void DnsProfileCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -1089,13 +1225,16 @@ public partial class VpnPanel : UserControl
         }
     }
 
-    private async void RefreshSubscriptions_Click(object sender, RoutedEventArgs e)
+    private async void RefreshSubscriptions_Click(object sender, RoutedEventArgs e) =>
+        await RefreshSubscriptionsAsync(automatic: false);
+
+    private async Task RefreshSubscriptionsAsync(bool automatic)
     {
         if (_isRefreshing || _subscriptions.Count == 0)
             return;
 
         _isRefreshing = true;
-        SetBusy(true, "Обновляю подписки…");
+        SetBusy(true, automatic ? "Автоматически обновляю подписки…" : "Обновляю подписки…");
         var updatedCount = 0;
         var failedCount = 0;
         var selectedSubscriptionId = (SubscriptionsList.SelectedItem as VpnSubscription)?.Id;
@@ -1128,13 +1267,10 @@ public partial class VpnPanel : UserControl
                 }
             }
 
-            // Persist first. If saving fails, keep the previous in-memory list and reconnect target.
             _store.Save(refreshedSubscriptions);
             _subscriptions.Clear();
             _subscriptions.AddRange(refreshedSubscriptions);
 
-            // A successful refresh can remove the currently selected endpoint even when
-            // the subscription itself remains. Reconcile only after persistence succeeds.
             foreach (var refreshed in refreshedServerSets)
                 _engine.ReconcileSubscriptionServers(refreshed.SubscriptionId, refreshed.Servers);
 
@@ -1146,13 +1282,18 @@ public partial class VpnPanel : UserControl
                     _subscriptions, selectedId, selectedServerFingerprint);
             }
 
-            SubscriptionStatusText.Text = failedCount == 0
-                ? $"Обновление завершено. Обработано подписок: {updatedCount}."
-                : $"Обновлено: {updatedCount}. Не удалось обновить: {failedCount}. Старые серверы сохранены.";
+            var result = failedCount == 0
+                ? $"Обновлено подписок: {updatedCount}."
+                : $"Обновлено: {updatedCount}. Ошибок: {failedCount}. Старые серверы сохранены.";
+            SubscriptionStatusText.Text = result;
+            if (automatic)
+                AutoUpdateStatusText.Text = $"Последнее автообновление: {DateTimeOffset.Now:dd.MM.yyyy HH:mm}. {result}";
         }
         catch
         {
             SubscriptionStatusText.Text = "Не удалось сохранить результат обновления.";
+            if (automatic)
+                AutoUpdateStatusText.Text = "Автообновление не удалось сохранить. Старые данные не заменены.";
         }
         finally
         {
@@ -1323,6 +1464,7 @@ public partial class VpnPanel : UserControl
     {
         AddSubscriptionButton.IsEnabled = !busy;
         RefreshSubscriptionsButton.IsEnabled = !busy;
+        PingServersButton.IsEnabled = !busy;
         SubscriptionInput.IsEnabled = !busy;
         SubscriptionsList.IsEnabled = !busy;
         ServersList.IsEnabled = !busy;
