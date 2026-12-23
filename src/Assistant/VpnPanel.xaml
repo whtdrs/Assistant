@@ -512,43 +512,12 @@
                         </Grid.RowDefinitions>
                         <TabControl x:Name="VpnRightTabs" Grid.Row="0"
                                     Background="Transparent" BorderThickness="0"
-                                    SelectedIndex="0">
-                            <TabControl.Resources>
-                            <Style TargetType="TabItem">
-                                <Setter Property="Foreground" Value="#A99AB5"/>
-                                <Setter Property="FontSize" Value="12"/>
-                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                <Setter Property="Padding" Value="20,15"/>
-                                <Setter Property="Template">
-                                    <Setter.Value>
-                                        <ControlTemplate TargetType="TabItem">
-                                            <Grid>
-                                                <Border x:Name="TabSurface" Background="Transparent"
-                                                        CornerRadius="16,0,0,0"
-                                                        BorderThickness="0,0,0,2" BorderBrush="Transparent"
-                                                        Padding="{TemplateBinding Padding}">
-                                                    <ContentPresenter ContentSource="Header"
-                                                        HorizontalAlignment="Center"
-                                                        VerticalAlignment="Center"/>
-                                                </Border>
-                                            </Grid>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsSelected" Value="True">
-                                                    <Setter Property="Foreground" Value="#F3E8FF"/>
-                                                    <Setter TargetName="TabSurface" Property="BorderBrush" Value="#A855F7"/>
-                                                    <Setter TargetName="TabSurface" Property="Background" Value="#12091D"/>
-                                                </Trigger>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="TabSurface" Property="Background" Value="#160D22"/>
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
-                                        </ControlTemplate>
-                                    </Setter.Value>
-                                </Setter>
-                            </Style>
-                        </TabControl.Resources>
-                        <TabItem Header="СЕРВЕРЫ">
-                            <Grid Margin="14,12,14,14">
+                                    TabStripPlacement="None" SelectedIndex="0">
+                            <TabItem>
+                                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel>
+                                        <Grid Margin="14,12,14,14" Height="340">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
@@ -616,9 +585,7 @@
                                                Margin="2,5,0,0" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Grid>
-                        </TabItem>
-                        <TabItem Header="ПОДПИСКИ">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto"
                                           HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel Margin="14,14,14,14">
                                     <TextBlock Text="ИСТОЧНИКИ ПОДКЛЮЧЕНИЙ"
@@ -722,9 +689,9 @@
                                                TextWrapping="Wrap" Margin="2,10,2,0"/>
                                 </StackPanel>
                             </ScrollViewer>
-                        </TabItem>
-                 
-                        
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </TabItem>
                         </TabControl>
                         <Border Grid.Row="1" Background="#100A18" BorderBrush="#4B2B66"
                                 BorderThickness="0,1,0,0" CornerRadius="0,0,19,19"
