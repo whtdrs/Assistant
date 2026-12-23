@@ -769,20 +769,17 @@ public partial class VpnPanel : UserControl
                 : _isConnecting
                     ? System.Windows.Media.Color.FromRgb(192, 132, 252)
                     : System.Windows.Media.Color.FromRgb(102, 85, 111));
-        ConnectVpnButton.Background = new System.Windows.Media.RadialGradientBrush
+        ConnectVpnButton.Background = new System.Windows.Media.LinearGradientBrush
         {
-            GradientOrigin = new System.Windows.Point(0.32, 0.22),
-            Center = new System.Windows.Point(0.5, 0.5),
-            RadiusX = 0.72,
-            RadiusY = 0.72,
+            StartPoint = new System.Windows.Point(0, 0),
+            EndPoint = new System.Windows.Point(1, 1),
             GradientStops = new System.Windows.Media.GradientStopCollection
             {
-                new(System.Windows.Media.Color.FromRgb(
-                    connected ? (byte)42 : (byte)54,
-                    connected ? (byte)73 : (byte)34,
-                    connected ? (byte)57 : (byte)78), 0),
-                new(System.Windows.Media.Color.FromRgb(34, 20, 49), 0.62),
-                new(System.Windows.Media.Color.FromRgb(16, 11, 26), 1)
+                new(System.Windows.Media.Color.FromRgb(connected ? (byte)31 : (byte)35,
+                    connected ? (byte)42 : (byte)31, connected ? (byte)39 : (byte)47), 0),
+                new(System.Windows.Media.Color.FromRgb(connected ? (byte)22 : (byte)24,
+                    connected ? (byte)20 : (byte)19, connected ? (byte)32 : (byte)32), 0.55),
+                new(System.Windows.Media.Color.FromRgb(12, 10, 18), 1)
             }
         };
         ConnectVpnButton.ToolTip = _isConnecting
