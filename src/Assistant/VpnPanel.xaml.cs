@@ -429,15 +429,16 @@ public partial class VpnPanel : UserControl
     {
         var connected = _engine.IsConnected;
         UpdateCockpitVisualState(connected);
-        ConnectVpnButton.Content = _isDisconnecting
-            ? "ОТКЛЮЧЕНИЕ"            : _isConnecting
-                ? "ОТМЕНИТЬ"
-                : connected ? "ОТКЛЮЧИТЬ" : "ПОДКЛЮЧИТЬ";
+        ConnectionStatusText.Text = _isDisconnecting
+            ? "Отключение…"
+            : _isConnecting
+                ? "Подключение…"
+                : connected ? "Подключён" : "Отключено";
         ConnectVpnButton.Background = connected || _isConnecting
             ? new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(54, 25, 76))
+                System.Windows.Media.Color.FromRgb(31, 31, 51))
             : new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(36, 19, 58));
+                System.Windows.Media.Color.FromRgb(21, 21, 34));
         ConnectVpnButton.ToolTip = _isConnecting
             ? "Отменить подключение"
             : connected ? "Отключить VPN" : "Подключить VPN";
