@@ -45,7 +45,7 @@ public static class WfpKillSwitchServiceClient
     private static readonly JsonSerializerOptions JsonOptions =
         new(JsonSerializerDefaults.Web);
 
-    public static async Task<WfpKillSwitchServiceResponse> SendAsync(
+    public static Task<WfpKillSwitchServiceResponse> SendAsync(
         WfpKillSwitchServiceCommand command,
         CancellationToken cancellationToken = default)
     {
@@ -53,6 +53,18 @@ public static class WfpKillSwitchServiceClient
         if (string.IsNullOrWhiteSpace(command.Command))
             throw new ArgumentException("A service command is required.", nameof(command));
 
+        // Run the complete critical section on one worker thread. Named Mutex ownership
+        // is thread-affine, and unlike a semaphore it is released automatically if the
+        // client process crashes while holding the command-channel lock.
+        return Task.Run(
+            () => SendSynchronously(command, cancellationToken),
+            cancellationToken);
+    }
+
+    private static WfpKillSwitchServiceResponse SendSynchronously(
+        WfpKillSwitchServiceCommand command,
+        CancellationToken cancellationToken)
+    {
         var installRoot = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
             WfpPolicyIdentity.ServiceInstallRelativePath);
@@ -63,15 +75,20 @@ public static class WfpKillSwitchServiceClient
         var responsePath = Path.Combine(installRoot, "response.json");
         var temporaryPath = commandPath + ".tmp";
 
-        // A named semaphore is used instead of Mutex because this method awaits
-        // file I/O and polling; an async continuation may resume on another thread,
-        // while Mutex ownership is bound to the acquiring thread.
-        using var commandSemaphore = new Semaphore(1, 1, @"Global\AssistantVpnKillSwitchCommand");
-        var ownsSemaphore = false;
+        using var mutex = new Mutex(false, @"Global\\AssistantVpnKillSwitchCommand");
+        var ownsMutex = false;
         try
         {
-            ownsSemaphore = commandSemaphore.WaitOne(TimeSpan.FromSeconds(15));
-            if (!ownsSemaphore)
+            try
+            {
+                ownsMutex = mutex.WaitOne(TimeSpan.FromSeconds(15));
+            }
+            catch (AbandonedMutexException)
+            {
+                ownsMutex = true;
+            }
+
+            if (!ownsMutex)
                 throw new TimeoutException("Timed out waiting for the Kill Switch service command channel.");
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -88,8 +105,8 @@ public static class WfpKillSwitchServiceClient
             TryDelete(temporaryPath);
 
             var json = JsonSerializer.Serialize(request, JsonOptions);
-            await File.WriteAllTextAsync(
-                temporaryPath, json, new UTF8Encoding(false), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            File.WriteAllText(temporaryPath, json, new UTF8Encoding(false));
             File.Move(temporaryPath, commandPath, overwrite: true);
 
             SendControl(service);
@@ -102,7 +119,7 @@ public static class WfpKillSwitchServiceClient
                 {
                     try
                     {
-                        var responseJson = await File.ReadAllTextAsync(responsePath, cancellationToken);
+                        var responseJson = File.ReadAllText(responsePath);
                         var response = JsonSerializer.Deserialize<WfpKillSwitchServiceResponse>(
                             responseJson, JsonOptions);
                         if (response?.RequestId == request.RequestId)
@@ -118,15 +135,15 @@ public static class WfpKillSwitchServiceClient
                     }
                 }
 
-                await Task.Delay(50, cancellationToken);
+                Thread.Sleep(50);
             }
 
             throw new TimeoutException("The Kill Switch service did not return a response in time.");
         }
         finally
         {
-            if (ownsSemaphore)
-                commandSemaphore.Release();
+            if (ownsMutex)
+                mutex.ReleaseMutex();
         }
     }
 
