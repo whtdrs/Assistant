@@ -769,11 +769,22 @@ public partial class VpnPanel : UserControl
                 : _isConnecting
                     ? System.Windows.Media.Color.FromRgb(192, 132, 252)
                     : System.Windows.Media.Color.FromRgb(102, 85, 111));
-        ConnectVpnButton.Background = connected || _isConnecting
-            ? new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(31, 31, 51))
-            : new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(21, 21, 34));
+        ConnectVpnButton.Background = new System.Windows.Media.RadialGradientBrush
+        {
+            GradientOrigin = new System.Windows.Point(0.32, 0.22),
+            Center = new System.Windows.Point(0.5, 0.5),
+            RadiusX = 0.72,
+            RadiusY = 0.72,
+            GradientStops = new System.Windows.Media.GradientStopCollection
+            {
+                new(System.Windows.Media.Color.FromRgb(
+                    connected ? (byte)42 : (byte)54,
+                    connected ? (byte)73 : (byte)34,
+                    connected ? (byte)57 : (byte)78), 0),
+                new(System.Windows.Media.Color.FromRgb(34, 20, 49), 0.62),
+                new(System.Windows.Media.Color.FromRgb(16, 11, 26), 1)
+            }
+        };
         ConnectVpnButton.ToolTip = _isConnecting
             ? "Отменить подключение"
             : connected ? "Отключить VPN" : "Подключить VPN";
