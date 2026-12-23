@@ -16,8 +16,7 @@ public sealed record VpnSettings(
     bool AutoUpdateSubscriptions = true,
     int SubscriptionUpdateIntervalHours = 12,
     string EngineMode = "automatic",
-    string CustomDnsAddresses = "",
-    string TunnelBackend = "native");
+    string CustomDnsAddresses = "");
 
 public static class VpnSettingsStore
 {
@@ -51,8 +50,6 @@ public static class VpnSettingsStore
                     settings = settings with { SubscriptionUpdateIntervalHours = 12 };
                 if (!propertyNames.Contains("engineMode"))
                     settings = settings with { EngineMode = "automatic" };
-                if (!propertyNames.Contains("tunnelBackend"))
-                    settings = settings with { TunnelBackend = "native" };
             }
 
             return IsValid(settings) ? settings : new VpnSettings();
@@ -94,7 +91,6 @@ public static class VpnSettingsStore
         IsSupportedDnsProfile(settings.DnsProfile) &&
         (settings.DnsProfile != "custom" || IsValidCustomDns(settings.CustomDnsAddresses)) &&
         IsSupportedEngineMode(settings.EngineMode) &&
-        IsSupportedTunnelBackend(settings.TunnelBackend) &&
         settings.SubscriptionUpdateIntervalHours is 1 or 3 or 6 or 12 or 24 &&
         (settings.LastServerSubscriptionId is null) == (settings.LastServerFingerprint is null) &&
         (settings.LastServerFingerprint is not { } fingerprint ||
@@ -118,6 +114,4 @@ public static class VpnSettingsStore
     private static bool IsSupportedEngineMode(string? mode) =>
         mode is "automatic" or "xray" or "sing-box";
 
-    private static bool IsSupportedTunnelBackend(string? backend) =>
-        backend is "native" or "tun2proxy";
 }
