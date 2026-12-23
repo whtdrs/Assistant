@@ -86,7 +86,7 @@ public sealed class WfpPolicyIdentityTests
         Assert.Equal(8, dynamicKeys.Count);
         Assert.Equal(104, persistentKeys.Count);
         Assert.Empty(dynamicKeys.Intersect(persistentKeys));
-        Assert.Equal(104, dynamicKeys.Concat(persistentKeys).Distinct().Count());
+        Assert.Equal(112, dynamicKeys.Concat(persistentKeys).Distinct().Count());
         Assert.All(dynamicKeys, key => Assert.True(WfpPolicyIdentity.IsDynamicFilterKey(key)));
         Assert.All(persistentKeys, key => Assert.False(WfpPolicyIdentity.IsDynamicFilterKey(key)));
     }

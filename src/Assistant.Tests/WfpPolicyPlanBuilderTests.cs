@@ -206,8 +206,8 @@ public sealed class WfpPolicyPlanBuilderTests
 
         Assert.Equal(6, outboundV4.Length);
         Assert.All(outboundV4, rule =>
-            Assert.Single(rule.Conditions.Where(condition =>
-                condition.Field == WfpConditionField.RemoteAddress)));
+            Assert.Single(rule.Conditions, condition =>
+                condition.Field == WfpConditionField.RemoteAddress));
         Assert.Contains(outboundV4, rule =>
             rule.Conditions[0].Address!.Equals(IPAddress.Parse("10.0.0.0")));
     }
