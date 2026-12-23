@@ -193,6 +193,7 @@ public sealed class WfpPolicyPlanBuilderTests
             Assert.True(WfpPolicyIdentity.OwnsFilter(rule.Key));
             Assert.Contains(rule.Conditions, condition =>
                 condition.Field == WfpConditionField.LocalAddress &&
+                condition.Address is not null &&
                 addresses.Contains(condition.Address));
         });
         Assert.DoesNotContain(dynamicRules, rule =>
