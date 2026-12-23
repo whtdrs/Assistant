@@ -186,6 +186,7 @@ public sealed class WfpPolicyPlanBuilderTests
         var plan = WfpPolicyPlanBuilder.Create(
             TunnelLuid, EnginePath, Endpoint("1.1.1.1"), addresses);
 
+        WfpFilterInstaller.ValidatePlan(plan);
         var dynamicRules = plan.Rules.Where(rule => !rule.Persistent).ToArray();
         Assert.Equal(8, dynamicRules.Length);
         Assert.All(dynamicRules, rule =>
