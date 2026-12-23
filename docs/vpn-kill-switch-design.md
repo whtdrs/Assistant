@@ -4,6 +4,9 @@ Status: design checkpoint; no network filters are installed by this document.
 
 ## Current implementation boundary
 
+The provider is associated with the auto-start Windows service `AssistantVpnKillSwitch`. This is not cosmetic metadata: Windows Filtering Platform disables a provider's filters at BFE startup when the provider has no associated Windows service name or the service is not configured for auto-start. The registration code migrates the previously empty provider/sublayer pair to this service association before filters are installed. It refuses migration if any Assistant-owned filter already exists, rather than deleting an active policy. See [Microsoft's FWPM_FILTER0 documentation](https://learn.microsoft.com/en-us/windows/win32/api/fwpmtypes/ns-fwpmtypes-fwpm_filter0).
+
+
 The VPN Broker is a short-lived elevated process. It accepts one authenticated named-pipe client, starts Xray or sing-box, and places the engine in a Windows Job Object configured with `KILL_ON_JOB_CLOSE`. The Assistant build and publish targets copy the Broker executable alongside the desktop application. A separate `AssistantVpnKillSwitchService` Windows Service host now exists, with an elevated installation script and automatic service recovery configuration. On startup it transactionally registers the persistent Assistant WFP provider and sublayer. It does not install traffic filters, expose a user-facing toggle, or change network traffic.
 
 The Job Object protects process lifetime. It does not prevent other applications or Windows components from opening direct network connections when the tunnel disappears. The current route monitor is detection/reconnect logic, not a network-enforcement boundary.
