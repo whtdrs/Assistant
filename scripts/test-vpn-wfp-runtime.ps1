@@ -59,7 +59,7 @@ try {
 
     # Opt in only for this isolated, elevated runtime-test invocation.
     $env:ASSISTANT_RUN_WFP_RUNTIME_TESTS = "1"
-    dotnet test .\src\Assistant.Tests\Assistant.Tests.csproj --configuration Release --no-build --no-restore --filter "Category=WfpRuntime"
+    dotnet test .\src\Assistant.Tests\Assistant.Tests.csproj --configuration Release --filter "Category=WfpRuntime"
     if ($LASTEXITCODE -ne 0) {
         throw "WFP runtime integration tests failed."
     }
