@@ -74,12 +74,12 @@ internal static class Program
         }
         catch (Exception exception)
         {
-            WriteStartupFailureLog(exception);
+            WriteBrokerFailureLog(exception);
             return 1;
         }
     }
 
-    private static void WriteStartupFailureLog(Exception exception)
+    private static void WriteBrokerFailureLog(Exception exception)
     {
         try
         {
@@ -88,7 +88,7 @@ internal static class Program
                 "Assistant", "Logs");
             Directory.CreateDirectory(logDirectory);
             var logPath = Path.Combine(logDirectory, "VpnBroker-startup.log");
-            var entry = $"[{DateTimeOffset.UtcNow:O}] Broker startup failed{Environment.NewLine}" +
+            var entry = $"[{DateTimeOffset.UtcNow:O}] Broker failure{Environment.NewLine}" +
                         exception + Environment.NewLine + Environment.NewLine;
             File.AppendAllText(logPath, entry, new UTF8Encoding(false));
         }
@@ -313,11 +313,15 @@ internal static class Program
         }
         catch (Exception exception)
         {
+            // Keep the full exception and stack trace on the elevated side. The UI
+            // receives a concise type + message, while the log captures the actual
+            // failing operation for diagnosis without exposing the server config.
+            WriteBrokerFailureLog(exception);
             try
             {
                 var message = killSwitchEnabled
-                    ? $"VPN with Kill Switch could not be started safely: {exception.Message}"
-                    : "VPN engine could not be started or stopped safely.";
+                    ? $"VPN with Kill Switch could not be started safely: {exception.GetType().Name}: {exception.Message}"
+                    : $"{exception.GetType().Name}: {exception.Message}";
                 await SendAsync(writer, "error", message);
             }
             catch
