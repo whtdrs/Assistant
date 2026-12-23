@@ -43,6 +43,7 @@ public partial class VpnPanel : UserControl
         LoadNetworkMapImage();
         CompositionTarget.Rendering += UpdateFluxOrbitAnimation;
         var vpnSettings = VpnSettingsStore.Load();
+        VpnEngineModeCombo.SelectedValue = vpnSettings.EngineMode;
         DnsProfileCombo.SelectedValue = vpnSettings.DnsProfile;
         AutoReconnectCheckBox.IsChecked = vpnSettings.AutoReconnect;
         AutoConnectCheckBox.IsChecked = vpnSettings.AutoConnect;
@@ -491,6 +492,32 @@ public partial class VpnPanel : UserControl
             _isPinging = false;
             PingServersButton.Content = "Проверить пинг";
             PingServersButton.IsEnabled = !_isRefreshing;
+        }
+    }
+
+    private void VpnEngineModeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitializingSettings)
+            return;
+
+        if (VpnEngineModeCombo.SelectedItem is not ComboBoxItem { Tag: string mode })
+            return;
+
+        try
+        {
+            var current = VpnSettingsStore.Load();
+            VpnSettingsStore.Save(current with { EngineMode = mode });
+            VpnEngineModeStatusText.Text = mode switch
+            {
+                "xray" => "Xray Core выбран. Поддерживаемые протоколы будут запускаться через него.",
+                "sing-box" => "sing-box Core выбран. Поддерживаемые протоколы будут запускаться через него.",
+                _ => "Автоматический режим выберет совместимое ядро для каждого сервера."
+            };
+        }
+        catch
+        {
+            VpnEngineModeCombo.SelectedValue = VpnSettingsStore.Load().EngineMode;
+            VpnEngineModeStatusText.Text = "Не удалось сохранить выбор движка. Восстановлено предыдущее значение.";
         }
     }
 
