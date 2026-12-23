@@ -673,7 +673,7 @@
                                  SelectionChanged="SubscriptionsList_SelectionChanged">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Background="#0C0812" BorderBrush="#3A284C"
+                                    <Border x:Name="SubscriptionCard" Background="#0C0812" BorderBrush="#3A284C"
                                             BorderThickness="1" CornerRadius="14" Padding="13">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -731,6 +731,15 @@
                                                     Click="RemoveSubscription_Click"/>
                                         </Grid>
                                     </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}, Path=IsSelected}" Value="True">
+                                            <Setter TargetName="SubscriptionCard" Property="Background" Value="#160D22"/>
+                                            <Setter TargetName="SubscriptionCard" Property="BorderBrush" Value="#8B5CF6"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}, Path=IsMouseOver}" Value="True">
+                                            <Setter TargetName="SubscriptionCard" Property="BorderBrush" Value="#76509A"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
