@@ -117,7 +117,10 @@ public sealed class VpnSubscriptionLoaderDownloadTests
         var loader = new VpnSubscriptionLoader(client);
         var subscription = new VpnSubscription(
             Guid.NewGuid(), "http-redirect-opt-in", "https://subscriptions.example/start",
-            "url", DateTimeOffset.UtcNow, AllowInsecureConnection: true);
+            "url", DateTimeOffset.UtcNow)
+        {
+            AllowInsecureConnection = true
+        };
 
         var servers = await loader.LoadAsync(subscription);
 
@@ -159,7 +162,10 @@ public sealed class VpnSubscriptionLoaderDownloadTests
         var loader = new VpnSubscriptionLoader(client);
         var subscription = new VpnSubscription(
             Guid.NewGuid(), "http-allowed", "http://subscriptions.example/list",
-            "url", DateTimeOffset.UtcNow, AllowInsecureConnection: true);
+            "url", DateTimeOffset.UtcNow)
+        {
+            AllowInsecureConnection = true
+        };
 
         var servers = await loader.LoadAsync(subscription);
 
