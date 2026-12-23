@@ -53,15 +53,28 @@ public static class WfpPolicyIdentity
         return new Guid(bytes);
     }
 
-    public static bool OwnsFilter(Guid filterKey)
+    public static IReadOnlyCollection<Guid> GetAllOwnedFilterKeys()
     {
-        if (filterKey == Ipv4BlockFilterKey ||
-            filterKey == Ipv6BlockFilterKey ||
-            filterKey == Ipv4BootstrapAllowFilterKey ||
-            filterKey == Ipv6BootstrapAllowFilterKey)
-            return true;
+        var keys = new HashSet<Guid>
+        {
+            Ipv4BlockFilterKey,
+            Ipv6BlockFilterKey,
+            Ipv4BootstrapAllowFilterKey,
+            Ipv6BootstrapAllowFilterKey
+        };
 
-        return Enum.GetValues<WfpAleLayer>().Any(layer =>
-            RulePurposes.Any(purpose => GetFilterKey(layer, purpose) == filterKey));
+        foreach (var layer in Enum.GetValues<WfpAleLayer>())
+        foreach (var purpose in RulePurposes)
+            keys.Add(GetFilterKey(layer, purpose));
+
+        return Array.AsReadOnly(keys.ToArray());
     }
+
+    public static bool OwnsFilter(Guid filterKey) =>
+        filterKey == Ipv4BlockFilterKey ||
+        filterKey == Ipv6BlockFilterKey ||
+        filterKey == Ipv4BootstrapAllowFilterKey ||
+        filterKey == Ipv6BootstrapAllowFilterKey ||
+        Enum.GetValues<WfpAleLayer>().Any(layer =>
+            RulePurposes.Any(purpose => GetFilterKey(layer, purpose) == filterKey));
 }

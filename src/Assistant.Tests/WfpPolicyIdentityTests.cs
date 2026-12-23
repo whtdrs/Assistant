@@ -50,6 +50,18 @@ public sealed class WfpPolicyIdentityTests
     }
 
     [Fact]
+    public void EnumeratesOnlyStableAssistantOwnedFilterKeysForSafeCleanup()
+    {
+        var keys = WfpPolicyIdentity.GetAllOwnedFilterKeys();
+
+        Assert.Equal(100, keys.Count);
+        Assert.Equal(keys.Count, keys.Distinct().Count());
+        Assert.All(keys, key => Assert.True(WfpPolicyIdentity.OwnsFilter(key)));
+        Assert.DoesNotContain(WfpPolicyIdentity.ProviderKey, keys);
+        Assert.DoesNotContain(WfpPolicyIdentity.SublayerKey, keys);
+    }
+
+    [Fact]
     public void PolicySchemaVersionStartsAtOne() =>
         Assert.Equal(1u, WfpPolicyIdentity.SchemaVersion);
 }
