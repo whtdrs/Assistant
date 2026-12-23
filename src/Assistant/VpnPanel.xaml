@@ -904,6 +904,25 @@
 
                     <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
                         <StackPanel>
+                            <TextBlock Text="TUN-БЭКЕНД" Foreground="#C084FC"
+                                       FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
+                            <TextBlock Text="Способ создания системного туннеля" Style="{StaticResource VpnSectionTitle}"/>
+                            <TextBlock Text="Встроенный TUN использует возможности выбранного ядра. tun2proxy создаёт отдельный TUN-интерфейс и передаёт трафик через локальный SOCKS5-вход ядра."
+                                       Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                       TextWrapping="Wrap" Margin="0,4,0,10"/>
+                            <ComboBox x:Name="VpnTunnelBackendCombo" Style="{StaticResource VpnSettingsComboBox}"
+                                      SelectedValuePath="Tag" SelectionChanged="VpnTunnelBackendCombo_SelectionChanged">
+                                <ComboBoxItem Content="Встроенный TUN ядра" Tag="native"/>
+                                <ComboBoxItem Content="tun2proxy · SOCKS5 мост" Tag="tun2proxy"/>
+                            </ComboBox>
+                            <TextBlock x:Name="VpnTunnelBackendStatusText"
+                                       Text="Бэкенд применяется при следующем подключении."
+                                       Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
+                        <StackPanel>
                             <TextBlock Text="СЕТЬ И DNS" Foreground="#C084FC"
                                        FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
                             <TextBlock Text="DNS-сервер" Style="{StaticResource VpnSectionTitle}"/>
