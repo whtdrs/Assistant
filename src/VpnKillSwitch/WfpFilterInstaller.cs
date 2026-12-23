@@ -363,28 +363,124 @@ internal static class WfpFilterInstaller
             }
 
             var conditionSize = Marshal.SizeOf<WfpNative.FwpmFilterCondition0>();
+            var unmatched = new List<WfpNative.FwpmFilterCondition0>(rule.Conditions.Count);
             for (var index = 0; index < rule.Conditions.Count; index++)
             {
-                var expected = rule.Conditions[index];
                 var pointer = IntPtr.Add(filter.FilterCondition, checked(index * conditionSize));
-                var actual = Marshal.PtrToStructure<WfpNative.FwpmFilterCondition0>(pointer);
-                var expectedType = WfpNative.GetConditionValueType(
-                    expected.Field, expected.Address?.AddressFamily);
-                var expectedMatch = expected.Match == WfpConditionMatch.AllSet
-                    ? WfpNative.FwpMatchFlagsAllSet
-                    : WfpNative.FwpMatchEqual;
-                if (actual.FieldKey != WfpNative.GetConditionKey(expected.Field) ||
-                    actual.MatchType != expectedMatch ||
-                    actual.ConditionValue.Type != expectedType)
-                {
-                    throw new InvalidOperationException(
-                        $"Assistant WFP filter {rule.Purpose} has an unexpected condition layout.");
-                }
+                unmatched.Add(Marshal.PtrToStructure<WfpNative.FwpmFilterCondition0>(pointer));
             }
+
+            foreach (var expected in rule.Conditions)
+            {
+                var matchIndex = unmatched.FindIndex(actual => ConditionMatches(actual, expected));
+                if (matchIndex < 0)
+                    throw new InvalidOperationException(
+                        $"Assistant WFP filter {rule.Purpose} has a missing or altered condition.");
+                unmatched.RemoveAt(matchIndex);
+            }
+
+            if (unmatched.Count != 0)
+                throw new InvalidOperationException(
+                    $"Assistant WFP filter {rule.Purpose} contains unexpected conditions.");
         }
         finally
         {
             WfpNative.FwpmFreeMemory(ref filterPointer);
+        }
+    }
+
+    private static bool ConditionMatches(
+        WfpNative.FwpmFilterCondition0 actual,
+        WfpPolicyCondition expected)
+    {
+        var expectedType = WfpNative.GetConditionValueType(
+            expected.Field, expected.Address?.AddressFamily);
+        var expectedMatch = expected.Match == WfpConditionMatch.AllSet
+            ? WfpNative.FwpMatchFlagsAllSet
+            : WfpNative.FwpMatchEqual;
+        if (actual.FieldKey != WfpNative.GetConditionKey(expected.Field) ||
+            actual.MatchType != expectedMatch ||
+            actual.ConditionValue.Type != expectedType)
+            return false;
+
+        switch (expected.Field)
+        {
+            case WfpConditionField.Flags:
+                return actual.ConditionValue.UInt32 == checked((uint)expected.NumericValue);
+
+            case WfpConditionField.IpProtocol:
+                return actual.ConditionValue.UInt8 == checked((byte)expected.NumericValue);
+
+            case WfpConditionField.LocalPort:
+            case WfpConditionField.RemotePort:
+                return actual.ConditionValue.UInt16 == checked((ushort)expected.NumericValue);
+
+            case WfpConditionField.LocalInterface:
+            case WfpConditionField.NextHopInterface:
+            case WfpConditionField.ArrivalInterface:
+                return actual.ConditionValue.Pointer != IntPtr.Zero &&
+                    unchecked((ulong)Marshal.ReadInt64(actual.ConditionValue.Pointer)) ==
+                    expected.NumericValue;
+
+            case WfpConditionField.LocalAddress:
+            case WfpConditionField.RemoteAddress:
+                if (actual.ConditionValue.Pointer == IntPtr.Zero || expected.Address is null)
+                    return false;
+                if (expected.Address.AddressFamily == AddressFamily.InterNetwork)
+                {
+                    var actualV4 = Marshal.PtrToStructure<WfpNative.FwpV4AddrAndMask>(
+                        actual.ConditionValue.Pointer);
+                    var expectedV4 = WfpNative.CreateV4AddressAndMask(
+                        expected.Address, expected.PrefixLength);
+                    return actualV4.Address == expectedV4.Address &&
+                        actualV4.Mask == expectedV4.Mask;
+                }
+
+                if (expected.Address.AddressFamily == AddressFamily.InterNetworkV6)
+                {
+                    var actualV6 = Marshal.PtrToStructure<WfpNative.FwpV6AddrAndMask>(
+                        actual.ConditionValue.Pointer);
+                    return actualV6.PrefixLength == expected.PrefixLength &&
+                        actualV6.Address is not null &&
+                        actualV6.Address.SequenceEqual(expected.Address.GetAddressBytes());
+                }
+                return false;
+
+            case WfpConditionField.ApplicationId:
+                return ApplicationIdMatches(actual.ConditionValue.Pointer, expected.TextValue);
+
+            default:
+                return false;
+        }
+    }
+
+    private static bool ApplicationIdMatches(IntPtr actualBlobPointer, string? executablePath)
+    {
+        if (actualBlobPointer == IntPtr.Zero || string.IsNullOrWhiteSpace(executablePath))
+            return false;
+
+        var status = WfpNative.FwpmGetAppIdFromFileName(
+            Path.GetFullPath(executablePath), out var expectedBlobPointer);
+        ThrowIfFailed(status, "Re-resolve VPN engine WFP application ID for verification");
+        try
+        {
+            var actualBlob = Marshal.PtrToStructure<WfpNative.FwpByteBlob>(actualBlobPointer);
+            var expectedBlob = Marshal.PtrToStructure<WfpNative.FwpByteBlob>(expectedBlobPointer);
+            if (actualBlob.Size != expectedBlob.Size ||
+                actualBlob.Data == IntPtr.Zero ||
+                expectedBlob.Data == IntPtr.Zero ||
+                actualBlob.Size > int.MaxValue)
+                return false;
+
+            var actualBytes = new byte[checked((int)actualBlob.Size)];
+            var expectedBytes = new byte[checked((int)expectedBlob.Size)];
+            Marshal.Copy(actualBlob.Data, actualBytes, 0, actualBytes.Length);
+            Marshal.Copy(expectedBlob.Data, expectedBytes, 0, expectedBytes.Length);
+            return actualBytes.SequenceEqual(expectedBytes);
+        }
+        finally
+        {
+            WfpNative.FwpmFreeMemory(ref expectedBlobPointer);
         }
     }
 
