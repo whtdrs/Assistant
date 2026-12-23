@@ -584,11 +584,18 @@
                                              FontSize="11" ToolTip="Поиск сервера"
                                              TextChanged="VpnServerSearchInput_TextChanged"/>
                                     <Button x:Name="PingServersButton" Grid.Column="2"
-                                            Content="Проверить пинг"
                                             Style="{StaticResource VpnSecondaryButton}"
-                                            Height="38" Padding="12,0"
-                                            FontSize="10" ToolTip="Измерить TCP-задержку серверов"
-                                            Click="PingServers_Click"/>
+                                            Height="38" Width="42" Padding="0"
+                                            ToolTip="Проверить задержку серверов"
+                                            AutomationProperties.Name="Проверить задержку серверов"
+                                            Click="PingServers_Click">
+                                        <Viewbox Width="17" Height="17">
+                                            <Path Data="M 2,12 L 6,12 L 9,4 L 13,19 L 16,9 L 18,12 L 22,12"
+                                                  Stroke="#D8B4FE" StrokeThickness="1.7"
+                                                  Fill="Transparent" StrokeStartLineCap="Round"
+                                                  StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                        </Viewbox>
+                                    </Button>
                                     <Button Grid.Column="4" Content="×"
                                             Style="{StaticResource VpnSecondaryButton}"
                                             Height="38" Width="42" Padding="0"
@@ -740,7 +747,7 @@
                                                       Stroke="#FFFFFF" StrokeThickness="2"
                                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                                             </Viewbox>
-                                            <TextBlock Text="Добавить источник" VerticalAlignment="Center"/>
+                                            <TextBlock Text="Добавить подписку" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
                                     <Button x:Name="RefreshSubscriptionsButton"
