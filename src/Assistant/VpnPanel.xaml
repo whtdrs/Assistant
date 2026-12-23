@@ -510,202 +510,143 @@
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <TabControl x:Name="VpnRightTabs" Grid.Row="0"
-                                    Background="Transparent" BorderThickness="0"
-                                    SelectedIndex="0">
-                            <TabControl.Resources>
-                            <Style TargetType="TabItem">
-                                <Setter Property="Foreground" Value="#A99AB5"/>
-                                <Setter Property="FontSize" Value="12"/>
-                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                <Setter Property="Padding" Value="20,15"/>
-                                <Setter Property="Template">
-                                    <Setter.Value>
-                                        <ControlTemplate TargetType="TabItem">
-                                            <Grid>
-                                                <Border x:Name="TabSurface" Background="Transparent"
-                                                        CornerRadius="16,0,0,0"
-                                                        BorderThickness="0,0,0,2" BorderBrush="Transparent"
-                                                        Padding="{TemplateBinding Padding}">
-                                                    <ContentPresenter ContentSource="Header"
-                                                        HorizontalAlignment="Center"
-                                                        VerticalAlignment="Center"/>
-                                                </Border>
-                                            </Grid>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsSelected" Value="True">
-                                                    <Setter Property="Foreground" Value="#F3E8FF"/>
-                                                    <Setter TargetName="TabSurface" Property="BorderBrush" Value="#A855F7"/>
-                                                    <Setter TargetName="TabSurface" Property="Background" Value="#12091D"/>
-                                                </Trigger>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="TabSurface" Property="Background" Value="#160D22"/>
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
-                                        </ControlTemplate>
-                                    </Setter.Value>
-                                </Setter>
-                            </Style>
-                        </TabControl.Resources>
-                        <TabItem Header="СЕРВЕРЫ">
-                            <Grid Margin="14,12,14,14">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="*"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-                                <Grid>
+                        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="14,14,14,16">
+                                <Grid Margin="0,0,0,12">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Выберите узел для подключения"
-                                               Foreground="#9C8BA9" FontSize="10"
-                                               VerticalAlignment="Center"/>
+                                    <StackPanel>
+                                        <TextBlock Text="ПОДКЛЮЧЕНИЯ" Foreground="#E9D5FF"
+                                                   FontSize="11" FontWeight="Bold"/>
+                                        <TextBlock Text="Профили и серверы в одном списке"
+                                                   Foreground="#A18EAF" FontSize="10" Margin="0,5,0,0"/>
+                                    </StackPanel>
                                     <Border Grid.Column="1" Background="#1B1028"
-                                            CornerRadius="8" Padding="9,5">
+                                            CornerRadius="8" Padding="9,5" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding ElementName=ServersList, Path=Items.Count}"
-                                                   Foreground="#D8B4FE" FontSize="11"
-                                                   FontWeight="SemiBold"/>
+                                                   Foreground="#D8B4FE" FontSize="11" FontWeight="SemiBold"/>
                                     </Border>
                                 </Grid>
-                                <Grid Grid.Row="1" Margin="0,12,0,10">
+                                <Grid Margin="0,0,0,12">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="8"/>
-                                        <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="8"/>
                                         <ColumnDefinition Width="42"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBox x:Name="VpnServerSearchInput" Height="38"
                                              Style="{StaticResource VpnInput}" Padding="11,7"
-                                             VerticalContentAlignment="Center"
-                                             FontSize="11" ToolTip="Поиск сервера"
+                                             VerticalContentAlignment="Center" FontSize="11"
+                                             ToolTip="Поиск сервера или профиля"
                                              TextChanged="VpnServerSearchInput_TextChanged"/>
                                     <Button x:Name="PingServersButton" Grid.Column="2"
-                                            Content="Проверить пинг"
-                                            Style="{StaticResource VpnSecondaryButton}"
-                                            Height="38" Padding="12,0"
-                                            FontSize="10" ToolTip="Измерить TCP-задержку серверов"
-                                            Click="PingServers_Click"/>
-                                    <Button Grid.Column="4" Content="×"
                                             Style="{StaticResource VpnSecondaryButton}"
                                             Height="38" Width="42" Padding="0"
-                                            FontSize="17" ToolTip="Очистить поиск"
-                                            Click="ClearVpnServerSearch_Click"/>
+                                            ToolTip="Проверить задержку серверов"
+                                            AutomationProperties.Name="Проверить задержку серверов"
+                                            Click="PingServers_Click">
+                                        <Viewbox Width="17" Height="17">
+                                            <Path Data="M 2,12 L 6,12 L 9,4 L 13,19 L 16,9 L 18,12 L 22,12"
+                                                  Stroke="#D8B4FE" StrokeThickness="1.7"
+                                                  Fill="Transparent" StrokeStartLineCap="Round"
+                                                  StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                        </Viewbox>
+                                    </Button>
                                 </Grid>
-                                <ListBox x:Name="ServersList" Grid.Row="2"
+                                <ListBox x:Name="SubscriptionsList" Style="{StaticResource VpnListBox}"
+                                         Margin="0" SelectionChanged="SubscriptionsList_SelectionChanged">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border x:Name="SubscriptionCard" Background="#0C0812"
+                                                    BorderBrush="#3A284C" BorderThickness="1"
+                                                    CornerRadius="14" Padding="12">
+                                                <StackPanel>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="10"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Border Width="34" Height="34" CornerRadius="11"
+                                                                Background="#1B1028" BorderBrush="#573875"
+                                                                BorderThickness="1" VerticalAlignment="Center">
+                                                            <Viewbox Margin="8">
+                                                                <Path Data="M 3,6 L 17,6 L 17,17 L 3,17 Z M 6,3 L 14,3 M 6,10 L 14,10 M 6,13 L 11,13"
+                                                                      Stroke="#D8B4FE" StrokeThickness="1.4"
+                                                                      Fill="Transparent" StrokeLineJoin="Round"/>
+                                                            </Viewbox>
+                                                        </Border>
+                                                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Name}" Foreground="#F5EFFA"
+                                                                       FontSize="12" FontWeight="SemiBold"/>
+                                                            <TextBlock Text="{Binding Format}" Foreground="#A18EAF"
+                                                                       FontSize="9" Margin="0,3,0,0"/>
+                                                            <TextBlock Text="{Binding ServerCountLabel}" Foreground="#C4A0E8"
+                                                                       FontSize="9" Margin="0,4,0,0"/>
+                                                        </StackPanel>
+                                                        <Button Grid.Column="3" Content="⋯" Tag="{Binding Id}"
+                                                                Width="34" Height="34" Padding="0"
+                                                                Style="{StaticResource VpnSecondaryButton}"
+                                                                FontSize="19" ToolTip="Действия с подпиской"
+                                                                Click="SubscriptionMenu_Click">
+                                                            <Button.ContextMenu>
+                                                                <ContextMenu>
+                                                                    <MenuItem Header="Настройки VPN" Click="SubscriptionMenuSettings_Click"/>
+                                                                    <MenuItem Header="Обновить подписки" Click="SubscriptionMenuRefresh_Click"/>
+                                                                    <MenuItem Header="Проверить задержку" Click="SubscriptionMenuPing_Click"/>
+                                                                    <Separator/>
+                                                                    <MenuItem Header="Редактировать" Click="SubscriptionMenuEdit_Click"/>
+                                                                    <MenuItem Header="Удалить подписку" Click="SubscriptionMenuRemove_Click"/>
+                                                                </ContextMenu>
+                                                            </Button.ContextMenu>
+                                                        </Button>
+                                                    </Grid>
+                                                    <Expander Margin="0,10,0,0" IsExpanded="False">
+                                                        <Expander.Header>
+                                                            <TextBlock Text="СЕРВЕРЫ ПОДПИСКИ"
+                                                                       Foreground="#C4A0E8" FontSize="9"
+                                                                       FontWeight="SemiBold"/>
+                                                        </Expander.Header>
+                                                        <ItemsControl ItemsSource="{Binding Servers}">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Button Tag="{Binding}" Click="SubscriptionServer_Click"
+                                                                            Background="Transparent" BorderThickness="0"
+                                                                            Padding="0" Margin="0,4,0,0"
+                                                                            HorizontalContentAlignment="Stretch"
+                                                                            Cursor="Hand">
+                                                                        <ContentControl Content="{Binding}"
+                                                                                        ContentTemplate="{StaticResource VpnServerItemTemplate}"/>
+                                                                    </Button>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </Expander>
+                                                </StackPanel>
+                                            </Border>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}, Path=IsSelected}" Value="True">
+                                                    <Setter TargetName="SubscriptionCard" Property="BorderBrush" Value="#8B5CF6"/>
+                                                    <Setter TargetName="SubscriptionCard" Property="Background" Value="#160D22"/>
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock x:Name="EmptySubscriptionsText" Text="Подписок пока нет."
+                                           Foreground="#A18EAF" FontSize="10" TextWrapping="Wrap"
+                                           Margin="2,10,2,0"/>
+                                <ListBox x:Name="ServersList" Visibility="Collapsed"
                                          Style="{StaticResource VpnListBox}"
                                          ItemTemplate="{StaticResource VpnServerItemTemplate}"
                                          SelectionChanged="ServersList_SelectionChanged"/>
-                                <StackPanel Grid.Row="3" Margin="0,8,0,0">
-                                    <TextBlock x:Name="EmptyServersText"
-                                               Text="Добавьте подписку или отдельный сервер."
-                                               Foreground="#81758D" FontSize="10"
-                                               TextWrapping="Wrap" Margin="2,2,2,2"/>
-                                    <TextBlock x:Name="SelectedServerText"
-                                               Foreground="#C4A0E8" FontSize="10"
-                                               Margin="2,5,0,0" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </Grid>
-                        </TabItem>
-                        <TabItem Header="ПОДПИСКИ">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                          HorizontalScrollBarVisibility="Disabled">
-                                <StackPanel Margin="14,14,14,14">
-                                    <TextBlock Text="ИСТОЧНИКИ ПОДКЛЮЧЕНИЙ"
-                                               Foreground="#E9D5FF" FontSize="11"
-                                               FontWeight="Bold"/>
-                                    <TextBlock Text="Профили, сохранённые на этом устройстве"
-                                               Foreground="#A18EAF" FontSize="10"
-                                               Margin="0,5,0,14"/>
-                        <ListBox x:Name="SubscriptionsList" Style="{StaticResource VpnListBox}"
-                                 Margin="0,0,0,0"
-                                 SelectionChanged="SubscriptionsList_SelectionChanged">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <Border x:Name="SubscriptionCard" Background="#0C0812" BorderBrush="#3A284C"
-                                            BorderThickness="1" CornerRadius="14" Padding="13">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="38"/>
-                                                <ColumnDefinition Width="12"/>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <Border Width="38" Height="38" CornerRadius="12"
-                                                    Background="#1B1028" BorderBrush="#573875"
-                                                    BorderThickness="1" VerticalAlignment="Top">
-                                                <Viewbox Margin="9">
-                                                    <Path Data="M 3,6 L 17,6 L 17,17 L 3,17 Z M 6,3 L 14,3 M 6,10 L 14,10 M 6,13 L 11,13"
-                                                          Stroke="#D8B4FE" StrokeThickness="1.4"
-                                                          Fill="Transparent" StrokeLineJoin="Round"
-                                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                                                </Viewbox>
-                                            </Border>
-                                            <StackPanel Grid.Column="2">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="{Binding Name}" Foreground="#F5EFFA"
-                                                               FontSize="12" FontWeight="SemiBold"
-                                                               VerticalAlignment="Center"/>
-                                                    <TextBox Text="{Binding Name}" Tag="{Binding Id}"
-                                                             Visibility="Collapsed" MinWidth="100"
-                                                             Background="#100B18" Foreground="#F5EFFA"
-                                                             BorderBrush="#8B5CF6" BorderThickness="1"
-                                                             Padding="5,2" FontSize="11"
-                                                             KeyDown="SubscriptionNameEditor_KeyDown"
-                                                             LostKeyboardFocus="SubscriptionNameEditor_LostKeyboardFocus"/>
-                                                    <Button Tag="{Binding Id}" ToolTip="Изменить название"
-                                                            Width="24" Height="24" Padding="0"
-                                                            Background="Transparent" BorderThickness="0"
-                                                            Foreground="{StaticResource AccentVioletBrush}" Click="EditSubscriptionName_Click">
-                                                        <Viewbox Width="12" Height="12">
-                                                            <Path Data="M 3,15 L 4,11 L 13,2 L 17,6 L 8,15 Z M 3,15 L 8,15"
-                                                                  Stroke="#D8B4FE" StrokeThickness="1.5"
-                                                                  Fill="Transparent" StrokeLineJoin="Round"/>
-                                                        </Viewbox>
-                                                    </Button>
-                                                </StackPanel>
-                                                <TextBlock Text="{Binding Format}" Foreground="#BDA9CE"
-                                                           FontSize="10" Margin="0,5,0,0"/>
-                                                <Border Background="#1A1025" CornerRadius="6"
-                                                        Padding="7,4" HorizontalAlignment="Left"
-                                                        Margin="0,8,0,0">
-                                                    <TextBlock Text="{Binding ServerCountLabel}"
-                                                               Foreground="#D8B4FE" FontSize="9"
-                                                               FontWeight="SemiBold"/>
-                                                </Border>
-                                            </StackPanel>
-                                            <Button Grid.Column="3" Content="Удалить" Tag="{Binding Id}"
-                                                    Padding="9,6" Style="{StaticResource VpnSecondaryButton}"
-                                                    Height="30" FontSize="10" VerticalAlignment="Center"
-                                                    Click="RemoveSubscription_Click"/>
-                                        </Grid>
-                                    </Border>
-                                    <DataTemplate.Triggers>
-                                        <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}, Path=IsSelected}" Value="True">
-                                            <Setter TargetName="SubscriptionCard" Property="Background" Value="#160D22"/>
-                                            <Setter TargetName="SubscriptionCard" Property="BorderBrush" Value="#8B5CF6"/>
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}, Path=IsMouseOver}" Value="True">
-                                            <Setter TargetName="SubscriptionCard" Property="BorderBrush" Value="#76509A"/>
-                                        </DataTrigger>
-                                    </DataTemplate.Triggers>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-
-                                    <TextBlock x:Name="EmptySubscriptionsText"
-                                               Text="Подписок пока нет."
-                                               Foreground="#A18EAF" FontSize="10"
-                                               TextWrapping="Wrap" Margin="2,10,2,0"/>
-                                </StackPanel>
-                            </ScrollViewer>
-                        </TabItem>
-                 
-                        
-                        </TabControl>
+                                <TextBlock x:Name="EmptyServersText" Visibility="Collapsed"/>
+                                <TextBlock x:Name="SelectedServerText" Visibility="Collapsed"/>
+                            </StackPanel>
+                        </ScrollViewer>
                         <Border Grid.Row="1" Background="#100A18" BorderBrush="#4B2B66"
                                 BorderThickness="0,1,0,0" CornerRadius="0,0,19,19"
                                 Padding="14,14,14,16">
@@ -716,7 +657,7 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
-                                <TextBlock Text="ДОБАВИТЬ ПОДКЛЮЧЕНИЕ"
+                                <TextBlock Text="ДОБАВИТЬ ПОДПИСКУ"
                                            Foreground="#E9D5FF" FontSize="10"
                                            FontWeight="Bold"/>
                                 <TextBox x:Name="SubscriptionInput" Grid.Row="1"
@@ -740,7 +681,7 @@
                                                       Stroke="#FFFFFF" StrokeThickness="2"
                                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                                             </Viewbox>
-                                            <TextBlock Text="Добавить источник" VerticalAlignment="Center"/>
+                                            <TextBlock Text="Добавить подписку" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
                                     <Button x:Name="RefreshSubscriptionsButton"
