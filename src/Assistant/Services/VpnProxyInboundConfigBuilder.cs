@@ -33,7 +33,8 @@ public static class VpnProxyInboundConfigBuilder
             throw new InvalidOperationException("VPN core configuration is not valid JSON.", exception);
         }
 
-        root ??= throw new InvalidOperationException("VPN core configuration must be a JSON object.");
+        if (root is null)
+            throw new InvalidOperationException("VPN core configuration must be a JSON object.");
         var inbounds = root["inbounds"] as JsonArray
             ?? throw new InvalidOperationException("VPN core configuration has no inbound list.");
 
