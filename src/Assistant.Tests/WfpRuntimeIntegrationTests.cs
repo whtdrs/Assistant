@@ -205,7 +205,7 @@ public sealed class WfpRuntimeIntegrationTests
 
     [Fact]
     [Trait("Category", "WfpRuntime")]
-    public void ServiceRestartReconcilesArmedPersistentPolicyAfterProcessCrash()
+    public async Task ServiceRestartReconcilesArmedPersistentPolicyAfterProcessCrash()
     {
         Assert.True(OperatingSystem.IsWindows(), "WFP runtime tests require Windows.");
         Assert.True(IsAdministrator(), "WFP runtime tests must run elevated.");
@@ -223,7 +223,7 @@ public sealed class WfpRuntimeIntegrationTests
 
         try
         {
-            var armResponse = WfpKillSwitchServiceClient.SendAsync(
+            var armResponse = await WfpKillSwitchServiceClient.SendAsync(
                 new WfpKillSwitchServiceCommand(
                     Guid.Empty,
                     "arm-base",
@@ -232,8 +232,7 @@ public sealed class WfpRuntimeIntegrationTests
                     bootstrapAddress.ToString(),
                     443,
                     VpnTransportProtocol.Tcp))
-                .GetAwaiter()
-                .GetResult();
+                ;
 
             Assert.True(armResponse.Success, armResponse.Message);
             Assert.True(armResponse.BaseArmed);
@@ -258,20 +257,18 @@ public sealed class WfpRuntimeIntegrationTests
                 WfpPolicyDiagnostics.HasAnyDynamicFilters(),
                 "Dynamic tunnel permits remained after service process termination.");
 
-            var statusResponse = WfpKillSwitchServiceClient.SendAsync(
+            var statusResponse = await WfpKillSwitchServiceClient.SendAsync(
                 new WfpKillSwitchServiceCommand(Guid.Empty, "status", default))
-                .GetAwaiter()
-                .GetResult();
+                ;
 
             Assert.True(statusResponse.Success, statusResponse.Message);
             Assert.True(statusResponse.BaseArmed);
             Assert.False(statusResponse.TunnelPermitsActive);
             Assert.False(statusResponse.NeedsRecovery);
 
-            var disarmResponse = WfpKillSwitchServiceClient.SendAsync(
+            var disarmResponse = await WfpKillSwitchServiceClient.SendAsync(
                 new WfpKillSwitchServiceCommand(Guid.Empty, "disarm-base", default))
-                .GetAwaiter()
-                .GetResult();
+                ;
 
             Assert.True(disarmResponse.Success, disarmResponse.Message);
             Assert.False(disarmResponse.BaseArmed);
@@ -308,10 +305,8 @@ public sealed class WfpRuntimeIntegrationTests
             {
                 try
                 {
-                    _ = WfpKillSwitchServiceClient.SendAsync(
-                        new WfpKillSwitchServiceCommand(Guid.Empty, "disarm-base", default))
-                        .GetAwaiter()
-                        .GetResult();
+                    _ = await WfpKillSwitchServiceClient.SendAsync(
+                        new WfpKillSwitchServiceCommand(Guid.Empty, "disarm-base", default));
                 }
                 catch
                 {
