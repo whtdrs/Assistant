@@ -509,9 +509,9 @@
                                     <Grid Margin="0,18,0,0">
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="20"/>
+                                            <RowDefinition Height="24"/>
                                             <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="20"/>
+                                            <RowDefinition Height="24"/>
                                             <RowDefinition Height="Auto"/>
                                         </Grid.RowDefinitions>
                                         <StackPanel Orientation="Horizontal">
@@ -524,8 +524,8 @@
                                             <StackPanel>
                                                 <TextBlock Text="УСТРОЙСТВО" Foreground="#82738F"
                                                            FontSize="8" FontWeight="Bold"/>
-                                                <TextBlock Text="Этот компьютер" Foreground="#E9D5FF"
-                                                           FontSize="10"/>
+                                                <TextBlock Text="Этот компьютер" Foreground="#F3E8FF"
+                                                           FontSize="11" FontWeight="SemiBold"/>
                                             </StackPanel>
                                         </StackPanel>
                                         <Grid Grid.Row="1" Width="4" HorizontalAlignment="Left"
@@ -549,9 +549,10 @@
                                                 <TextBlock Text="VPN-УЗЕЛ" Foreground="#82738F"
                                                            FontSize="8" FontWeight="Bold"/>
                                                 <TextBlock Text="{Binding ElementName=ServersList, Path=SelectedItem.DisplayName}"
-                                                           Foreground="#E9D5FF" FontSize="10"
+                                                           Foreground="#F3E8FF" FontSize="11"
+                                                           FontWeight="SemiBold"
                                                            TextTrimming="CharacterEllipsis"
-                                                           MaxWidth="105"/>
+                                                           MaxWidth="115"/>
                                             </StackPanel>
                                         </StackPanel>
                                         <Grid Grid.Row="3" Width="4" HorizontalAlignment="Left"
@@ -574,24 +575,41 @@
                                             <StackPanel>
                                                 <TextBlock Text="НАЗНАЧЕНИЕ" Foreground="#82738F"
                                                            FontSize="8" FontWeight="Bold"/>
-                                                <TextBlock Text="Интернет" Foreground="#E9D5FF"
-                                                           FontSize="10"/>
+                                                <TextBlock Text="Интернет" Foreground="#F3E8FF"
+                                                           FontSize="11" FontWeight="SemiBold"/>
                                             </StackPanel>
                                         </StackPanel>
                                     </Grid>
-                                    <Border Height="1" Background="#39264B" Margin="0,15,0,10"/>
-                                    <TextBlock Text="СОСТОЯНИЕ ТУННЕЛЯ" Foreground="#82738F"
-                                               FontSize="8" FontWeight="Bold"/>
-                                    <TextBlock Text="{Binding ElementName=ConnectionStatusText, Path=Text}"
-                                               Foreground="#D8B4FE" FontSize="10"
-                                               TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                    <Border Height="1" Background="#49305F" Margin="0,16,0,11"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="СОСТОЯНИЕ ТУННЕЛЯ" Foreground="#A18EAF"
+                                                       FontSize="8" FontWeight="Bold"/>
+                                            <TextBlock Text="{Binding ElementName=ConnectionStatusText, Path=Text}"
+                                                       Foreground="#E9D5FF" FontSize="10"
+                                                       FontWeight="SemiBold" TextWrapping="Wrap"
+                                                       Margin="0,5,0,0"/>
+                                        </StackPanel>
+                                        <Border Grid.Column="1" Width="8" Height="8"
+                                                CornerRadius="4" Background="#A855F7"
+                                                VerticalAlignment="Center" Margin="8,0,2,0">
+                                            <Border.Effect>
+                                                <DropShadowEffect Color="#A855F7" BlurRadius="10"
+                                                                  ShadowDepth="0"/>
+                                            </Border.Effect>
+                                        </Border>
+                                    </Grid>
                                 </StackPanel>
                             </Border>
                         </Grid>
                         <Border Grid.Row="2" Background="#0C0812"
                                 BorderBrush="#3C2750" BorderThickness="1,1,1,0"
-                                CornerRadius="14,14,0,0" Margin="18,0,18,14"
-                                Padding="16,14" MinHeight="76" VerticalAlignment="Bottom">
+                                CornerRadius="14,14,0,0" Margin="18,0,18,18"
+                                Padding="18,16" MinHeight="88" VerticalAlignment="Bottom">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -619,7 +637,7 @@
                                 </StackPanel>
                                 <Border Grid.Column="3" Background="#30213B" Margin="8,0"/>
                                 <StackPanel Grid.Column="4" Margin="12,0,0,0">
-                                    <TextBlock Text="ПОДПИСКИ" Foreground="#766783"
+                                    <TextBlock Text="ПОДПИСКИ" Foreground="#9A86AA"
                                                FontSize="8" FontWeight="Bold"/>
                                     <TextBlock Text="{Binding ElementName=SubscriptionsList, Path=Items.Count}"
                                                Foreground="#E9D5FF" FontSize="11"
