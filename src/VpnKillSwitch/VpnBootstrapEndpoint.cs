@@ -43,8 +43,9 @@ public sealed record VpnBootstrapEndpoint
             var bytes = parsed.GetAddressBytes();
             if (parsed.Equals(IPAddress.Any) ||
                 IPAddress.IsLoopback(parsed) ||
-                bytes[0] is >= 224 and <= 239 ||
-                parsed.Equals(IPAddress.Broadcast))
+                bytes[0] == 0 ||
+                bytes[0] is >= 224 and <= 255 ||
+                (bytes[0] == 169 && bytes[1] == 254))
                 return false;
         }
         else if (parsed.AddressFamily == AddressFamily.InterNetworkV6)
