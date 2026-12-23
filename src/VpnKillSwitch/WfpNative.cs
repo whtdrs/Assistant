@@ -69,8 +69,8 @@ internal static class WfpNative
 
         return new FwpV4AddrAndMask
         {
-            Address = BinaryPrimitives.ReadUInt32LittleEndian(addressBytes),
-            Mask = BinaryPrimitives.ReadUInt32LittleEndian(maskBytes)
+            Address = BinaryPrimitives.ReadUInt32BigEndian(addressBytes),
+            Mask = BinaryPrimitives.ReadUInt32BigEndian(maskBytes)
         };
     }
 
