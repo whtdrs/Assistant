@@ -464,6 +464,12 @@ public partial class VpnPanel : UserControl
                 ? System.Windows.Media.Color.FromRgb(233, 213, 255)
                 : System.Windows.Media.Color.FromRgb(192, 132, 252));
         CockpitCorePulse.Opacity = connected ? 0.58 : 0.28;
+        var routeSignal = new System.Windows.Media.SolidColorBrush(
+            connected
+                ? System.Windows.Media.Color.FromRgb(243, 216, 255)
+                : System.Windows.Media.Color.FromRgb(109, 70, 145));
+        RoutePulseDevice.Fill = routeSignal;
+        RoutePulseVpn.Fill = routeSignal;
     }
 
     private async void AddSubscription_Click(object sender, RoutedEventArgs e)
