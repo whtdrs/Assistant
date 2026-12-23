@@ -523,7 +523,7 @@ internal static class Program
             !address.IsIPv6LinkLocal &&
             !address.IsIPv6Multicast &&
             !(address.AddressFamily == AddressFamily.InterNetwork &&
-              address.GetAddressBytes()[0] is >= 224 and <= 239))
+              address.GetAddressBytes()[0] is >= 224))
             .Take(17)
             .ToArray();
 
