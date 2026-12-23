@@ -1,3 +1,5 @@
+extern alias VpnBrokerAssembly;
+
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
@@ -92,6 +94,115 @@ public sealed class WfpRuntimeIntegrationTests
                 WfpFilterInstaller.HasAnyOwnedFilters(),
                 "Assistant-owned WFP filters remain after runtime-test cleanup.");
         }
+    }
+
+    [WfpRuntimeFact]
+    [Trait("Category", "WfpRuntime")]
+    public async Task BrokerDisarmCommandRemovesThePersistentPolicy()
+    {
+        Assert.True(OperatingSystem.IsWindows(), "WFP runtime tests require Windows.");
+        Assert.True(IsAdministrator(), "WFP runtime tests must run elevated.");
+        Assert.False(
+            WfpPolicyDiagnostics.HasAnyOwnedFilters(),
+            "Assistant-owned WFP filters already exist. Refusing to modify an existing policy.");
+
+        await ArmServiceBasePolicyAsync();
+        try
+        {
+            Assert.True(WfpPolicyDiagnostics.HasAnyOwnedFilters());
+
+            var exitCode = await VpnBrokerAssembly::VpnBroker.Program.DisarmKillSwitchAsync();
+
+            Assert.Equal(0, exitCode);
+            Assert.False(WfpPolicyDiagnostics.HasAnyOwnedFilters());
+            Assert.False(WfpPolicyDiagnostics.HasAnyDynamicFilters());
+        }
+        finally
+        {
+            await CleanupServicePolicyAsync();
+        }
+    }
+
+    [WfpRuntimeFact]
+    [Trait("Category", "WfpRuntime")]
+    public async Task BrokerWithoutKillSwitchReconcilesAStalePersistentPolicyBeforeConnecting()
+    {
+        Assert.True(OperatingSystem.IsWindows(), "WFP runtime tests require Windows.");
+        Assert.True(IsAdministrator(), "WFP runtime tests must run elevated.");
+        Assert.False(
+            WfpPolicyDiagnostics.HasAnyOwnedFilters(),
+            "Assistant-owned WFP filters already exist. Refusing to modify an existing policy.");
+
+        await ArmServiceBasePolicyAsync();
+        try
+        {
+            Assert.True(WfpPolicyDiagnostics.HasAnyOwnedFilters());
+
+            await VpnBrokerAssembly::VpnBroker.Program.ReconcileDisabledKillSwitchPolicyAsync();
+
+            Assert.False(WfpPolicyDiagnostics.HasAnyOwnedFilters());
+            Assert.False(WfpPolicyDiagnostics.HasAnyDynamicFilters());
+        }
+        finally
+        {
+            await CleanupServicePolicyAsync();
+        }
+    }
+
+    private static async Task ArmServiceBasePolicyAsync()
+    {
+        var enginePath = Environment.GetEnvironmentVariable("ASSISTANT_WFP_SERVICE_ENGINE_EXE");
+        Assert.False(string.IsNullOrWhiteSpace(enginePath), "The protected test engine path is not configured.");
+        enginePath = Path.GetFullPath(enginePath!);
+        Assert.True(File.Exists(enginePath), $"Protected test engine was not found: {enginePath}");
+
+        var bootstrapAddress = ResolveReachableIpv4("github.com");
+        Assert.True(
+            VpnBootstrapEndpoint.TryCreate(
+                bootstrapAddress.ToString(),
+                VpnTransportProtocol.Tcp,
+                443,
+                out var endpoint),
+            "Could not create the literal bootstrap endpoint.");
+
+        var response = await WfpKillSwitchServiceClient.SendAsync(
+            new WfpKillSwitchServiceCommand(
+                Guid.Empty,
+                "arm-base",
+                default,
+                enginePath,
+                bootstrapAddress.ToString(),
+                443,
+                VpnTransportProtocol.Tcp));
+
+        Assert.True(response.Success, response.Message);
+        Assert.True(response.BaseArmed);
+        Assert.False(response.TunnelPermitsActive);
+        Assert.False(response.NeedsRecovery);
+    }
+
+    private static async Task CleanupServicePolicyAsync()
+    {
+        if (WfpPolicyDiagnostics.HasAnyDynamicFilters())
+            throw new InvalidOperationException(
+                "Dynamic WFP filters remained during broker policy test cleanup.");
+
+        if (WfpPolicyDiagnostics.HasAnyOwnedFilters())
+        {
+            try
+            {
+                _ = await WfpKillSwitchServiceClient.SendAsync(
+                    new WfpKillSwitchServiceCommand(Guid.Empty, "disarm-base", default));
+            }
+            catch
+            {
+                // The disposable-runner script performs a final recovery pass.
+            }
+        }
+
+        Assert.False(
+            WfpPolicyDiagnostics.HasAnyOwnedFilters(),
+            "Assistant-owned WFP filters remain after broker policy test cleanup.");
     }
 
     [WfpRuntimeFact]
