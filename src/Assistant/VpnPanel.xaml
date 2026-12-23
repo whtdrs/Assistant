@@ -615,6 +615,7 @@
                                                             <Button.ContextMenu>
                                                                 <ContextMenu>
                                                                     <MenuItem Header="Настройки VPN" Click="SubscriptionMenuSettings_Click"/>
+                                                                    <MenuItem Header="Маршрутизация" Click="SubscriptionMenuRouting_Click"/>
                                                                      <MenuItem Header="Закрепить" Tag="pin" Click="SubscriptionMenuPin_Click"/>
                                                                     <MenuItem Header="Обновить подписку" Click="SubscriptionMenuRefresh_Click"/>
                                                                     <MenuItem Header="Проверить задержку" Click="SubscriptionMenuPing_Click"/>
