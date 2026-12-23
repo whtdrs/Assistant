@@ -50,10 +50,15 @@ public sealed record VpnBootstrapEndpoint
         }
         else if (parsed.AddressFamily == AddressFamily.InterNetworkV6)
         {
+            var bytes = parsed.GetAddressBytes();
+            var isIpv4Compatible = bytes.Take(12).All(value => value == 0);
+
             if (parsed.Equals(IPAddress.IPv6Any) ||
                 IPAddress.IsLoopback(parsed) ||
                 parsed.IsIPv6Multicast ||
                 parsed.IsIPv6LinkLocal ||
+                (bytes[0] == 0xFE && (bytes[1] & 0xC0) == 0xC0) ||
+                isIpv4Compatible ||
                 parsed.ScopeId != 0)
                 return false;
         }
