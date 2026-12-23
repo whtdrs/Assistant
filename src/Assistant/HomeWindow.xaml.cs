@@ -64,8 +64,14 @@ public partial class HomeWindow : Window
             // The broker also terminates its engine when the named pipe closes.
         }
 
-        _isClosingAfterVpnShutdown = true;
-        Close();
+        // Defer the final Close until the current Closing event has fully returned.
+        // ShutdownAsync may complete synchronously, in which case calling Close here
+        // would re-enter Window.Close while WPF is still processing the first close.
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            _isClosingAfterVpnShutdown = true;
+            Close();
+        }), DispatcherPriority.Background);
     }
 
     private void HomeWindow_Loaded(object sender, RoutedEventArgs e)
