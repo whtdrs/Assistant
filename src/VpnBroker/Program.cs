@@ -283,6 +283,7 @@ internal static class Program
             int? socksPort = null;
             IPAddress? tun2ProxyDns = null;
             IPAddress[]? endpointBypassAddresses = null;
+            PreparedVpnConfig? preparedVpnConfig = null;
 
             if (tunnelBackend == "tun2proxy")
             {
@@ -294,6 +295,18 @@ internal static class Program
                 tun2ProxyDns = IPAddress.Parse(dnsAddresses[0]);
                 var endpointHost = ExtractCoreServerHost(configJson, engine);
                 endpointBypassAddresses = await ResolveEndpointAddressesAsync(endpointHost);
+                if (killSwitchEnabled)
+                {
+                    preparedVpnConfig = await VpnBootstrapConfigRewriter.PrepareAsync(
+                        engine, configJson,
+                        (_, _) => Task.FromResult(endpointBypassAddresses!));
+                    configJson = preparedVpnConfig.ConfigJson;
+                }
+                else
+                {
+                    configJson = PinCoreServerHost(configJson, engine, endpointBypassAddresses[0]);
+                }
+
                 configJson = engine == "sing-box"
                     ? VpnProxyInboundConfigBuilder.BuildSingBoxSocksConfig(configJson, socksPort.Value)
                     : VpnProxyInboundConfigBuilder.BuildXraySocksConfig(configJson, socksPort.Value);
@@ -304,14 +317,14 @@ internal static class Program
 
             if (killSwitchEnabled)
             {
-                var prepared = await VpnBootstrapConfigRewriter.PrepareAsync(engine, configJson);
-                configJson = prepared.ConfigJson;
+                preparedVpnConfig ??= await VpnBootstrapConfigRewriter.PrepareAsync(engine, configJson);
+                configJson = preparedVpnConfig.ConfigJson;
                 killSwitchArmAttempted = true;
 
                 var armResponse = await SendKillSwitchServiceCommandAsync(
                     "arm-base",
                     enginePath,
-                    prepared.BootstrapEndpoint);
+                    preparedVpnConfig.BootstrapEndpoint);
                 if (!armResponse.BaseArmed || armResponse.NeedsRecovery)
                     throw new InvalidOperationException(
                         armResponse.Message ?? "Kill Switch base policy could not be verified.");
@@ -498,7 +511,8 @@ internal static class Program
         else
         {
             var settings = outbound["settings"] as JsonObject;
-            host = (settings?["vnext"] as JsonArray)?.FirstOrDefault()?["address"]?.GetValue<string>()
+            host = settings?["address"]?.GetValue<string>()
+                ?? (settings?["vnext"] as JsonArray)?.FirstOrDefault()?["address"]?.GetValue<string>()
                 ?? (settings?["servers"] as JsonArray)?.FirstOrDefault()?["address"]?.GetValue<string>();
         }
 
@@ -508,6 +522,30 @@ internal static class Program
         return host;
     }
 
+    private static string PinCoreServerHost(string configJson, string engine, IPAddress address)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        var root = JsonNode.Parse(configJson) as JsonObject
+            ?? throw new InvalidOperationException("VPN core configuration is not a JSON object.");
+        var outbounds = root["outbounds"] as JsonArray
+            ?? throw new InvalidOperationException("VPN core configuration has no outbound list.");
+        var proxy = outbounds.OfType<JsonObject>().SingleOrDefault(outbound =>
+            string.Equals(outbound["tag"]?.GetValue<string>(), "proxy", StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException("VPN core proxy outbound is missing.");
+
+        if (engine == "sing-box")
+        {
+            proxy["server"] = address.ToString();
+        }
+        else
+        {
+            var settings = proxy["settings"] as JsonObject
+                ?? throw new InvalidOperationException("Xray proxy settings are missing.");
+            settings["address"] = address.ToString();
+        }
+
+        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+    }
     private static async Task<IPAddress[]> ResolveEndpointAddressesAsync(string host)
     {
         IPAddress[] addresses;
