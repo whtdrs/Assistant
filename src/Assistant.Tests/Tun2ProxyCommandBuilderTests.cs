@@ -1,0 +1,71 @@
+using System.Net;
+using Assistant.Services;
+
+namespace Assistant.Tests;
+
+public sealed class Tun2ProxyCommandBuilderTests
+{
+    [Fact]
+    public void BuildsLoopbackSocksCommandAndBypassesAllResolvedServerAddresses()
+    {
+        var arguments = Tun2ProxyCommandBuilder.BuildArguments(
+            32145,
+            new[] { IPAddress.Parse("203.0.113.12"), IPAddress.Parse("2001:db8::12") },
+            IPAddress.Parse("1.1.1.1"));
+
+        Assert.Contains("--tun", arguments);
+        Assert.Equal("AssistantVPN", arguments[arguments.IndexOf("--tun") + 1]);
+        Assert.Equal("socks5://127.0.0.1:32145", arguments[arguments.IndexOf("--proxy") + 1]);
+        Assert.Contains("--ipv6-enabled", arguments);
+        Assert.Equal(2, arguments.Count(value => value == "--bypass"));
+        Assert.Contains("203.0.113.12", arguments);
+        Assert.Contains("2001:db8::12", arguments);
+        Assert.Equal("1.1.1.1", arguments[arguments.IndexOf("--dns-addr") + 1]);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(65536)]
+    public void RejectsInvalidSocksPorts(int port)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Tun2ProxyCommandBuilder.BuildArguments(
+                port, new[] { IPAddress.Parse("203.0.113.12") }, IPAddress.Parse("1.1.1.1")));
+    }
+
+    [Fact]
+    public void RejectsMissingOrUnsafeBypassAddresses()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            Tun2ProxyCommandBuilder.BuildArguments(
+                1080, Array.Empty<IPAddress>(), IPAddress.Parse("1.1.1.1")));
+
+        Assert.Throws<ArgumentException>(() =>
+            Tun2ProxyCommandBuilder.BuildArguments(
+                1080, new[] { IPAddress.Loopback }, IPAddress.Parse("1.1.1.1")));
+    }
+
+    [Fact]
+    public void RejectsLoopbackAndUnspecifiedDnsResolvers()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            Tun2ProxyCommandBuilder.BuildArguments(
+                1080, new[] { IPAddress.Parse("203.0.113.12") }, IPAddress.Loopback));
+
+        Assert.Throws<ArgumentException>(() =>
+            Tun2ProxyCommandBuilder.BuildArguments(
+                1080, new[] { IPAddress.Parse("203.0.113.12") }, IPAddress.Any));
+    }
+
+    [Fact]
+    public void OmitsIpv6SwitchWhenDisabled()
+    {
+        var arguments = Tun2ProxyCommandBuilder.BuildArguments(
+            1080,
+            new[] { IPAddress.Parse("203.0.113.12") },
+            IPAddress.Parse("9.9.9.9"),
+            enableIpv6: false);
+
+        Assert.DoesNotContain("--ipv6-enabled", arguments);
+    }
+}
