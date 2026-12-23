@@ -226,7 +226,9 @@
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Center"
                                        IsHitTestVisible="False"
-                                       Opacity="0.96"
+                                       Opacity="1"
+                                       SnapsToDevicePixels="True"
+                                       UseLayoutRounding="True"
                                        RenderOptions.BitmapScalingMode="HighQuality"/>
 
                                 <StackPanel VerticalAlignment="Center"
