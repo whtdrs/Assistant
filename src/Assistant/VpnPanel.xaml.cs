@@ -429,7 +429,7 @@ public partial class VpnPanel : UserControl
     {
         var connected = _engine.IsConnected;
         UpdateCockpitVisualState(connected);
-        ConnectionStatusText.Text = _isDisconnecting
+        ConnectButtonStateText.Text = _isDisconnecting
             ? "Отключение…"
             : _isConnecting
                 ? "Подключение…"
