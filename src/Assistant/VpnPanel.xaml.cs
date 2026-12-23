@@ -263,7 +263,6 @@ public partial class VpnPanel : UserControl
         if (ServersList.SelectedItem is VpnServer server)
         {
             SelectedServerText.Text = $"Выбран сервер: {server.DisplayName}.";
-            SelectedServerSummaryText.Text = server.DisplayName;
             try
             {
                 if (Guid.TryParse(server.SourceSubscriptionId, out var subscriptionId))
@@ -284,7 +283,6 @@ public partial class VpnPanel : UserControl
         else
         {
             SelectedServerText.Text = string.Empty;
-            SelectedServerSummaryText.Text = "Сервер не выбран";
         }
 
         UpdateConnectionControls();
