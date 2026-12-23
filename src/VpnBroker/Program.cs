@@ -237,7 +237,9 @@ internal static class Program
                 enginePath = await EnsureTrustedSingBoxAsync(command.ArchivePath, userLocalAppData);
                 try
                 {
-                    configJson = new SingBoxConfigBuilder().BuildTunnelConfig(command.Protocol, command.Address, command.DnsProfile ?? "cloudflare");
+                    configJson = new SingBoxConfigBuilder().BuildTunnelConfig(
+                        command.Protocol, command.Address, command.DnsProfile ?? "cloudflare",
+                        command.CustomDnsAddresses);
                 }
                 catch (Exception exception) when (
                     exception is InvalidOperationException or NotSupportedException)
@@ -251,7 +253,9 @@ internal static class Program
                 enginePath = await EnsureTrustedXrayAsync(command.ArchivePath, userLocalAppData);
                 try
                 {
-                    configJson = new XrayConfigBuilder().BuildTunnelConfig(command.Protocol, command.Address, command.DnsProfile ?? "cloudflare");
+                    configJson = new XrayConfigBuilder().BuildTunnelConfig(
+                        command.Protocol, command.Address, command.DnsProfile ?? "cloudflare",
+                        command.CustomDnsAddresses);
                 }
                 catch (Exception exception) when (
                     exception is InvalidOperationException or NotSupportedException)
@@ -1788,7 +1792,8 @@ internal static class Program
         string? Address = null,
         string? Engine = null,
         string? DnsProfile = null,
-        bool KillSwitchEnabled = false);
+        bool KillSwitchEnabled = false,
+        string? CustomDnsAddresses = null);
 
     private sealed record BrokerResponse(string Status, string? Message);
 
