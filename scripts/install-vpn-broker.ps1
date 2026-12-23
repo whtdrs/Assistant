@@ -140,12 +140,23 @@ Assert-NoReparsePoint -Path $destination
 # Tighten the broker directory before writing any elevated executable into it.
 Set-ProtectedDirectoryAcl -Path $destination
 
+# Repair existing destination files BEFORE replacement. A previous installer
+# version could have applied directory-only inheritance flags to files, leaving
+# an empty effective DACL. In that state Copy-Item cannot open the old file for
+# replacement, even though the containing directory is writable.
+foreach ($file in $requiredFiles) {
+    $installedFile = Join-Path $destination $file
+    if (Test-Path -LiteralPath $installedFile -PathType Leaf) {
+        Set-ProtectedFileAcl -Path $installedFile
+    }
+}
+
 foreach ($file in $requiredFiles) {
     Copy-Item -LiteralPath (Join-Path $source $file) -Destination (Join-Path $destination $file) -Force
 }
 
-# Keep directory inheritance rules on directories only. Files need direct
-# effective ACEs; applying (OI)(CI) to files leaves them without usable rights.
+# Reapply direct file permissions after replacement so the final files have
+# the intended protected ACL regardless of source-file permissions.
 foreach ($file in $requiredFiles) {
     $installedFile = Join-Path $destination $file
     Set-ProtectedFileAcl -Path $installedFile
