@@ -271,12 +271,40 @@
                                     <Ellipse.RenderTransform>
                                         <RotateTransform Angle="-18" CenterX="210" CenterY="160"/>
                                     </Ellipse.RenderTransform>
+                                    <Ellipse.Triggers>
+                                        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                            <BeginStoryboard>
+                                                <Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                     From="-18" To="342" Duration="0:0:48"
+                                                                     RepeatBehavior="Forever"/>
+                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                     From="0.16" To="0.3" Duration="0:0:5.5"
+                                                                     AutoReverse="True" RepeatBehavior="Forever"/>
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </EventTrigger>
+                                    </Ellipse.Triggers>
                                 </Ellipse>
                                 <Ellipse Width="350" Height="250" Canvas.Left="170" Canvas.Top="160"
                                          Fill="#6B21A8" Opacity="0.13">
                                     <Ellipse.RenderTransform>
                                         <RotateTransform Angle="22" CenterX="175" CenterY="125"/>
                                     </Ellipse.RenderTransform>
+                                    <Ellipse.Triggers>
+                                        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                            <BeginStoryboard>
+                                                <Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                     From="22" To="-338" Duration="0:0:39"
+                                                                     RepeatBehavior="Forever"/>
+                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                     From="0.08" To="0.2" Duration="0:0:6.5"
+                                                                     AutoReverse="True" RepeatBehavior="Forever"/>
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </EventTrigger>
+                                    </Ellipse.Triggers>
                                 </Ellipse>
                             </Canvas>
 
