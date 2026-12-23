@@ -149,8 +149,6 @@ internal static class WfpFilterInstaller
 
     internal static void ValidatePlan(WfpPolicyPlan plan)
     {
-        if (plan.TunnelLuid == 0)
-            throw new ArgumentOutOfRangeException(nameof(plan), "A verified tunnel LUID is required.");
         if (string.IsNullOrWhiteSpace(plan.EngineExecutablePath) ||
             !Path.IsPathFullyQualified(plan.EngineExecutablePath))
             throw new ArgumentException("The VPN engine path must be absolute.", nameof(plan));
