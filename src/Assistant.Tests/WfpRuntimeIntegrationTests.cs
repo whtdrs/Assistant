@@ -11,11 +11,6 @@ using Xunit;
 namespace Assistant.Tests;
 
 /// <summary>
-/// Destructive network-policy integration test. Run only on an isolated, disposable,
-/// elevated Windows runner. The test installs real persistent WFP filters and always
-/// removes Assistant-owned filters in a finally block.
-/// </summary>
-/// <summary>
 /// Keeps destructive WFP integration tests out of ordinary unit-test runs.
 /// They execute only when the dedicated disposable-runner script opts in explicitly.
 /// </summary>
@@ -35,6 +30,11 @@ public sealed class WfpRuntimeFactAttribute : FactAttribute
     }
 }
 
+/// <summary>
+/// Destructive network-policy integration tests. Run only on an isolated, disposable,
+/// elevated Windows runner. These tests install real persistent WFP filters and always
+/// remove Assistant-owned filters in finally blocks.
+/// </summary>
 public sealed class WfpRuntimeIntegrationTests
 {
     [WfpRuntimeFact]
