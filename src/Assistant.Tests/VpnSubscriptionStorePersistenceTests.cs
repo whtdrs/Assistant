@@ -24,7 +24,10 @@ public sealed class VpnSubscriptionStorePersistenceTests
                 new[]
                 {
                     new VpnServer("Example", secretLink, "VLESS", "subscription-id")
-                });
+                },
+                IsPinned: false,
+                HideServerSettings: true,
+                AllowInsecureConnection: true);
 
             var store = new VpnSubscriptionStore(path);
             store.Save(new[] { expected });
@@ -43,6 +46,9 @@ public sealed class VpnSubscriptionStorePersistenceTests
             Assert.Equal(expected.Format, restored.Format);
             Assert.Equal(expected.AddedAt, restored.AddedAt);
             Assert.Equal(expected.LastUpdatedAt, restored.LastUpdatedAt);
+            Assert.Equal(expected.IsPinned, restored.IsPinned);
+            Assert.Equal(expected.HideServerSettings, restored.HideServerSettings);
+            Assert.Equal(expected.AllowInsecureConnection, restored.AllowInsecureConnection);
             var restoredServer = Assert.Single(restored.Servers!);
             Assert.Equal("Example", restoredServer.Name);
             Assert.Equal(secretLink, restoredServer.Address);
