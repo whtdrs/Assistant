@@ -39,7 +39,7 @@ public static class Tun2ProxyCommandBuilder
                 address.IsIPv6LinkLocal ||
                 address.IsIPv6Multicast ||
                 (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
-                 address.GetAddressBytes()[0] is >= 224 and <= 239)))
+                 address.GetAddressBytes()[0] is >= 224)))
             throw new ArgumentException(
                 "One to sixteen valid unicast VPN server endpoint addresses are required for route bypass.",
                 nameof(bypassAddresses));
