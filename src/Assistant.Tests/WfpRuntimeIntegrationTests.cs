@@ -203,6 +203,173 @@ public sealed class WfpRuntimeIntegrationTests
         }
     }
 
+    [Fact]
+    [Trait("Category", "WfpRuntime")]
+    public void ServiceRestartReconcilesArmedPersistentPolicyAfterProcessCrash()
+    {
+        Assert.True(OperatingSystem.IsWindows(), "WFP runtime tests require Windows.");
+        Assert.True(IsAdministrator(), "WFP runtime tests must run elevated.");
+        Assert.False(
+            WfpPolicyDiagnostics.HasAnyOwnedFilters(),
+            "Assistant-owned WFP filters already exist. Refusing to modify an existing policy.");
+
+        var enginePath = Environment.GetEnvironmentVariable("ASSISTANT_WFP_SERVICE_ENGINE_EXE");
+        Assert.False(string.IsNullOrWhiteSpace(enginePath), "The protected test engine path is not configured.");
+        enginePath = Path.GetFullPath(enginePath!);
+        Assert.True(File.Exists(enginePath), $"Protected test engine was not found: {enginePath}");
+
+        var bootstrapAddress = ResolveReachableIpv4("github.com");
+        var initialProcessId = FindServiceProcessId();
+
+        try
+        {
+            var armResponse = WfpKillSwitchServiceClient.SendAsync(
+                new WfpKillSwitchServiceCommand(
+                    Guid.Empty,
+                    "arm-base",
+                    default,
+                    enginePath,
+                    bootstrapAddress.ToString(),
+                    443,
+                    VpnTransportProtocol.Tcp))
+                .GetAwaiter()
+                .GetResult();
+
+            Assert.True(armResponse.Success, armResponse.Message);
+            Assert.True(armResponse.BaseArmed);
+            Assert.False(armResponse.NeedsRecovery);
+            Assert.True(WfpPolicyDiagnostics.HasAnyOwnedFilters());
+            Assert.False(WfpPolicyDiagnostics.HasAnyDynamicFilters());
+
+            using (var serviceProcess = Process.GetProcessById(initialProcessId))
+            {
+                serviceProcess.Kill();
+                Assert.True(
+                    serviceProcess.WaitForExit(15_000),
+                    "The service process did not terminate after the forced crash.");
+            }
+
+            var restartedProcessId = WaitForRestartedServiceProcess(initialProcessId, TimeSpan.FromSeconds(90));
+            Assert.NotEqual(initialProcessId, restartedProcessId);
+            Assert.True(
+                WfpPolicyDiagnostics.HasAnyOwnedFilters(),
+                "The persistent base policy disappeared during the service crash.");
+            Assert.False(
+                WfpPolicyDiagnostics.HasAnyDynamicFilters(),
+                "Dynamic tunnel permits remained after service process termination.");
+
+            var statusResponse = WfpKillSwitchServiceClient.SendAsync(
+                new WfpKillSwitchServiceCommand(Guid.Empty, "status", default))
+                .GetAwaiter()
+                .GetResult();
+
+            Assert.True(statusResponse.Success, statusResponse.Message);
+            Assert.True(statusResponse.BaseArmed);
+            Assert.False(statusResponse.TunnelPermitsActive);
+            Assert.False(statusResponse.NeedsRecovery);
+
+            var disarmResponse = WfpKillSwitchServiceClient.SendAsync(
+                new WfpKillSwitchServiceCommand(Guid.Empty, "disarm-base", default))
+                .GetAwaiter()
+                .GetResult();
+
+            Assert.True(disarmResponse.Success, disarmResponse.Message);
+            Assert.False(disarmResponse.BaseArmed);
+            Assert.False(disarmResponse.NeedsRecovery);
+            Assert.False(WfpPolicyDiagnostics.HasAnyOwnedFilters());
+        }
+        finally
+        {
+            if (WfpPolicyDiagnostics.HasAnyDynamicFilters())
+            {
+                foreach (var process in Process.GetProcessesByName("AssistantVpnKillSwitchService"))
+                {
+                    using (process)
+                    {
+                        try { process.Kill(entireProcessTree: true); }
+                        catch (InvalidOperationException) { }
+                        _ = process.WaitForExit(15_000);
+                    }
+                }
+
+                var dynamicDeadline = DateTime.UtcNow.AddSeconds(15);
+                while (WfpPolicyDiagnostics.HasAnyDynamicFilters() &&
+                    DateTime.UtcNow < dynamicDeadline)
+                {
+                    Thread.Sleep(100);
+                }
+            }
+
+            if (WfpPolicyDiagnostics.HasAnyDynamicFilters())
+                throw new InvalidOperationException(
+                    "Dynamic WFP filters remained after the service crash-test cleanup.");
+
+            if (WfpPolicyDiagnostics.HasAnyOwnedFilters())
+            {
+                try
+                {
+                    _ = WfpKillSwitchServiceClient.SendAsync(
+                        new WfpKillSwitchServiceCommand(Guid.Empty, "disarm-base", default))
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch
+                {
+                    // The disposable-runner script performs a final recovery and cleanup pass.
+                }
+
+                if (WfpPolicyDiagnostics.HasAnyOwnedFilters())
+                    WfpFilterInstaller.RemovePersistentBasePolicy();
+            }
+
+            Assert.False(
+                WfpPolicyDiagnostics.HasAnyOwnedFilters(),
+                "Assistant-owned WFP filters remain after service crash-test cleanup.");
+        }
+    }
+
+    private static int FindServiceProcessId()
+    {
+        var processes = Process.GetProcessesByName("AssistantVpnKillSwitchService");
+        try
+        {
+            var process = processes.FirstOrDefault(candidate => !candidate.HasExited);
+            return process?.Id ??
+                throw new InvalidOperationException("Assistant VPN protection service process was not found.");
+        }
+        finally
+        {
+            foreach (var process in processes)
+                process.Dispose();
+        }
+    }
+
+    private static int WaitForRestartedServiceProcess(int previousProcessId, TimeSpan timeout)
+    {
+        var deadline = DateTime.UtcNow.Add(timeout);
+        while (DateTime.UtcNow < deadline)
+        {
+            var processes = Process.GetProcessesByName("AssistantVpnKillSwitchService");
+            try
+            {
+                var restarted = processes.FirstOrDefault(candidate =>
+                    candidate.Id != previousProcessId && !candidate.HasExited);
+                if (restarted is not null)
+                    return restarted.Id;
+            }
+            finally
+            {
+                foreach (var process in processes)
+                    process.Dispose();
+            }
+
+            Thread.Sleep(250);
+        }
+
+        throw new TimeoutException(
+            "SCM did not restart Assistant VPN protection service after the forced process crash.");
+    }
+
     private static bool IsAdministrator()
     {
         using var identity = WindowsIdentity.GetCurrent();
