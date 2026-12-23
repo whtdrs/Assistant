@@ -545,7 +545,7 @@ public partial class VpnPanel : UserControl
             },
             new System.Windows.Point(0, 0),
             new System.Windows.Point(1, 1));
-        RouteStatusIndicator.Background = new System.Windows.Media.SolidColorBrush(
+        RouteStatusIndicator.Fill = new System.Windows.Media.SolidColorBrush(
             connected
                 ? System.Windows.Media.Color.FromRgb(74, 222, 128)
                 : _isConnecting
