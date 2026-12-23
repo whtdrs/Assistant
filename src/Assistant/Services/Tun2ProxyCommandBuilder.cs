@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 
 namespace Assistant.Services;
 
@@ -22,33 +23,11 @@ public static class Tun2ProxyCommandBuilder
         ArgumentNullException.ThrowIfNull(bypassAddresses);
         ArgumentNullException.ThrowIfNull(dnsAddress);
 
-        if (dnsAddress.Equals(IPAddress.Any) ||
-            dnsAddress.Equals(IPAddress.IPv6Any) ||
-            IPAddress.IsLoopback(dnsAddress) ||
-            (dnsAddress.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 &&
-             (dnsAddress.IsIPv6SiteLocal || dnsAddress.ScopeId != 0)) ||
-            (dnsAddress.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
-             (dnsAddress.GetAddressBytes()[0] == 0 ||
-              (dnsAddress.GetAddressBytes()[0] == 169 && dnsAddress.GetAddressBytes()[1] == 254))))
-            throw new ArgumentException("DNS resolver must be a non-loopback unicast IP address.", nameof(dnsAddress));
+        if (!IsUsableUnicastAddress(dnsAddress))
+            throw new ArgumentException("DNS resolver must be a usable unicast IP address.", nameof(dnsAddress));
 
-        var bypass = bypassAddresses
-            .Distinct()
-            .ToArray();
-
-        if (bypass.Length is < 1 or > 16 ||
-            bypass.Any(address =>
-                address.Equals(IPAddress.Any) ||
-                address.Equals(IPAddress.IPv6Any) ||
-                IPAddress.IsLoopback(address) ||
-                address.IsIPv6LinkLocal ||
-                address.IsIPv6SiteLocal ||
-                address.IsIPv6Multicast ||
-                address.IsIPv4MappedToIPv6 ||
-                (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 && address.ScopeId != 0) ||
-                (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
-                 (address.GetAddressBytes()[0] is 0 or >= 224 ||
-                  (address.GetAddressBytes()[0] == 169 && address.GetAddressBytes()[1] == 254)))))
+        var bypass = bypassAddresses.Distinct().ToArray();
+        if (bypass.Length is < 1 or > 16 || bypass.Any(address => !IsUsableUnicastAddress(address)))
             throw new ArgumentException(
                 "One to sixteen valid unicast VPN server endpoint addresses are required for route bypass.",
                 nameof(bypassAddresses));
@@ -73,5 +52,29 @@ public static class Tun2ProxyCommandBuilder
         }
 
         return arguments.AsReadOnly();
+    }
+
+    private static bool IsUsableUnicastAddress(IPAddress address)
+    {
+        if (IPAddress.IsLoopback(address) ||
+            address.Equals(IPAddress.Any) ||
+            address.Equals(IPAddress.IPv6Any) ||
+            address.IsIPv4MappedToIPv6)
+            return false;
+
+        if (address.AddressFamily == AddressFamily.InterNetworkV6)
+            return !address.IsIPv6LinkLocal &&
+                   !address.IsIPv6SiteLocal &&
+                   !address.IsIPv6Multicast &&
+                   address.ScopeId == 0;
+
+        if (address.AddressFamily == AddressFamily.InterNetwork)
+        {
+            var bytes = address.GetAddressBytes();
+            return bytes[0] is not 0 and < 224 &&
+                   !(bytes[0] == 169 && bytes[1] == 254);
+        }
+
+        return false;
     }
 }
