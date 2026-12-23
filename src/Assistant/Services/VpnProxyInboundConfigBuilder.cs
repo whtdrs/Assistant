@@ -23,8 +23,17 @@ public static class VpnProxyInboundConfigBuilder
         if (socksPort is < 1 or > 65535)
             throw new ArgumentOutOfRangeException(nameof(socksPort));
 
-        var root = JsonNode.Parse(tunnelConfigJson) as JsonObject
-            ?? throw new InvalidOperationException("VPN core configuration must be a JSON object.");
+        JsonObject? root;
+        try
+        {
+            root = JsonNode.Parse(tunnelConfigJson) as JsonObject;
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidOperationException("VPN core configuration is not valid JSON.", exception);
+        }
+
+        root ??= throw new InvalidOperationException("VPN core configuration must be a JSON object.");
         var inbounds = root["inbounds"] as JsonArray
             ?? throw new InvalidOperationException("VPN core configuration has no inbound list.");
 
