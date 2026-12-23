@@ -54,6 +54,31 @@ try {
         throw "WFP smoke check failed after service startup (exit code $LASTEXITCODE)."
     }
 
+    Stop-Service -Name $serviceName
+    $stopDeadline = [DateTime]::UtcNow.AddSeconds(30)
+    do {
+        Start-Sleep -Milliseconds 250
+        $service = Get-Service -Name $serviceName
+    } while ($service.Status -ne "Stopped" -and [DateTime]::UtcNow -lt $stopDeadline)
+    if ($service.Status -ne "Stopped") {
+        throw "VPN protection service did not stop cleanly."
+    }
+
+    Start-Service -Name $serviceName
+    $startDeadline = [DateTime]::UtcNow.AddSeconds(30)
+    do {
+        Start-Sleep -Milliseconds 250
+        $service = Get-Service -Name $serviceName
+    } while ($service.Status -ne "Running" -and [DateTime]::UtcNow -lt $startDeadline)
+    if ($service.Status -ne "Running") {
+        throw "VPN protection service did not start after a clean stop."
+    }
+
+    & (Join-Path $serviceDirectory "AssistantVpnKillSwitchService.exe") --smoke-check
+    if ($LASTEXITCODE -ne 0) {
+        throw "WFP smoke check failed after a clean stop/start cycle (exit code $LASTEXITCODE)."
+    }
+
     $serviceInfo = Get-CimInstance Win32_Service -Filter "Name='$serviceName'"
     $originalProcessId = [int]$serviceInfo.ProcessId
     if ($originalProcessId -le 0) {
