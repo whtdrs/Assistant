@@ -218,7 +218,7 @@
                     <ColumnDefinition Width="0.88*"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- FLUX: asymmetric energy stage, with the connection core as the visual anchor. -->
+                <!-- FLUX left stage: a quiet tunnel instrument, not a pulsing button inside a blob. -->
                 <Border Grid.Row="0" Grid.Column="0" Background="#050309"
                         BorderBrush="#352044" BorderThickness="1" CornerRadius="26"
                         MinHeight="650" ClipToBounds="True">
@@ -256,168 +256,105 @@
                             </Border>
                         </Grid>
 
-                        <Grid Grid.Row="1" Margin="12,4,12,0" ClipToBounds="True">
+                        <Grid Grid.Row="1" Margin="12,0,12,0" ClipToBounds="True">
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="112"/>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="112"/>
                             </Grid.ColumnDefinitions>
 
-                            <!-- Ambient field: layered, offset gradients create a liquid rather than a flat ring. -->
-                            <Canvas Grid.ColumnSpan="2" IsHitTestVisible="False">
-                                <Ellipse Width="540" Height="430" Canvas.Left="70" Canvas.Top="75"
-                                         Fill="#160A25" Opacity="0.48"/>
-                                <Ellipse Width="420" Height="320" Canvas.Left="130" Canvas.Top="125"
-                                         Fill="#35105B" Opacity="0.24">
-                                    <Ellipse.RenderTransform>
-                                        <RotateTransform Angle="-18" CenterX="210" CenterY="160"/>
-                                    </Ellipse.RenderTransform>
-                                    <Ellipse.Triggers>
-                                        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                                            <BeginStoryboard>
-                                                <Storyboard>
-                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
-                                                                     From="-18" To="342" Duration="0:0:48"
-                                                                     RepeatBehavior="Forever"/>
-                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                                                     From="0.16" To="0.3" Duration="0:0:5.5"
-                                                                     AutoReverse="True" RepeatBehavior="Forever"/>
-                                                </Storyboard>
-                                            </BeginStoryboard>
-                                        </EventTrigger>
-                                    </Ellipse.Triggers>
-                                </Ellipse>
-                                <Ellipse Width="350" Height="250" Canvas.Left="170" Canvas.Top="160"
-                                         Fill="#6B21A8" Opacity="0.13">
-                                    <Ellipse.RenderTransform>
-                                        <RotateTransform Angle="22" CenterX="175" CenterY="125"/>
-                                    </Ellipse.RenderTransform>
-                                    <Ellipse.Triggers>
-                                        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                                            <BeginStoryboard>
-                                                <Storyboard>
-                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
-                                                                     From="22" To="-338" Duration="0:0:39"
-                                                                     RepeatBehavior="Forever"/>
-                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                                                     From="0.08" To="0.2" Duration="0:0:6.5"
-                                                                     AutoReverse="True" RepeatBehavior="Forever"/>
-                                                </Storyboard>
-                                            </BeginStoryboard>
-                                        </EventTrigger>
-                                    </Ellipse.Triggers>
-                                </Ellipse>
-                            </Canvas>
+                            <!-- The route is a restrained horizontal signal. The orbit stays the moving focal point. -->
+                            <Border Grid.ColumnSpan="3" Height="1" VerticalAlignment="Center"
+                                    Margin="48,0" Background="#39234C" Opacity="0.9"/>
+                            <Border Grid.ColumnSpan="3" Height="1" VerticalAlignment="Center"
+                                    Margin="48,0" Background="#9D5BCE" Opacity="0.22"/>
 
-                            <Grid HorizontalAlignment="Center" VerticalAlignment="Center"
-                                  Width="430" Height="430" Margin="0,-8,0,0">
-                                <Ellipse Width="410" Height="300" HorizontalAlignment="Center"
-                                         VerticalAlignment="Center" Opacity="0.78">
-                                    <Ellipse.Fill>
-                                        <RadialGradientBrush>
-                                            <GradientStop Color="#46206D" Offset="0"/>
-                                            <GradientStop Color="#251039" Offset="0.55"/>
-                                            <GradientStop Color="#00000000" Offset="1"/>
-                                        </RadialGradientBrush>
-                                    </Ellipse.Fill>
+                            <StackPanel Grid.Column="0" HorizontalAlignment="Center"
+                                        VerticalAlignment="Center" Margin="0,0,0,0">
+                                <Border Width="42" Height="42" CornerRadius="14"
+                                        Background="#110B19" BorderBrush="#56376F"
+                                        BorderThickness="1" HorizontalAlignment="Center">
+                                    <TextBlock Text="PC" Foreground="#D8B4FE"
+                                               FontSize="11" FontWeight="Bold"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"/>
+                                </Border>
+                                <TextBlock Text="DEVICE" Foreground="#8E7B9C"
+                                           FontSize="8" FontWeight="Bold"
+                                           HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                                <TextBlock Text="Этот ПК" Foreground="#DCC8EA"
+                                           FontSize="9" HorizontalAlignment="Center"
+                                           Margin="0,4,0,0"/>
+                            </StackPanel>
+
+                            <Grid Grid.Column="1" Width="370" Height="390"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Ellipse Width="350" Height="350"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                                         Fill="#160A22" Opacity="0.55"/>
+                                <Ellipse Width="326" Height="326"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                                         Stroke="#37204D" StrokeThickness="1" Opacity="0.78"/>
+                                <Ellipse Width="294" Height="294"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                                         Stroke="#A855F7" StrokeThickness="1.1"
+                                         StrokeDashArray="1.2,5.2" Opacity="0.88">
                                     <Ellipse.RenderTransform>
-                                        <RotateTransform Angle="-24" CenterX="205" CenterY="150"/>
-                                    </Ellipse.RenderTransform>
-                                </Ellipse>
-                                <Ellipse Width="340" Height="240" HorizontalAlignment="Center"
-                                         VerticalAlignment="Center" Opacity="0.65">
-                                    <Ellipse.Fill>
-                                        <RadialGradientBrush>
-                                            <GradientStop Color="#A855F7" Offset="0"/>
-                                            <GradientStop Color="#612A91" Offset="0.52"/>
-                                            <GradientStop Color="#1B0A2B" Offset="1"/>
-                                        </RadialGradientBrush>
-                                    </Ellipse.Fill>
-                                    <Ellipse.RenderTransform>
-                                        <RotateTransform Angle="28" CenterX="170" CenterY="120"/>
-                                    </Ellipse.RenderTransform>
-                                </Ellipse>
-                                <Ellipse Width="300" Height="300" HorizontalAlignment="Center"
-                                         VerticalAlignment="Center" Stroke="#4B2867"
-                                         StrokeThickness="1" Opacity="0.62">
-                                    <Ellipse.RenderTransform>
-                                        <RotateTransform CenterX="150" CenterY="150"/>
+                                        <RotateTransform CenterX="147" CenterY="147"/>
                                     </Ellipse.RenderTransform>
                                     <Ellipse.Triggers>
                                         <EventTrigger RoutedEvent="FrameworkElement.Loaded">
                                             <BeginStoryboard>
                                                 <Storyboard>
                                                     <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
-                                                                     From="0" To="360" Duration="0:0:42"
+                                                                     From="360" To="0" Duration="0:0:32"
                                                                      RepeatBehavior="Forever"/>
                                                 </Storyboard>
                                             </BeginStoryboard>
                                         </EventTrigger>
                                     </Ellipse.Triggers>
                                 </Ellipse>
-                                <Ellipse Width="258" Height="258" HorizontalAlignment="Center"
-                                         VerticalAlignment="Center" Stroke="#A855F7"
-                                         StrokeThickness="1.2" StrokeDashArray="1.5,5"
-                                         Opacity="0.76">
+                                <Ellipse Width="252" Height="252"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                                         Stroke="#75449A" StrokeThickness="1" Opacity="0.55">
                                     <Ellipse.RenderTransform>
-                                        <RotateTransform CenterX="129" CenterY="129"/>
+                                        <RotateTransform CenterX="126" CenterY="126"/>
                                     </Ellipse.RenderTransform>
                                     <Ellipse.Triggers>
                                         <EventTrigger RoutedEvent="FrameworkElement.Loaded">
                                             <BeginStoryboard>
                                                 <Storyboard>
                                                     <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
-                                                                     From="360" To="0" Duration="0:0:34"
+                                                                     From="0" To="360" Duration="0:0:54"
                                                                      RepeatBehavior="Forever"/>
                                                 </Storyboard>
                                             </BeginStoryboard>
                                         </EventTrigger>
                                     </Ellipse.Triggers>
                                 </Ellipse>
-                                <Ellipse x:Name="CockpitCorePulse" Width="224" Height="224"
+                                <Ellipse Width="208" Height="208"
                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                         Stroke="#E9D5FF" StrokeThickness="1.2"
-                                         Opacity="0.3" IsHitTestVisible="False">
-                                    <Ellipse.RenderTransform>
-                                        <ScaleTransform CenterX="112" CenterY="112"/>
-                                    </Ellipse.RenderTransform>
-                                    <Ellipse.Triggers>
-                                        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                                            <BeginStoryboard>
-                                                <Storyboard>
-                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                                                     From="0.16" To="0.48" Duration="0:0:3.6"
-                                                                     AutoReverse="True" RepeatBehavior="Forever"/>
-                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
-                                                                     From="0.98" To="1.025" Duration="0:0:3.6"
-                                                                     AutoReverse="True" RepeatBehavior="Forever"/>
-                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
-                                                                     From="0.98" To="1.025" Duration="0:0:3.6"
-                                                                     AutoReverse="True" RepeatBehavior="Forever"/>
-                                                </Storyboard>
-                                            </BeginStoryboard>
-                                        </EventTrigger>
-                                    </Ellipse.Triggers>
-                                </Ellipse>
-                                <Ellipse x:Name="CockpitCoreGlow" Width="190" Height="190"
+                                         Fill="#10091A" Stroke="#5B3478" StrokeThickness="1.2"/>
+                                <Ellipse x:Name="CockpitCoreGlow" Width="174" Height="174"
                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                         Opacity="0.96">
+                                         Opacity="1">
                                     <Ellipse.Fill>
-                                        <RadialGradientBrush RadiusX="0.72" RadiusY="0.72">
-                                            <GradientStop Color="#E9D5FF" Offset="0"/>
-                                            <GradientStop Color="#B56BFA" Offset="0.22"/>
-                                            <GradientStop Color="#6B21A8" Offset="0.58"/>
-                                            <GradientStop Color="#1B0A2B" Offset="1"/>
+                                        <RadialGradientBrush RadiusX="0.76" RadiusY="0.76">
+                                            <GradientStop Color="#6D3C91" Offset="0"/>
+                                            <GradientStop Color="#351A4E" Offset="0.55"/>
+                                            <GradientStop Color="#120A1C" Offset="1"/>
                                         </RadialGradientBrush>
                                     </Ellipse.Fill>
                                 </Ellipse>
-                                <Ellipse Width="154" Height="154" HorizontalAlignment="Center"
-                                         VerticalAlignment="Center" Stroke="#E9D5FF"
-                                         StrokeThickness="1" Opacity="0.44"/>
-                                <Button x:Name="ConnectVpnButton" Width="132" Height="132"
+                                <Ellipse Width="142" Height="142"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                                         Stroke="#DCC0F5" StrokeThickness="1"
+                                         Opacity="0.72"/>
+                                <Button x:Name="ConnectVpnButton" Width="116" Height="116"
                                         HorizontalAlignment="Center" VerticalAlignment="Center"
                                         Click="ConnectVpn_Click" IsEnabled="False"
                                         Background="#1B0D2B" Foreground="#FFFFFF"
-                                        BorderBrush="#E9D5FF" BorderThickness="1.5"
+                                        BorderBrush="#E9D5FF" BorderThickness="1.2"
                                         Cursor="Hand" ToolTip="Подключить или отключить VPN">
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
@@ -425,17 +362,17 @@
                                                     Background="{TemplateBinding Background}"
                                                     BorderBrush="{TemplateBinding BorderBrush}"
                                                     BorderThickness="{TemplateBinding BorderThickness}"
-                                                    CornerRadius="66">
+                                                    CornerRadius="58">
                                                 <ContentPresenter HorizontalAlignment="Center"
                                                                   VerticalAlignment="Center"/>
                                             </Border>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
                                                     <Setter TargetName="PowerSurface" Property="BorderBrush" Value="#FFFFFF"/>
-                                                    <Setter TargetName="PowerSurface" Property="Opacity" Value="0.94"/>
+                                                    <Setter TargetName="PowerSurface" Property="Background" Value="#28143B"/>
                                                 </Trigger>
                                                 <Trigger Property="IsPressed" Value="True">
-                                                    <Setter TargetName="PowerSurface" Property="Opacity" Value="0.76"/>
+                                                    <Setter TargetName="PowerSurface" Property="Opacity" Value="0.78"/>
                                                 </Trigger>
                                                 <Trigger Property="IsEnabled" Value="False">
                                                     <Setter TargetName="PowerSurface" Property="Opacity" Value="0.5"/>
@@ -444,7 +381,7 @@
                                         </ControlTemplate>
                                     </Button.Template>
                                     <StackPanel HorizontalAlignment="Center">
-                                        <Viewbox Width="25" Height="25" HorizontalAlignment="Center">
+                                        <Viewbox Width="23" Height="23" HorizontalAlignment="Center">
                                             <Path Data="M 10,1 L 10,9 M 4.2,4.7 A 8,8 0 1 0 15.8,4.7"
                                                   Stroke="#FFFFFF" StrokeThickness="1.8"
                                                   Fill="Transparent" StrokeStartLineCap="Round"
@@ -452,58 +389,28 @@
                                         </Viewbox>
                                         <TextBlock Text="ПОДКЛЮЧИТЬ" Foreground="#FFFFFF"
                                                    FontSize="9" FontWeight="Bold"
-                                                   HorizontalAlignment="Center" Margin="0,9,0,0"/>
+                                                   HorizontalAlignment="Center" Margin="0,8,0,0"/>
                                     </StackPanel>
                                 </Button>
                                 <Button x:Name="DisconnectVpnButton" Visibility="Collapsed"
                                         IsEnabled="False" Click="DisconnectVpn_Click"/>
                             </Grid>
 
-                            <!-- Floating route endpoints anchor the energy field to the real connection path. -->
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left"
-                                        VerticalAlignment="Top" Margin="24,22,0,0">
-                                <Border Width="34" Height="34" CornerRadius="11"
-                                        Background="#140D20" BorderBrush="#54336F"
-                                        BorderThickness="1">
-                                    <Grid>
-                                        <TextBlock Text="PC" Foreground="#D8B4FE"
-                                                   FontSize="10" FontWeight="Bold"
-                                                   HorizontalAlignment="Center"
-                                                   VerticalAlignment="Center"/>
-                                        <Ellipse x:Name="RoutePulseDevice" Width="5" Height="5"
-                                                 Fill="#A855F7" HorizontalAlignment="Right"
-                                                 VerticalAlignment="Top" Margin="0,5,5,0"/>
-                                    </Grid>
+                            <StackPanel Grid.Column="2" HorizontalAlignment="Center"
+                                        VerticalAlignment="Center">
+                                <Border Width="42" Height="42" CornerRadius="14"
+                                        Background="#110B19" BorderBrush="#56376F"
+                                        BorderThickness="1" HorizontalAlignment="Center">
+                                    <TextBlock Text="↗" Foreground="#D8B4FE"
+                                               FontSize="20" HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"/>
                                 </Border>
-                                <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="УСТРОЙСТВО" Foreground="#796A88"
-                                               FontSize="8" FontWeight="Bold"/>
-                                    <TextBlock Text="Этот компьютер" Foreground="#E9D5FF"
-                                               FontSize="10" Margin="0,4,0,0"/>
-                                </StackPanel>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
-                                        VerticalAlignment="Top" Margin="0,22,24,0">
-                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Right">
-                                    <TextBlock Text="НАЗНАЧЕНИЕ" Foreground="#796A88"
-                                               FontSize="8" FontWeight="Bold"
-                                               HorizontalAlignment="Right"/>
-                                    <TextBlock Text="Интернет" Foreground="#E9D5FF"
-                                               FontSize="10" Margin="0,4,0,0"
-                                               HorizontalAlignment="Right"/>
-                                </StackPanel>
-                                <Border Width="34" Height="34" CornerRadius="11"
-                                        Background="#140D20" BorderBrush="#54336F"
-                                        BorderThickness="1" Margin="10,0,0,0">
-                                    <Grid>
-                                        <TextBlock Text="↗" Foreground="#D8B4FE"
-                                                   FontSize="18" HorizontalAlignment="Center"
-                                                   VerticalAlignment="Center"/>
-                                        <Ellipse x:Name="RoutePulseVpn" Width="5" Height="5"
-                                                 Fill="#A855F7" HorizontalAlignment="Right"
-                                                 VerticalAlignment="Top" Margin="0,5,5,0"/>
-                                    </Grid>
-                                </Border>
+                                <TextBlock Text="DESTINATION" Foreground="#8E7B9C"
+                                           FontSize="8" FontWeight="Bold"
+                                           HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                                <TextBlock Text="Internet" Foreground="#DCC8EA"
+                                           FontSize="9" HorizontalAlignment="Center"
+                                           Margin="0,4,0,0"/>
                             </StackPanel>
                         </Grid>
 
@@ -526,10 +433,10 @@
                             </StackPanel>
                             <Border Grid.Column="1" Background="#0D0914"
                                     BorderBrush="#352044" BorderThickness="1"
-                                    CornerRadius="14" Padding="15,12"
+                                    CornerRadius="12" Padding="14,11"
                                     VerticalAlignment="Center">
                                 <StackPanel>
-                                    <TextBlock Text="АКТИВНЫЙ УЗЕЛ" Foreground="#796A88"
+                                    <TextBlock Text="SELECTED NODE" Foreground="#796A88"
                                                FontSize="8" FontWeight="Bold"/>
                                     <TextBlock Text="{Binding ElementName=ServersList, Path=SelectedItem.DisplayName, TargetNullValue=Не выбран}"
                                                Foreground="#E9D5FF" FontSize="10"
