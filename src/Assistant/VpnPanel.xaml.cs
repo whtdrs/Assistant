@@ -1,4 +1,5 @@
 using System.Net.Http;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -20,10 +21,14 @@ public partial class VpnPanel : UserControl
     private bool _autoConnectAttempted;
     private DateTimeOffset? _connectedAt;
     private readonly DispatcherTimer _connectionTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly Stopwatch _fluxOrbitClock = Stopwatch.StartNew();
+    private TimeSpan _lastFluxOrbitFrame;
+    private double _fluxOrbitDegreesPerSecond = 24;
 
     public VpnPanel()
     {
         InitializeComponent();
+        CompositionTarget.Rendering += UpdateFluxOrbitAnimation;
         var vpnSettings = VpnSettingsStore.Load();
         DnsProfileCombo.SelectedValue = vpnSettings.DnsProfile;
         AutoReconnectCheckBox.IsChecked = vpnSettings.AutoReconnect;
@@ -45,6 +50,7 @@ public partial class VpnPanel : UserControl
 
         _shutdownStarted = true;
         _connectionTimer.Stop();
+        CompositionTarget.Rendering -= UpdateFluxOrbitAnimation;
         _engine.StatusChanged -= Engine_StatusChanged;
         await _engine.DisposeAsync();
     }
@@ -437,6 +443,35 @@ public partial class VpnPanel : UserControl
             (_isConnecting || connected ||
              (!_isRefreshing && ServersList.SelectedItem is VpnServer));
         DisconnectVpnButton.IsEnabled = connected && !_isConnecting && !_isDisconnecting;
+    }
+
+    private void UpdateFluxOrbitAnimation(object? sender, EventArgs e)
+    {
+        if (_shutdownStarted)
+            return;
+
+        var now = _fluxOrbitClock.Elapsed;
+        var deltaSeconds = (now - _lastFluxOrbitFrame).TotalSeconds;
+        _lastFluxOrbitFrame = now;
+        if (deltaSeconds <= 0 || deltaSeconds > 0.1)
+            return;
+
+        // Accelerate while the tunnel is being established, then ease down to a
+        // calm continuous orbit once the engine confirms the connection.
+        var targetSpeed = _isDisconnecting
+            ? 150d
+            : _isConnecting && !_engine.IsConnected
+                ? 240d
+                : _engine.IsConnected
+                    ? 16d
+                    : 24d;
+
+        var easing = 1d - Math.Exp(-deltaSeconds * 2.8d);
+        _fluxOrbitDegreesPerSecond +=
+            (targetSpeed - _fluxOrbitDegreesPerSecond) * easing;
+
+        FluxOrbitRotation.Angle =
+            (FluxOrbitRotation.Angle + _fluxOrbitDegreesPerSecond * deltaSeconds) % 360d;
     }
 
     private void UpdateCockpitVisualState(bool connected)
