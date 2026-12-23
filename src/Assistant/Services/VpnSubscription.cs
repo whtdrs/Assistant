@@ -40,4 +40,13 @@ public sealed record VpnServer(
     public string LatencyLabel => LatencyMs is { } latency
         ? $"{latency} мс"
         : "—";
+
+    [JsonIgnore]
+    public string LatencyMethod => LatencyMs is null
+        ? string.Empty
+        : Protocol.Equals("hysteria2", StringComparison.OrdinalIgnoreCase) ||
+          Protocol.Equals("hy2", StringComparison.OrdinalIgnoreCase) ||
+          Protocol.Equals("tuic", StringComparison.OrdinalIgnoreCase)
+            ? "ICMP"
+            : "TCP";
 }
