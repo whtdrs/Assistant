@@ -40,7 +40,7 @@ public sealed class WfpPolicyPlanBuilderTests
 
         Assert.Equal(expectedLayer, bootstrap.Layer);
         Assert.Equal(WfpFilterAction.Permit, bootstrap.Action);
-        Assert.True(bootstrap.ClearActionRight);
+        Assert.False(bootstrap.ClearActionRight);
         Assert.Contains(bootstrap.Conditions, condition =>
             condition.Field == WfpConditionField.ApplicationId &&
             condition.TextValue == EnginePath);
@@ -125,14 +125,11 @@ public sealed class WfpPolicyPlanBuilderTests
     }
 
     [Fact]
-    public void EveryPermitExceptionClearsLowerLayerBlockRight()
+    public void PermitExceptionsRemainSubjectToWindowsFirewallPolicy()
     {
         var plan = CreatePlan("1.1.1.1", VpnTransportProtocol.Tcp, 443);
 
-        Assert.All(plan.Rules.Where(rule => rule.Action == WfpFilterAction.Permit),
-            rule => Assert.True(rule.ClearActionRight));
-        Assert.All(plan.Rules.Where(rule => rule.Action == WfpFilterAction.Block),
-            rule => Assert.False(rule.ClearActionRight));
+        Assert.All(plan.Rules, rule => Assert.False(rule.ClearActionRight));
     }
 
     [Fact]

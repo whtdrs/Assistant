@@ -130,7 +130,7 @@ public static class WfpPolicyPlanBuilder
             Add(layer, "loopback", "Permit loopback", WfpFilterAction.Permit,
                 SystemPermitWeight,
                 [new(WfpConditionField.Flags, WfpConditionMatch.AllSet, IsLoopbackFlag)],
-                clearActionRight: true);
+                clearActionRight: false);
 
             Add(layer, "tunnel", "Permit traffic through the verified VPN interface", WfpFilterAction.Permit,
                 TunnelPermitWeight,
@@ -141,7 +141,7 @@ public static class WfpPolicyPlanBuilder
                     new(isConnect ? WfpConditionField.NextHopInterface : WfpConditionField.ArrivalInterface,
                         NumericValue: tunnelLuid)
                 ],
-                clearActionRight: true);
+                clearActionRight: false);
 
             var lanPrefixes = isIpv6 ? Ipv6Lan : Ipv4Lan;
             for (var index = 0; index < lanPrefixes.Length; index++)
@@ -155,7 +155,7 @@ public static class WfpPolicyPlanBuilder
                             Address: prefix.Address,
                             PrefixLength: prefix.PrefixLength)
                     ],
-                    clearActionRight: true);
+                    clearActionRight: false);
             }
 
             if (!isIpv6)
@@ -167,7 +167,7 @@ public static class WfpPolicyPlanBuilder
                         new(WfpConditionField.LocalPort, NumericValue: 68),
                         new(WfpConditionField.RemotePort, NumericValue: 67)
                     ],
-                    clearActionRight: true);
+                    clearActionRight: false);
             }
             else
             {
@@ -184,7 +184,7 @@ public static class WfpPolicyPlanBuilder
                 }
 
                 Add(layer, "dhcpv6", "Permit DHCPv6 client traffic", WfpFilterAction.Permit,
-                    SystemPermitWeight, dhcpV6, clearActionRight: true);
+                    SystemPermitWeight, dhcpV6, clearActionRight: false);
 
                 for (var index = 0; index < Ipv6DiscoveryTypes.Length; index++)
                 {
@@ -197,7 +197,7 @@ public static class WfpPolicyPlanBuilder
                             new(WfpConditionField.LocalPort, NumericValue: icmpType),
                             new(WfpConditionField.RemotePort, NumericValue: 0)
                         ],
-                        clearActionRight: true);
+                        clearActionRight: false);
                 }
             }
 
@@ -213,7 +213,7 @@ public static class WfpPolicyPlanBuilder
                         new(WfpConditionField.IpProtocol, NumericValue: (ulong)bootstrapEndpoint.Protocol),
                         new(WfpConditionField.RemotePort, NumericValue: bootstrapEndpoint.Port)
                     ],
-                    clearActionRight: true);
+                    clearActionRight: false);
             }
 
             Add(layer, "block-all", "Block traffic outside the VPN and explicit exceptions",
