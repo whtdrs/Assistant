@@ -57,6 +57,22 @@ public sealed class Tun2ProxyCommandBuilderTests
                 1080, new[] { IPAddress.Parse("203.0.113.12") }, IPAddress.Any));
     }
 
+    [Theory]
+    [InlineData("224.0.0.1")]
+    [InlineData("255.255.255.255")]
+    [InlineData("169.254.1.1")]
+    [InlineData("ff02::1")]
+    [InlineData("fe80::1")]
+    [InlineData("::ffff:1.1.1.1")]
+    public void RejectsNonUnicastDnsResolvers(string address)
+    {
+        Assert.Throws<ArgumentException>(() =>
+            Tun2ProxyCommandBuilder.BuildArguments(
+                1080,
+                new[] { IPAddress.Parse("203.0.113.12") },
+                IPAddress.Parse(address)));
+    }
+
     [Fact]
     public void OmitsIpv6SwitchWhenDisabled()
     {
