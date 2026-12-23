@@ -222,7 +222,7 @@
                                 <Path x:Name="CockpitCoreGlow" Opacity="0"
                                       IsHitTestVisible="False"/>
                                 <Image x:Name="NetworkMapImage"
-                                       Stretch="Uniform"
+                                       Stretch="UniformToFill"
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Center"
                                        IsHitTestVisible="False"
