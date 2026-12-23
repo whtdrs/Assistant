@@ -285,61 +285,91 @@
                                     </Canvas>
                                 </Grid>
 
-                                <!-- Organic plasma body: asymmetrical translucent volume with flowing folds. -->
-                                <Grid Width="300" Height="300"
+                                <!-- Living energy core: layered liquid-glass forms and slow internal flow. -->
+                                <Grid Width="310" Height="310"
                                       HorizontalAlignment="Center" VerticalAlignment="Center"
                                       IsHitTestVisible="False">
-                                    <Ellipse Width="286" Height="286"
-                                             HorizontalAlignment="Center" VerticalAlignment="Center"
-                                             Fill="#18051F" Opacity="0.72">
+                                    <Ellipse Width="284" Height="284" Fill="#16071F"
+                                             HorizontalAlignment="Center" VerticalAlignment="Center">
                                         <Ellipse.Effect>
-                                            <DropShadowEffect Color="#A21CAF" BlurRadius="54"
-                                                              ShadowDepth="0" Opacity="0.62"/>
+                                            <DropShadowEffect Color="#A855F7" BlurRadius="58"
+                                                              ShadowDepth="0" Opacity="0.55"/>
                                         </Ellipse.Effect>
                                     </Ellipse>
 
                                     <Path x:Name="CockpitCoreGlow"
-                                          Data="M 151,13 C 184,18 224,54 244,91 C 265,130 256,174 230,213 C 204,252 165,282 126,275 C 83,269 46,231 31,190 C 16,148 28,104 53,69 C 77,35 113,5 151,13 Z"
-                                          Stroke="#E9B8FF" StrokeThickness="1.2" Opacity="0.98">
+                                          Data="M 155,18 C 204,12 259,61 270,111 C 282,165 244,233 196,266 C 151,297 83,273 48,229 C 12,183 23,111 57,65 C 82,31 119,21 155,18 Z"
+                                          Stroke="#D8B4FE" StrokeThickness="1.1" Opacity="0.96">
                                         <Path.Fill>
-                                            <RadialGradientBrush Center="0.48,0.43"
-                                                                 GradientOrigin="0.39,0.34"
-                                                                 RadiusX="0.78" RadiusY="0.76">
-                                                <GradientStop Color="#F8E7FF" Offset="0"/>
-                                                <GradientStop Color="#DDB0FA" Offset="0.16"/>
-                                                <GradientStop Color="#B56CE0" Offset="0.39"/>
-                                                <GradientStop Color="#71349F" Offset="0.68"/>
-                                                <GradientStop Color="#281039" Offset="1"/>
+                                            <RadialGradientBrush Center="0.47,0.42" GradientOrigin="0.34,0.28"
+                                                                 RadiusX="0.78" RadiusY="0.8">
+                                                <GradientStop Color="#F3D9FF" Offset="0"/>
+                                                <GradientStop Color="#C98AF2" Offset="0.2"/>
+                                                <GradientStop Color="#873CC1" Offset="0.48"/>
+                                                <GradientStop Color="#3B175D" Offset="0.78"/>
+                                                <GradientStop Color="#16091F" Offset="1"/>
                                             </RadialGradientBrush>
                                         </Path.Fill>
                                         <Path.Effect>
-                                            <DropShadowEffect Color="#C026D3" BlurRadius="34"
-                                                              ShadowDepth="0" Opacity="0.42"/>
+                                            <DropShadowEffect Color="#A855F7" BlurRadius="32"
+                                                              ShadowDepth="0" Opacity="0.4"/>
                                         </Path.Effect>
                                     </Path>
 
-                                    <!-- Soft translucent folds; curved, not radial spokes. -->
+                                    <!-- Floating glass ribbons. Their motion is deliberately subtle. -->
                                     <Canvas Width="300" Height="300"
                                             HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <Path Data="M 150,150 C 112,122 91,87 75,49 C 117,72 139,108 150,150 C 162,108 188,72 225,43 C 211,91 184,127 150,150"
-                                              Fill="#F7D9FF" Opacity="0.22"/>
-                                        <Path Data="M 150,150 C 111,158 75,145 37,120 C 83,111 119,126 150,150 C 177,119 210,104 259,104 C 225,139 190,154 150,150"
-                                              Fill="#FCE7FF" Opacity="0.19"/>
-                                        <Path Data="M 150,150 C 119,177 103,214 98,257 C 78,216 91,176 150,150 C 181,177 203,213 207,255 C 175,224 157,188 150,150"
-                                              Fill="#E9D5FF" Opacity="0.2"/>
-                                        <Path Data="M 150,150 C 108,137 76,107 57,70 M 150,150 C 191,132 220,101 240,65 M 150,150 C 190,168 218,198 235,233 M 150,150 C 112,176 86,205 68,239"
-                                              Stroke="#FFF1FF" StrokeThickness="2.2"
+                                        <Path x:Name="CoreRibbonA"
+                                              Data="M 38,188 C 73,63 126,39 166,79 C 205,118 219,209 268,112"
+                                              Stroke="#F5D0FE" StrokeThickness="13"
                                               StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                              Opacity="0.38"/>
-                                        <Path Data="M 150,150 C 130,113 132,77 145,40 M 150,150 C 171,116 183,87 190,57 M 150,150 C 112,150 79,158 48,177 M 150,150 C 180,155 211,170 244,193"
-                                              Stroke="#F5D0FE" StrokeThickness="1.1"
+                                              Opacity="0.2">
+                                            <Path.Effect>
+                                                <BlurEffect Radius="10"/>
+                                            </Path.Effect>
+                                            <Path.RenderTransform>
+                                                <RotateTransform x:Name="CoreRibbonRotationA" CenterX="150" CenterY="150"/>
+                                            </Path.RenderTransform>
+                                        </Path>
+                                        <Path x:Name="CoreRibbonB"
+                                              Data="M 27,117 C 83,242 139,260 168,194 C 198,128 228,63 276,157"
+                                              Stroke="#E9D5FF" StrokeThickness="9"
                                               StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                              Opacity="0.34"/>
-                                        <Ellipse Canvas.Left="143" Canvas.Top="143" Width="14" Height="14"
-                                                 Fill="#FFFFFF" Opacity="0.94">
+                                              Opacity="0.22">
+                                            <Path.Effect>
+                                                <BlurEffect Radius="8"/>
+                                            </Path.Effect>
+                                            <Path.RenderTransform>
+                                                <RotateTransform x:Name="CoreRibbonRotationB" CenterX="150" CenterY="150"/>
+                                            </Path.RenderTransform>
+                                        </Path>
+                                        <Path x:Name="CoreRibbonC"
+                                              Data="M 56,224 C 91,162 103,74 155,67 C 208,60 218,159 250,205"
+                                              Stroke="#FFFFFF" StrokeThickness="2.2"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                              Opacity="0.42">
+                                            <Path.RenderTransform>
+                                                <RotateTransform x:Name="CoreRibbonRotationC" CenterX="150" CenterY="150"/>
+                                            </Path.RenderTransform>
+                                        </Path>
+                                        <Path Data="M 45,150 C 91,112 115,112 150,150 C 185,188 216,187 255,145"
+                                              Stroke="#F5D0FE" StrokeThickness="1.4"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                              Opacity="0.32"/>
+                                        <Ellipse x:Name="CoreDriftLightA" Width="9" Height="9"
+                                                 Fill="#FFFFFF" Opacity="0.92">
                                             <Ellipse.Effect>
-                                                <DropShadowEffect Color="#FFFFFF" BlurRadius="16"
-                                                                  ShadowDepth="0" Opacity="0.8"/>
+                                                <DropShadowEffect Color="#FFFFFF" BlurRadius="13"
+                                                                  ShadowDepth="0" Opacity="0.85"/>
+                                            </Ellipse.Effect>
+                                        </Ellipse>
+                                        <Ellipse x:Name="CoreDriftLightB" Width="5" Height="5"
+                                                 Fill="#F5D0FE" Opacity="0.82"/>
+                                        <Ellipse Canvas.Left="145" Canvas.Top="145" Width="10" Height="10"
+                                                 Fill="#FFFFFF" Opacity="0.95">
+                                            <Ellipse.Effect>
+                                                <DropShadowEffect Color="#F5D0FE" BlurRadius="18"
+                                                                  ShadowDepth="0" Opacity="0.9"/>
                                             </Ellipse.Effect>
                                         </Ellipse>
                                     </Canvas>
