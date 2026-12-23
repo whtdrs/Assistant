@@ -31,7 +31,6 @@ public static class WfpProviderRegistration
             status = Native.FwpmTransactionBegin(engine, 0);
             ThrowIfFailed(status, "Begin WFP transaction");
 
-            var transactionOpen = true;
             try
             {
                 EnsureProvider(engine);
@@ -39,12 +38,19 @@ public static class WfpProviderRegistration
 
                 status = Native.FwpmTransactionCommit(engine);
                 ThrowIfFailed(status, "Commit WFP registration transaction");
-                transactionOpen = false;
             }
-            finally
+            catch (Exception operationError)
             {
-                if (transactionOpen)
-                    _ = Native.FwpmTransactionAbort(engine);
+                var abortStatus = Native.FwpmTransactionAbort(engine);
+                if (abortStatus != 0)
+                {
+                    throw new AggregateException(
+                        operationError,
+                        new Win32Exception(unchecked((int)abortStatus),
+                            $"Abort WFP registration transaction failed (0x{abortStatus:X8})."));
+                }
+
+                throw;
             }
         }
         finally

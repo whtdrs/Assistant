@@ -26,9 +26,7 @@ internal static class WfpFilterInstaller
         var engine = OpenEngine();
         try
         {
-            BeginTransaction(engine);
-            var transactionOpen = true;
-            try
+            ExecuteTransaction(engine, () =>
             {
                 RemoveOwnedFiltersCore(engine);
                 foreach (var rule in plan.Rules)
@@ -36,15 +34,7 @@ internal static class WfpFilterInstaller
 
                 foreach (var rule in plan.Rules)
                     VerifyInstalledFilter(engine, rule);
-
-                CommitTransaction(engine);
-                transactionOpen = false;
-            }
-            finally
-            {
-                if (transactionOpen)
-                    _ = WfpNative.FwpmTransactionAbort(engine);
-            }
+            });
         }
         finally
         {
@@ -65,20 +55,11 @@ internal static class WfpFilterInstaller
         var engine = OpenEngine();
         try
         {
-            BeginTransaction(engine);
-            var transactionOpen = true;
-            try
+            ExecuteTransaction(engine, () =>
             {
                 RemoveOwnedFiltersCore(engine);
                 VerifyNoOwnedFilters(engine);
-                CommitTransaction(engine);
-                transactionOpen = false;
-            }
-            finally
-            {
-                if (transactionOpen)
-                    _ = WfpNative.FwpmTransactionAbort(engine);
-            }
+            });
         }
         finally
         {
@@ -137,8 +118,30 @@ internal static class WfpFilterInstaller
         return engine;
     }
 
-    private static void BeginTransaction(IntPtr engine) =>
-        ThrowIfFailed(WfpNative.FwpmTransactionBegin(engine, 0), "Begin WFP filter transaction");
+    private static void ExecuteTransaction(IntPtr engine, Action operation)
+    {
+        BeginTransaction(engine);
+        try
+        {
+            operation();
+            CommitTransaction(engine);
+        }
+        catch (Exception operationError)
+        {
+            var abortStatus = WfpNative.FwpmTransactionAbort(engine);
+            if (abortStatus != 0)
+            {
+                throw new AggregateException(
+                    operationError,
+                    new Win32Exception(unchecked((int)abortStatus),
+                        $"Abort WFP transaction failed (0x{abortStatus:X8})."));
+            }
+
+            throw;
+        }
+    }
+
+    private static void BeginTransaction(IntPtr engine) =>        ThrowIfFailed(WfpNative.FwpmTransactionBegin(engine, 0), "Begin WFP filter transaction");
 
     private static void CommitTransaction(IntPtr engine) =>
         ThrowIfFailed(WfpNative.FwpmTransactionCommit(engine), "Commit WFP filter transaction");
