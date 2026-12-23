@@ -527,43 +527,72 @@ internal static class Program
         StreamReader reader,
         StreamWriter writer,
         Process engineProcess,
-        bool killSwitchEnabled = false)
+        bool killSwitchEnabled = false,
+        Process? tunnelProcess = null)
     {
         ArgumentNullException.ThrowIfNull(reader);
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(engineProcess);
 
-        var processExit = engineProcess.WaitForExitAsync();
+        // A proxy-backed TUN session is healthy only while both the core and
+        // tun2proxy are alive. Treat an exit of either process as a session failure
+        // and stop its sibling before reporting the disconnect to the UI.
+        var engineExit = engineProcess.WaitForExitAsync();
+        var tunnelExit = tunnelProcess?.WaitForExitAsync();
+
+        async Task StopProcessAsync(Process? process)
+        {
+            if (process is null)
+                return;
+
+            try
+            {
+                if (!process.HasExited)
+                    process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync();
+            }
+            catch (InvalidOperationException)
+            {
+                // The process may have exited between HasExited and Kill.
+            }
+        }
+
         while (true)
         {
             using var readCancellation = new CancellationTokenSource();
             var readCommand = ReadBoundedLineAsync(
                 reader, 128 * 1024, readCancellation.Token);
-            var completed = await Task.WhenAny(processExit, readCommand);
+            var completed = tunnelExit is null
+                ? await Task.WhenAny(engineExit, readCommand)
+                : await Task.WhenAny(engineExit, tunnelExit, readCommand);
 
-            if (completed == processExit)
+            if (completed == engineExit || (tunnelExit is not null && completed == tunnelExit))
             {
                 readCancellation.Cancel();
                 try { await readCommand; }
                 catch (OperationCanceledException) { }
 
-                await processExit;
+                await StopProcessAsync(engineProcess);
+                await StopProcessAsync(tunnelProcess);
                 await SendAsync(writer, "exited", null);
                 break;
             }
 
             var nextLine = await readCommand;
             if (nextLine is null)
+            {
+                await StopProcessAsync(engineProcess);
+                await StopProcessAsync(tunnelProcess);
                 break;
+            }
 
             var nextCommand = JsonSerializer.Deserialize<BrokerCommand>(nextLine, JsonOptions);
             var command = nextCommand?.Command;
             if (command is not ("stop" or "disarm"))
                 continue;
 
-            if (!engineProcess.HasExited)
-                engineProcess.Kill(entireProcessTree: true);
-            await engineProcess.WaitForExitAsync();
+            await StopProcessAsync(tunnelProcess);
+            await StopProcessAsync(engineProcess);
 
             if (killSwitchEnabled || command == "disarm")
             {
