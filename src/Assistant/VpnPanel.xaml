@@ -884,6 +884,26 @@
 
                     <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
                         <StackPanel>
+                            <TextBlock Text="СЕТЕВОЙ ДВИЖОК" Foreground="#C084FC"
+                                       FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
+                            <TextBlock Text="Движок подключения" Style="{StaticResource VpnSectionTitle}"/>
+                            <TextBlock Text="Выберите сетевое ядро. Автоматический режим подбирает совместимое ядро по типу сервера."
+                                       Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                       TextWrapping="Wrap" Margin="0,4,0,10"/>
+                            <ComboBox x:Name="VpnEngineModeCombo" Style="{StaticResource VpnSettingsComboBox}"
+                                      SelectedValuePath="Tag" SelectionChanged="VpnEngineModeCombo_SelectionChanged">
+                                <ComboBoxItem Content="Автоматически · рекомендуется" Tag="automatic"/>
+                                <ComboBoxItem Content="Xray Core" Tag="xray"/>
+                                <ComboBoxItem Content="sing-box Core" Tag="sing-box"/>
+                            </ComboBox>
+                            <TextBlock x:Name="VpnEngineModeStatusText"
+                                       Text="Движок будет применён при следующем подключении."
+                                       Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
+                        <StackPanel>
                             <TextBlock Text="СЕТЬ И DNS" Foreground="#C084FC"
                                        FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
                             <TextBlock Text="DNS-сервер" Style="{StaticResource VpnSectionTitle}"/>
