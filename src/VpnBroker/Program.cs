@@ -445,13 +445,21 @@ internal static class Program
 
     private static async Task<ulong> WaitForAssistantTunnelLuidAsync(
         Process engineProcess,
-        TimeSpan timeout)
+        TimeSpan timeout,
+        Process? tunnelProcess = null,
+        bool requireKnownTunnelAddresses = true)
     {
+        ArgumentNullException.ThrowIfNull(engineProcess);
+        if (timeout <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(timeout));
+
         var deadline = DateTimeOffset.UtcNow + timeout;
         while (DateTimeOffset.UtcNow < deadline)
         {
             if (engineProcess.HasExited)
                 throw new InvalidOperationException("VPN engine exited before its tunnel was ready.");
+            if (tunnelProcess is { HasExited: true })
+                throw new InvalidOperationException("TUN proxy exited before its network interface became ready.");
 
             var candidates = NetworkInterface.GetAllNetworkInterfaces()
                 .Where(network =>
@@ -468,10 +476,13 @@ internal static class Program
                 if (tunnel.OperationalStatus == OperationalStatus.Up)
                 {
                     var requireIpv6 = VpnRouteMonitor.IsIpv6RequiredForTunnel();
-                    var expectedAddresses = VpnRouteMonitor.GetRequiredTunnelAddresses(requireIpv6);
                     var properties = tunnel.GetIPProperties();
-                    var hasAddresses = expectedAddresses.All(expected =>
-                        properties.UnicastAddresses.Any(unicast => expected.Equals(unicast.Address)));
+                    var hasAddresses = !requireKnownTunnelAddresses ||
+                        VpnRouteMonitor.GetRequiredTunnelAddresses(requireIpv6).All(expected =>
+                            properties.UnicastAddresses.Any(unicast => expected.Equals(unicast.Address)));
+                    // The native core TUN uses fixed point-to-point addresses. An external
+                    // TUN adapter owns its own address assignment, so its readiness is
+                    // established by interface state plus verified system route selection.
                     if (hasAddresses && VpnRouteMonitor.IsTrafficRoutedThrough(tunnel))
                     {
                         var ipv4 = properties.GetIPv4Properties()
