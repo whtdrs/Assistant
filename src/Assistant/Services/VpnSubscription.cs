@@ -9,7 +9,10 @@ public sealed record VpnSubscription(
     string Format,
     DateTimeOffset AddedAt,
     DateTimeOffset? LastUpdatedAt = null,
-    IReadOnlyList<VpnServer>? Servers = null)
+    IReadOnlyList<VpnServer>? Servers = null,
+    bool IsPinned = true,
+    bool HideServerSettings = false,
+    bool AllowInsecureConnection = false)
 {
     [JsonIgnore]
     public bool IsEncrypted => Address.StartsWith("happ://crypt", StringComparison.OrdinalIgnoreCase) ||
