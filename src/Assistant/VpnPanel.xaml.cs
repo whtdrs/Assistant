@@ -434,7 +434,7 @@ public partial class VpnPanel : UserControl
         _pingCancellation = new CancellationTokenSource();
         var cancellationToken = _pingCancellation.Token;
         PingServersButton.IsEnabled = false;
-        PingServersButton.Content = "Проверяю…";
+        PingServersButton.ToolTip = "Проверка задержки серверов…";
         SelectedServerText.Text = "Измеряю задержку серверов…";
 
         try
@@ -489,7 +489,7 @@ public partial class VpnPanel : UserControl
         finally
         {
             _isPinging = false;
-            PingServersButton.Content = "Проверить пинг";
+            PingServersButton.ToolTip = "Проверить задержку серверов";
             PingServersButton.IsEnabled = !_isRefreshing;
         }
     }
