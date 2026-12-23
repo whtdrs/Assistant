@@ -96,7 +96,10 @@ public sealed class WfpPolicyPlanBuilderTests
             rule.Conditions.Any(condition => condition.Field == WfpConditionField.LocalPort &&
                 condition.NumericValue == 68) &&
             rule.Conditions.Any(condition => condition.Field == WfpConditionField.RemotePort &&
-                condition.NumericValue == 67));
+                condition.NumericValue == 67) &&
+            rule.Conditions.Any(condition => condition.Field == WfpConditionField.RemoteAddress &&
+                condition.Address!.Equals(IPAddress.Broadcast) &&
+                condition.PrefixLength == 32));
         Assert.DoesNotContain(plan.Rules, rule =>
             rule.Purpose == "dhcp" && rule.Layer == WfpAleLayer.AuthRecvAcceptV4);
     }

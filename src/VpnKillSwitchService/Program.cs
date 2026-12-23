@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using Assistant.Vpn.KillSwitch;
 
 namespace AssistantVpnKillSwitchService;
@@ -43,6 +44,31 @@ internal static class Program
             }
         }
 
+        if (args.Length == 1 && args[0] == "--recover")
+        {
+            if (!IsAdministrator())
+                return 5;
+
+            try
+            {
+                var response = WfpKillSwitchServiceClient.SendAsync(
+                    new WfpKillSwitchServiceCommand(Guid.Empty, "disarm-base", default))
+                    .GetAwaiter().GetResult();
+
+                if (response.Success &&
+                    !response.BaseArmed &&
+                    !response.TunnelPermitsActive &&
+                    !response.NeedsRecovery)
+                    return 0;
+
+                return response.NeedsRecovery ? 3 : 2;
+            }
+            catch
+            {
+                return 4;
+            }
+        }
+
         var table = new[]
         {
             new ServiceTableEntry { ServiceName = ServiceName, ServiceMain = ServiceMainRoot },
@@ -50,6 +76,20 @@ internal static class Program
         };
 
         return StartServiceCtrlDispatcher(table) ? 0 : Marshal.GetLastWin32Error();
+    }
+
+    private static bool IsAdministrator()
+    {
+        try
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            return new WindowsPrincipal(identity).IsInRole(
+                WindowsBuiltInRole.Administrator);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static void ServiceMain(uint argumentCount, IntPtr arguments)

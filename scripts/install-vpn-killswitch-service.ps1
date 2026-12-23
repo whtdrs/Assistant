@@ -74,10 +74,10 @@ foreach ($file in $required) {
 
 $binaryPath = '"' + (Join-Path $destination "AssistantVpnKillSwitchService.exe") + '"'
 if ($null -eq $existing) {
-    & sc.exe create $serviceName binPath= $binaryPath start= auto obj= LocalSystem DisplayName= "Assistant VPN Protection"
+    & sc.exe create $serviceName binPath= $binaryPath start= auto obj= LocalSystem DisplayName= "Assistant VPN Protection" depend= BFE
     if ($LASTEXITCODE -ne 0) { throw "Could not register the Assistant VPN protection service." }
 } else {
-    & sc.exe config $serviceName binPath= $binaryPath start= auto obj= LocalSystem
+    & sc.exe config $serviceName binPath= $binaryPath start= auto obj= LocalSystem depend= BFE
     if ($LASTEXITCODE -ne 0) { throw "Could not update the Assistant VPN protection service." }
 }
 

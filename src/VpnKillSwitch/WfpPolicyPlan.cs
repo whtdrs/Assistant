@@ -205,7 +205,9 @@ public static class WfpPolicyPlanBuilder
                     [
                         new(WfpConditionField.IpProtocol, NumericValue: Udp),
                         new(WfpConditionField.LocalPort, NumericValue: 68),
-                        new(WfpConditionField.RemotePort, NumericValue: 67)
+                        new(WfpConditionField.RemotePort, NumericValue: 67),
+                        new(WfpConditionField.RemoteAddress,
+                            Address: IPAddress.Broadcast, PrefixLength: 32)
                     ],
                     clearActionRight: false);
             }
