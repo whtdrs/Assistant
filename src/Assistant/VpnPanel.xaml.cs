@@ -192,7 +192,7 @@ public partial class VpnPanel : UserControl
         // The server browser is global: show endpoints from every saved subscription
         // immediately, without requiring the user to open each subscription first.
         var allServers = _subscriptions
-            .SelectMany(subscription => subscription.Servers)
+            .SelectMany(subscription => subscription.Servers ?? Array.Empty<VpnServer>())
             .ToList();
         ServersList.ItemsSource = allServers;
         ApplyServerSearchFilter();
