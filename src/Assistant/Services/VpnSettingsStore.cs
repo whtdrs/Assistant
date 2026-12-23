@@ -34,8 +34,19 @@ public static class VpnSettingsStore
             if (!File.Exists(settingsPath) || new FileInfo(settingsPath).Length > 16 * 1024)
                 return new VpnSettings();
 
-            var settings = JsonSerializer.Deserialize<VpnSettings>(
-                File.ReadAllText(settingsPath), Options) ?? new VpnSettings();
+            var json = File.ReadAllText(settingsPath);
+            var settings = JsonSerializer.Deserialize<VpnSettings>(json, Options) ?? new VpnSettings();
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                var propertyNames = document.RootElement.EnumerateObject()
+                    .Select(property => property.Name)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                if (!propertyNames.Contains("autoUpdateSubscriptions"))
+                    settings = settings with { AutoUpdateSubscriptions = true };
+                if (!propertyNames.Contains("subscriptionUpdateIntervalHours"))
+                    settings = settings with { SubscriptionUpdateIntervalHours = 12 };
+            }
 
             return IsValid(settings) ? settings : new VpnSettings();
         }
