@@ -231,8 +231,7 @@ public sealed class WfpRuntimeIntegrationTests
                     enginePath,
                     bootstrapAddress.ToString(),
                     443,
-                    VpnTransportProtocol.Tcp))
-                ;
+                    VpnTransportProtocol.Tcp));
 
             Assert.True(armResponse.Success, armResponse.Message);
             Assert.True(armResponse.BaseArmed);
@@ -258,8 +257,7 @@ public sealed class WfpRuntimeIntegrationTests
                 "Dynamic tunnel permits remained after service process termination.");
 
             var statusResponse = await WfpKillSwitchServiceClient.SendAsync(
-                new WfpKillSwitchServiceCommand(Guid.Empty, "status", default))
-                ;
+                new WfpKillSwitchServiceCommand(Guid.Empty, "status", default));
 
             Assert.True(statusResponse.Success, statusResponse.Message);
             Assert.True(statusResponse.BaseArmed);
@@ -267,8 +265,7 @@ public sealed class WfpRuntimeIntegrationTests
             Assert.False(statusResponse.NeedsRecovery);
 
             var disarmResponse = await WfpKillSwitchServiceClient.SendAsync(
-                new WfpKillSwitchServiceCommand(Guid.Empty, "disarm-base", default))
-                ;
+                new WfpKillSwitchServiceCommand(Guid.Empty, "disarm-base", default));
 
             Assert.True(disarmResponse.Success, disarmResponse.Message);
             Assert.False(disarmResponse.BaseArmed);
