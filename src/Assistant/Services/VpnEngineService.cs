@@ -394,6 +394,12 @@ public sealed class VpnEngineService : IVpnEngine
 
             StatusChanged?.Invoke("Отключаю VPN…");
 
+            var sessionKillSwitchEnabled =
+                Volatile.Read(ref _killSwitchEnabledForSession) != 0;
+            var disarmKillSwitch =
+                sessionKillSwitchEnabled && !VpnSettingsStore.Load().KillSwitchEnabled;
+            var disarmConfirmed = !disarmKillSwitch;
+
             try
             {
                 if (_writer is not null && _pipe is not null)
@@ -401,26 +407,41 @@ public sealed class VpnEngineService : IVpnEngine
                     _brokerExit ??= new TaskCompletionSource<string>(
                         TaskCreationOptions.RunContinuationsAsynchronously);
 
-                    var disarmKillSwitch =
-                        Volatile.Read(ref _killSwitchEnabledForSession) != 0 &&
-                        !VpnSettingsStore.Load().KillSwitchEnabled;
                     await _writer.WriteLineAsync(
                         JsonSerializer.Serialize(
                             new BrokerCommand(disarmKillSwitch ? "disarm" : "stop"), JsonOptions));
 
-                    await _brokerExit.Task.WaitAsync(TimeSpan.FromSeconds(
-                        Volatile.Read(ref _killSwitchEnabledForSession) != 0 ? 35 : 15));
+                    var brokerStatus = await _brokerExit.Task.WaitAsync(TimeSpan.FromSeconds(
+                        sessionKillSwitchEnabled ? 35 : 15));
+                    if (disarmKillSwitch)
+                        disarmConfirmed = string.Equals(
+                            brokerStatus, "stopped", StringComparison.Ordinal);
                 }
             }
             catch
             {
                 // Closing the pipe makes the elevated broker terminate the active engine through its job object.
+                // A failed or missing final response does not prove that persistent WFP filters were removed.
             }
 
             // Do not report a successful disconnect unless the broker process has exited.
             await CloseBrokerPipeAsync(sessionId);
             IsConnected = false;
-            Volatile.Write(ref _killSwitchEnabledForSession, 0);
+
+            if (disarmKillSwitch && !disarmConfirmed)
+            {
+                // Preserve the session flag so the UI can report that protection may
+                // still be armed and the user can retry the explicit recovery action.
+                Volatile.Write(ref _killSwitchEnabledForSession, 1);
+                StatusChanged?.Invoke(
+                    "VPN отключён, но снятие Kill Switch не подтверждено. Сетевой доступ может оставаться заблокированным.");
+                throw new InvalidOperationException(
+                    "VPN остановлен, но служба не подтвердила снятие Kill Switch. Защитная политика оставлена в безопасном состоянии.");
+            }
+
+            if (disarmKillSwitch || !sessionKillSwitchEnabled)
+                Volatile.Write(ref _killSwitchEnabledForSession, 0);
+
             StatusChanged?.Invoke("VPN отключён.");
         }
         finally
