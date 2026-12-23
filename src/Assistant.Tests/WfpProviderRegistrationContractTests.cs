@@ -17,7 +17,8 @@ public sealed class WfpProviderRegistrationContractTests
     public void RegistrationDoesNotExposeAFilterInstallationEntryPoint()
     {
         var methods = typeof(WfpProviderRegistration)
-            .GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+            .GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static |
+                System.Reflection.BindingFlags.DeclaredOnly);
 
         Assert.Collection(methods,
             method => Assert.Equal(nameof(WfpProviderRegistration.EnsureRegistered), method.Name));

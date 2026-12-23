@@ -19,6 +19,22 @@ References:
 - Microsoft, ALE layers: https://learn.microsoft.com/en-us/windows/win32/fwp/ale-layers
 - Microsoft, ALE stateful filtering: https://learn.microsoft.com/en-us/windows/win32/fwp/ale-stateful-filtering
 
+
+## Engine-level leak protection while the tunnel is running
+
+The Xray TUN configuration now requests `autoSystemWfpBlockLeak: ["allexceptlan"]`. Xray implements this with WFP ALE authorization filters: ordinary connections are permitted through the actual TUN interface, traffic to/from local-network ranges is preserved, and other traffic is blocked outside the TUN. Its implementation also preserves loopback, DHCP/DHCPv6 and IPv6 neighbor discovery. This is materially stronger than the previous DNS-only plus misconfigured-IP-family protection.
+
+The option has documented compatibility costs: other VPNs, some virtual-machine NAT setups and captive-portal sign-in can be affected. Local-network access remains allowed by this mode. The Xray configuration validator in CI checks that the pinned engine accepts the generated configuration.
+
+This engine-owned policy is not the final Kill Switch: Xray holds its WFP filters in a dynamic WFP session. The filters are removed when Xray exits, including after a crash. It protects the normal running-tunnel state, but it cannot guarantee protection across an engine crash. The persistent service remains necessary to keep an independently owned policy active through engine/Broker/UI failure and to disarm it only after an explicit user request.
+
+sing-box `strict_route` on Windows addresses DNS leak behavior and unsupported routes; it must not be treated as equivalent to Xray's full `allexceptlan` WFP policy or as a persistent Kill Switch.
+
+References:
+- Xray TUN and `autoSystemWfpBlockLeak`: https://xtls.github.io/en/config/inbounds/tun.html
+- Xray Windows WFP implementation: https://github.com/XTLS/Xray-core/blob/main/proxy/tun/tun_windows_wfp.go
+- sing-box TUN `strict_route`: https://sing-box.sagernet.org/configuration/inbound/tun/
+
 ## Filter lifetime and crash policy
 
 Do not assume that a dynamic WFP session is fail-closed. Microsoft documents that dynamic-session objects are deleted when the owning session ends, including when its process terminates. That behavior is useful for cleanup but would remove the block policy if the service crashes.

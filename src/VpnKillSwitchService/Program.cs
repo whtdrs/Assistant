@@ -58,7 +58,7 @@ internal static class Program
         _stopEvent = CreateEvent(IntPtr.Zero, true, false, null);
         if (_stopEvent == IntPtr.Zero)
         {
-            ReportStatus(ServiceStopped, Marshal.GetLastWin32Error(), 0);
+            ReportStatus(ServiceStopped, unchecked((uint)Marshal.GetLastWin32Error()), 0);
             return;
         }
 

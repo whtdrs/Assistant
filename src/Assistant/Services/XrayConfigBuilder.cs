@@ -55,7 +55,7 @@ public sealed class XrayConfigBuilder
                         ["dns"] = new JsonArray(dnsAddresses.Select(value => (JsonNode?)JsonValue.Create(value)).ToArray()),
                         ["autoSystemRoutingTable"] = new JsonArray(JsonValue.Create("0.0.0.0/0"), JsonValue.Create("::/0")),
                         ["autoOutboundsInterface"] = "auto",
-                        ["autoSystemWfpBlockLeak"] = new JsonArray(JsonValue.Create("dns"), JsonValue.Create("misconfigtun"))
+                        ["autoSystemWfpBlockLeak"] = new JsonArray(JsonValue.Create("allexceptlan"))
                     }
                 }
             },
