@@ -155,7 +155,7 @@ jobs:
           "ASSISTANT_XRAY_EXE=$($executable.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Test VPN integration
-        run: dotnet test .\src\Assistant.Tests\Assistant.Tests.csproj --configuration Release
+        run: dotnet test .\src\Assistant.Tests\Assistant.Tests.csproj --configuration Release --filter "Category!=WfpRuntime"
 
       - name: Test real WFP filtering on disposable Windows runner
         shell: pwsh
