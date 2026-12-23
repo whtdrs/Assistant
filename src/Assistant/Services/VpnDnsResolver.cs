@@ -13,14 +13,51 @@ internal static class VpnDnsResolver
 {
     internal static string[] ResolveDnsAddresses(
         string profile,
-        IReadOnlyList<IPAddress>? systemDnsAddresses = null) => profile switch
+        IReadOnlyList<IPAddress>? systemDnsAddresses = null,
+        string? customDnsAddresses = null) => profile switch
     {
         "system" => ResolveSystemDnsAddresses(systemDnsAddresses ?? GetWindowsSystemDnsAddresses()),
         "cloudflare" => new[] { "1.1.1.1", "1.0.0.1" },
         "google" => new[] { "8.8.8.8", "8.8.4.4" },
         "quad9" => new[] { "9.9.9.9", "149.112.112.112" },
+        "custom" => ParseCustomDnsAddresses(customDnsAddresses),
         _ => throw new InvalidOperationException("Неизвестный DNS-профиль VPN.")
     };
+
+    internal static string[] ParseCustomDnsAddresses(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            throw new InvalidOperationException("Укажите хотя бы один IP-адрес DNS-сервера.");
+
+        var tokens = value.Split(new[] { ',', ';', '\\r', '\\n', '\\t', ' ' },
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (tokens.Length is < 1 or > 4)
+            throw new InvalidOperationException("Можно указать от 1 до 4 DNS-адресов.");
+
+        var addresses = new List<string>(tokens.Length);
+        foreach (var token in tokens)
+        {
+            if (!IPAddress.TryParse(token, out var address) ||
+                address.Equals(IPAddress.Any) ||
+                address.Equals(IPAddress.IPv6Any) ||
+                IPAddress.IsLoopback(address) ||
+                address.IsIPv6Multicast ||
+                (address.AddressFamily == AddressFamily.InterNetworkV6 &&
+                 (address.IsIPv6LinkLocal || address.IsIPv6SiteLocal)) ||
+                (address.AddressFamily == AddressFamily.InterNetwork &&
+                 address.GetAddressBytes()[0] is 0 or 127 or >= 224) ||
+                (address.AddressFamily != AddressFamily.InterNetwork &&
+                 address.AddressFamily != AddressFamily.InterNetworkV6))
+                throw new InvalidOperationException(
+                    $"Некорректный или недопустимый DNS IP-адрес: {token}");
+
+            var normalized = address.ToString();
+            if (!addresses.Contains(normalized, StringComparer.OrdinalIgnoreCase))
+                addresses.Add(normalized);
+        }
+
+        return addresses.ToArray();
+    }
 
     internal static string[] ResolveSystemDnsAddresses(IEnumerable<IPAddress> addresses)
     {
