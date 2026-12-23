@@ -87,7 +87,11 @@ public sealed class VpnSubscriptionLoader
                 text = await DownloadAsync(decryptedUri, cancellationToken, subscription.AllowInsecureConnection);
             else if (Uri.TryCreate(decrypted, UriKind.Absolute, out decryptedUri) &&
                      decryptedUri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Расшифрованная VPN-подписка использует незащищённый HTTP.");
+            {
+                if (!subscription.AllowInsecureConnection)
+                    throw new InvalidOperationException("Расшифрованная VPN-подписка использует незащищённый HTTP.");
+                text = await DownloadAsync(decryptedUri, cancellationToken, allowInsecureConnection: true);
+            }
             else text = decrypted;
         }
         else if (address.StartsWith("v2raytun://crypt/", StringComparison.OrdinalIgnoreCase))
@@ -95,7 +99,7 @@ public sealed class VpnSubscriptionLoader
             var decrypted = V2RayTunLinkDecryptor.DecryptLink(address);
             if (Uri.TryCreate(decrypted, UriKind.Absolute, out var decryptedUri) &&
                 decryptedUri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-                text = await DownloadAsync(decryptedUri, cancellationToken);
+                text = await DownloadAsync(decryptedUri, cancellationToken, subscription.AllowInsecureConnection);
             else if (Uri.TryCreate(decrypted, UriKind.Absolute, out decryptedUri) &&
                      decryptedUri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Расшифрованная VPN-подписка использует незащищённый HTTP.");
