@@ -44,7 +44,6 @@ public partial class VpnPanel : UserControl
         CompositionTarget.Rendering += UpdateFluxOrbitAnimation;
         var vpnSettings = VpnSettingsStore.Load();
         VpnEngineModeCombo.SelectedValue = vpnSettings.EngineMode;
-        VpnTunnelBackendCombo.SelectedValue = vpnSettings.TunnelBackend;
         DnsProfileCombo.SelectedValue = vpnSettings.DnsProfile;
         CustomDnsAddressesTextBox.Text = vpnSettings.CustomDnsAddresses;
         CustomDnsEditorPanel.Visibility = vpnSettings.DnsProfile == "custom"
@@ -522,31 +521,6 @@ public partial class VpnPanel : UserControl
         {
             VpnEngineModeCombo.SelectedValue = VpnSettingsStore.Load().EngineMode;
             VpnEngineModeStatusText.Text = "Не удалось сохранить выбор движка. Восстановлено предыдущее значение.";
-        }
-    }
-
-    private void VpnTunnelBackendCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_isInitializingSettings)
-            return;
-
-        if (VpnTunnelBackendCombo.SelectedItem is not ComboBoxItem { Tag: string backend })
-            return;
-
-        try
-        {
-            var current = VpnSettingsStore.Load();
-            VpnSettingsStore.Save(current with { TunnelBackend = backend });
-            VpnTunnelBackendStatusText.Text = backend switch
-            {
-                "tun2proxy" => "tun2proxy выбран. Подключение будет идти через отдельный SOCKS5-мост и TUN-интерфейс.",
-                _ => "Встроенный TUN выбран. Используется сетевой интерфейс выбранного ядра."
-            };
-        }
-        catch
-        {
-            VpnTunnelBackendCombo.SelectedValue = VpnSettingsStore.Load().TunnelBackend;
-            VpnTunnelBackendStatusText.Text = "Не удалось сохранить выбор TUN-бэкенда. Восстановлено предыдущее значение.";
         }
     }
 
