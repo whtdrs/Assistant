@@ -1603,23 +1603,6 @@ public partial class VpnPanel : UserControl
             FontSize = 13,
             VerticalContentAlignment = VerticalAlignment.Center
         };
-        var hideServerSettings = new CheckBox
-        {
-            Content = "Скрыть настройки серверов",
-            IsChecked = subscription.HideServerSettings,
-            Foreground = Brushes.White,
-            FontSize = 12,
-            Margin = new Thickness(0, 16, 0, 4),
-            VerticalContentAlignment = VerticalAlignment.Center
-        };
-        var hideDescription = new TextBlock
-        {
-            Text = "Параметры отдельных узлов не будут предлагаться в интерфейсе этой подписки.",
-            Foreground = new SolidColorBrush(Color.FromRgb(169, 158, 175)),
-            FontSize = 10,
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 0, 0, 14)
-        };
         var encryptionInfo = new TextBlock
         {
             Text = subscription.IsEncrypted
@@ -1681,8 +1664,6 @@ public partial class VpnPanel : UserControl
             Margin = new Thickness(0, 0, 0, 7)
         });
         dialogContent.Children.Add(nameInput);
-        dialogContent.Children.Add(hideServerSettings);
-        dialogContent.Children.Add(hideDescription);
         dialogContent.Children.Add(encryptionInfo);
         dialogContent.Children.Add(securityInfo);
         var actions = new StackPanel
@@ -1735,8 +1716,7 @@ public partial class VpnPanel : UserControl
             var previous = _subscriptions[index];
             _subscriptions[index] = previous with
             {
-                Name = name,
-                HideServerSettings = hideServerSettings.IsChecked == true
+                Name = name
             };
             try
             {
