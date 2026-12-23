@@ -45,6 +45,9 @@ public partial class VpnPanel : UserControl
         var vpnSettings = VpnSettingsStore.Load();
         VpnEngineModeCombo.SelectedValue = vpnSettings.EngineMode;
         DnsProfileCombo.SelectedValue = vpnSettings.DnsProfile;
+        CustomDnsAddressesTextBox.Text = vpnSettings.CustomDnsAddresses;
+        CustomDnsEditorPanel.Visibility = vpnSettings.DnsProfile == "custom"
+            ? Visibility.Visible : Visibility.Collapsed;
         AutoReconnectCheckBox.IsChecked = vpnSettings.AutoReconnect;
         AutoConnectCheckBox.IsChecked = vpnSettings.AutoConnect;
         KillSwitchCheckBox.IsChecked = vpnSettings.KillSwitchEnabled;
@@ -529,10 +532,21 @@ public partial class VpnPanel : UserControl
         if (DnsProfileCombo.SelectedItem is not ComboBoxItem { Tag: string profile })
             return;
 
+        if (profile == "custom")
+        {
+            CustomDnsEditorPanel.Visibility = Visibility.Visible;
+            var saved = VpnSettingsStore.Load();
+            CustomDnsAddressesTextBox.Text = saved.CustomDnsAddresses;
+            DnsSettingsStatusText.Text =
+                "Укажите адрес локального или собственного DNS-сервера и нажмите «Сохранить DNS».";
+            return;
+        }
+
         try
         {
             var current = VpnSettingsStore.Load();
             VpnSettingsStore.Save(current with { DnsProfile = profile });
+            CustomDnsEditorPanel.Visibility = Visibility.Collapsed;
             ApplyDnsNowButton.Visibility = _engine.IsConnected
                 ? Visibility.Visible
                 : Visibility.Collapsed;
@@ -545,6 +559,39 @@ public partial class VpnPanel : UserControl
             // Keep the control aligned with the persisted value when a write fails.
             DnsProfileCombo.SelectedValue = VpnSettingsStore.Load().DnsProfile;
             DnsSettingsStatusText.Text = "Не удалось сохранить DNS-настройку. Восстановлено предыдущее значение.";
+        }
+    }
+
+    private void ApplyCustomDns_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var addresses = VpnDnsResolver.ParseCustomDnsAddresses(
+                CustomDnsAddressesTextBox.Text);
+            var normalized = string.Join(", ", addresses);
+            var current = VpnSettingsStore.Load();
+            VpnSettingsStore.Save(current with
+            {
+                DnsProfile = "custom",
+                CustomDnsAddresses = normalized
+            });
+            CustomDnsAddressesTextBox.Text = normalized;
+            DnsProfileCombo.SelectedValue = "custom";
+            CustomDnsEditorPanel.Visibility = Visibility.Visible;
+            ApplyDnsNowButton.Visibility = _engine.IsConnected
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            DnsSettingsStatusText.Text = _engine.IsConnected
+                ? "Собственный DNS сохранён. Переподключитесь, чтобы применить его к текущему сеансу."
+                : "Собственный DNS сохранён и будет использоваться при следующем подключении.";
+        }
+        catch (InvalidOperationException exception)
+        {
+            DnsSettingsStatusText.Text = exception.Message;
+        }
+        catch
+        {
+            DnsSettingsStatusText.Text = "Не удалось сохранить собственные DNS-адреса.";
         }
     }
 
