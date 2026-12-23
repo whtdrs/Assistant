@@ -235,6 +235,18 @@
                                                          Storyboard.TargetProperty="Opacity"
                                                          From="0.55" To="0.95" Duration="0:0:2.4"
                                                          AutoReverse="True" RepeatBehavior="Forever"/>
+                                        <DoubleAnimation Storyboard.TargetName="CockpitWaveFlow"
+                                                         Storyboard.TargetProperty="StrokeDashOffset"
+                                                         From="0" To="-2" Duration="0:0:4.5"
+                                                         RepeatBehavior="Forever"/>
+                                        <DoubleAnimation Storyboard.TargetName="CockpitWaveFlow"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         From="0.22" To="0.82" Duration="0:0:2.8"
+                                                         AutoReverse="True" RepeatBehavior="Forever"/>
+                                        <DoubleAnimation Storyboard.TargetName="CockpitOrbit"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                         From="0" To="360" Duration="0:0:28"
+                                                         RepeatBehavior="Forever"/>
                                     </Storyboard>
                                 </BeginStoryboard>
                             </EventTrigger>
@@ -270,6 +282,31 @@
                             <Path Data="M 0,190 C 170,65 255,300 420,185 S 700,75 920,190"
                                   Stroke="#E9D5FF" StrokeThickness="3" Opacity="0.9"
                                   Stretch="Fill" Margin="-50,100,-50,60"/>
+                            <Path x:Name="CockpitWaveFlow"
+                                  Data="M 0,190 C 170,65 255,300 420,185 S 700,75 920,190"
+                                  Stroke="#F3D8FF" StrokeThickness="5"
+                                  StrokeDashArray="0.12,0.88" StrokeDashOffset="0"
+                                  Opacity="0.62" Stretch="Fill"
+                                  Margin="-50,100,-50,60">
+                                <Path.Effect>
+                                    <DropShadowEffect Color="#C084FC" BlurRadius="22"
+                                                      ShadowDepth="0" Opacity="0.9"/>
+                                </Path.Effect>
+                            </Path>
+                            <Ellipse x:Name="CockpitOrbit" Width="218" Height="218"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                                     Margin="0,70,0,0" Stroke="#D8B4FE"
+                                     StrokeThickness="1.4" StrokeDashArray="0.08,0.92"
+                                     Opacity="0.52">
+                                <Ellipse.RenderTransform>
+                                    <RotateTransform CenterX="109" CenterY="109"/>
+                                </Ellipse.RenderTransform>
+                            </Ellipse>
+                            <Ellipse Width="184" Height="184"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                                     Margin="0,70,0,0" Stroke="#8B5CF6"
+                                     StrokeThickness="1" StrokeDashArray="0.18,0.82"
+                                     Opacity="0.38"/>
                         </Grid>
                         <Grid Margin="24,20,24,0">
                             <Grid.ColumnDefinitions>
