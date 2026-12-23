@@ -23,7 +23,7 @@ public sealed class XrayConfigBuilder
         string dnsProfile = "cloudflare",
         string? customDnsAddresses = null) =>
         BuildTunnelConfig(serverProtocol, serverAddress, dnsProfile,
-            systemDnsAddresses: null, customDnsAddresses);
+            systemDnsAddresses: null, customDnsAddresses: customDnsAddresses);
 
     internal string BuildTunnelConfig(
         string serverProtocol,
