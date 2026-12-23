@@ -6,9 +6,9 @@ namespace Assistant.Tests;
 public sealed class VpnBootstrapEndpointTests
 {
     [Theory]
-    [InlineData("203.0.113.8", VpnTransportProtocol.Tcp, 443)]
-    [InlineData("2001:db8::8", VpnTransportProtocol.Udp, 51820)]
-    [InlineData("::ffff:203.0.113.8", VpnTransportProtocol.Tcp, 443)]
+    [InlineData("1.1.1.1", VpnTransportProtocol.Tcp, 443)]
+    [InlineData("2606:4700:4700::1111", VpnTransportProtocol.Udp, 51820)]
+    [InlineData("::ffff:1.1.1.1", VpnTransportProtocol.Tcp, 443)]
     public void AcceptsLiteralRemoteUnicastEndpoint(
         string address, VpnTransportProtocol protocol, int port)
     {
@@ -24,7 +24,10 @@ public sealed class VpnBootstrapEndpointTests
     [InlineData("")]
     [InlineData("0.0.0.0")]
     [InlineData("127.0.0.1")]
+    [InlineData("0.1.2.3")]
+    [InlineData("169.254.1.2")]
     [InlineData("224.0.0.1")]
+    [InlineData("240.0.0.1")]
     [InlineData("255.255.255.255")]
     [InlineData("::")]
     [InlineData("::1")]
@@ -45,21 +48,21 @@ public sealed class VpnBootstrapEndpointTests
     public void RejectsInvalidPorts(int port)
     {
         Assert.False(VpnBootstrapEndpoint.TryCreate(
-            "203.0.113.8", VpnTransportProtocol.Tcp, port, out _));
+            "1.1.1.1", VpnTransportProtocol.Tcp, port, out _));
     }
 
     [Fact]
     public void RejectsUnsupportedTransportProtocol()
     {
         Assert.False(VpnBootstrapEndpoint.TryCreate(
-            "203.0.113.8", (VpnTransportProtocol)1, 443, out _));
+            "1.1.1.1", (VpnTransportProtocol)1, 443, out _));
     }
 
     [Fact]
     public void NormalizesIpv4MappedIpv6()
     {
         Assert.True(VpnBootstrapEndpoint.TryCreate(
-            "::ffff:203.0.113.8", VpnTransportProtocol.Tcp, 443, out var endpoint));
+            "::ffff:1.1.1.1", VpnTransportProtocol.Tcp, 443, out var endpoint));
 
         Assert.Equal(System.Net.Sockets.AddressFamily.InterNetwork,
             endpoint!.Address.AddressFamily);
