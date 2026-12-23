@@ -556,8 +556,11 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
                         network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase);
                     var hasTunnelAddress = network.GetIPProperties().UnicastAddresses.Any(unicast =>
                         tunnelAddresses.Any(address => address.Equals(unicast.Address)));
-                    return (isAssistantNamed || hasTunnelAddress) &&
-                        VpnRouteMonitor.IsTrafficRoutedThrough(network);
+                    // Disarming must wait until the tunnel interface itself is gone
+                    // (or down), not merely until Windows stops routing through it.
+                    // Otherwise a live TUN adapter could remain while persistent block
+                    // filters are removed, creating a fail-open window.
+                    return isAssistantNamed || hasTunnelAddress;
                 }))
                 return false;
         }
