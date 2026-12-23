@@ -7,6 +7,8 @@ namespace Assistant.Vpn.KillSwitch;
 public static class WfpPolicyIdentity
 {
     public const uint SchemaVersion = 1;
+    public const uint ServiceCommandControlCode = 128;
+    public const string ServiceInstallRelativePath = @"Assistant\VpnKillSwitch";
     public const string ServiceName = "AssistantVpnKillSwitch";
 
     public static readonly Guid ProviderKey =
