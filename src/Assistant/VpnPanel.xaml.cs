@@ -1800,8 +1800,7 @@ public partial class VpnPanel : UserControl
                     throw;
                 }
 
-                if (!ReferenceEquals(previous.Servers, updated.Servers) &&
-                    !string.Equals(previous.Address, updated.Address, StringComparison.Ordinal))
+                if (!string.Equals(previous.Address, updated.Address, StringComparison.Ordinal))
                     _engine.ReconcileSubscriptionServers(updated.Id, updated.Servers ?? Array.Empty<VpnServer>());
 
                 RefreshList();
