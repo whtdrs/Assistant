@@ -13,11 +13,13 @@ internal static class Program
     private const uint ServiceRunning = 0x00000004;
     private const uint ServiceAcceptStop = 0x00000001;
     private const uint ServiceAcceptShutdown = 0x00000004;
+    private const uint ServiceAcceptUserDefinedControl = 0x00000100;
     private const uint ControlStop = 0x00000001;
     private const uint ControlShutdown = 0x00000005;
     private const uint WaitObject0 = 0;
     private static IntPtr _statusHandle;
     private static IntPtr _stopEvent;
+    private static IntPtr _commandEvent;
     private static readonly ServiceMainCallback ServiceMainRoot = ServiceMain;
     private static readonly HandlerExCallback HandlerRoot = Handler;
 
@@ -56,27 +58,75 @@ internal static class Program
 
         ReportStatus(ServiceStartPending, 0, 10_000);
         _stopEvent = CreateEvent(IntPtr.Zero, true, false, null);
-        if (_stopEvent == IntPtr.Zero)
+        _commandEvent = CreateEvent(IntPtr.Zero, false, false, null);
+        if (_stopEvent == IntPtr.Zero || _commandEvent == IntPtr.Zero)
         {
-            ReportStatus(ServiceStopped, unchecked((uint)Marshal.GetLastWin32Error()), 0);
+            var error = unchecked((uint)Marshal.GetLastWin32Error());
+            if (_stopEvent != IntPtr.Zero)
+                _ = CloseHandle(_stopEvent);
+            if (_commandEvent != IntPtr.Zero)
+                _ = CloseHandle(_commandEvent);
+            _stopEvent = IntPtr.Zero;
+            _commandEvent = IntPtr.Zero;
+            ReportStatus(ServiceStopped, error, 0);
             return;
         }
 
+        using var host = new WfpKillSwitchServiceHost();
         try
         {
             WfpProviderRegistration.EnsureRegistered();
-            ReportStatus(ServiceRunning, 0, 0, ServiceAcceptStop | ServiceAcceptShutdown);
-            _ = WaitForSingleObject(_stopEvent, uint.MaxValue);
+            host.Initialize();
+            ReportStatus(
+                ServiceRunning,
+                0,
+                0,
+                ServiceAcceptStop | ServiceAcceptShutdown | ServiceAcceptUserDefinedControl);
+
+            var waitHandles = new[] { _stopEvent, _commandEvent };
+            while (true)
+            {
+                var waitResult = WaitForMultipleObjects(
+                    checked((uint)waitHandles.Length), waitHandles, false, uint.MaxValue);
+                if (waitResult == WaitObject0)
+                    break;
+                if (waitResult == WaitObject0 + 1)
+                {
+                    try
+                    {
+                        host.ProcessPendingCommand();
+                    }
+                    catch
+                    {
+                        // A malformed request must not terminate the protection service.
+                    }
+                    continue;
+                }
+
+                throw new Win32Exception(Marshal.GetLastWin32Error(),
+                    "Wait for Kill Switch service control event failed.");
+            }
+
             ReportStatus(ServiceStopPending, 0, 5_000);
+            host.Stop();
             ReportStatus(ServiceStopped, 0, 0);
         }
         catch
         {
+            try
+            {
+                host.Stop();
+            }
+            catch
+            {
+            }
             ReportStatus(ServiceStopped, 1, 0);
         }
         finally
         {
+            _ = CloseHandle(_commandEvent);
             _ = CloseHandle(_stopEvent);
+            _commandEvent = IntPtr.Zero;
             _stopEvent = IntPtr.Zero;
         }
     }
@@ -87,6 +137,11 @@ internal static class Program
         {
             ReportStatus(ServiceStopPending, 0, 5_000);
             _ = SetEvent(_stopEvent);
+        }
+        else if (control == WfpPolicyIdentity.ServiceCommandControlCode &&
+                 _commandEvent != IntPtr.Zero)
+        {
+            _ = SetEvent(_commandEvent);
         }
 
         return 0;
@@ -159,6 +214,13 @@ internal static class Program
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetEvent(IntPtr eventHandle);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint WaitForMultipleObjects(
+        uint count,
+        [In] IntPtr[] handles,
+        [MarshalAs(UnmanagedType.Bool)] bool waitAll,
+        uint milliseconds);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
