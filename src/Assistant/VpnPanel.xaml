@@ -259,49 +259,30 @@
                         <Grid Grid.Row="1" Margin="8,4,8,0" ClipToBounds="True">
                             <Grid Width="560" Height="390"
                                   HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <!-- Rotating orbit tracks and satellites -->
+                                <!-- Static horizontal orbital field. Only satellites travel along the paths. -->
                                 <Grid x:Name="FluxOrbitLayer" Width="540" Height="340"
                                       HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <Grid.RenderTransform>
-                                        <RotateTransform x:Name="FluxOrbitRotation" CenterX="270" CenterY="170"/>
-                                    </Grid.RenderTransform>
                                     <Ellipse Width="520" Height="250"
-                                             HorizontalAlignment="Center" VerticalAlignment="Center"
-                                             Stroke="#D946EF" StrokeThickness="1.8" Opacity="0.9"/>
-                                    <Ellipse Width="500" Height="232"
-                                             HorizontalAlignment="Center" VerticalAlignment="Center"
-                                             Stroke="#A855F7" StrokeThickness="1.3" Opacity="0.82"/>
-                                    <Ellipse Width="480" Height="214"
-                                             HorizontalAlignment="Center" VerticalAlignment="Center"
-                                             Stroke="#E879F9" StrokeThickness="0.9" Opacity="0.66"/>
-                                    <Ellipse Width="456" Height="194"
-                                             HorizontalAlignment="Center" VerticalAlignment="Center"
-                                             Stroke="#7E22CE" StrokeThickness="1" Opacity="0.58"/>
-                                    <Ellipse Width="432" Height="174"
-                                             HorizontalAlignment="Center" VerticalAlignment="Center"
-                                             Stroke="#C026D3" StrokeThickness="0.8" Opacity="0.48"/>
-                                    <Ellipse Width="520" Height="250" HorizontalAlignment="Center"
-                                             VerticalAlignment="Center" Stroke="#F0ABFC"
-                                             StrokeThickness="1" StrokeDashArray="1,8" Opacity="0.5"/>
-                                    <!-- Orbit satellites -->
-                                    <Ellipse Width="11" Height="11" Fill="#F5D0FE"
-                                             HorizontalAlignment="Left" VerticalAlignment="Center"
-                                             Margin="8,0,0,0"/>
-                                    <Ellipse Width="7" Height="7" Fill="#D946EF"
-                                             HorizontalAlignment="Right" VerticalAlignment="Center"
-                                             Margin="0,0,9,0"/>
-                                    <Ellipse Width="8" Height="8" Fill="#E9D5FF"
-                                             HorizontalAlignment="Center" VerticalAlignment="Top"
-                                             Margin="0,8,0,0"/>
-                                    <Ellipse Width="6" Height="6" Fill="#C084FC"
-                                             HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                                             Margin="0,0,0,9"/>
-                                    <Ellipse Width="5" Height="5" Fill="#F0ABFC"
-                                             HorizontalAlignment="Left" VerticalAlignment="Top"
-                                             Margin="85,65,0,0"/>
-                                    <Ellipse Width="5" Height="5" Fill="#F0ABFC"
-                                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                             Margin="0,0,85,65"/>
+                                             Stroke="#D946EF" StrokeThickness="1.8" Opacity="0.82"/>
+                                    <Ellipse Width="506" Height="238"
+                                             Stroke="#A855F7" StrokeThickness="1.1" Opacity="0.68"/>
+                                    <Ellipse Width="490" Height="222"
+                                             Stroke="#E879F9" StrokeThickness="0.9" Opacity="0.54"/>
+                                    <Ellipse Width="470" Height="204"
+                                             Stroke="#7E22CE" StrokeThickness="1" Opacity="0.48"/>
+                                    <Ellipse Width="448" Height="184"
+                                             Stroke="#C026D3" StrokeThickness="0.8" Opacity="0.38"/>
+                                    <Canvas x:Name="FluxOrbitParticles" Width="540" Height="340"
+                                            IsHitTestVisible="False">
+                                        <Ellipse x:Name="FluxSatellite1" Width="12" Height="12" Fill="#F5D0FE"/>
+                                        <Ellipse x:Name="FluxSatellite2" Width="8" Height="8" Fill="#E9D5FF"/>
+                                        <Ellipse x:Name="FluxSatellite3" Width="6" Height="6" Fill="#D8B4FE"/>
+                                        <Ellipse x:Name="FluxSatellite4" Width="10" Height="10" Fill="#F0ABFC"/>
+                                        <Ellipse x:Name="FluxSatellite5" Width="5" Height="5" Fill="#C084FC"/>
+                                        <Ellipse x:Name="FluxSatellite6" Width="7" Height="7" Fill="#E9D5FF"/>
+                                        <Ellipse x:Name="FluxSatellite7" Width="4" Height="4" Fill="#F5D0FE"/>
+                                        <Ellipse x:Name="FluxSatellite8" Width="5" Height="5" Fill="#D8B4FE"/>
+                                    </Canvas>
                                 </Grid>
 
                                 <!-- Plasma core: layered translucent volume, not a pulsing button. -->
