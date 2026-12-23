@@ -50,6 +50,36 @@ internal static class WfpFilterInstaller
         }
     }
 
+    internal static bool HasAnyDynamicFilters()
+    {
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("WFP filters are available only on Windows.");
+
+        var engine = OpenEngine();
+        try
+        {
+            foreach (var filterKey in WfpPolicyIdentity.GetDynamicFilterKeys())
+            {
+                var key = filterKey;
+                var status = WfpNative.FwpmFilterGetByKey(engine, ref key, out var filter);
+                if (status == 0)
+                {
+                    WfpNative.FwpmFreeMemory(ref filter);
+                    return true;
+                }
+
+                if (status != WfpNative.FwpEFilterNotFound)
+                    ThrowIfFailed(status, $"Check Assistant dynamic WFP filter {key:D}");
+            }
+
+            return false;
+        }
+        finally
+        {
+            _ = WfpNative.FwpmEngineClose(engine);
+        }
+    }
+
     internal static void VerifyPersistentBasePolicy(WfpPolicyPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
