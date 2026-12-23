@@ -763,7 +763,7 @@
         </ScrollViewer>
         <Grid x:Name="VpnSettingsView" Grid.RowSpan="3" Visibility="Collapsed"
               Panel.ZIndex="10" Background="{StaticResource BackgroundBrush}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,18,24,20">
                 <StackPanel>
                     <Grid Margin="0,0,0,24">
                         <Grid.ColumnDefinitions>
@@ -774,8 +774,8 @@
                             <TextBlock Text="‹" FontSize="28" Margin="0,-5,0,0"/>
                         </Button>
                         <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="Настройки VPN" Foreground="#F8F4FA"
-                                       FontFamily="Segoe UI Semibold" FontSize="25"/>
+                            <TextBlock Text="Настройки VPN" Foreground="{StaticResource TextPrimaryBrush}"
+                                       FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="24"/>
                             <TextBlock Text="Управление подключением, безопасностью и поведением VPN"
                                        Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" Margin="0,5,0,0"/>
                         </StackPanel>
