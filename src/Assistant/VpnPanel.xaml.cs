@@ -62,7 +62,28 @@ public partial class VpnPanel : UserControl
         _connectionTimer.Stop();
         CompositionTarget.Rendering -= UpdateFluxOrbitAnimation;
         _engine.StatusChanged -= Engine_StatusChanged;
-        await _engine.DisposeAsync();
+        try
+        {
+            await _engine.DisposeAsync();
+        }
+        catch
+        {
+            // If shutdown cannot confirm removal of a pending Kill Switch policy,
+            // persist the enabled state so the next launch does not present it as off.
+            var settings = VpnSettingsStore.Load();
+            if (_killSwitchEnabledForSession && !settings.KillSwitchEnabled)
+            {
+                try
+                {
+                    VpnSettingsStore.Save(settings with { KillSwitchEnabled = true });
+                }
+                catch
+                {
+                }
+            }
+
+            throw;
+        }
     }
 
     private void OpenVpnSettings_Click(object sender, RoutedEventArgs e)
