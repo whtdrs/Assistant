@@ -745,9 +745,6 @@ public partial class VpnPanel : UserControl
     {
         var connected = _engine.IsConnected;
         var hasSelectedServer = ServersList.SelectedItem is VpnServer;
-        SessionHeaderBadge.Visibility = connected
-            ? Visibility.Visible
-            : Visibility.Collapsed;
         SessionMetricPanel.Visibility = connected
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -766,6 +763,12 @@ public partial class VpnPanel : UserControl
             : _isConnecting
                 ? "Подключение…"
                 : connected ? "Подключён" : "Отключено";
+        ConnectStatusIndicator.Fill = new System.Windows.Media.SolidColorBrush(
+            connected
+                ? System.Windows.Media.Color.FromRgb(74, 222, 128)
+                : _isConnecting
+                    ? System.Windows.Media.Color.FromRgb(192, 132, 252)
+                    : System.Windows.Media.Color.FromRgb(102, 85, 111));
         ConnectVpnButton.Background = connected || _isConnecting
             ? new System.Windows.Media.SolidColorBrush(
                 System.Windows.Media.Color.FromRgb(31, 31, 51))
@@ -878,7 +881,7 @@ public partial class VpnPanel : UserControl
             },
             new System.Windows.Point(0, 0),
             new System.Windows.Point(1, 1));
-        RouteStatusIndicator.Fill = new System.Windows.Media.SolidColorBrush(
+        ConnectStatusIndicator.Fill = new System.Windows.Media.SolidColorBrush(
             connected
                 ? System.Windows.Media.Color.FromRgb(74, 222, 128)
                 : _isConnecting
