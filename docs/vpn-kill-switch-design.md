@@ -25,7 +25,7 @@ References:
 
 ## Engine-level leak protection while the tunnel is running
 
-The Xray TUN configuration now requests `autoSystemWfpBlockLeak: ["allexceptlan"]`. Xray implements this with WFP ALE authorization filters: ordinary connections are permitted through the actual TUN interface, traffic to/from local-network ranges is preserved, and other traffic is blocked outside the TUN. Its implementation also preserves loopback, DHCP/DHCPv6 and IPv6 neighbor discovery. This is materially stronger than the previous DNS-only plus misconfigured-IP-family protection.
+The Xray TUN configuration now requests `autoSystemWfpBlockLeak: ["allexceptlan"]`. Xray implements this with WFP ALE authorization filters: ordinary connections are permitted through the actual TUN interface, traffic to/from local-network ranges is preserved, and other traffic is blocked outside the TUN. Its implementation also preserves loopback, DHCP/DHCPv6 and IPv6 neighbor discovery via link-local and multicast destination prefixes. This is materially stronger than the previous DNS-only plus misconfigured-IP-family protection.
 
 The option has documented compatibility costs: other VPNs, some virtual-machine NAT setups and captive-portal sign-in can be affected. Local-network access remains allowed by this mode. The Xray configuration validator in CI checks that the pinned engine accepts the generated configuration.
 
@@ -42,7 +42,7 @@ References:
 
 ## ALE policy-plan correctness hardening
 
-The policy planner emits one filter per LAN prefix because WFP combines the conditions within one filter with logical AND; multiple remote-address prefix conditions in one filter would not implement the intended OR. Each permitted prefix has its own stable purpose-derived key.
+The policy planner emits one filter per LAN prefix because WFP combines the conditions within one filter with logical AND; multiple remote-address prefix conditions in one filter would not implement the intended OR. Each permitted prefix has its own stable purpose-derived key. Neighbor Discovery is covered by the IPv6 link-local and multicast prefixes; ALE authorization layers do not expose an ICMP type condition, so ICMP types are not incorrectly represented as transport ports.
 
 Tunnel permits now require the expected TUN interface LUID, the direction-appropriate next-hop/arrival interface, and the configured local TUN address (`172.19.0.1` or `fdfe:dcba:9876::1`). This reduces the risk of a stale interface LUID being reused by another adapter. The addresses must remain synchronized with both engine config builders. A separate narrowly matched reauthorization permit uses the opposite interface metadata field plus `FWP_CONDITION_FLAG_IS_REAUTHORIZE`, because WFP reports the arrival interface as empty for outbound response reauthorization and the next-hop interface as empty for inbound response reauthorization. Without these paired filters, existing tunnel flows can fail when WFP reauthorizes them after policy changes.
 
@@ -50,7 +50,7 @@ Assistant permit filters intentionally do not set `FWPM_FILTER_FLAG_CLEAR_ACTION
 
 ## Deterministic ALE policy planning checkpoint
 
-`WfpPolicyPlanBuilder` now produces a deterministic policy description for all four ALE authorization layers: outbound connect and inbound receive/accept for IPv4 and IPv6. The plan includes a default block, explicit TUN-interface permit conditions, loopback, DHCP/DHCPv6, IPv6 neighbor/multicast discovery, local-network exceptions, and a bootstrap permit constrained by engine executable identity, literal remote address, transport protocol, and port. Filter keys are deterministic and product-owned for reconciliation.
+`WfpPolicyPlanBuilder` now produces a deterministic policy description for all four ALE authorization layers: outbound connect and inbound receive/accept for IPv4 and IPv6. The plan includes a default block, explicit TUN-interface permit conditions, loopback, outbound DHCP/DHCPv6 requests, IPv6 link-local and multicast exceptions for Neighbor Discovery, local-network exceptions, and outbound bootstrap permits constrained by engine executable identity, literal remote address, transport protocol, and port. The bootstrap exception is installed only at ALE_AUTH_CONNECT: the reply direction is part of the stateful ALE flow, and a receive/accept exception would unnecessarily permit unsolicited inbound connections to the engine. TCP+UDP endpoints are represented by two separate filters with protocol 6 and 17; protocol zero is never used as a wildcard. Filter keys are deterministic and product-owned for reconciliation.
 
 This is a planning model only. It does not marshal conditions into native WFP structures, add filters, activate a transaction, or change network traffic. It is intentionally not wired into the service yet.
 
@@ -61,7 +61,7 @@ Important interaction: Xray's current `autoSystemWfpBlockLeak` implementation cr
 
 `WfpFilterInstaller` maps the canonical policy to native `FWPM_FILTER0` structures and calls the WFP user-mode API. The policy is split into two lifetimes:
 
-- The default block and narrowly scoped loopback, LAN, DHCP, IPv6 discovery, and VPN-server bootstrap exceptions are persistent filters. They can be installed before the VPN engine starts, so all ordinary traffic is blocked while the engine establishes its connection. They remain after the service crashes or Windows reboots.
+- The default block and narrowly scoped loopback, LAN, DHCP/DHCPv6, and VPN-server bootstrap exceptions are persistent filters. They can be installed before the VPN engine starts, so all ordinary traffic is blocked while the engine establishes its connection. They remain after the service crashes or Windows reboots.
 - The TUN-interface and TUN-reauthorization permits are installed in a dynamic WFP session owned by the service. Closing or crashing the service removes these permits automatically. This prevents a stale TUN LUID from remaining permitted across reboot while the persistent default block continues to prevent traffic leaks. The installer verifies that the complete persistent base policy is present before opening the dynamic session. A base-only plan does not require a TUN LUID; the full plan with a verified LUID is supplied only after the broker confirms the tunnel route; it also removes legacy persistent TUN permits during migration and refuses to disarm the base policy while any dynamic TUN permit remains.
 
 Both installation paths use transactions and read filters back before committing. Readback checks provider ownership, layer, sublayer, action, lifetime flags, weight, filter ID, condition identifiers, match modes, value types, and actual numeric/address/application-ID values. Cleanup verifies provider ownership before deleting any reserved key; a key collision with another provider is a hard error. Persistent base-policy removal refuses to proceed while dynamic TUN permits remain.

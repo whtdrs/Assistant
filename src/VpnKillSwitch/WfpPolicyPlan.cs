@@ -77,7 +77,6 @@ public static class WfpPolicyPlanBuilder
     private const ulong IsLoopbackFlag = 1;
     private const ulong IsReauthorizeFlag = 4;
     private const ulong Udp = (byte)VpnTransportProtocol.Udp;
-    private const ulong IcmpV6 = 58;
 
     private static readonly IPAddress DhcpV6Servers = IPAddress.Parse("ff02::1:2");
     private static readonly IPAddress TunnelIpv4Address = IPAddress.Parse("172.19.0.1");
@@ -99,9 +98,6 @@ public static class WfpPolicyPlanBuilder
         (IPAddress.Parse("fe80::"), 10),
         (IPAddress.Parse("ff00::"), 8)
     ];
-
-    private static readonly byte[] Ipv6DiscoveryTypes =
-        [130, 131, 132, 133, 134, 135, 136, 137, 143];
 
     public static WfpPolicyPlan Create(
         ulong tunnelLuid,
@@ -211,62 +207,56 @@ public static class WfpPolicyPlanBuilder
                     ],
                     clearActionRight: false);
             }
-            else
+            else if (isConnect)
             {
-                var dhcpV6 = new List<WfpPolicyCondition>
-                {
-                    new(WfpConditionField.IpProtocol, NumericValue: Udp),
-                    new(WfpConditionField.LocalPort, NumericValue: 546),
-                    new(WfpConditionField.RemotePort, NumericValue: 547)
-                };
-                if (isConnect)
-                {
-                    dhcpV6.Add(new(WfpConditionField.RemoteAddress,
-                        Address: DhcpV6Servers, PrefixLength: 128));
-                }
+                // DHCPv6 is an outbound client exchange. The reply belongs to the
+                // stateful ALE flow created by the request, so no broad inbound
+                // port-547 exception is needed.
+                Add(layer, "dhcpv6", "Permit DHCPv6 client request", WfpFilterAction.Permit,
+                    SystemPermitWeight,
+                    [
+                        new(WfpConditionField.IpProtocol, NumericValue: Udp),
+                        new(WfpConditionField.LocalPort, NumericValue: 546),
+                        new(WfpConditionField.RemotePort, NumericValue: 547),
+                        new(WfpConditionField.RemoteAddress,
+                            Address: DhcpV6Servers, PrefixLength: 128)
+                    ],
+                    clearActionRight: false);
+            }
 
-                Add(layer, "dhcpv6", "Permit DHCPv6 client traffic", WfpFilterAction.Permit,
-                    SystemPermitWeight, dhcpV6, clearActionRight: false);
+            // Neighbor Discovery uses link-local and multicast IPv6 destinations.
+            // Those are already covered by the explicit fe80::/10 and ff00::/8
+            // LAN-prefix permits above. ALE_AUTH_* layers do not expose ICMP_TYPE;
+            // do not model ICMP message types as transport ports.
 
-                for (var index = 0; index < Ipv6DiscoveryTypes.Length; index++)
+            if (isConnect && bootstrapEndpoint.Address.AddressFamily == family)
+            {
+                // Responses to an outbound bootstrap connection are authorized by
+                // the stateful ALE flow. Only the outbound connect layer needs an
+                // application-bound exception; adding a receive/accept exception
+                // would also permit unsolicited inbound connections to the engine.
+                var protocols = bootstrapEndpoint.Protocol == VpnTransportProtocol.TcpAndUdp
+                    ? new[] { VpnTransportProtocol.Tcp, VpnTransportProtocol.Udp }
+                    : new[] { bootstrapEndpoint.Protocol };
+
+                foreach (var protocol in protocols)
                 {
-                    var icmpType = Ipv6DiscoveryTypes[index];
-                    Add(layer, $"ipv6-discovery-{index}",
-                        $"Permit IPv6 control message type {icmpType}",
-                        WfpFilterAction.Permit, SystemPermitWeight,
+                    var purpose = protocol == VpnTransportProtocol.Tcp
+                        ? "bootstrap-tcp"
+                        : "bootstrap-udp";
+                    Add(layer, purpose, $"Permit VPN server {protocol} bootstrap endpoint",
+                        WfpFilterAction.Permit, BootstrapPermitWeight,
                         [
-                            new(WfpConditionField.IpProtocol, NumericValue: IcmpV6),
-                            new(WfpConditionField.LocalPort, NumericValue: icmpType),
-                            new(WfpConditionField.RemotePort, NumericValue: 0)
+                            new(WfpConditionField.ApplicationId,
+                                TextValue: Path.GetFullPath(engineExecutablePath)),
+                            new(WfpConditionField.RemoteAddress,
+                                Address: bootstrapEndpoint.Address,
+                                PrefixLength: bootstrapEndpoint.Address.GetAddressBytes().Length * 8),
+                            new(WfpConditionField.IpProtocol, NumericValue: (ulong)protocol),
+                            new(WfpConditionField.RemotePort, NumericValue: bootstrapEndpoint.Port)
                         ],
                         clearActionRight: false);
                 }
-            }
-
-            if (bootstrapEndpoint.Address.AddressFamily == family)
-            {
-                var bootstrapConditions = new List<WfpPolicyCondition>
-                {
-                    new(WfpConditionField.ApplicationId,
-                        TextValue: Path.GetFullPath(engineExecutablePath)),
-                    new(WfpConditionField.RemoteAddress,
-                        Address: bootstrapEndpoint.Address,
-                        PrefixLength: bootstrapEndpoint.Address.GetAddressBytes().Length * 8)
-                };
-                if (bootstrapEndpoint.Protocol != VpnTransportProtocol.TcpAndUdp)
-                {
-                    bootstrapConditions.Add(new WfpPolicyCondition(
-                        WfpConditionField.IpProtocol,
-                        NumericValue: (ulong)bootstrapEndpoint.Protocol));
-                }
-                bootstrapConditions.Add(new WfpPolicyCondition(
-                    WfpConditionField.RemotePort,
-                    NumericValue: bootstrapEndpoint.Port));
-
-                Add(layer, "bootstrap", "Permit VPN server bootstrap endpoint",
-                    WfpFilterAction.Permit, BootstrapPermitWeight,
-                    bootstrapConditions,
-                    clearActionRight: false);
             }
 
             Add(layer, "block-all", "Block traffic outside the VPN and explicit exceptions",

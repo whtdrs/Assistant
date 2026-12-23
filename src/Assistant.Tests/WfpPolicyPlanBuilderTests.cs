@@ -59,11 +59,12 @@ public sealed class WfpPolicyPlanBuilderTests
         WfpAleLayer expectedConnectLayer, WfpAleLayer expectedReceiveLayer)
     {
         var plan = CreatePlan(address, protocol, port);
-        var bootstraps = plan.Rules.Where(rule => rule.Purpose == "bootstrap").ToArray();
+        var bootstraps = plan.Rules.Where(rule =>
+            rule.Purpose is "bootstrap-tcp" or "bootstrap-udp").ToArray();
 
-        Assert.Equal(2, bootstraps.Length);
-        Assert.Contains(bootstraps, rule => rule.Layer == expectedConnectLayer);
-        Assert.Contains(bootstraps, rule => rule.Layer == expectedReceiveLayer);
+        Assert.Single(bootstraps);
+        Assert.Equal(expectedConnectLayer, bootstraps[0].Layer);
+        Assert.NotEqual(expectedReceiveLayer, bootstraps[0].Layer);
         foreach (var bootstrap in bootstraps)
         {
             Assert.Equal(WfpFilterAction.Permit, bootstrap.Action);
@@ -88,16 +89,22 @@ public sealed class WfpPolicyPlanBuilderTests
     public void TcpAndUdpBootstrapPermitIsBoundToApplicationAddressAndPort()
     {
         var plan = CreatePlan("1.1.1.1", VpnTransportProtocol.TcpAndUdp, 8388);
-        var bootstraps = plan.Rules.Where(rule => rule.Purpose == "bootstrap").ToArray();
+        var bootstraps = plan.Rules.Where(rule =>
+            rule.Purpose is "bootstrap-tcp" or "bootstrap-udp").ToArray();
 
         Assert.Equal(2, bootstraps.Length);
+        Assert.Contains(bootstraps, rule => rule.Purpose == "bootstrap-tcp" &&
+            rule.Conditions.Any(condition => condition.Field == WfpConditionField.IpProtocol &&
+                condition.NumericValue == (ulong)VpnTransportProtocol.Tcp));
+        Assert.Contains(bootstraps, rule => rule.Purpose == "bootstrap-udp" &&
+            rule.Conditions.Any(condition => condition.Field == WfpConditionField.IpProtocol &&
+                condition.NumericValue == (ulong)VpnTransportProtocol.Udp));
         Assert.All(bootstraps, rule =>
         {
             Assert.Contains(rule.Conditions, condition => condition.Field == WfpConditionField.ApplicationId);
             Assert.Contains(rule.Conditions, condition => condition.Field == WfpConditionField.RemoteAddress);
             Assert.Contains(rule.Conditions, condition =>
                 condition.Field == WfpConditionField.RemotePort && condition.NumericValue == 8388);
-            Assert.DoesNotContain(rule.Conditions, condition => condition.Field == WfpConditionField.IpProtocol);
         });
     }
 
@@ -190,7 +197,7 @@ public sealed class WfpPolicyPlanBuilderTests
     }
 
     [Fact]
-    public void Ipv6PolicyPreservesDhcpv6AndNeighborDiscoveryPerMessageType()
+    public void Ipv6PolicyUsesMulticastAndLinkLocalPrefixesForNeighborDiscovery()
     {
         var plan = CreatePlan("2606:4700:4700::1111", VpnTransportProtocol.Udp, 51820);
 
@@ -198,15 +205,20 @@ public sealed class WfpPolicyPlanBuilderTests
             rule.Layer == WfpAleLayer.AuthConnectV6 &&
             rule.Conditions.Any(condition => condition.Field == WfpConditionField.RemoteAddress &&
                 condition.Address!.Equals(IPAddress.Parse("ff02::1:2"))));
-        Assert.Contains(plan.Rules, rule => rule.Purpose == "dhcpv6" &&
-            rule.Layer == WfpAleLayer.AuthRecvAcceptV6 &&
-            rule.Conditions.All(condition => condition.Field != WfpConditionField.RemoteAddress));
+        Assert.DoesNotContain(plan.Rules, rule =>
+            rule.Purpose.StartsWith("ipv6-discovery-", StringComparison.Ordinal));
         foreach (var layer in new[] { WfpAleLayer.AuthConnectV6, WfpAleLayer.AuthRecvAcceptV6 })
         {
-            Assert.Equal(9, plan.Rules.Count(rule =>
-                rule.Layer == layer &&
-                rule.Purpose.StartsWith("ipv6-discovery-", StringComparison.Ordinal)));
+            Assert.Contains(plan.Rules, rule =>
+                rule.Layer == layer && rule.Purpose == "lan-v6-1" &&
+                rule.Conditions.Single().Address!.Equals(IPAddress.Parse("fe80::")));
+            Assert.Contains(plan.Rules, rule =>
+                rule.Layer == layer && rule.Purpose == "lan-v6-2" &&
+                rule.Conditions.Single().Address!.Equals(IPAddress.Parse("ff00::")));
         }
+
+        Assert.DoesNotContain(plan.Rules, rule =>
+            rule.Layer == WfpAleLayer.AuthRecvAcceptV6 && rule.Purpose == "dhcpv6");
     }
 
     [Fact]
