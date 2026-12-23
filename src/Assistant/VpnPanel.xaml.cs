@@ -499,7 +499,6 @@ public partial class VpnPanel : UserControl
         System.Windows.Controls.Canvas.SetLeft(satellite, left);
         System.Windows.Controls.Canvas.SetTop(satellite, top);
     }
-    }
 
     private void UpdateCockpitVisualState(bool connected)
     {
