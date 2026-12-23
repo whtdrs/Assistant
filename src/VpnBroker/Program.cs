@@ -243,6 +243,12 @@ internal static class Program
                 await SendAsync(writer, "error", "Unsupported VPN tunnel backend.");
                 return;
             }
+            if (command.RoutingEnabled && tunnelBackend != "native")
+            {
+                await SendAsync(writer, "error",
+                    "Маршрутизация по приложениям требует штатный TUN backend. Отключите tun2proxy в настройках VPN.");
+                return;
+            }
 
             string enginePath;
             string configJson;
