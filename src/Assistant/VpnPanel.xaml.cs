@@ -1,4 +1,5 @@
 using System.Net.Http;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
@@ -19,6 +20,9 @@ public partial class VpnPanel : UserControl
     private bool _isConnecting;
     private bool _isDisconnecting;
     private bool _isInitializingSettings = true;
+    private bool _isUpdatingKillSwitch;
+    private bool _killSwitchEnabledForSession;
+    private bool _killSwitchPolicyMayBeArmed;
     private bool _autoConnectAttempted;
     private DateTimeOffset? _connectedAt;
     private readonly DispatcherTimer _connectionTimer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -35,11 +39,14 @@ public partial class VpnPanel : UserControl
         DnsProfileCombo.SelectedValue = vpnSettings.DnsProfile;
         AutoReconnectCheckBox.IsChecked = vpnSettings.AutoReconnect;
         AutoConnectCheckBox.IsChecked = vpnSettings.AutoConnect;
+        KillSwitchCheckBox.IsChecked = vpnSettings.KillSwitchEnabled;
+        _killSwitchPolicyMayBeArmed = vpnSettings.KillSwitchEnabled;
         if (DnsProfileCombo.SelectedValue is null)
             DnsProfileCombo.SelectedIndex = 1;
         _isInitializingSettings = false;
         _engine.StatusChanged += Engine_StatusChanged;
         _connectionTimer.Tick += (_, _) => UpdateConnectionTimer();
+        UpdateKillSwitchStatus();
         LoadSubscriptions();
     }
 
@@ -103,6 +110,159 @@ public partial class VpnPanel : UserControl
         {
             AutoConnectCheckBox.IsChecked = VpnSettingsStore.Load().AutoConnect;
             DnsSettingsStatusText.Text = "Не удалось сохранить настройку автоподключения.";
+        }
+    }
+
+    private async void KillSwitch_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isInitializingSettings || _isUpdatingKillSwitch)
+            return;
+
+        var current = VpnSettingsStore.Load();
+        var enabled = KillSwitchCheckBox.IsChecked == true;
+
+        if (_isConnecting || _isDisconnecting ||
+            (_engine.IsConnected && enabled && !_killSwitchEnabledForSession))
+        {
+            _isUpdatingKillSwitch = true;
+            KillSwitchCheckBox.IsChecked = current.KillSwitchEnabled;
+            _isUpdatingKillSwitch = false;
+            KillSwitchStatusText.Text = _engine.IsConnected
+                ? "Нельзя включить Kill Switch посреди VPN-сеанса. Отключите VPN и включите защиту перед следующим подключением."
+                : "Дождитесь завершения операции VPN, затем измените настройку.";
+            return;
+        }
+
+        try
+        {
+            if (!enabled && !_engine.IsConnected &&
+                (current.KillSwitchEnabled || _killSwitchPolicyMayBeArmed))
+            {
+                KillSwitchStatusText.Text = "Проверяю службу и безопасно снимаю сетевую блокировку…";
+                await DisarmKillSwitchWithElevationAsync();
+                _killSwitchPolicyMayBeArmed = false;
+                _killSwitchEnabledForSession = false;
+            }
+
+            VpnSettingsStore.Save(current with { KillSwitchEnabled = enabled });
+
+            if (_engine.IsConnected && !enabled && _killSwitchEnabledForSession)
+            {
+                KillSwitchStatusText.Text =
+                    "Выключение запрошено. Защита останется активной до отключения VPN; затем фильтры будут сняты.";
+            }
+            else
+            {
+                UpdateKillSwitchStatus();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            _isUpdatingKillSwitch = true;
+            KillSwitchCheckBox.IsChecked = current.KillSwitchEnabled;
+            _isUpdatingKillSwitch = false;
+            KillSwitchStatusText.Text = "Запрос прав администратора отменён. Настройка не изменена.";
+        }
+        catch (Exception exception)
+        {
+            _isUpdatingKillSwitch = true;
+            KillSwitchCheckBox.IsChecked = current.KillSwitchEnabled;
+            _isUpdatingKillSwitch = false;
+            KillSwitchStatusText.Text =
+                $"Не удалось подтвердить состояние Kill Switch. Настройка не изменена. {exception.Message}";
+        }
+    }
+
+    private static async Task DisarmKillSwitchWithElevationAsync()
+    {
+        var programFilesRoots = new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)
+        };
+        var brokerCandidates = programFilesRoots
+            .Where(root => !string.IsNullOrWhiteSpace(root))
+            .Select(root => Path.Combine(root, "Assistant", "VpnBroker", "VpnBroker.exe"));
+        var brokerPath = VpnBrokerPathPolicy.GetTrustedBrokerPath(
+            brokerCandidates, programFilesRoots);
+
+        if (brokerPath is null)
+            throw new InvalidOperationException(
+                "Защищённый VPN-помощник не установлен. Повторно выполните scripts\\install-vpn-broker.ps1 от имени администратора.");
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = brokerPath,
+            UseShellExecute = true,
+            Verb = "runas",
+            WindowStyle = ProcessWindowStyle.Hidden
+        };
+        startInfo.ArgumentList.Add("--disarm-killswitch");
+
+        Process process;
+        try
+        {
+            process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("Не удалось запустить защищённый VPN-помощник.");
+        }
+        catch (Win32Exception exception) when (exception.NativeErrorCode == 1223)
+        {
+            throw new OperationCanceledException("Запрос прав администратора был отменён.", exception);
+        }
+
+        using (process)
+        {
+            await process.WaitForExitAsync();
+            if (process.ExitCode == 0)
+                return;
+
+            var message = process.ExitCode switch
+            {
+                2 => "Нельзя снять защиту, пока VPN-движок или туннель ещё активен.",
+                3 => "Служба не подтвердила восстановление состояния. Защитная блокировка сохранена.",
+                5 => "Для снятия системной сетевой политики требуются права администратора.",
+                6 => "Служба защиты не установлена. Повторно установите защищённый VPN-помощник.",
+                _ => $"Служба не подтвердила снятие Kill Switch (код {process.ExitCode})."
+            };
+            throw new InvalidOperationException(message);
+        }
+    }
+
+    private void UpdateKillSwitchStatus()
+    {
+        if (KillSwitchStatusText is null)
+            return;
+
+        var enabled = VpnSettingsStore.Load().KillSwitchEnabled;
+        if (_engine.IsConnected && _killSwitchEnabledForSession && enabled)
+        {
+            KillSwitchStatusText.Text =
+                "Активен. При потере VPN-туннеля внешний трафик будет заблокирован.";
+        }
+        else if (_engine.IsConnected && _killSwitchEnabledForSession && !enabled)
+        {
+            KillSwitchStatusText.Text =
+                "Выключение запрошено. Защита остаётся активной до отключения VPN.";
+        }
+        else if (!_engine.IsConnected && enabled && _killSwitchPolicyMayBeArmed)
+        {
+            KillSwitchStatusText.Text =
+                "Включён. При отключённом VPN сетевой доступ остаётся заблокированным до следующего подключения или безопасного отключения защиты.";
+        }
+        else if (!_engine.IsConnected && enabled)
+        {
+            KillSwitchStatusText.Text =
+                "Включён для следующего подключения. Политика защиты будет установлена до запуска VPN-движка.";
+        }
+        else if (!_engine.IsConnected && _killSwitchPolicyMayBeArmed)
+        {
+            KillSwitchStatusText.Text =
+                "Снятие защиты не подтверждено. Повторите выключение, чтобы безопасно восстановить обычный сетевой доступ.";
+        }
+        else
+        {
+            KillSwitchStatusText.Text =
+                "Выключен. Вне VPN-туннеля сетевой трафик не блокируется.";
         }
     }
 
