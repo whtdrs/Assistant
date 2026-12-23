@@ -218,7 +218,7 @@
                     <ColumnDefinition Width="0.88*"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- FLUX plasma-orbit stage. The server drawer to the right is intentionally untouched. -->
+                <!-- VPN connection cockpit. Server drawer remains a separate, unchanged column. -->
                 <Border Grid.Row="0" Grid.Column="0" Background="#030207"
                         BorderBrush="#352044" BorderThickness="1" CornerRadius="26"
                         MinHeight="610" ClipToBounds="True">
@@ -271,8 +271,7 @@
                                          Stroke="#593477" StrokeThickness="1.2"
                                          HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <Ellipse.Effect>
-                                        <DropShadowEffect Color="#8B5CF6" BlurRadius="46
-                                                            " ShadowDepth="0" Opacity="0.32"/>
+                                        <DropShadowEffect Color="#8B5CF6" BlurRadius="46" ShadowDepth="0" Opacity="0.32"/>
                                     </Ellipse.Effect>
                                 </Ellipse>
                                 <Ellipse Width="188" Height="188" Fill="#10091A"
