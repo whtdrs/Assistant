@@ -109,6 +109,29 @@ public sealed class VpnSettingsStoreTests
     }
 
     [Fact]
+    public void CustomDnsPreferenceIsPersistedAndValidated()
+    {
+        var path = CreateSettingsPath();
+        try
+        {
+            var settings = new VpnSettings(
+                DnsProfile: "custom",
+                CustomDnsAddresses: "192.168.1.1, fd00::53");
+            VpnSettingsStore.Save(path, settings);
+
+            Assert.Equal(settings, VpnSettingsStore.Load(path));
+            Assert.Throws<ArgumentException>(() =>
+                VpnSettingsStore.Save(path, new VpnSettings(
+                    DnsProfile: "custom",
+                    CustomDnsAddresses: "127.0.0.1")));
+        }
+        finally
+        {
+            DeleteSettingsDirectory(path);
+        }
+    }
+
+    [Fact]
     public void InvalidDnsProfileFallsBackToSafeDefaults()
     {
         var path = CreateSettingsPath();
