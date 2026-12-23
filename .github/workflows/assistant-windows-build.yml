@@ -70,8 +70,19 @@ jobs:
             Set-Content -LiteralPath (Join-Path $source $name) -Value "installer-test-fixture" -NoNewline
           }
 
+          $serviceSource = Join-Path $env:RUNNER_TEMP "assistant-vpn-killswitch-service"
+          foreach ($name in @("AssistantVpnKillSwitchService.exe", "AssistantVpnKillSwitchService.dll", "AssistantVpnKillSwitchService.deps.json", "AssistantVpnKillSwitchService.runtimeconfig.json", "VpnKillSwitch.dll")) {
+            $serviceFile = Join-Path $serviceSource $name
+            if (-not (Test-Path -LiteralPath $serviceFile -PathType Leaf)) {
+              throw "Published VPN protection service fixture is missing: $name"
+            }
+            Copy-Item -LiteralPath $serviceFile -Destination (Join-Path $source $name) -Force
+          }
+
           $appDirectory = Join-Path $env:ProgramFiles "Assistant"
           $destination = Join-Path $appDirectory "VpnBroker"
+          $serviceDirectory = Join-Path $appDirectory "VpnKillSwitch"
+          $serviceName = "AssistantVpnKillSwitch"
           try {
             # Seed both existing directories with an unsafe explicit grant. The installer
             # must remove these stale ACEs, not merely disable inheritance.
@@ -81,9 +92,19 @@ jobs:
             & icacls.exe $destination /grant "*S-1-5-32-545:(M)"
             if ($LASTEXITCODE -ne 0) { throw "Could not seed the broker directory ACL test." }
 
-            & .\scripts\install-vpn-broker.ps1 -SourceDirectory $source -SkipKillSwitchService
+            & .\scripts\install-vpn-broker.ps1 -SourceDirectory $source
             if ($LASTEXITCODE -ne 0) {
               throw "VPN broker installer returned a non-zero exit code."
+            }
+
+            $service = Get-Service -Name $serviceName -ErrorAction Stop
+            if ($service.Status -ne "Running") {
+              throw "VPN protection service was not installed and started with the broker."
+            }
+            $serviceExecutable = Join-Path $serviceDirectory "AssistantVpnKillSwitchService.exe"
+            & $serviceExecutable --smoke-check
+            if ($LASTEXITCODE -ne 0) {
+              throw "Installed VPN protection service did not pass its read-only smoke check."
             }
 
             $usersSid = "S-1-5-32-545"
@@ -103,6 +124,20 @@ jobs:
           }
           finally {
             Remove-Item -LiteralPath $source -Recurse -Force -ErrorAction SilentlyContinue
+            $service = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
+            if ($null -ne $service -and $service.Status -ne "Stopped") {
+              Stop-Service -Name $serviceName -Force -ErrorAction SilentlyContinue
+            }
+            if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) {
+              & sc.exe delete $serviceName | Out-Null
+              $deleteDeadline = [DateTime]::UtcNow.AddSeconds(20)
+              while ((Get-Service -Name $serviceName -ErrorAction SilentlyContinue) -and [DateTime]::UtcNow -lt $deleteDeadline) {
+                Start-Sleep -Milliseconds 250
+              }
+            }
+            if (Test-Path -LiteralPath $serviceDirectory) {
+              Remove-Item -LiteralPath $serviceDirectory -Recurse -Force -ErrorAction SilentlyContinue
+            }
             if (Test-Path -LiteralPath $destination) {
               Remove-Item -LiteralPath $destination -Recurse -Force -ErrorAction SilentlyContinue
             }
