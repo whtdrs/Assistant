@@ -229,7 +229,7 @@
                                        Opacity="1"
                                        SnapsToDevicePixels="True"
                                        UseLayoutRounding="True"
-                                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                                       RenderOptions.BitmapScalingMode="LowQuality"/>
 
                                 <StackPanel VerticalAlignment="Center"
                                             HorizontalAlignment="Center" Width="280">
