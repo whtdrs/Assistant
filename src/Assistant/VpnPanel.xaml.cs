@@ -1531,10 +1531,41 @@ public partial class VpnPanel : UserControl
 
     private async void SubscriptionMenuRefresh_Click(object sender, RoutedEventArgs e)
     {
-        if (GetSubscriptionFromMenu(sender) is null)
+        if (GetSubscriptionFromMenu(sender) is not { } subscription ||
+            _isRefreshing || _isPinging || _isConnecting || _isDisconnecting)
             return;
 
-        await RefreshSubscriptionsAsync(automatic: false);
+        _isRefreshing = true;
+        SetBusy(true, $"Обновляю «{subscription.Name}»…");
+        try
+        {
+            var servers = await _loader.LoadAsync(subscription);
+            var index = _subscriptions.FindIndex(item => item.Id == subscription.Id);
+            if (index < 0)
+                return;
+
+            var updated = subscription with
+            {
+                Servers = servers,
+                LastUpdatedAt = DateTimeOffset.UtcNow
+            };
+            _subscriptions[index] = updated;
+            _store.Save(_subscriptions);
+            _engine.ReconcileSubscriptionServers(updated.Id, servers);
+            RefreshList();
+            SubscriptionsList.SelectedItem = updated;
+            SubscriptionStatusText.Text = $"«{updated.Name}»: загружено серверов — {servers.Count}.";
+        }
+        catch (Exception exception)
+        {
+            SubscriptionStatusText.Text =
+                $"Не удалось обновить «{subscription.Name}». Сохранён предыдущий список серверов. {exception.Message}";
+        }
+        finally
+        {
+            _isRefreshing = false;
+            SetBusy(false, string.Empty);
+        }
     }
 
     private void SubscriptionMenuPing_Click(object sender, RoutedEventArgs e)
@@ -1739,6 +1770,15 @@ public partial class VpnPanel : UserControl
     private void SubscriptionMenuRemove_Click(object sender, RoutedEventArgs e)
     {
         if (GetSubscriptionFromMenu(sender) is not { } subscription)
+            return;
+
+        var answer = MessageBox.Show(
+            Window.GetWindow(this),
+            $"Удалить подписку «{subscription.Name}» и её сохранённые серверы?",
+            "Удаление подписки",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes)
             return;
 
         RemoveSubscription_Click(new Button { Tag = subscription.Id }, e);
