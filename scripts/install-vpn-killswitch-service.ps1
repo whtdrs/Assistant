@@ -37,7 +37,6 @@ foreach ($file in $required) {
 }
 
 $binaryPath = '"' + (Join-Path $destination "AssistantVpnKillSwitchService.exe") + '"'
-$existing = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
 if ($null -eq $existing) {
     & sc.exe create $serviceName binPath= $binaryPath start= auto obj= LocalSystem DisplayName= "Assistant VPN Protection"
     if ($LASTEXITCODE -ne 0) { throw "Could not register the Assistant VPN protection service." }
