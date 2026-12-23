@@ -1478,6 +1478,195 @@ public partial class VpnPanel : UserControl
         }
     }
 
+    private void SubscriptionMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && button.ContextMenu is ContextMenu menu)
+        {
+            menu.PlacementTarget = button;
+            menu.IsOpen = true;
+        }
+    }
+
+    private VpnSubscription? GetSubscriptionFromMenu(object sender)
+    {
+        if (sender is not MenuItem { Parent: ContextMenu menu } ||
+            menu.PlacementTarget is not Button { Tag: Guid id })
+            return null;
+
+        return _subscriptions.FirstOrDefault(item => item.Id == id);
+    }
+
+    private void SubscriptionMenuSettings_Click(object sender, RoutedEventArgs e) =>
+        OpenVpnSettings_Click(sender, e);
+
+    private async void SubscriptionMenuRefresh_Click(object sender, RoutedEventArgs e)
+    {
+        if (GetSubscriptionFromMenu(sender) is null)
+            return;
+
+        await RefreshSubscriptionsAsync(automatic: false);
+    }
+
+    private void SubscriptionMenuPing_Click(object sender, RoutedEventArgs e)
+    {
+        if (GetSubscriptionFromMenu(sender) is null)
+            return;
+
+        PingServers_Click(sender, e);
+    }
+
+    private void SubscriptionMenuEdit_Click(object sender, RoutedEventArgs e)
+    {
+        var subscription = GetSubscriptionFromMenu(sender);
+        if (subscription is null)
+            return;
+
+        var editor = new TextBox
+        {
+            Text = subscription.Name,
+            Height = 40,
+            Padding = new Thickness(12, 8, 12, 8),
+            Background = new SolidColorBrush(Color.FromRgb(8, 6, 13)),
+            Foreground = new SolidColorBrush(Color.FromRgb(248, 244, 250)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(139, 92, 246)),
+            BorderThickness = new Thickness(1),
+            CaretBrush = new SolidColorBrush(Color.FromRgb(192, 132, 252)),
+            FontSize = 13,
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+
+        var saveButton = new Button
+        {
+            Content = "Сохранить",
+            Width = 112,
+            Height = 36,
+            IsDefault = true,
+            Background = new SolidColorBrush(Color.FromRgb(124, 58, 237)),
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(12, 0, 12, 0),
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+        var cancelButton = new Button
+        {
+            Content = "Отмена",
+            Width = 92,
+            Height = 36,
+            IsCancel = true,
+            Background = new SolidColorBrush(Color.FromRgb(19, 13, 28)),
+            Foreground = new SolidColorBrush(Color.FromRgb(216, 180, 254)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(57, 38, 75)),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(12, 0, 12, 0),
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+
+        var dialog = new Window
+        {
+            Title = "Параметры подписки",
+            Width = 410,
+            SizeToContent = SizeToContent.Height,
+            ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Owner = Window.GetWindow(this),
+            Background = new SolidColorBrush(Color.FromRgb(5, 5, 5)),
+            Foreground = Brushes.White,
+            ShowInTaskbar = false,
+            Content = new Border
+            {
+                Padding = new Thickness(22),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(53, 32, 68)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(14),
+                Child = new StackPanel
+                {
+                    Children =
+                    {
+                        new TextBlock
+                        {
+                            Text = "Параметры подписки",
+                            FontSize = 18,
+                            FontWeight = FontWeights.SemiBold,
+                            Foreground = Brushes.White,
+                            Margin = new Thickness(0, 0, 0, 8)
+                        },
+                        new TextBlock
+                        {
+                            Text = "Название профиля",
+                            FontSize = 11,
+                            Foreground = new SolidColorBrush(Color.FromRgb(169, 158, 175)),
+                            Margin = new Thickness(0, 0, 0, 7)
+                        },
+                        editor,
+                        new TextBlock
+                        {
+                            Text = $"Формат: {subscription.Format} · Серверов: {subscription.ServerCount}",
+                            FontSize = 11,
+                            Foreground = new SolidColorBrush(Color.FromRgb(169, 158, 175)),
+                            Margin = new Thickness(0, 10, 0, 18)
+                        },
+                        new StackPanel
+                        {
+                            Orientation = Orientation.Horizontal,
+                            HorizontalAlignment = HorizontalAlignment.Right,
+                            Children = { cancelButton, saveButton }
+                        }
+                    }
+                }
+            }
+        };
+        cancelButton.Margin = new Thickness(0, 0, 8, 0);
+        editor.SelectAll();
+        editor.Focus();
+
+        saveButton.Click += (_, _) =>
+        {
+            var name = editor.Text.Trim();
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                editor.BorderBrush = Brushes.OrangeRed;
+                editor.Focus();
+                return;
+            }
+
+            var index = _subscriptions.FindIndex(item => item.Id == subscription.Id);
+            if (index < 0)
+            {
+                dialog.DialogResult = false;
+                return;
+            }
+
+            var previous = _subscriptions[index];
+            _subscriptions[index] = previous with { Name = name };
+            try
+            {
+                _store.Save(_subscriptions);
+                RefreshList();
+                SubscriptionsList.SelectedItem = _subscriptions.FirstOrDefault(item => item.Id == subscription.Id);
+                SubscriptionStatusText.Text = "Настройки подписки сохранены.";
+                dialog.DialogResult = true;
+            }
+            catch
+            {
+                _subscriptions[index] = previous;
+                SubscriptionStatusText.Text = "Не удалось сохранить настройки подписки.";
+                MessageBox.Show(dialog, "Изменения не сохранены. Проверьте доступ к локальному хранилищу.",
+                    "Assistant", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        };
+
+        dialog.ShowDialog();
+    }
+
+    private void SubscriptionMenuRemove_Click(object sender, RoutedEventArgs e)
+    {
+        var subscription = GetSubscriptionFromMenu(sender);
+        if (subscription is null)
+            return;
+
+        RemoveSubscription_Click(new Button { Tag = subscription.Id }, e);
+    }
+
     private void ReplaceSubscription(VpnSubscription updated)
     {
         var index = _subscriptions.FindIndex(item => item.Id == updated.Id);
