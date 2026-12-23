@@ -559,6 +559,21 @@ public partial class VpnPanel : UserControl
         await ConnectToServerAsync(server);
     }
 
+    private static string FormatConnectionError(Exception exception)
+    {
+        var details = new List<string>();
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            var message = string.IsNullOrWhiteSpace(current.Message)
+                ? current.GetType().Name
+                : current.Message.Trim();
+            details.Add($"{current.GetType().Name}: {message} (HRESULT 0x{current.HResult:X8})");
+        }
+
+        return "Не удалось подключиться к VPN. Подробности: " +
+               string.Join(Environment.NewLine, details);
+    }
+
     private async Task ConnectToServerAsync(VpnServer server)
     {
         if (_isConnecting || _engine.IsConnected)
@@ -603,7 +618,10 @@ public partial class VpnPanel : UserControl
         }
         catch (Exception exception)
         {
-            ConnectionStatusText.Text = exception.Message;
+            ConnectionStatusText.Text = FormatConnectionError(exception);
+            // Keep the complete exception, including the stack and nested Win32 error,
+            // available from the status text's tooltip for diagnosis.
+            ConnectionStatusText.ToolTip = exception.ToString();
         }
         finally
         {
