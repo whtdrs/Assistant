@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net.NetworkInformation;
 using System.Text;
 using System.Text.Json;
+using Assistant.Services;
 using Assistant.Vpn.KillSwitch;
 
 namespace AssistantVpnKillSwitchService;
@@ -447,6 +448,13 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
         if (status != 0 || actualLuid != requestedLuid)
             throw new InvalidOperationException(
                 "The requested VPN interface LUID does not match the live Assistant tunnel.");
+
+        var ipv6 = properties.GetIPv6Properties()
+            ?? throw new InvalidOperationException("The VPN tunnel has no IPv6 interface index.");
+        status = ConvertInterfaceIndexToLuid(checked((uint)ipv6.Index), out var ipv6Luid);
+        if (status != 0 || ipv6Luid != requestedLuid)
+            throw new InvalidOperationException(
+                "The VPN tunnel IPv6 interface LUID does not match its IPv4 interface LUID.");
 
         if (!VpnRouteMonitor.IsTrafficRoutedThrough(tunnel))
             throw new InvalidOperationException(
