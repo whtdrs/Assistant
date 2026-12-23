@@ -1,0 +1,55 @@
+using Assistant.Vpn.KillSwitch;
+using Xunit;
+
+namespace Assistant.Tests;
+
+public sealed class WfpPolicyIdentityTests
+{
+    [Fact]
+    public void ProviderSublayerAndFilterKeysAreUnique()
+    {
+        var keys = new[]
+        {
+            WfpPolicyIdentity.ProviderKey,
+            WfpPolicyIdentity.SublayerKey,
+            WfpPolicyIdentity.Ipv4BlockFilterKey,
+            WfpPolicyIdentity.Ipv6BlockFilterKey,
+            WfpPolicyIdentity.Ipv4BootstrapAllowFilterKey,
+            WfpPolicyIdentity.Ipv6BootstrapAllowFilterKey
+        };
+
+        Assert.Equal(keys.Length, keys.Distinct().Count());
+        Assert.All(keys, key => Assert.NotEqual(Guid.Empty, key));
+    }
+
+    [Fact]
+    public void FilterKeySelectionIsSeparatedByAddressFamilyAndPurpose()
+    {
+        Assert.Equal(WfpPolicyIdentity.Ipv4BlockFilterKey,
+            WfpPolicyIdentity.GetBlockFilterKey(isIpv6: false));
+        Assert.Equal(WfpPolicyIdentity.Ipv6BlockFilterKey,
+            WfpPolicyIdentity.GetBlockFilterKey(isIpv6: true));
+        Assert.Equal(WfpPolicyIdentity.Ipv4BootstrapAllowFilterKey,
+            WfpPolicyIdentity.GetBootstrapAllowFilterKey(isIpv6: false));
+        Assert.Equal(WfpPolicyIdentity.Ipv6BootstrapAllowFilterKey,
+            WfpPolicyIdentity.GetBootstrapAllowFilterKey(isIpv6: true));
+    }
+
+    [Fact]
+    public void OwnershipCheckAcceptsOnlyKnownProductFilterKeys()
+    {
+        Assert.True(WfpPolicyIdentity.OwnsFilter(WfpPolicyIdentity.Ipv4BlockFilterKey));
+        Assert.True(WfpPolicyIdentity.OwnsFilter(WfpPolicyIdentity.Ipv6BlockFilterKey));
+        Assert.True(WfpPolicyIdentity.OwnsFilter(WfpPolicyIdentity.Ipv4BootstrapAllowFilterKey));
+        Assert.True(WfpPolicyIdentity.OwnsFilter(WfpPolicyIdentity.Ipv6BootstrapAllowFilterKey));
+
+        Assert.False(WfpPolicyIdentity.OwnsFilter(Guid.Empty));
+        Assert.False(WfpPolicyIdentity.OwnsFilter(Guid.NewGuid()));
+        Assert.False(WfpPolicyIdentity.OwnsFilter(WfpPolicyIdentity.ProviderKey));
+        Assert.False(WfpPolicyIdentity.OwnsFilter(WfpPolicyIdentity.SublayerKey));
+    }
+
+    [Fact]
+    public void PolicySchemaVersionStartsAtOne() =>
+        Assert.Equal(1u, WfpPolicyIdentity.SchemaVersion);
+}

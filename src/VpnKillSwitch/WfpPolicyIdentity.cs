@@ -1,0 +1,40 @@
+namespace Assistant.Vpn.KillSwitch;
+
+/// <summary>
+/// Stable ownership identifiers for Assistant's future WFP provider.
+/// These identifiers must not change after a release that can install filters.
+/// </summary>
+public static class WfpPolicyIdentity
+{
+    public const uint SchemaVersion = 1;
+
+    public static readonly Guid ProviderKey =
+        new("4B7D1E6A-0C4F-4F39-9C2A-6D8B1F7E5A01");
+
+    public static readonly Guid SublayerKey =
+        new("4B7D1E6A-0C4F-4F39-9C2A-6D8B1F7E5A02");
+
+    public static readonly Guid Ipv4BlockFilterKey =
+        new("4B7D1E6A-0C4F-4F39-9C2A-6D8B1F7E5A11");
+
+    public static readonly Guid Ipv6BlockFilterKey =
+        new("4B7D1E6A-0C4F-4F39-9C2A-6D8B1F7E5A12");
+
+    public static readonly Guid Ipv4BootstrapAllowFilterKey =
+        new("4B7D1E6A-0C4F-4F39-9C2A-6D8B1F7E5A13");
+
+    public static readonly Guid Ipv6BootstrapAllowFilterKey =
+        new("4B7D1E6A-0C4F-4F39-9C2A-6D8B1F7E5A14");
+
+    public static Guid GetBlockFilterKey(bool isIpv6) =>
+        isIpv6 ? Ipv6BlockFilterKey : Ipv4BlockFilterKey;
+
+    public static Guid GetBootstrapAllowFilterKey(bool isIpv6) =>
+        isIpv6 ? Ipv6BootstrapAllowFilterKey : Ipv4BootstrapAllowFilterKey;
+
+    public static bool OwnsFilter(Guid filterKey) =>
+        filterKey == Ipv4BlockFilterKey ||
+        filterKey == Ipv6BlockFilterKey ||
+        filterKey == Ipv4BootstrapAllowFilterKey ||
+        filterKey == Ipv6BootstrapAllowFilterKey;
+}
