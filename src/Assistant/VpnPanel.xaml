@@ -208,7 +208,6 @@
                         MinHeight="610" ClipToBounds="True">
                     <Grid>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
@@ -216,7 +215,7 @@
 
 
                         <!-- Main stage: one focal point, restrained status, no decorative side cards. -->
-                        <Grid Grid.RowSpan="3" Margin="0" ClipToBounds="True">
+                        <Grid Grid.Row="0" Margin="0" ClipToBounds="True">
                             <Grid>
                                 <!-- Minimal world-map network: muted landmasses and fine route lines, no labels or glow. -->
                                 <Path x:Name="CockpitCoreGlow" Opacity="0"
@@ -350,7 +349,7 @@
                         </Grid>
 
                         <!-- Four independent live metric cards -->
-                        <Grid Grid.Row="2" Margin="18,0,18,16">
+                        <Grid Grid.Row="1" Margin="18,14,18,16">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="10"/>
@@ -406,7 +405,7 @@
                                 </StackPanel>
                             </Border>
                         </Grid>
-                        <Grid Grid.Row="2">
+                        <Grid Grid.Row="0">
                             <TextBlock x:Name="ConnectionStatusText" Visibility="Collapsed"/>
                             <Button x:Name="DisconnectVpnButton" Visibility="Collapsed"
                                     IsEnabled="False" Click="DisconnectVpn_Click"/>
