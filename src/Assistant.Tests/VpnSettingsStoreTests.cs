@@ -53,6 +53,62 @@ public sealed class VpnSettingsStoreTests
     }
 
     [Fact]
+    public void ExistingSettingsWithoutEngineModeDefaultToAutomatic()
+    {
+        var path = CreateSettingsPath();
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, """{"dnsProfile":"cloudflare","autoReconnect":true}""");
+
+            Assert.Equal("automatic", VpnSettingsStore.Load(path).EngineMode);
+        }
+        finally
+        {
+            DeleteSettingsDirectory(path);
+        }
+    }
+
+    [Theory]
+    [InlineData("automatic")]
+    [InlineData("xray")]
+    [InlineData("sing-box")]
+    public void SavesSupportedEngineModes(string mode)
+    {
+        var path = CreateSettingsPath();
+        try
+        {
+            var settings = new VpnSettings(EngineMode: mode);
+            VpnSettingsStore.Save(path, settings);
+
+            Assert.Equal(mode, VpnSettingsStore.Load(path).EngineMode);
+        }
+        finally
+        {
+            DeleteSettingsDirectory(path);
+        }
+    }
+
+    [Theory]
+    [InlineData("happ")]
+    [InlineData("unknown")]
+    [InlineData("")]
+    public void RejectsUnsupportedEngineModes(string mode)
+    {
+        var path = CreateSettingsPath();
+        try
+        {
+            Assert.Throws<ArgumentException>(() =>
+                VpnSettingsStore.Save(path, new VpnSettings(EngineMode: mode)));
+            Assert.False(File.Exists(path));
+        }
+        finally
+        {
+            DeleteSettingsDirectory(path);
+        }
+    }
+
+    [Fact]
     public void InvalidDnsProfileFallsBackToSafeDefaults()
     {
         var path = CreateSettingsPath();
