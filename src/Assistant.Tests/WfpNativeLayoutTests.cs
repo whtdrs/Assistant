@@ -26,9 +26,9 @@ public sealed class WfpNativeLayoutTests
 
 
     [Theory]
-    [InlineData("10.0.0.0", 8, 0x0000000Au, 0x000000FFu)]
-    [InlineData("192.168.1.0", 24, 0x0001A8C0u, 0x00FFFFFFu)]
-    [InlineData("172.16.0.0", 12, 0x000010ACu, 0x0000F0FFu)]
+    [InlineData("10.0.0.0", 8, 0x0A000000u, 0xFF000000u)]
+    [InlineData("192.168.1.0", 24, 0xC0A80100u, 0xFFFFFF00u)]
+    [InlineData("172.16.0.0", 12, 0xAC100000u, 0xFFF00000u)]
     public void Ipv4MasksUseHostOrderAsRequiredByWfp(
         string address, int prefixLength, uint expectedAddress, uint expectedMask)
     {
