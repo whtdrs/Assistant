@@ -1519,7 +1519,7 @@ public partial class VpnPanel : UserControl
         DependencyObject? current = source;
         while (current is not null && current != this)
         {
-            if (current is ListBoxItem or Button or TextBox or ComboBox or
+            if (current is Button or TextBox or ComboBox or ComboBoxItem or
                 CheckBox or System.Windows.Controls.Primitives.ScrollBar or Slider or PasswordBox)
                 return;
 
@@ -1628,11 +1628,27 @@ public partial class VpnPanel : UserControl
             FontSize = 13,
             VerticalContentAlignment = VerticalAlignment.Center
         };
+        var addressInput = new TextBox
+        {
+            Text = subscription.Address,
+            Height = 68,
+            Padding = new Thickness(12, 9, 12, 9),
+            Background = new SolidColorBrush(Color.FromRgb(8, 6, 13)),
+            Foreground = new SolidColorBrush(Color.FromRgb(248, 244, 250)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(57, 38, 75)),
+            BorderThickness = new Thickness(1),
+            CaretBrush = new SolidColorBrush(Color.FromRgb(192, 132, 252)),
+            FontSize = 11,
+            TextWrapping = TextWrapping.Wrap,
+            AcceptsReturn = true,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalContentAlignment = VerticalAlignment.Top
+        };
         var encryptionInfo = new TextBlock
         {
             Text = subscription.IsEncrypted
-                ? "Ссылка подписки: зашифрованная (определено автоматически)."
-                : "Ссылка подписки: обычная. Шифрование задаётся поставщиком подписки.",
+                ? "Формат источника: зашифрованная ссылка. Обработка выполняется поддерживаемым парсером."
+                : "Формат источника: обычная ссылка или конфигурация. Поддержка зависит от формата.",
             Foreground = new SolidColorBrush(Color.FromRgb(196, 160, 232)),
             FontSize = 10,
             TextWrapping = TextWrapping.Wrap,
@@ -1640,7 +1656,7 @@ public partial class VpnPanel : UserControl
         };
         var securityInfo = new TextBlock
         {
-            Text = "Незащищённый HTTP заблокирован политикой безопасности Assistant. Разрешение небезопасного подключения здесь недоступно.",
+            Text = "Незащищённые HTTP-источники блокируются политикой безопасности Assistant.",
             Foreground = new SolidColorBrush(Color.FromRgb(169, 158, 175)),
             FontSize = 10,
             TextWrapping = TextWrapping.Wrap,
@@ -1672,6 +1688,7 @@ public partial class VpnPanel : UserControl
             Cursor = System.Windows.Input.Cursors.Hand,
             Margin = new Thickness(0, 0, 8, 0)
         };
+
         var dialogContent = new StackPanel();
         dialogContent.Children.Add(new TextBlock
         {
@@ -1679,7 +1696,7 @@ public partial class VpnPanel : UserControl
             FontSize = 18,
             FontWeight = FontWeights.SemiBold,
             Foreground = Brushes.White,
-            Margin = new Thickness(0, 0, 0, 14)
+            Margin = new Thickness(0, 0, 0, 16)
         });
         dialogContent.Children.Add(new TextBlock
         {
@@ -1689,6 +1706,14 @@ public partial class VpnPanel : UserControl
             Margin = new Thickness(0, 0, 0, 7)
         });
         dialogContent.Children.Add(nameInput);
+        dialogContent.Children.Add(new TextBlock
+        {
+            Text = "Ссылка или конфигурация подписки",
+            FontSize = 11,
+            Foreground = new SolidColorBrush(Color.FromRgb(169, 158, 175)),
+            Margin = new Thickness(0, 14, 0, 7)
+        });
+        dialogContent.Children.Add(addressInput);
         dialogContent.Children.Add(encryptionInfo);
         dialogContent.Children.Add(securityInfo);
         var actions = new StackPanel
@@ -1703,7 +1728,7 @@ public partial class VpnPanel : UserControl
         var dialog = new Window
         {
             Title = "Параметры подписки",
-            Width = 440,
+            Width = 480,
             SizeToContent = SizeToContent.Height,
             ResizeMode = ResizeMode.NoResize,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -1721,13 +1746,22 @@ public partial class VpnPanel : UserControl
             }
         };
 
-        saveButton.Click += (_, _) =>
+        saveButton.Click += async (_, _) =>
         {
             var name = nameInput.Text.Trim();
-            if (string.IsNullOrWhiteSpace(name))
+            var address = addressInput.Text.Trim();
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(address))
             {
-                nameInput.BorderBrush = Brushes.OrangeRed;
-                nameInput.Focus();
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    nameInput.BorderBrush = Brushes.OrangeRed;
+                    nameInput.Focus();
+                }
+                else
+                {
+                    addressInput.BorderBrush = Brushes.OrangeRed;
+                    addressInput.Focus();
+                }
                 return;
             }
 
@@ -1739,28 +1773,54 @@ public partial class VpnPanel : UserControl
             }
 
             var previous = _subscriptions[index];
-            _subscriptions[index] = previous with
-            {
-                Name = name
-            };
+            saveButton.IsEnabled = false;
+            cancelButton.IsEnabled = false;
+            saveButton.Content = "Проверка…";
             try
             {
-                _store.Save(_subscriptions);
+                var updated = previous with { Name = name, Address = address };
+                if (!string.Equals(previous.Address, address, StringComparison.Ordinal))
+                {
+                    var servers = await _loader.LoadAsync(updated);
+                    updated = updated with
+                    {
+                        Servers = servers,
+                        LastUpdatedAt = DateTimeOffset.UtcNow
+                    };
+                }
+
+                _subscriptions[index] = updated;
+                try
+                {
+                    _store.Save(_subscriptions);
+                }
+                catch
+                {
+                    _subscriptions[index] = previous;
+                    throw;
+                }
+
+                if (!ReferenceEquals(previous.Servers, updated.Servers) &&
+                    !string.Equals(previous.Address, updated.Address, StringComparison.Ordinal))
+                    _engine.ReconcileSubscriptionServers(updated.Id, updated.Servers ?? Array.Empty<VpnServer>());
+
                 RefreshList();
                 SubscriptionsList.SelectedItem = _subscriptions.FirstOrDefault(item => item.Id == subscription.Id);
                 SubscriptionStatusText.Text = "Параметры подписки сохранены.";
                 dialog.DialogResult = true;
             }
-            catch
+            catch (Exception exception)
             {
-                _subscriptions[index] = previous;
+                saveButton.IsEnabled = true;
+                cancelButton.IsEnabled = true;
+                saveButton.Content = "Сохранить";
                 SubscriptionStatusText.Text = "Не удалось сохранить параметры подписки.";
-                MessageBox.Show(dialog, "Изменения не сохранены. Проверьте доступ к локальному хранилищу.",
+                MessageBox.Show(dialog,
+                    $"Изменения не сохранены. Проверьте ссылку и доступ к источнику.\n\n{exception.Message}",
                     "Assistant", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         };
 
-        nameInput.SelectAll();
         dialog.Loaded += (_, _) => nameInput.Focus();
         dialog.ShowDialog();
     }
