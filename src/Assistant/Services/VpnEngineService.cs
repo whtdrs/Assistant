@@ -248,7 +248,8 @@ public sealed class VpnEngineService : IVpnEngine
                 vpnSettings.KillSwitchEnabled,
                 vpnSettings.CustomDnsAddresses,
                 tun2ProxyPackages?.Tun2ProxyArchivePath,
-                tun2ProxyPackages?.WintunArchivePath);
+                tun2ProxyPackages?.WintunArchivePath,
+                vpnSettings.TunnelBackend);
 
             await _writer.WriteLineAsync(JsonSerializer.Serialize(command, JsonOptions));
 
@@ -978,7 +979,8 @@ public sealed class VpnEngineService : IVpnEngine
         bool KillSwitchEnabled = false,
         string? CustomDnsAddresses = null,
         string? Tun2ProxyArchivePath = null,
-        string? WintunArchivePath = null);
+        string? WintunArchivePath = null,
+        string TunnelBackend = "native");
 
     private sealed record BrokerResponse(string Status, string? Message);
 }
