@@ -12,7 +12,7 @@ $programFiles = [IO.Path]::GetFullPath($env:ProgramFiles)
 $serviceName = "AssistantVpnKillSwitch"
 $serviceDirectory = Join-Path $programFiles "Assistant\VpnKillSwitch"
 $engineDirectory = Join-Path $programFiles "Assistant\Vpn\Engine"
-$engineExecutable = Join-Path $engineDirectory "xray.exe"
+$engineExecutable = Join-Path $engineDirectory "sing-box.exe"
 
 if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) {
     throw "Refusing to replace an existing VPN protection service during WFP runtime tests."
@@ -23,8 +23,8 @@ if (Test-Path -LiteralPath $serviceDirectory) {
 if (Test-Path -LiteralPath $engineDirectory) {
     throw "Refusing to overwrite an existing Assistant VPN engine directory."
 }
-if (-not (Test-Path -LiteralPath $env:ASSISTANT_XRAY_EXE -PathType Leaf)) {
-    throw "The pinned Xray executable is required for the service WFP runtime test."
+if ([string]::IsNullOrWhiteSpace($env:ASSISTANT_SINGBOX_EXE) -or -not (Test-Path -LiteralPath $env:ASSISTANT_SINGBOX_EXE -PathType Leaf)) {
+    throw "The pinned sing-box executable is required for the service WFP runtime test."
 }
 
 $probeOutput = Join-Path $env:RUNNER_TEMP "assistant-vpn-wfp-runtime-probe"
@@ -42,7 +42,12 @@ try {
     }
 
     New-Item -ItemType Directory -Path $engineDirectory -Force | Out-Null
-    Copy-Item -LiteralPath $env:ASSISTANT_XRAY_EXE -Destination $engineExecutable -Force
+    Copy-Item -LiteralPath $env:ASSISTANT_SINGBOX_EXE -Destination $engineExecutable -Force
+
+    $wintunDll = Get-ChildItem -Path (Split-Path -Parent $env:ASSISTANT_SINGBOX_EXE) -Filter "wintun.dll" -File -Recurse | Select-Object -First 1
+    if ($null -ne $wintunDll) {
+        Copy-Item -LiteralPath $wintunDll.FullName -Destination (Join-Path $engineDirectory "wintun.dll") -Force
+    }
 
     $env:ASSISTANT_WFP_PROBE_EXE = Join-Path $probeOutput "VpnWfpRuntimeProbe.exe"
     $env:ASSISTANT_WFP_SERVICE_ENGINE_EXE = $engineExecutable
