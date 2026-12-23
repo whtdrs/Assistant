@@ -9,6 +9,7 @@ namespace Assistant.Vpn.KillSwitch;
 /// </summary>
 public static class WfpProviderRegistration
 {
+    private const uint FwpEFilterNotFound = 0x80320003;
     private const uint FwpEProviderNotFound = 0x80320005;
     private const uint FwpESublayerNotFound = 0x80320007;
     private const uint ProviderPersistent = 0x00000001;
@@ -64,20 +65,44 @@ public static class WfpProviderRegistration
                 if ((provider.Flags & ProviderPersistent) == 0)
                     throw new InvalidOperationException(
                         "The existing Assistant WFP provider is not persistent.");
-                return;
+
+                var associatedService = provider.ServiceName == IntPtr.Zero
+                    ? null
+                    : Marshal.PtrToStringUni(provider.ServiceName);
+                if (string.Equals(associatedService, WfpPolicyIdentity.ServiceName,
+                    StringComparison.OrdinalIgnoreCase))
+                    return;
+
+                if (!string.IsNullOrWhiteSpace(associatedService))
+                    throw new InvalidOperationException(
+                        "The existing Assistant WFP provider is associated with an unexpected Windows service.");
+
+                if (HasOwnedFilters(engine))
+                    throw new InvalidOperationException(
+                        "The Assistant WFP provider cannot be migrated while owned filters are installed.");
+
+                // A provider without an auto-start service association has its filters
+                // disabled when BFE starts. Migrate the empty registration before any
+                // traffic filters are installed so persistent policy survives reboot.
+                DeleteSublayerIfPresent(engine);
             }
             finally
             {
                 Native.FwpmFreeMemory(ref existing);
             }
-        }
 
-        if (status != FwpEProviderNotFound)
+            status = Native.FwpmProviderDeleteByKey(engine, ref key);
+            ThrowIfFailed(status, "Migrate Assistant WFP provider service association");
+        }
+        else if (status != FwpEProviderNotFound)
+        {
             ThrowIfFailed(status, "Query Assistant WFP provider");
+        }
 
         using var displayName = new HGlobalString("Assistant VPN");
         using var description = new HGlobalString(
             "Persistent ownership boundary for Assistant VPN network protection.");
+        using var serviceName = new HGlobalString(WfpPolicyIdentity.ServiceName);
 
         var value = new Native.FwpmProvider0
         {
@@ -89,11 +114,38 @@ public static class WfpProviderRegistration
             },
             Flags = ProviderPersistent,
             ProviderData = default,
-            ServiceName = IntPtr.Zero
+            ServiceName = serviceName.Pointer
         };
 
         status = Native.FwpmProviderAdd(engine, ref value, IntPtr.Zero);
         ThrowIfFailed(status, "Register Assistant WFP provider");
+    }
+
+    private static bool HasOwnedFilters(IntPtr engine)
+    {
+        foreach (var filterKey in WfpPolicyIdentity.GetAllOwnedFilterKeys())
+        {
+            var key = filterKey;
+            var status = Native.FwpmFilterGetByKey(engine, ref key, out var filter);
+            if (status == 0)
+            {
+                Native.FwpmFreeMemory(ref filter);
+                return true;
+            }
+
+            if (status != FwpEFilterNotFound)
+                ThrowIfFailed(status, "Check existing Assistant WFP filters");
+        }
+
+        return false;
+    }
+
+    private static void DeleteSublayerIfPresent(IntPtr engine)
+    {
+        var key = WfpPolicyIdentity.SublayerKey;
+        var status = Native.FwpmSubLayerDeleteByKey(engine, ref key);
+        if (status != 0 && status != FwpESublayerNotFound)
+            ThrowIfFailed(status, "Remove old Assistant WFP sublayer registration");
     }
 
     private static void EnsureSublayer(IntPtr engine)
@@ -234,6 +286,13 @@ public static class WfpProviderRegistration
         internal static extern uint FwpmProviderAdd(
             IntPtr engineHandle, ref FwpmProvider0 provider, IntPtr securityDescriptor);
 
+        [DllImport("fwpuclnt.dll", EntryPoint = "FwpmProviderDeleteByKey0")]
+        internal static extern uint FwpmProviderDeleteByKey(IntPtr engineHandle, ref Guid key);
+
+        [DllImport("fwpuclnt.dll", EntryPoint = "FwpmFilterGetByKey0")]
+        internal static extern uint FwpmFilterGetByKey(
+            IntPtr engineHandle, ref Guid key, out IntPtr filter);
+
         [DllImport("fwpuclnt.dll", EntryPoint = "FwpmSubLayerGetByKey0")]
         internal static extern uint FwpmSubLayerGetByKey(
             IntPtr engineHandle, ref Guid key, out IntPtr sublayer);
@@ -241,6 +300,9 @@ public static class WfpProviderRegistration
         [DllImport("fwpuclnt.dll", EntryPoint = "FwpmSubLayerAdd0", CharSet = CharSet.Unicode)]
         internal static extern uint FwpmSubLayerAdd(
             IntPtr engineHandle, ref FwpmSubLayer0 sublayer, IntPtr securityDescriptor);
+
+        [DllImport("fwpuclnt.dll", EntryPoint = "FwpmSubLayerDeleteByKey0")]
+        internal static extern uint FwpmSubLayerDeleteByKey(IntPtr engineHandle, ref Guid key);
 
         [DllImport("fwpuclnt.dll", EntryPoint = "FwpmFreeMemory0")]
         internal static extern void FwpmFreeMemory(ref IntPtr memory);

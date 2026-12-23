@@ -7,6 +7,7 @@ namespace Assistant.Vpn.KillSwitch;
 public static class WfpPolicyIdentity
 {
     public const uint SchemaVersion = 1;
+    public const string ServiceName = "AssistantVpnKillSwitch";
 
     public static readonly Guid ProviderKey =
         new("4B7D1E6A-0C4F-4F39-9C2A-6D8B1F7E5A01");

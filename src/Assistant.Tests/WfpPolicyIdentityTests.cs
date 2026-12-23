@@ -62,6 +62,10 @@ public sealed class WfpPolicyIdentityTests
     }
 
     [Fact]
+    public void ServiceNameMatchesTheInstalledWindowsService() =>
+        Assert.Equal("AssistantVpnKillSwitch", WfpPolicyIdentity.ServiceName);
+
+    [Fact]
     public void PolicySchemaVersionStartsAtOne() =>
         Assert.Equal(1u, WfpPolicyIdentity.SchemaVersion);
 }

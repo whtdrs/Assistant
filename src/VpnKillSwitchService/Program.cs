@@ -5,7 +5,7 @@ namespace AssistantVpnKillSwitchService;
 
 internal static class Program
 {
-    private const string ServiceName = "AssistantVpnKillSwitch";
+    private const string ServiceName = WfpPolicyIdentity.ServiceName;
     private const uint ServiceWin32OwnProcess = 0x00000010;
     private const uint ServiceStartPending = 0x00000002;
     private const uint ServiceStopPending = 0x00000003;
