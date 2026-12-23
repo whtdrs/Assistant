@@ -422,6 +422,7 @@ public partial class VpnPanel : UserControl
     private void UpdateConnectionControls()
     {
         var connected = _engine.IsConnected;
+        UpdateCockpitVisualState(connected);
         ConnectVpnButton.Content = _isDisconnecting
             ? "ОТКЛЮЧЕНИЕ"            : _isConnecting
                 ? "ОТМЕНИТЬ"
@@ -438,6 +439,31 @@ public partial class VpnPanel : UserControl
             (_isConnecting || connected ||
              (!_isRefreshing && ServersList.SelectedItem is VpnServer));
         DisconnectVpnButton.IsEnabled = connected && !_isConnecting && !_isDisconnecting;
+    }
+
+    private void UpdateCockpitVisualState(bool connected)
+    {
+        var coreColor = connected
+            ? System.Windows.Media.Color.FromRgb(192, 132, 252)
+            : _isConnecting
+                ? System.Windows.Media.Color.FromRgb(168, 85, 247)
+                : System.Windows.Media.Color.FromRgb(109, 40, 217);
+        var edgeColor = connected
+            ? System.Windows.Media.Color.FromRgb(233, 213, 255)
+            : System.Windows.Media.Color.FromRgb(46, 16, 80);
+
+        CockpitCoreGlow.Fill = new System.Windows.Media.RadialGradientBrush(
+            new System.Windows.Media.GradientStopCollection
+            {
+                new(coreColor, 0),
+                new(edgeColor, 0.68),
+                new(System.Windows.Media.Color.FromRgb(9, 5, 16), 1)
+            });
+        CockpitCorePulse.Stroke = new System.Windows.Media.SolidColorBrush(
+            connected
+                ? System.Windows.Media.Color.FromRgb(233, 213, 255)
+                : System.Windows.Media.Color.FromRgb(192, 132, 252));
+        CockpitCorePulse.Opacity = connected ? 0.58 : 0.28;
     }
 
     private async void AddSubscription_Click(object sender, RoutedEventArgs e)
