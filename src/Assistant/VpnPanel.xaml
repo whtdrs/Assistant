@@ -261,7 +261,7 @@
                                               Stroke="#A985D0" StrokeThickness="1.35" Opacity="0.88" Fill="Transparent"/>
 
                                         <!-- Local mesh routes create a denser, coherent network -->
-                                        <Path Data="M 188,145 C 255,165 275,207 211,316 M 188,145 C 250,95 322,88 388,139 M 388,139 C 355,192 388,240 449,286 M 388,139 C 462,154 520,160 578,150 M 449,286 C 472,340 565,369 675,358 M 578,150 C 560,213 583,271 675,358 M 211,316 C 278,354 355,350 449,286 M 388,139 C 430,92 501,84 578,150"
+                                        <Path Data="M 188,145 C 255,165 275,207 211,316 M 188,145 C 250,95 322,88 388,139 M 388,139 C 355,192 388,240 449,286 M 388,139 C 462,154 520,160 578,150 M 449,286 C 472,340 565,369 675,358 M 578,150 C 560,213 583,271 675,358 M 211,316 C 278,354 355,350 449,286 M 388,139 C 430,92 501,84 578,150 M 188,145 C 158,159 148,182 157,207 M 211,316 C 228,279 230,244 211,216 M 388,139 C 425,113 457,108 490,128 M 578,150 C 610,157 631,171 644,193"
                                               Stroke="#76588E" StrokeThickness="0.95" Opacity="0.72" Fill="Transparent"/>
 
                                         <!-- Regional nodes sit on the illustrated continents -->
@@ -271,6 +271,10 @@
                                         <Ellipse Canvas.Left="439" Canvas.Top="276" Width="20" Height="20" Stroke="#C5A0E8" StrokeThickness="1.5" Fill="#100A18"/>
                                         <Ellipse Canvas.Left="568" Canvas.Top="140" Width="20" Height="20" Stroke="#D4B4F1" StrokeThickness="1.6" Fill="#100A18"/>
                                         <Ellipse Canvas.Left="665" Canvas.Top="348" Width="20" Height="20" Stroke="#C5A0E8" StrokeThickness="1.5" Fill="#100A18"/>
+                                        <Ellipse Canvas.Left="147" Canvas.Top="197" Width="17" Height="17" Stroke="#A985D0" StrokeThickness="1.35" Fill="#100A18"/>
+                                        <Ellipse Canvas.Left="203" Canvas.Top="207" Width="17" Height="17" Stroke="#A985D0" StrokeThickness="1.35" Fill="#100A18"/>
+                                        <Ellipse Canvas.Left="481" Canvas.Top="119" Width="17" Height="17" Stroke="#A985D0" StrokeThickness="1.35" Fill="#100A18"/>
+                                        <Ellipse Canvas.Left="635" Canvas.Top="184" Width="17" Height="17" Stroke="#A985D0" StrokeThickness="1.35" Fill="#100A18"/>
 
                                         <!-- Central hub remains behind the power control -->
                                         <Ellipse Canvas.Left="394" Canvas.Top="234" Width="32" Height="32"
@@ -303,15 +307,9 @@
                                                             </Ellipse.Effect>
                                                         </Ellipse>
                                                         <Ellipse x:Name="PowerSurface"
+                                                                 Fill="{TemplateBinding Background}"
                                                                  Stroke="{TemplateBinding BorderBrush}"
                                                                  StrokeThickness="{TemplateBinding BorderThickness}">
-                                                            <Ellipse.Fill>
-                                                                <RadialGradientBrush GradientOrigin="0.32,0.22">
-                                                                    <GradientStop Color="#392052" Offset="0"/>
-                                                                    <GradientStop Color="#21132F" Offset="0.58"/>
-                                                                    <GradientStop Color="#100B1A" Offset="1"/>
-                                                                </RadialGradientBrush>
-                                                            </Ellipse.Fill>
                                                             <Ellipse.Effect>
                                                                 <DropShadowEffect Color="#8B5CF6" BlurRadius="25"
                                                                                   ShadowDepth="0" Opacity="0.32"/>
