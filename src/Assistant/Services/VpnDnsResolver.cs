@@ -45,7 +45,8 @@ internal static class VpnDnsResolver
                 (address.AddressFamily == AddressFamily.InterNetworkV6 &&
                  (address.IsIPv6LinkLocal || address.IsIPv6SiteLocal)) ||
                 (address.AddressFamily == AddressFamily.InterNetwork &&
-                 address.GetAddressBytes()[0] is 0 or 127 or >= 224) ||
+                 (address.GetAddressBytes()[0] is 0 or 127 or >= 224 ||
+                  (address.GetAddressBytes()[0] == 169 && address.GetAddressBytes()[1] == 254))) ||
                 (address.AddressFamily != AddressFamily.InterNetwork &&
                  address.AddressFamily != AddressFamily.InterNetworkV6))
                 throw new InvalidOperationException(
