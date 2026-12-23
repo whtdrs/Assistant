@@ -56,6 +56,13 @@ This is a planning model only. It does not marshal conditions into native WFP st
 
 Important interaction: Xray's current `autoSystemWfpBlockLeak` implementation creates its own dynamic WFP sublayer and a hard permit for the Xray executable (`FWPM_FILTER_FLAG_CLEAR_ACTION_RIGHT`). That permit can override lower-sublayer block policy for the engine process. When Assistant's persistent policy is armed, the Xray-owned leak policy must therefore be disabled for that engine session; the persistent service policy must own both the tunnel permit and the endpoint-restricted bootstrap exception. Running both policies together would make the bootstrap restriction ineffective. This transition must be coordinated before native filter installation is enabled.
 
+
+## Native persistent filter installer checkpoint
+
+`WfpFilterInstaller` now maps the canonical policy to native `FWPM_FILTER0` structures and calls the WFP user-mode API. Installation and removal are transactional. Installation replaces only Assistant's reserved filter keys, adds persistent filters under the registered provider/sublayer, and reads each filter back before committing. Readback checks provider ownership, layer, sublayer, action, persistent flags, weight, filter ID, condition identifiers, match modes, value types, and the actual numeric/address/application-ID values. Cleanup first verifies that a filter with a reserved key is actually owned by Assistant; a key collision with another provider is a hard error, not permission to delete it.
+
+The installer is internal to the service and test assemblies. **It is not yet called by the Windows service or Broker.** The current service still only registers the provider and sublayer; no traffic filters are installed and no network traffic is changed by this checkpoint. The remaining work is the authenticated Broker-to-service control protocol, durable policy manifest and reboot reconciliation, and safe stop/recovery ordering. Do not expose a user-facing Kill Switch toggle until those pieces and Windows runtime tests are complete.
+
 ## Filter lifetime and crash policy
 
 Do not assume that a dynamic WFP session is fail-closed. Microsoft documents that dynamic-session objects are deleted when the owning session ends, including when its process terminates. That behavior is useful for cleanup but would remove the block policy if the service crashes.
