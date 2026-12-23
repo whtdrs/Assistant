@@ -65,6 +65,10 @@ internal static class WfpFilterInstaller
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("WFP filters are available only on Windows.");
 
+        if (plan.TunnelLuid == 0)
+            throw new InvalidOperationException(
+                "A verified TUN interface LUID is required before opening the dynamic permit session.");
+
         lock (SyncRoot)
         {
             WfpProviderRegistration.EnsureRegistered();
@@ -153,8 +157,10 @@ internal static class WfpFilterInstaller
         if (plan.Rules.Count == 0)
             throw new ArgumentException("The WFP policy plan contains no filters.", nameof(plan));
 
-        var canonical = WfpPolicyPlanBuilder.Create(
-            plan.TunnelLuid, plan.EngineExecutablePath, plan.BootstrapEndpoint);
+        var canonical = plan.TunnelLuid == 0
+            ? WfpPolicyPlanBuilder.CreateBase(plan.EngineExecutablePath, plan.BootstrapEndpoint)
+            : WfpPolicyPlanBuilder.Create(
+                plan.TunnelLuid, plan.EngineExecutablePath, plan.BootstrapEndpoint);
         if (!string.Equals(plan.EngineExecutablePath, canonical.EngineExecutablePath,
             StringComparison.OrdinalIgnoreCase) ||
             plan.Rules.Count != canonical.Rules.Count)

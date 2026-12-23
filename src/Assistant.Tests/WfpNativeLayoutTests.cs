@@ -39,6 +39,24 @@ public sealed class WfpNativeLayoutTests
         Assert.Equal(expectedMask, value.Mask);
     }
 
+
+    [Fact]
+    public void PolicyInstallerAcceptsCanonicalBaseOnlyPlan()
+    {
+        var plan = WfpPolicyPlanBuilder.CreateBase(
+            @"C:\Program Files\Assistant\Vpn\Engine\xray.exe",
+            EndpointForBasePlan());
+
+        WfpFilterInstaller.ValidatePlan(plan);
+    }
+
+    private static VpnBootstrapEndpoint EndpointForBasePlan()
+    {
+        Assert.True(VpnBootstrapEndpoint.TryCreate(
+            "1.1.1.1", VpnTransportProtocol.Tcp, 443, out var endpoint));
+        return endpoint!;
+    }
+
     [Fact]
     public void PolicyInstallerRejectsIncompleteOrModifiedPlans()
     {

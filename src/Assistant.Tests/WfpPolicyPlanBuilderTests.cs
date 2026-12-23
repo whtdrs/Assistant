@@ -9,6 +9,25 @@ public sealed class WfpPolicyPlanBuilderTests
     private const ulong TunnelLuid = 0x12345678;
     private const string EnginePath = @"C:\Program Files\Assistant\Vpn\Engine\xray.exe";
 
+
+    [Fact]
+    public void BasePolicyCanBeCreatedBeforeTheTunnelInterfaceExists()
+    {
+        var basePlan = WfpPolicyPlanBuilder.CreateBase(
+            EnginePath, Endpoint("1.1.1.1"));
+        var connectedPlan = CreatePlan("1.1.1.1", VpnTransportProtocol.Tcp, 443);
+        var expectedBaseRules = connectedPlan.Rules.Where(rule => rule.Persistent).ToArray();
+
+        Assert.Equal(0ul, basePlan.TunnelLuid);
+        Assert.All(basePlan.Rules, rule => Assert.True(rule.Persistent));
+        Assert.Equal(expectedBaseRules.Select(rule => rule.Key), basePlan.Rules.Select(rule => rule.Key));
+        for (var index = 0; index < expectedBaseRules.Length; index++)
+        {
+            Assert.Equal(expectedBaseRules[index].Purpose, basePlan.Rules[index].Purpose);
+            Assert.True(expectedBaseRules[index].Conditions.SequenceEqual(basePlan.Rules[index].Conditions));
+        }
+    }
+
     [Fact]
     public void BuildsBothAddressFamiliesAcrossAllFourAleLayers()
     {

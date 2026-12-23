@@ -106,9 +106,26 @@ public static class WfpPolicyPlanBuilder
     public static WfpPolicyPlan Create(
         ulong tunnelLuid,
         string engineExecutablePath,
-        VpnBootstrapEndpoint bootstrapEndpoint)
+        VpnBootstrapEndpoint bootstrapEndpoint) =>
+        CreateCore(tunnelLuid, engineExecutablePath, bootstrapEndpoint, includeTunnelPermits: true);
+
+    /// <summary>
+    /// Creates the persistent base policy before the VPN engine starts.
+    /// No TUN LUID is needed because interface permits are installed separately
+    /// after the broker verifies the tunnel and its default route.
+    /// </summary>
+    public static WfpPolicyPlan CreateBase(
+        string engineExecutablePath,
+        VpnBootstrapEndpoint bootstrapEndpoint) =>
+        CreateCore(0, engineExecutablePath, bootstrapEndpoint, includeTunnelPermits: false);
+
+    private static WfpPolicyPlan CreateCore(
+        ulong tunnelLuid,
+        string engineExecutablePath,
+        VpnBootstrapEndpoint bootstrapEndpoint,
+        bool includeTunnelPermits)
     {
-        if (tunnelLuid == 0)
+        if (includeTunnelPermits && tunnelLuid == 0)
             throw new ArgumentOutOfRangeException(nameof(tunnelLuid));
 
         if (string.IsNullOrWhiteSpace(engineExecutablePath) ||
@@ -134,34 +151,39 @@ public static class WfpPolicyPlanBuilder
                 [new(WfpConditionField.Flags, WfpConditionMatch.AllSet, IsLoopbackFlag)],
                 clearActionRight: false);
 
-            Add(layer, "tunnel", "Permit traffic through the verified VPN interface", WfpFilterAction.Permit,
-                TunnelPermitWeight,
-                [
-                    new(WfpConditionField.LocalInterface, NumericValue: tunnelLuid),
-                    new(WfpConditionField.LocalAddress, Address: tunnelAddress,
-                        PrefixLength: tunnelAddress.GetAddressBytes().Length * 8),
-                    new(isConnect ? WfpConditionField.NextHopInterface : WfpConditionField.ArrivalInterface,
-                        NumericValue: tunnelLuid)
-                ],
-                clearActionRight: false,
-                persistent: false);
-
-            // ALE interface metadata is direction-asymmetric during flow reauthorization:
-            // outbound flows have ArrivalInterface (not NextHopInterface) on response packets,
-            // while inbound flows have NextHopInterface (not ArrivalInterface). Match only
-            // reauthorization traffic on the opposite interface field.
-            Add(layer, "tunnel-reauth", "Permit reauthorized traffic through the verified VPN interface",
-                WfpFilterAction.Permit, TunnelPermitWeight,
-                [
-                    new(WfpConditionField.LocalInterface, NumericValue: tunnelLuid),
-                    new(WfpConditionField.LocalAddress, Address: tunnelAddress,
-                        PrefixLength: tunnelAddress.GetAddressBytes().Length * 8),
-                    new(isConnect ? WfpConditionField.ArrivalInterface : WfpConditionField.NextHopInterface,
-                        NumericValue: tunnelLuid),
-                    new(WfpConditionField.Flags, WfpConditionMatch.AllSet, IsReauthorizeFlag)
-                ],
-                clearActionRight: false,
-                persistent: false);
+            if (includeTunnelPermits)
+            {
+                Add(layer, "tunnel", "Permit traffic through the verified VPN interface", WfpFilterAction.Permit,
+                    TunnelPermitWeight,
+                    [
+                        new(WfpConditionField.LocalInterface, NumericValue: tunnelLuid),
+                        new(WfpConditionField.LocalAddress, Address: tunnelAddress,
+                            PrefixLength: tunnelAddress.GetAddressBytes().Length * 8),
+                        new(isConnect ? WfpConditionField.NextHopInterface : WfpConditionField.ArrivalInterface,
+                            NumericValue: tunnelLuid)
+                    ],
+                    clearActionRight: false,
+                    persistent: false);
+    
+                // ALE interface metadata is direction-asymmetric during flow reauthorization:
+                // outbound flows have ArrivalInterface (not NextHopInterface) on response packets,
+                // while inbound flows have NextHopInterface (not ArrivalInterface). Match only
+                // reauthorization traffic on the opposite interface field.
+                Add(layer, "tunnel-reauth", "Permit reauthorized traffic through the verified VPN interface",
+                    WfpFilterAction.Permit, TunnelPermitWeight,
+                    [
+                        new(WfpConditionField.LocalInterface, NumericValue: tunnelLuid),
+                        new(WfpConditionField.LocalAddress, Address: tunnelAddress,
+                            PrefixLength: tunnelAddress.GetAddressBytes().Length * 8),
+                        new(isConnect ? WfpConditionField.ArrivalInterface : WfpConditionField.NextHopInterface,
+                            NumericValue: tunnelLuid),
+                        new(WfpConditionField.Flags, WfpConditionMatch.AllSet, IsReauthorizeFlag)
+                    ],
+                    clearActionRight: false,
+                    persistent: false);
+    
+    
+            }
 
             var lanPrefixes = isIpv6 ? Ipv6Lan : Ipv4Lan;
             for (var index = 0; index < lanPrefixes.Length; index++)
