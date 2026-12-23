@@ -189,7 +189,7 @@ public sealed class VpnEngineService : IVpnEngine
             await _writer.WriteLineAsync(JsonSerializer.Serialize(command, JsonOptions));
 
             var responseLine = await _reader.ReadLineAsync()
-                .WaitAsync(TimeSpan.FromSeconds(35), cancellationToken);
+                .WaitAsync(TimeSpan.FromSeconds(vpnSettings.KillSwitchEnabled ? 55 : 35), cancellationToken);
 
             var response = responseLine is null
                 ? null
@@ -408,7 +408,8 @@ public sealed class VpnEngineService : IVpnEngine
                         JsonSerializer.Serialize(
                             new BrokerCommand(disarmKillSwitch ? "disarm" : "stop"), JsonOptions));
 
-                    await _brokerExit.Task.WaitAsync(TimeSpan.FromSeconds(15));
+                    await _brokerExit.Task.WaitAsync(TimeSpan.FromSeconds(
+                        Volatile.Read(ref _killSwitchEnabledForSession) != 0 ? 35 : 15));
                 }
             }
             catch

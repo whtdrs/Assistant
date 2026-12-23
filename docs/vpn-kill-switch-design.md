@@ -130,7 +130,9 @@ Windows integration tests on a disposable VM:
 - No claim of protection before the Windows VM matrix passes.
 - No changes to `main` or PR base branch.
 
-This checkpoint records the implementation contract and the first service/WFP registration milestone. The service host and persistent provider/sublayer registration are implemented, but no traffic filters are installed. This is not yet a Kill Switch and does not change network behavior.
+The current implementation includes a persistent WFP policy installer, a Windows service command host, a durable Arming/Armed/Disarming manifest, and an elevated Broker integration path. When the setting is enabled, the Broker resolves the server hostname before arming, rewrites the engine endpoint to a literal IP while preserving TLS SNI, arms the persistent base policy before engine startup, and requests dynamic TUN permits only after the interface and Windows route are verified. Xray's own dynamic WFP leak filters are removed from that session's config so they cannot override the service-owned bootstrap boundary. A one-second service monitor revokes dynamic permits if the tunnel route or interface becomes invalid.
+
+The setting defaults off and is not exposed in the UI. No claim of production readiness is made: the native WFP policy, crash recovery, service installation, upgrade/uninstall, sleep/resume and network handoff still require runtime validation on disposable Windows systems.
 
 ## Stable WFP ownership identifiers
 

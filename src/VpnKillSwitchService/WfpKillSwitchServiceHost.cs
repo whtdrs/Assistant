@@ -546,15 +546,16 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
             };
             if (NetworkInterface.GetAllNetworkInterfaces().Any(network =>
                 {
-                    if (network.OperationalStatus != OperationalStatus.Up ||
-                        (!network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) &&
-                         !network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase)))
+                    if (network.OperationalStatus != OperationalStatus.Up)
                         return false;
 
-                    var properties = network.GetIPProperties();
-                    var hasTunnelAddress = properties.UnicastAddresses.Any(unicast =>
+                    var isAssistantNamed =
+                        network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
+                        network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase);
+                    var hasTunnelAddress = network.GetIPProperties().UnicastAddresses.Any(unicast =>
                         tunnelAddresses.Any(address => address.Equals(unicast.Address)));
-                    return hasTunnelAddress || VpnRouteMonitor.IsTrafficRoutedThrough(network);
+                    return (isAssistantNamed || hasTunnelAddress) &&
+                        VpnRouteMonitor.IsTrafficRoutedThrough(network);
                 }))
                 return false;
         }

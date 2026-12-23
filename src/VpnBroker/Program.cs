@@ -237,11 +237,14 @@ internal static class Program
 
             await RunEngineCommandLoopAsync(reader, writer, engineProcess, killSwitchEnabled);
         }
-        catch
+        catch (Exception exception)
         {
             try
             {
-                await SendAsync(writer, "error", "VPN engine could not be started or stopped safely.");
+                var message = killSwitchEnabled
+                    ? $"VPN with Kill Switch could not be started safely: {exception.Message}"
+                    : "VPN engine could not be started or stopped safely.";
+                await SendAsync(writer, "error", message);
             }
             catch
             {
