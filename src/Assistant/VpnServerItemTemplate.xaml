@@ -45,13 +45,11 @@
                         <Border Background="#241333" BorderBrush="#65418A"
                                 BorderThickness="1" CornerRadius="5"
                                 Padding="6,2" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding LatencyLabel}"
-                                       Foreground="#C4A0E8" FontSize="10"
-                                       HorizontalAlignment="Right" VerticalAlignment="Center"
-                                       Margin="0,0,8,0"/>
                             <TextBlock Text="{Binding Protocol}" Foreground="#E3C8FF"
                                        FontSize="8" FontWeight="SemiBold"/>
                         </Border>
+                        <TextBlock Text="{Binding LatencyLabel}" Foreground="#C4A0E8"
+                                   FontSize="9" VerticalAlignment="Center" Margin="8,0,0,0"/>
                         <TextBlock Text="  PRIVATE NODE" Foreground="#85748F"
                                    FontSize="8" VerticalAlignment="Center"/>
                     </StackPanel>
