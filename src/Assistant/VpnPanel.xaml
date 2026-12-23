@@ -223,7 +223,7 @@
                                       IsHitTestVisible="False"/>
                                 <Viewbox Stretch="UniformToFill" IsHitTestVisible="False" Opacity="0.88">
                                     <Viewbox.Effect>
-                                        <BlurEffect Radius="2.6" KernelType="Gaussian"/>
+                                        <BlurEffect Radius="4.2" KernelType="Gaussian"/>
                                     </Viewbox.Effect>
                                     <Canvas Width="820" Height="500">
                                         <!-- Fine latitude / longitude guides extend to the full panel edges -->
@@ -235,53 +235,62 @@
                                                  Stroke="#2A2035" StrokeThickness="0.9" Fill="Transparent"
                                                  Opacity="0.55"/>
 
-                                        <!-- World geography: softly shaded, detailed coast silhouettes -->
-                                        <Path Data="M 75,116 L 92,88 121,70 151,73 173,57 201,66 218,58 244,74 263,96 253,119 235,132 229,154 208,164 195,187 172,195 157,216 133,207 121,187 103,180 91,155 78,145 Z"
-                                              Fill="#15111D" Stroke="#453451" StrokeThickness="1.25"/>
-                                        <Path Data="M 178,215 L 202,201 224,208 243,228 249,255 241,284 233,310 225,345 207,383 194,417 180,399 181,366 170,337 168,306 155,278 159,248 Z"
-                                              Fill="#14101B" Stroke="#403049" StrokeThickness="1.2"/>
-                                        <Path Data="M 328,108 L 350,87 377,82 396,69 424,78 447,68 471,81 495,72 519,88 545,81 569,96 593,91 618,108 645,112 671,135 659,157 636,165 619,187 592,184 576,207 549,203 527,221 503,213 485,230 461,220 442,237 420,224 399,232 382,211 360,211 345,190 322,179 312,154 Z"
-                                              Fill="#15111D" Stroke="#453451" StrokeThickness="1.25"/>
-                                        <Path Data="M 425,226 L 450,214 476,223 494,245 502,273 493,303 481,331 468,363 449,397 430,381 419,351 405,325 399,292 389,266 400,242 Z"
-                                              Fill="#14101B" Stroke="#403049" StrokeThickness="1.2"/>
-                                        <Path Data="M 635,327 L 660,316 685,324 704,341 716,365 702,386 678,392 655,381 639,359 Z"
-                                              Fill="#15111D" Stroke="#453451" StrokeThickness="1.2"/>
-                                        <!-- Small island groups -->
-                                        <Path Data="M 300,166 L 307,159 313,165 310,175 Z M 319,181 L 325,177 329,184 324,190 Z M 720,254 L 726,249 731,255 726,262 Z"
-                                              Fill="#181320" Stroke="#382B44" StrokeThickness="0.8"/>
+                                         <!-- A clean orbital network globe replaces the crude enlarged continent shapes. -->
+                                        <Ellipse Canvas.Left="174" Canvas.Top="14" Width="472" Height="472"
+                                                 Stroke="#332640" StrokeThickness="1.15" Fill="#090711"
+                                                 Opacity="0.76"/>
+                                        <Ellipse Canvas.Left="220" Canvas.Top="14" Width="380" Height="472"
+                                                 Stroke="#30233D" StrokeThickness="0.9" Fill="Transparent"
+                                                 Opacity="0.72"/>
+                                        <Ellipse Canvas.Left="292" Canvas.Top="14" Width="236" Height="472"
+                                                 Stroke="#30233D" StrokeThickness="0.9" Fill="Transparent"
+                                                 Opacity="0.62"/>
+                                        <Ellipse Canvas.Left="174" Canvas.Top="80" Width="472" Height="340"
+                                                 Stroke="#30233D" StrokeThickness="0.9" Fill="Transparent"
+                                                 Opacity="0.72"/>
+                                        <Ellipse Canvas.Left="174" Canvas.Top="150" Width="472" Height="200"
+                                                 Stroke="#30233D" StrokeThickness="0.85" Fill="Transparent"
+                                                 Opacity="0.62"/>
+                                        <Path Data="M 184,250 C 278,198 542,198 636,250 M 184,250 C 278,302 542,302 636,250"
+                                              Stroke="#453451" StrokeThickness="0.9" Opacity="0.66" Fill="Transparent"/>
+                                        <Path Data="M 54,250 C 158,76 286,48 410,64 C 546,40 672,88 766,250 M 54,250 C 158,424 286,452 410,436 C 546,460 672,412 766,250"
+                                              Stroke="#332640" StrokeThickness="1" Opacity="0.7" Fill="Transparent"/>
 
-                                        <!-- Coastline detail strokes -->
-                                        <Path Data="M 105,103 C 139,86 180,91 211,111 M 112,160 C 139,176 163,177 188,163 M 183,236 C 208,253 216,285 207,316 M 350,111 C 385,94 421,101 447,118 M 475,102 C 518,117 552,133 581,157 M 424,252 C 449,275 457,314 446,347"
-                                              Stroke="#33263E" StrokeThickness="0.8" Opacity="0.72" Fill="Transparent"/>
+                                        <!-- Long-haul links sweep across the globe in smooth orbital arcs. -->
+                                        <Path Data="M 68,160 C 190,8 320,34 410,126 C 506,226 640,226 752,112
+                                                    M 48,340 C 176,470 302,430 410,330 C 520,226 644,258 772,390
+                                                    M 116,80 C 230,186 330,192 410,126 C 500,44 604,74 714,174
+                                                    M 98,418 C 220,314 330,302 410,330 C 512,420 624,412 730,300
+                                                    M 178,42 C 272,112 324,214 410,250 C 500,284 558,380 650,454
+                                                    M 170,458 C 266,364 328,284 410,250 C 500,214 562,116 650,46"
+                                              Stroke="#795C98" StrokeThickness="1.1" Opacity="0.72" Fill="Transparent"/>
+                                        <Path Data="M 68,160 C 190,8 320,34 410,126 C 506,226 640,226 752,112
+                                                    M 48,340 C 176,470 302,430 410,330 C 520,226 644,258 772,390"
+                                              Stroke="#B38BD8" StrokeThickness="1.35" Opacity="0.78" Fill="Transparent"/>
 
-                                        <!-- Primary backbone routes, anchored to populated land regions -->
-                                        <Path Data="M 188,145 C 255,112 324,115 388,139 M 388,139 C 453,104 515,112 578,150 M 188,145 C 195,205 203,260 211,316 M 211,316 C 284,286 339,231 388,139 M 388,139 C 405,194 427,246 449,286 M 449,286 C 502,250 541,197 578,150 M 449,286 C 526,309 596,337 675,358 M 578,150 C 625,190 650,242 675,358"
-                                              Stroke="#30233D" StrokeThickness="5" Opacity="0.5" Fill="Transparent"/>
-                                        <Path Data="M 188,145 C 255,112 324,115 388,139 M 388,139 C 453,104 515,112 578,150 M 188,145 C 195,205 203,260 211,316 M 211,316 C 284,286 339,231 388,139 M 388,139 C 405,194 427,246 449,286 M 449,286 C 502,250 541,197 578,150 M 449,286 C 526,309 596,337 675,358 M 578,150 C 625,190 650,242 675,358"
-                                              Stroke="#A985D0" StrokeThickness="1.35" Opacity="0.88" Fill="Transparent"/>
+                                        <!-- Secondary connections create a deliberate mesh, not random crossing lines. -->
+                                        <Path Data="M 68,160 C 160,206 244,242 330,250
+                                                    M 330,250 C 430,254 540,218 650,164
+                                                    M 98,418 C 196,354 264,318 330,250
+                                                    M 330,250 C 430,184 520,128 714,174
+                                                    M 178,42 C 258,102 300,166 330,250
+                                                    M 410,126 C 448,192 452,266 410,330
+                                                    M 650,46 C 582,116 520,180 490,250
+                                                    M 490,250 C 552,306 622,354 730,300"
+                                              Stroke="#5B456F" StrokeThickness="0.9" Opacity="0.72" Fill="Transparent"/>
 
-                                        <!-- Full-panel perimeter links and local mesh routes -->
-                                        <Path Data="M 188,145 C 255,165 275,207 211,316 M 188,145 C 250,95 322,88 388,139 M 388,139 C 355,192 388,240 449,286 M 388,139 C 462,154 520,160 578,150 M 449,286 C 472,340 565,369 675,358 M 578,150 C 560,213 583,271 675,358 M 211,316 C 278,354 355,350 449,286 M 388,139 C 430,92 501,84 578,150 M 188,145 C 158,159 148,182 157,207 M 211,316 C 228,279 230,244 211,216 M 388,139 C 425,113 457,108 490,128 M 578,150 C 610,157 631,171 644,193 M 188,145 C 115,112 62,130 28,190 M 211,316 C 142,380 88,396 22,362 M 388,139 C 332,50 254,24 174,44 M 449,286 C 530,430 632,466 790,430 M 578,150 C 680,92 748,108 800,170 M 211,316 C 286,430 350,470 410,490"
-                                              Stroke="#76588E" StrokeThickness="0.95" Opacity="0.72" Fill="Transparent"/>
-
-                                        <!-- Regional nodes sit on the illustrated continents -->
-                                        <Ellipse Canvas.Left="178" Canvas.Top="135" Width="20" Height="20" Stroke="#D4B4F1" StrokeThickness="1.6" Fill="#100A18"/>
-                                        <Ellipse Canvas.Left="201" Canvas.Top="306" Width="20" Height="20" Stroke="#C5A0E8" StrokeThickness="1.5" Fill="#100A18"/>
-                                        <Ellipse Canvas.Left="378" Canvas.Top="129" Width="20" Height="20" Stroke="#D4B4F1" StrokeThickness="1.6" Fill="#100A18"/>
-                                        <Ellipse Canvas.Left="439" Canvas.Top="276" Width="20" Height="20" Stroke="#C5A0E8" StrokeThickness="1.5" Fill="#100A18"/>
-                                        <Ellipse Canvas.Left="568" Canvas.Top="140" Width="20" Height="20" Stroke="#D4B4F1" StrokeThickness="1.6" Fill="#100A18"/>
-                                        <Ellipse Canvas.Left="665" Canvas.Top="348" Width="20" Height="20" Stroke="#C5A0E8" StrokeThickness="1.5" Fill="#100A18"/>
-                                        <Ellipse Canvas.Left="147" Canvas.Top="197" Width="17" Height="17" Stroke="#A985D0" StrokeThickness="1.35" Fill="#100A18"/>
-                                        <Ellipse Canvas.Left="203" Canvas.Top="207" Width="17" Height="17" Stroke="#A985D0" StrokeThickness="1.35" Fill="#100A18"/>
-                                        <Ellipse Canvas.Left="481" Canvas.Top="119" Width="17" Height="17" Stroke="#A985D0" StrokeThickness="1.35" Fill="#100A18"/>
-                                        <Ellipse Canvas.Left="635" Canvas.Top="184" Width="17" Height="17" Stroke="#A985D0" StrokeThickness="1.35" Fill="#100A18"/>
-                                        <Ellipse Canvas.Left="18" Canvas.Top="181" Width="18" Height="18" Stroke="#A985D0" StrokeThickness="1.4" Fill="#100A18"/>
-                                        <Ellipse Canvas.Left="14" Canvas.Top="352" Width="18" Height="18" Stroke="#A985D0" StrokeThickness="1.4" Fill="#100A18"/>
-                                        <Ellipse Canvas.Left="790" Canvas.Top="160" Width="18" Height="18" Stroke="#A985D0" StrokeThickness="1.4" Fill="#100A18"/>
-                                        <Ellipse Canvas.Left="780" Canvas.Top="420" Width="18" Height="18" Stroke="#A985D0" StrokeThickness="1.4" Fill="#100A18"/>
-                                        <Ellipse Canvas.Left="165" Canvas.Top="35" Width="16" Height="16" Stroke="#A985D0" StrokeThickness="1.3" Fill="#100A18"/>
-                                        <Ellipse Canvas.Left="402" Canvas.Top="478" Width="16" Height="16" Stroke="#A985D0" StrokeThickness="1.3" Fill="#100A18"/>
-
+                                        <!-- Network hubs are distributed across the globe and perimeter. -->
+                                        <Ellipse Canvas.Left="58" Canvas.Top="150" Width="20" Height="20" Stroke="#C5A0E8" StrokeThickness="1.5" Fill="#100A18"/>
+                                        <Ellipse Canvas.Left="168" Canvas.Top="32" Width="18" Height="18" Stroke="#B994DA" StrokeThickness="1.35" Fill="#100A18"/>
+                                        <Ellipse Canvas.Left="320" Canvas.Top="240" Width="20" Height="20" Stroke="#D4B4F1" StrokeThickness="1.6" Fill="#100A18"/>
+                                        <Ellipse Canvas.Left="400" Canvas.Top="116" Width="20" Height="20" Stroke="#D4B4F1" StrokeThickness="1.6" Fill="#100A18"/>
+                                        <Ellipse Canvas.Left="400" Canvas.Top="320" Width="20" Height="20" Stroke="#C5A0E8" StrokeThickness="1.5" Fill="#100A18"/>
+                                        <Ellipse Canvas.Left="480" Canvas.Top="240" Width="20" Height="20" Stroke="#D4B4F1" StrokeThickness="1.6" Fill="#100A18"/>
+                                        <Ellipse Canvas.Left="640" Canvas.Top="154" Width="20" Height="20" Stroke="#C5A0E8" StrokeThickness="1.5" Fill="#100A18"/>
+                                        <Ellipse Canvas.Left="720" Canvas.Top="102" Width="18" Height="18" Stroke="#B994DA" StrokeThickness="1.35" Fill="#100A18"/>
+                                        <Ellipse Canvas.Left="720" Canvas.Top="290" Width="18" Height="18" Stroke="#B994DA" StrokeThickness="1.35" Fill="#100A18"/>
+                                        <Ellipse Canvas.Left="40" Canvas.Top="330" Width="18" Height="18" Stroke="#B994DA" StrokeThickness="1.35" Fill="#100A18"/>
+                                        <Ellipse Canvas.Left="640" Canvas.Top="444" Width="18" Height="18" Stroke="#B994DA" StrokeThickness="1.35" Fill="#100A18"/>
                                         <!-- Central hub remains behind the power control -->
                                         <Ellipse Canvas.Left="394" Canvas.Top="234" Width="32" Height="32"
                                                  Fill="#21152D" Stroke="#C9A6E8" StrokeThickness="1.4"/>
