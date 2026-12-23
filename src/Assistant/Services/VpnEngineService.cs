@@ -968,7 +968,8 @@ public sealed class VpnEngineService : IVpnEngine
         string? Address = null,
         string? Engine = null,
         string? DnsProfile = null,
-        bool KillSwitchEnabled = false);
+        bool KillSwitchEnabled = false,
+        string? CustomDnsAddresses = null);
 
     private sealed record BrokerResponse(string Status, string? Message);
 }
