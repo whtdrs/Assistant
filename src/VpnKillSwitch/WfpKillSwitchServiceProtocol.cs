@@ -37,10 +37,6 @@ public static class WfpKillSwitchServiceClient
     private const uint ServiceStopped = 1;
     private const uint ServiceStartPending = 2;
     private const uint ServiceRunning = 4;
-    private const uint ServiceStopPending = 3;
-    private const uint ServiceContinuePending = 5;
-    private const uint ServicePausePending = 6;
-    private const uint ServicePaused = 7;
     private const int ScStatusProcessInfo = 0;
     private const int ErrorServiceAlreadyRunning = 1056;
     private const int ErrorServiceCannotAcceptControl = 1061;
@@ -56,12 +52,6 @@ public static class WfpKillSwitchServiceClient
         ArgumentNullException.ThrowIfNull(command);
         if (string.IsNullOrWhiteSpace(command.Command))
             throw new ArgumentException("A service command is required.", nameof(command));
-
-        var request = command with
-        {
-            RequestId = command.RequestId == Guid.Empty ? Guid.NewGuid() : command.RequestId,
-            IssuedAtUtc = command.IssuedAtUtc == default ? DateTimeOffset.UtcNow : command.IssuedAtUtc
-        };
 
         var installRoot = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
@@ -90,6 +80,11 @@ public static class WfpKillSwitchServiceClient
                 throw new TimeoutException("Timed out waiting for the Kill Switch service command channel.");
 
             cancellationToken.ThrowIfCancellationRequested();
+            var request = command with
+            {
+                RequestId = command.RequestId == Guid.Empty ? Guid.NewGuid() : command.RequestId,
+                IssuedAtUtc = DateTimeOffset.UtcNow
+            };
             TryDelete(responsePath);
             TryDelete(temporaryPath);
 

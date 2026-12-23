@@ -12,7 +12,7 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
     private const string StateArmed = "Armed";
     private const string StateDisarming = "Disarming";
     private const int MaximumStateFileLength = 32 * 1024;
-    private const int MaximumCommandAgeSeconds = 30;
+    private const int MaximumCommandAgeSeconds = 20;
 
     private static readonly JsonSerializerOptions JsonOptions =
         new(JsonSerializerDefaults.Web);
@@ -122,7 +122,7 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
             var age = DateTimeOffset.UtcNow - command.IssuedAtUtc;
             if (command.IssuedAtUtc == default ||
                 age > TimeSpan.FromSeconds(MaximumCommandAgeSeconds) ||
-                age < TimeSpan.FromMinutes(-1))
+                age < TimeSpan.FromSeconds(-5))
                 throw new InvalidDataException("Kill Switch service command expired.");
 
             var message = ExecuteCommand(command);
