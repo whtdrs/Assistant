@@ -31,6 +31,7 @@ public partial class VpnPanel : UserControl
     private readonly DispatcherTimer _subscriptionUpdateTimer = new() { Interval = TimeSpan.FromMinutes(1) };
     private CancellationTokenSource? _pingCancellation;
     private bool _isPinging;
+    private DateTimeOffset? _nextAutoUpdateAttemptAt;
     private readonly Stopwatch _fluxOrbitClock = Stopwatch.StartNew();
     private TimeSpan _lastFluxOrbitFrame;
     private double _fluxOrbitDegreesPerSecond = 24;
@@ -412,6 +413,9 @@ public partial class VpnPanel : UserControl
 
         var settings = VpnSettingsStore.Load();
         var now = DateTimeOffset.UtcNow;
+        if (_nextAutoUpdateAttemptAt is { } retryAt && now < retryAt)
+            return;
+
         var isDue = _subscriptions.Any(subscription =>
             now - (subscription.LastUpdatedAt ?? subscription.AddedAt) >=
             TimeSpan.FromHours(settings.SubscriptionUpdateIntervalHours));
@@ -1243,6 +1247,8 @@ public partial class VpnPanel : UserControl
             return;
 
         _isRefreshing = true;
+        if (automatic)
+            _nextAutoUpdateAttemptAt = DateTimeOffset.UtcNow.AddMinutes(15);
         SetBusy(true, automatic ? "Автоматически обновляю подписки…" : "Обновляю подписки…");
         var updatedCount = 0;
         var failedCount = 0;
@@ -1296,7 +1302,17 @@ public partial class VpnPanel : UserControl
                 : $"Обновлено: {updatedCount}. Ошибок: {failedCount}. Старые серверы сохранены.";
             SubscriptionStatusText.Text = result;
             if (automatic)
-                AutoUpdateStatusText.Text = $"Последнее автообновление: {DateTimeOffset.Now:dd.MM.yyyy HH:mm}. {result}";
+            {
+                if (failedCount == 0)
+                {
+                    _nextAutoUpdateAttemptAt = null;
+                    AutoUpdateStatusText.Text = $"Последнее автообновление: {DateTimeOffset.Now:dd.MM.yyyy HH:mm}. {result}";
+                }
+                else
+                {
+                    AutoUpdateStatusText.Text = result + " Следующая попытка — не раньше чем через 15 минут.";
+                }
+            }
         }
         catch
         {
