@@ -28,6 +28,19 @@ public sealed class XrayConfigIntegrationTests
     }
 
     [Fact]
+    public void CustomDnsProfileIsAppliedToXrayTun()
+    {
+        const string link = "vless://d4c3b2a1-1111-2222-3333-0123456789ab@example.com:443?encryption=none&security=tls&sni=example.com&type=tcp";
+        using var document = JsonDocument.Parse(
+            new XrayConfigBuilder().BuildTunnelConfig("VLESS", link, "custom", "192.168.1.1, fd00::53"));
+        var dns = document.RootElement.GetProperty("inbounds")[0]
+            .GetProperty("settings").GetProperty("dns")
+            .EnumerateArray().Select(value => value.GetString()).ToArray();
+
+        Assert.Equal(new[] { "192.168.1.1", "fd00::53" }, dns);
+    }
+
+    [Fact]
     public void SystemDnsProfileUsesNumericAddressesFromWindowsConfiguration()
     {
         const string link = "vless://d4c3b2a1-1111-2222-3333-0123456789ab@example.com:443?encryption=none&security=tls&sni=example.com&type=tcp";
@@ -76,7 +89,7 @@ public sealed class XrayConfigIntegrationTests
     {
         const string link = "vless://d4c3b2a1-1111-2222-3333-0123456789ab@example.com:443?encryption=none&security=tls&sni=example.com&type=tcp";
         Assert.Throws<InvalidOperationException>(() =>
-            new XrayConfigBuilder().BuildTunnelConfig("VLESS", link, "custom"));
+            new XrayConfigBuilder().BuildTunnelConfig("VLESS", link, "unknown"));
     }
 
     [Theory]
