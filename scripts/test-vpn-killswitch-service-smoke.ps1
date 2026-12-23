@@ -29,7 +29,6 @@ if (Test-Path -LiteralPath $serviceDirectory) {
     throw "Refusing to overwrite an existing VPN protection service directory."
 }
 
-$installed = $false
 try {
     # This read-only check fails if any Assistant-owned persistent or dynamic
     # WFP filter is present. It does not initialize policy or install filters.
@@ -42,7 +41,6 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw "VPN protection service installer returned a non-zero exit code."
     }
-    $installed = $true
 
     $service = Get-Service -Name $serviceName -ErrorAction Stop
     if ($service.Status -ne "Running") {
@@ -118,9 +116,9 @@ try {
     Write-Host "No blocking filters were installed by this smoke test."
 }
 finally {
-    if ($installed -or (Get-Service -Name $serviceName -ErrorAction SilentlyContinue)) {
-        $current = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
-        if ($null -ne $current -and $current.Status -ne "Stopped") {
+    $current = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
+    if ($null -ne $current) {
+        if ($current.Status -ne "Stopped") {
             Stop-Service -Name $serviceName -Force -ErrorAction SilentlyContinue
             $stopDeadline = [DateTime]::UtcNow.AddSeconds(30)
             do {
@@ -134,8 +132,11 @@ finally {
         while ((Get-Service -Name $serviceName -ErrorAction SilentlyContinue) -and [DateTime]::UtcNow -lt $deleteDeadline) {
             Start-Sleep -Milliseconds 250
         }
-        if (Test-Path -LiteralPath $serviceDirectory) {
-            Remove-Item -LiteralPath $serviceDirectory -Recurse -Force -ErrorAction SilentlyContinue
-        }
+    }
+
+    # The installer may fail after creating the directory but before registering
+    # the service. The path was verified absent before the test, so always remove it.
+    if (Test-Path -LiteralPath $serviceDirectory) {
+        Remove-Item -LiteralPath $serviceDirectory -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
