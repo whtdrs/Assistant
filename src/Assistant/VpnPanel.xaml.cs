@@ -538,7 +538,11 @@ public partial class VpnPanel : UserControl
             return;
 
         _isConnecting = true;
+        _killSwitchEnabledForSession = VpnSettingsStore.Load().KillSwitchEnabled;
+        if (_killSwitchEnabledForSession)
+            _killSwitchPolicyMayBeArmed = true;
         UpdateConnectionControls();
+        UpdateKillSwitchStatus();
         ConnectionStatusText.Text = "Подключаю VPN…";
 
         try
@@ -559,8 +563,11 @@ public partial class VpnPanel : UserControl
             }
 
             _connectedAt = DateTimeOffset.UtcNow;
+            if (!_killSwitchEnabledForSession)
+                _killSwitchPolicyMayBeArmed = false;
             _connectionTimer.Start();
             UpdateConnectionTimer();
+            UpdateKillSwitchStatus();
             // Keep the detailed status emitted by the engine (including unverified connectivity).
         }
         catch (OperationCanceledException)
@@ -575,6 +582,7 @@ public partial class VpnPanel : UserControl
         {
             _isConnecting = false;
             UpdateConnectionControls();
+            UpdateKillSwitchStatus();
         }
     }
 
@@ -592,11 +600,32 @@ public partial class VpnPanel : UserControl
         {
             // DisconnectAsync also cancels an in-flight ConnectAsync preparation.
             await _engine.DisconnectAsync();
+            if (!_engine.IsConnected && !VpnSettingsStore.Load().KillSwitchEnabled)
+            {
+                _killSwitchEnabledForSession = false;
+                _killSwitchPolicyMayBeArmed = false;
+            }
             ConnectionStatusText.Text = "Не подключено";
         }
         catch
         {
-            ConnectionStatusText.Text = "Не удалось корректно отключить VPN.";
+            // If disabling protection could not be confirmed, restore the enabled
+            // preference so the user can retry instead of displaying a false off state.
+            var settings = VpnSettingsStore.Load();
+            if (_killSwitchEnabledForSession && !settings.KillSwitchEnabled)
+            {
+                try
+                {
+                    VpnSettingsStore.Save(settings with { KillSwitchEnabled = true });
+                    _isUpdatingKillSwitch = true;
+                    KillSwitchCheckBox.IsChecked = true;
+                    _isUpdatingKillSwitch = false;
+                }
+                catch
+                {
+                }
+            }
+            ConnectionStatusText.Text = "Не удалось корректно отключить VPN или подтвердить снятие Kill Switch.";
         }
         finally
         {
@@ -605,6 +634,7 @@ public partial class VpnPanel : UserControl
             ConnectionElapsedText.Text = string.Empty;
             _isDisconnecting = false;
             UpdateConnectionControls();
+            UpdateKillSwitchStatus();
         }
     }
 
@@ -641,6 +671,7 @@ public partial class VpnPanel : UserControl
             UpdateConnectionTimer();
         }
         UpdateConnectionControls();
+        UpdateKillSwitchStatus();
     }
 
     private void UpdateConnectionControls()
@@ -680,6 +711,7 @@ public partial class VpnPanel : UserControl
             (_isConnecting || connected ||
              (!_isRefreshing && ServersList.SelectedItem is VpnServer));
         DisconnectVpnButton.IsEnabled = connected && !_isConnecting && !_isDisconnecting;
+        KillSwitchCheckBox.IsEnabled = !_isConnecting && !_isDisconnecting;
     }
 
     private void UpdateFluxOrbitAnimation(object? sender, EventArgs e)
