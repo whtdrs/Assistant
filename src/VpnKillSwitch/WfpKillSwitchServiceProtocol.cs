@@ -80,6 +80,10 @@ public static class WfpKillSwitchServiceClient
                 throw new TimeoutException("Timed out waiting for the Kill Switch service command channel.");
 
             cancellationToken.ThrowIfCancellationRequested();
+            using var service = OpenAndStartService();
+
+            // The service rejects stale command files. Start and initialize it before
+            // stamping the request so service startup cannot consume the freshness window.
             var request = command with
             {
                 RequestId = command.RequestId == Guid.Empty ? Guid.NewGuid() : command.RequestId,
@@ -93,7 +97,6 @@ public static class WfpKillSwitchServiceClient
                 temporaryPath, json, new UTF8Encoding(false), cancellationToken);
             File.Move(temporaryPath, commandPath, overwrite: true);
 
-            using var service = OpenAndStartService();
             SendControl(service);
 
             var deadline = DateTimeOffset.UtcNow.AddSeconds(25);
