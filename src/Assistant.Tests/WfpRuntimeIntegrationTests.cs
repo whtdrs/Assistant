@@ -1,6 +1,9 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Net.NetworkInformation;
+using System.Runtime.InteropServices;
+using Assistant.Services;
 using System.Security.Principal;
 using Assistant.Vpn.KillSwitch;
 using Xunit;
@@ -361,6 +364,267 @@ public sealed class WfpRuntimeIntegrationTests
         throw new TimeoutException(
             "SCM did not restart Assistant VPN protection service after the forced process crash.");
     }
+
+    [Fact]
+    [Trait("Category", "WfpRuntime")]
+    public async Task RealTunRouteRequiresDynamicWfpPermitsForTraffic()
+    {
+        Assert.True(OperatingSystem.IsWindows(), "WFP runtime tests require Windows.");
+        Assert.True(IsAdministrator(), "WFP runtime tests must run elevated.");
+        Assert.False(
+            WfpPolicyDiagnostics.HasAnyOwnedFilters(),
+            "Assistant-owned WFP filters already exist. Refusing to modify an existing policy.");
+
+        var enginePath = Environment.GetEnvironmentVariable("ASSISTANT_WFP_SERVICE_ENGINE_EXE");
+        Assert.False(string.IsNullOrWhiteSpace(enginePath), "The protected sing-box engine path is not configured.");
+        enginePath = Path.GetFullPath(enginePath!);
+        Assert.True(File.Exists(enginePath), $"Protected sing-box engine was not found: {enginePath}");
+
+        var bootstrapAddress = ResolveReachableIpv4("github.com");
+        var tempDirectory = Path.Combine(
+            Path.GetTempPath(), $"Assistant-Wfp-Tun-Test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDirectory);
+        var configPath = Path.Combine(tempDirectory, "tun-test.json");
+        Process? engineProcess = null;
+
+        var config = """
+        {
+          "log": { "level": "warn" },
+          "inbounds": [
+            {
+              "type": "tun",
+              "tag": "tun-in",
+              "interface_name": "AssistantVPN",
+              "address": ["172.19.0.1/30", "fdfe:dcba:9876::1/126"],
+              "mtu": 1400,
+              "auto_route": true,
+              "strict_route": true,
+              "stack": "system"
+            }
+          ],
+          "outbounds": [
+            { "type": "direct", "tag": "direct" }
+          ],
+          "route": {
+            "auto_detect_interface": true,
+            "final": "direct"
+          }
+        }
+        """;
+
+        try
+        {
+            var armResponse = await WfpKillSwitchServiceClient.SendAsync(
+                new WfpKillSwitchServiceCommand(
+                    Guid.Empty,
+                    "arm-base",
+                    default,
+                    enginePath,
+                    bootstrapAddress.ToString(),
+                    443,
+                    VpnTransportProtocol.Tcp));
+            Assert.True(armResponse.Success, armResponse.Message);
+            Assert.True(armResponse.BaseArmed);
+            Assert.False(armResponse.NeedsRecovery);
+
+            File.WriteAllText(configPath, config);
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = enginePath,
+                WorkingDirectory = Path.GetDirectoryName(enginePath)!,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+            startInfo.ArgumentList.Add("run");
+            startInfo.ArgumentList.Add("-c");
+            startInfo.ArgumentList.Add(configPath);
+
+            engineProcess = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("Could not start sing-box with the disposable TUN configuration.");
+            var standardOutputTask = engineProcess.StandardOutput.ReadToEndAsync();
+            var standardErrorTask = engineProcess.StandardError.ReadToEndAsync();
+
+            var tunnel = await WaitForAssistantTunnelAsync(
+                engineProcess, TimeSpan.FromSeconds(60));
+            Assert.True(
+                VpnRouteMonitor.IsTrafficRoutedThrough(tunnel),
+                "Windows did not select the live Assistant TUN interface for public IPv4/IPv6 routes.");
+
+            var ipv4 = tunnel.GetIPProperties().GetIPv4Properties()
+                ?? throw new InvalidOperationException("The live Assistant TUN has no IPv4 interface index.");
+            var luidStatus = ConvertInterfaceIndexToLuid(checked((uint)ipv4.Index), out var tunnelLuid);
+            Assert.Equal(0u, luidStatus);
+            Assert.NotEqual(0ul, tunnelLuid);
+
+            Assert.False(
+                CanConnect(bootstrapAddress, 443, TimeSpan.FromSeconds(4)),
+                "Traffic escaped before dynamic TUN permits were activated.");
+
+            var openResponse = await WfpKillSwitchServiceClient.SendAsync(
+                new WfpKillSwitchServiceCommand(
+                    Guid.Empty,
+                    "open-tunnel",
+                    default,
+                    TunnelLuid: tunnelLuid));
+            Assert.True(openResponse.Success, openResponse.Message);
+            Assert.True(openResponse.BaseArmed);
+            Assert.True(openResponse.TunnelPermitsActive);
+            Assert.False(openResponse.NeedsRecovery);
+            Assert.True(WfpPolicyDiagnostics.HasAnyDynamicFilters());
+
+            Assert.True(
+                CanConnect(bootstrapAddress, 443, TimeSpan.FromSeconds(12)),
+                "Traffic did not pass through the live TUN interface while dynamic WFP permits were active.");
+
+            var closeResponse = await WfpKillSwitchServiceClient.SendAsync(
+                new WfpKillSwitchServiceCommand(Guid.Empty, "close-tunnel", default));
+            Assert.True(closeResponse.Success, closeResponse.Message);
+            Assert.False(closeResponse.TunnelPermitsActive);
+            Assert.False(WfpPolicyDiagnostics.HasAnyDynamicFilters());
+
+            Assert.False(
+                CanConnect(bootstrapAddress, 443, TimeSpan.FromSeconds(4)),
+                "Direct traffic was not blocked again after dynamic TUN permits were removed.");
+
+            engineProcess.Kill(entireProcessTree: true);
+            await engineProcess.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
+            var engineOutput = await standardOutputTask;
+            var engineError = await standardErrorTask;
+            Assert.True(
+                await WaitForAssistantTunnelGoneAsync(TimeSpan.FromSeconds(20)),
+                $"The TUN interface remained after sing-box exited. stdout: {engineOutput} stderr: {engineError}");
+
+            var disarmResponse = await WfpKillSwitchServiceClient.SendAsync(
+                new WfpKillSwitchServiceCommand(Guid.Empty, "disarm-base", default));
+            Assert.True(disarmResponse.Success, disarmResponse.Message);
+            Assert.False(disarmResponse.BaseArmed);
+            Assert.False(WfpPolicyDiagnostics.HasAnyOwnedFilters());
+        }
+        finally
+        {
+            if (engineProcess is not null)
+            {
+                if (!engineProcess.HasExited)
+                {
+                    try { engineProcess.Kill(entireProcessTree: true); }
+                    catch (InvalidOperationException) { }
+                    try { await engineProcess.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15)); }
+                    catch (TimeoutException) { }
+                }
+                engineProcess.Dispose();
+            }
+
+            _ = await WaitForAssistantTunnelGoneAsync(TimeSpan.FromSeconds(20));
+
+            if (WfpPolicyDiagnostics.HasAnyDynamicFilters())
+            {
+                try
+                {
+                    _ = await WfpKillSwitchServiceClient.SendAsync(
+                        new WfpKillSwitchServiceCommand(Guid.Empty, "close-tunnel", default));
+                }
+                catch
+                {
+                    // The service may have crashed; the disposable-runner script performs final recovery.
+                }
+
+                var dynamicDeadline = DateTime.UtcNow.AddSeconds(15);
+                while (WfpPolicyDiagnostics.HasAnyDynamicFilters() &&
+                    DateTime.UtcNow < dynamicDeadline)
+                {
+                    await Task.Delay(100);
+                }
+            }
+
+            if (WfpPolicyDiagnostics.HasAnyDynamicFilters())
+                throw new InvalidOperationException(
+                    "Dynamic WFP filters remained after the real TUN integration test.");
+
+            if (WfpPolicyDiagnostics.HasAnyOwnedFilters())
+            {
+                try
+                {
+                    _ = await WfpKillSwitchServiceClient.SendAsync(
+                        new WfpKillSwitchServiceCommand(Guid.Empty, "disarm-base", default));
+                }
+                catch
+                {
+                    // The disposable-runner script performs a final recovery and cleanup pass.
+                }
+
+                if (WfpPolicyDiagnostics.HasAnyOwnedFilters())
+                    WfpFilterInstaller.RemovePersistentBasePolicy();
+            }
+
+            Assert.False(
+                WfpPolicyDiagnostics.HasAnyOwnedFilters(),
+                "Assistant-owned WFP filters remain after the real TUN integration test.");
+
+            if (Directory.Exists(tempDirectory))
+                Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
+    private static async Task<NetworkInterface> WaitForAssistantTunnelAsync(
+        Process engineProcess,
+        TimeSpan timeout)
+    {
+        var deadline = DateTime.UtcNow.Add(timeout);
+        while (DateTime.UtcNow < deadline)
+        {
+            if (engineProcess.HasExited)
+                throw new InvalidOperationException(
+                    $"sing-box exited before creating the TUN interface (exit code {engineProcess.ExitCode}).");
+
+            var candidates = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(network =>
+                    network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
+                    network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+
+            if (candidates.Length == 1)
+            {
+                var tunnel = candidates[0];
+                if (tunnel.OperationalStatus == OperationalStatus.Up &&
+                    tunnel.GetIPProperties().UnicastAddresses.Any(address =>
+                        address.Address.Equals(IPAddress.Parse("172.19.0.1"))) &&
+                    tunnel.GetIPProperties().UnicastAddresses.Any(address =>
+                        address.Address.Equals(IPAddress.Parse("fdfe:dcba:9876::1"))) &&
+                    VpnRouteMonitor.IsTrafficRoutedThrough(tunnel))
+                {
+                    return tunnel;
+                }
+            }
+
+            await Task.Delay(250);
+        }
+
+        throw new TimeoutException("sing-box did not create an operational Assistant TUN interface with the expected routes.");
+    }
+
+    private static async Task<bool> WaitForAssistantTunnelGoneAsync(TimeSpan timeout)
+    {
+        var deadline = DateTime.UtcNow.Add(timeout);
+        while (DateTime.UtcNow < deadline)
+        {
+            var tunnelIsUp = NetworkInterface.GetAllNetworkInterfaces().Any(network =>
+                network.OperationalStatus == OperationalStatus.Up &&
+                (network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
+                 network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase)));
+            if (!tunnelIsUp)
+                return true;
+
+            await Task.Delay(250);
+        }
+
+        return false;
+    }
+
+    [DllImport("iphlpapi.dll", ExactSpelling = true)]
+    private static extern uint ConvertInterfaceIndexToLuid(
+        uint interfaceIndex, out ulong interfaceLuid);
 
     private static bool IsAdministrator()
     {
