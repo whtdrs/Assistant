@@ -23,6 +23,39 @@ public sealed class WfpNativeLayoutTests
         Assert.Equal(200, Marshal.SizeOf<WfpNative.FwpmFilter0>());
     }
 
+
+    [Theory]
+    [InlineData("10.0.0.0", 8, 0x0000000Au, 0x000000FFu)]
+    [InlineData("192.168.1.0", 24, 0x0001A8C0u, 0x00FFFFFFu)]
+    [InlineData("172.16.0.0", 12, 0x000010ACu, 0x0000F0FFu)]
+    public void Ipv4MasksUseHostOrderAsRequiredByWfp(
+        string address, int prefixLength, uint expectedAddress, uint expectedMask)
+    {
+        var value = WfpNative.CreateV4AddressAndMask(
+            System.Net.IPAddress.Parse(address), prefixLength);
+
+        Assert.Equal(expectedAddress, value.Address);
+        Assert.Equal(expectedMask, value.Mask);
+    }
+
+    [Fact]
+    public void PolicyInstallerRejectsIncompleteOrModifiedPlans()
+    {
+        var endpointCreated = VpnBootstrapEndpoint.TryCreate(
+            "1.1.1.1", VpnTransportProtocol.Tcp, 443, out var endpoint);
+        Assert.True(endpointCreated);
+        var plan = WfpPolicyPlanBuilder.Create(
+            0x12345678, @"C:\Program Files\Assistant\Vpn\Engine\xray.exe", endpoint!);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            WfpFilterInstaller.ValidatePlan(plan with { Rules = plan.Rules.Take(1).ToArray() }));
+
+        var changed = plan.Rules.ToArray();
+        changed[0] = changed[0] with { Weight = (byte)(changed[0].Weight + 1) };
+        Assert.Throws<InvalidOperationException>(() =>
+            WfpFilterInstaller.ValidatePlan(plan with { Rules = changed }));
+    }
+
     [Fact]
     public void LayerAndConditionMappingsAreStableAndNonEmpty()
     {

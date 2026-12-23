@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 
 namespace Assistant.Vpn.KillSwitch;
@@ -51,6 +52,26 @@ internal static class WfpNative
         new("C35A604D-D22B-4E1A-91B4-68F674EE674B");
     internal static readonly Guid ConditionApplicationId =
         new("D78E1E87-8644-4EA5-9437-D809ECEFC971");
+
+
+    internal static FwpV4AddrAndMask CreateV4AddressAndMask(IPAddress address, int prefixLength)
+    {
+        if (address.AddressFamily != AddressFamily.InterNetwork)
+            throw new ArgumentException("An IPv4 address is required.", nameof(address));
+        if (prefixLength is < 0 or > 32)
+            throw new ArgumentOutOfRangeException(nameof(prefixLength));
+
+        var addressBytes = address.GetAddressBytes();
+        var maskBytes = new byte[4];
+        for (var bit = 0; bit < prefixLength; bit++)
+            maskBytes[bit / 8] |= (byte)(0x80 >> (bit % 8));
+
+        return new FwpV4AddrAndMask
+        {
+            Address = BinaryPrimitives.ReadUInt32LittleEndian(addressBytes),
+            Mask = BinaryPrimitives.ReadUInt32LittleEndian(maskBytes)
+        };
+    }
 
     internal static Guid GetLayerKey(WfpAleLayer layer) => layer switch
     {

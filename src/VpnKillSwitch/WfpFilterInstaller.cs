@@ -86,7 +86,7 @@ internal static class WfpFilterInstaller
         }
     }
 
-    private static void ValidatePlan(WfpPolicyPlan plan)
+    internal static void ValidatePlan(WfpPolicyPlan plan)
     {
         if (plan.TunnelLuid == 0)
             throw new ArgumentOutOfRangeException(nameof(plan), "A verified tunnel LUID is required.");
@@ -96,12 +96,29 @@ internal static class WfpFilterInstaller
         if (plan.Rules.Count == 0)
             throw new ArgumentException("The WFP policy plan contains no filters.", nameof(plan));
 
+        var canonical = WfpPolicyPlanBuilder.Create(
+            plan.TunnelLuid, plan.EngineExecutablePath, plan.BootstrapEndpoint);
+        if (!string.Equals(plan.EngineExecutablePath, canonical.EngineExecutablePath,
+            StringComparison.OrdinalIgnoreCase) ||
+            plan.Rules.Count != canonical.Rules.Count)
+            throw new InvalidOperationException("The WFP policy is incomplete or does not use canonical engine identity.");
+
         var keys = new HashSet<Guid>();
-        foreach (var rule in plan.Rules)
+        for (var index = 0; index < plan.Rules.Count; index++)
         {
+            var rule = plan.Rules[index];
+            var expected = canonical.Rules[index];
             if (!WfpPolicyIdentity.OwnsFilter(rule.Key) ||
-                rule.Key != WfpPolicyIdentity.GetFilterKey(rule.Layer, rule.Purpose))
-                throw new InvalidOperationException("The policy contains a filter key not owned by Assistant.");
+                rule.Key != WfpPolicyIdentity.GetFilterKey(rule.Layer, rule.Purpose) ||
+                rule.Key != expected.Key ||
+                rule.Purpose != expected.Purpose ||
+                rule.Name != expected.Name ||
+                rule.Layer != expected.Layer ||
+                rule.Action != expected.Action ||
+                rule.Weight != expected.Weight ||
+                rule.ClearActionRight != expected.ClearActionRight ||
+                !rule.Conditions.SequenceEqual(expected.Conditions))
+                throw new InvalidOperationException("The policy contains a rule that differs from the canonical Assistant policy.");
             if (!keys.Add(rule.Key))
                 throw new InvalidOperationException("The policy contains duplicate filter keys.");
             if (rule.Weight > 15)
@@ -292,14 +309,7 @@ internal static class WfpFilterInstaller
         {
             if (condition.PrefixLength is < 0 or > 32)
                 throw new InvalidOperationException("Invalid IPv4 prefix length.");
-            var mask = condition.PrefixLength == 0
-                ? 0u
-                : uint.MaxValue << (32 - condition.PrefixLength);
-            var value = new WfpNative.FwpV4AddrAndMask
-            {
-                Address = ReadUInt32NetworkOrder(bytes),
-                Mask = mask
-            };
+            var value = WfpNative.CreateV4AddressAndMask(address, condition.PrefixLength);
             return new WfpNative.FwpConditionValue0
             {
                 Type = WfpNative.FwpV4AddrMask,
@@ -324,16 +334,6 @@ internal static class WfpFilterInstaller
         }
 
         throw new InvalidOperationException("WFP address conditions support only IPv4 and IPv6.");
-    }
-
-    private static uint ReadUInt32NetworkOrder(byte[] bytes)
-    {
-        if (bytes.Length != 4)
-            throw new ArgumentException("An IPv4 address must contain four bytes.", nameof(bytes));
-        return ((uint)bytes[0] << 24) |
-               ((uint)bytes[1] << 16) |
-               ((uint)bytes[2] << 8) |
-               bytes[3];
     }
 
     private static void VerifyInstalledFilter(IntPtr engine, WfpPolicyRule rule)
