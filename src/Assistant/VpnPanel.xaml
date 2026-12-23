@@ -588,7 +588,7 @@
                                         <ScrollViewer VerticalScrollBarVisibility="Auto"
                                           HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel Margin="14,14,14,14">
-                                    <TextBlock Text="ИСТОЧНИКИ ПОДКЛЮЧЕНИЙ"
+                                    <TextBlock Text="ПРОФИЛИ ПОДКЛЮЧЕНИЙ"
                                                Foreground="#E9D5FF" FontSize="11"
                                                FontWeight="Bold"/>
                                     <TextBlock Text="Профили, сохранённые на этом устройстве"
@@ -703,7 +703,7 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
-                                <TextBlock Text="ДОБАВИТЬ ПОДКЛЮЧЕНИЕ"
+                                <TextBlock Text="ДОБАВИТЬ ПОДПИСКУ"
                                            Foreground="#E9D5FF" FontSize="10"
                                            FontWeight="Bold"/>
                                 <TextBox x:Name="SubscriptionInput" Grid.Row="1"
