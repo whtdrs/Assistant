@@ -143,7 +143,27 @@ public static class WfpProviderRegistration
     private static void DeleteSublayerIfPresent(IntPtr engine)
     {
         var key = WfpPolicyIdentity.SublayerKey;
-        var status = Native.FwpmSubLayerDeleteByKey(engine, ref key);
+        var status = Native.FwpmSubLayerGetByKey(engine, ref key, out var existing);
+        if (status == FwpESublayerNotFound)
+            return;
+        ThrowIfFailed(status, "Inspect existing Assistant WFP sublayer before migration");
+
+        try
+        {
+            var sublayer = Marshal.PtrToStructure<Native.FwpmSubLayer0>(existing);
+            var actualProvider = sublayer.ProviderKey == IntPtr.Zero
+                ? Guid.Empty
+                : Marshal.PtrToStructure<Guid>(sublayer.ProviderKey);
+            if (actualProvider != WfpPolicyIdentity.ProviderKey)
+                throw new InvalidOperationException(
+                    "Refusing to migrate a WFP sublayer that is not owned by Assistant.");
+        }
+        finally
+        {
+            Native.FwpmFreeMemory(ref existing);
+        }
+
+        status = Native.FwpmSubLayerDeleteByKey(engine, ref key);
         if (status != 0 && status != FwpESublayerNotFound)
             ThrowIfFailed(status, "Remove old Assistant WFP sublayer registration");
     }

@@ -146,12 +146,33 @@ internal static class WfpFilterInstaller
     private static void RemoveOwnedFiltersCore(IntPtr engine)
     {
         foreach (var filterKey in WfpPolicyIdentity.GetAllOwnedFilterKeys())
+            DeleteOwnedFilter(engine, filterKey);
+    }
+
+    private static void DeleteOwnedFilter(IntPtr engine, Guid key)
+    {
+        var queryKey = key;
+        var status = WfpNative.FwpmFilterGetByKey(engine, ref queryKey, out var filterPointer);
+        if (status == WfpNative.FwpEFilterNotFound)
+            return;
+        ThrowIfFailed(status, $"Inspect Assistant WFP filter before cleanup {key:D}");
+
+        try
         {
-            var key = filterKey;
-            var status = WfpNative.FwpmFilterDeleteByKey(engine, ref key);
-            if (status != 0 && status != WfpNative.FwpEFilterNotFound)
-                ThrowIfFailed(status, $"Remove Assistant WFP filter {key:D}");
+            var filter = Marshal.PtrToStructure<WfpNative.FwpmFilter0>(filterPointer);
+            if (filter.ProviderKey == IntPtr.Zero ||
+                Marshal.PtrToStructure<Guid>(filter.ProviderKey) != WfpPolicyIdentity.ProviderKey)
+                throw new InvalidOperationException(
+                    $"Refusing to delete WFP filter {key:D}: it is not owned by Assistant.");
         }
+        finally
+        {
+            WfpNative.FwpmFreeMemory(ref filterPointer);
+        }
+
+        status = WfpNative.FwpmFilterDeleteByKey(engine, ref key);
+        if (status != 0 && status != WfpNative.FwpEFilterNotFound)
+            ThrowIfFailed(status, $"Remove Assistant WFP filter {key:D}");
     }
 
     private static void VerifyNoOwnedFilters(IntPtr engine)
@@ -462,6 +483,8 @@ internal static class WfpFilterInstaller
         var status = WfpNative.FwpmGetAppIdFromFileName(
             Path.GetFullPath(executablePath), out var expectedBlobPointer);
         ThrowIfFailed(status, "Re-resolve VPN engine WFP application ID for verification");
+        if (expectedBlobPointer == IntPtr.Zero)
+            return false;
         try
         {
             var actualBlob = Marshal.PtrToStructure<WfpNative.FwpByteBlob>(actualBlobPointer);
