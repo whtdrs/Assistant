@@ -63,20 +63,15 @@ public static class WfpKillSwitchServiceClient
         var responsePath = Path.Combine(installRoot, "response.json");
         var temporaryPath = commandPath + ".tmp";
 
-        using var mutex = new Mutex(false, @"Global\AssistantVpnKillSwitchCommand");
-        var ownsMutex = false;
+        // A named semaphore is used instead of Mutex because this method awaits
+        // file I/O and polling; an async continuation may resume on another thread,
+        // while Mutex ownership is bound to the acquiring thread.
+        using var commandSemaphore = new Semaphore(1, 1, @"Global\AssistantVpnKillSwitchCommand");
+        var ownsSemaphore = false;
         try
         {
-            try
-            {
-                ownsMutex = mutex.WaitOne(TimeSpan.FromSeconds(15));
-            }
-            catch (AbandonedMutexException)
-            {
-                ownsMutex = true;
-            }
-
-            if (!ownsMutex)
+            ownsSemaphore = commandSemaphore.WaitOne(TimeSpan.FromSeconds(15));
+            if (!ownsSemaphore)
                 throw new TimeoutException("Timed out waiting for the Kill Switch service command channel.");
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -130,8 +125,8 @@ public static class WfpKillSwitchServiceClient
         }
         finally
         {
-            if (ownsMutex)
-                mutex.ReleaseMutex();
+            if (ownsSemaphore)
+                commandSemaphore.Release();
         }
     }
 
