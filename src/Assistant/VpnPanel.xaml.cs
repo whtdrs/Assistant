@@ -151,15 +151,54 @@ public partial class VpnPanel : UserControl
         {
             var current = VpnSettingsStore.Load();
             VpnSettingsStore.Save(current with { DnsProfile = profile });
+            ApplyDnsNowButton.Visibility = _engine.IsConnected
+                ? Visibility.Visible
+                : Visibility.Collapsed;
             DnsSettingsStatusText.Text = _engine.IsConnected
-                ? "DNS сохранён. Новая настройка применится после переподключения."
-                : "Настройка DNS сохранена и будет применена при подключении.";
+                ? "DNS сохранён. Нажмите кнопку ниже, чтобы переподключиться с новым DNS."
+                : "Настройка DNS сохранена и будет применена при следующем подключении.";
         }
         catch
         {
             // Keep the control aligned with the persisted value when a write fails.
             DnsProfileCombo.SelectedValue = VpnSettingsStore.Load().DnsProfile;
             DnsSettingsStatusText.Text = "Не удалось сохранить DNS-настройку. Восстановлено предыдущее значение.";
+        }
+    }
+
+    private async void ApplyDnsNow_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_engine.IsConnected || _isConnecting || _isDisconnecting ||
+            ServersList.SelectedItem is not VpnServer server)
+        {
+            ApplyDnsNowButton.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        ApplyDnsNowButton.IsEnabled = false;
+        ApplyDnsNowButton.Content = "Переподключение…";
+        try
+        {
+            await DisconnectVpnAsync();
+            if (_engine.IsConnected)
+            {
+                DnsSettingsStatusText.Text =
+                    "Не удалось подтвердить отключение VPN. Новое DNS-настройка не применена.";
+                return;
+            }
+
+            await ConnectToServerAsync(server);
+            DnsSettingsStatusText.Text = _engine.IsConnected
+                ? "VPN переподключён с выбранным DNS-профилем."
+                : "Не удалось переподключить VPN. Проверьте соединение и попробуйте снова.";
+        }
+        finally
+        {
+            ApplyDnsNowButton.Content = "Переподключить с новым DNS";
+            ApplyDnsNowButton.IsEnabled = true;
+            ApplyDnsNowButton.Visibility = _engine.IsConnected
+                ? Visibility.Visible
+                : Visibility.Collapsed;
         }
     }
 
