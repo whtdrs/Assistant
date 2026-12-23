@@ -54,7 +54,7 @@ public sealed class WfpPolicyIdentityTests
     {
         var keys = WfpPolicyIdentity.GetAllOwnedFilterKeys();
 
-        Assert.Equal(104, keys.Count);
+        Assert.Equal(112, keys.Count);
         Assert.Equal(keys.Count, keys.Distinct().Count());
         Assert.All(keys, key => Assert.True(WfpPolicyIdentity.OwnsFilter(key)));
         Assert.DoesNotContain(WfpPolicyIdentity.ProviderKey, keys);
@@ -63,13 +63,28 @@ public sealed class WfpPolicyIdentityTests
 
 
     [Fact]
+    public void OwnsSeparateProtocolSpecificBootstrapFilterKeys()
+    {
+        var tcp = WfpPolicyIdentity.GetFilterKey(
+            WfpAleLayer.AuthConnectV4, "bootstrap-tcp");
+        var udp = WfpPolicyIdentity.GetFilterKey(
+            WfpAleLayer.AuthConnectV4, "bootstrap-udp");
+
+        Assert.NotEqual(tcp, udp);
+        Assert.True(WfpPolicyIdentity.OwnsFilter(tcp));
+        Assert.True(WfpPolicyIdentity.OwnsFilter(udp));
+        Assert.False(WfpPolicyIdentity.IsDynamicFilterKey(tcp));
+        Assert.False(WfpPolicyIdentity.IsDynamicFilterKey(udp));
+    }
+
+    [Fact]
     public void SeparatesDynamicTunnelKeysFromPersistentBaseKeys()
     {
         var dynamicKeys = WfpPolicyIdentity.GetDynamicFilterKeys();
         var persistentKeys = WfpPolicyIdentity.GetPersistentFilterKeys();
 
         Assert.Equal(8, dynamicKeys.Count);
-        Assert.Equal(96, persistentKeys.Count);
+        Assert.Equal(104, persistentKeys.Count);
         Assert.Empty(dynamicKeys.Intersect(persistentKeys));
         Assert.Equal(104, dynamicKeys.Concat(persistentKeys).Distinct().Count());
         Assert.All(dynamicKeys, key => Assert.True(WfpPolicyIdentity.IsDynamicFilterKey(key)));
