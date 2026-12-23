@@ -288,80 +288,179 @@
                                            FontSize="9" FontWeight="Bold"/>
                             </Border>
                         </Grid>
-                        <StackPanel Grid.Row="1" VerticalAlignment="Center"
-                                    HorizontalAlignment="Center" Margin="12,12,12,0">
-                            <Grid Width="300" Height="300">
-                                <Ellipse Width="292" Height="292" Stroke="#542A78"
-                                         StrokeThickness="1" Opacity="0.48"/>
-                                <Ellipse Width="254" Height="254" Stroke="#6B21A8"
-                                         StrokeThickness="2" Opacity="0.5"/>
-                                <Ellipse Width="218" Height="218" Stroke="#9333EA"
-                                         StrokeThickness="2" Opacity="0.78"/>
-                                <Ellipse Width="184" Height="184" Stroke="#C084FC"
-                                         StrokeThickness="4" Opacity="0.9">
-                                    <Ellipse.Effect><DropShadowEffect Color="#A855F7"
-                                        BlurRadius="22" ShadowDepth="0" Opacity="0.8"/></Ellipse.Effect>
-                                </Ellipse>
-                                <Ellipse x:Name="CockpitCoreGlow" Width="158" Height="158"
-                                         Opacity="0.72">
-                                    <Ellipse.Fill>
-                                        <RadialGradientBrush>
-                                            <GradientStop Color="#551A91" Offset="0"/>
-                                            <GradientStop Color="#210B3A" Offset="0.72"/>
-                                            <GradientStop Color="#0B0612" Offset="1"/>
-                                        </RadialGradientBrush>
-                                    </Ellipse.Fill>
-                                    <Ellipse.Effect><BlurEffect Radius="12"/></Ellipse.Effect>
-                                </Ellipse>
-                                <Button x:Name="ConnectVpnButton" Width="150" Height="150"
-                                        HorizontalAlignment="Center" VerticalAlignment="Center"
-                                        Click="ConnectVpn_Click" IsEnabled="False"
-                                        Background="#170A2A" Foreground="#F3E8FF"
-                                        BorderBrush="#C084FC" BorderThickness="3"
-                                        Cursor="Hand" ToolTip="Подключить или отключить VPN">
-                                    <Button.Template>
-                                        <ControlTemplate TargetType="Button">
-                                            <Border x:Name="PowerSurface" Background="{TemplateBinding Background}"
-                                                    BorderBrush="{TemplateBinding BorderBrush}"
-                                                    BorderThickness="{TemplateBinding BorderThickness}"
-                                                    CornerRadius="75">
-                                                <ContentPresenter HorizontalAlignment="Center"
-                                                                  VerticalAlignment="Center"/>
-                                            </Border>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="PowerSurface" Property="BorderBrush" Value="#F0ABFC"/>
-                                                    <Setter TargetName="PowerSurface" Property="Opacity" Value="0.92"/>
-                                                </Trigger>
-                                                <Trigger Property="IsPressed" Value="True">
-                                                    <Setter TargetName="PowerSurface" Property="Opacity" Value="0.72"/>
-                                                </Trigger>
-                                                <Trigger Property="IsEnabled" Value="False">
-                                                    <Setter TargetName="PowerSurface" Property="Opacity" Value="0.48"/>
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
-                                        </ControlTemplate>
-                                    </Button.Template>
-                                    <TextBlock Text="⏻" FontFamily="Segoe UI Symbol" FontSize="68"
-                                               Foreground="#F3E8FF"/>
-                                </Button>
-                                <Button x:Name="DisconnectVpnButton" Visibility="Collapsed"
-                                        IsEnabled="False" Click="DisconnectVpn_Click"/>
-                            </Grid>
-                            <TextBlock x:Name="ConnectionStatusText" Text="Не подключено"
-                                       Foreground="#F7F1FC" FontSize="23" FontWeight="SemiBold"
-                                       HorizontalAlignment="Center" Margin="0,8,0,0"/>
-                            <TextBlock x:Name="ConnectionElapsedText" Text=""
-                                       Foreground="#CBA6F3" FontSize="11"
-                                       HorizontalAlignment="Center" Margin="0,5,0,0"/>
-                            <TextBlock Text="НАЖМИТЕ ДЛЯ ПОДКЛЮЧЕНИЯ"
-                                       Foreground="#B86BFF" FontSize="11" FontWeight="Bold"
-                                       HorizontalAlignment="Center" Margin="0,12,0,0"/>
-                            <TextBlock x:Name="SelectedServerSummaryText" Text="Сервер не выбран"
-                                       Foreground="#A99AB5" FontSize="10"
-                                       HorizontalAlignment="Center" Margin="0,7,0,0"
-                                       TextTrimming="CharacterEllipsis"/>
-                        </StackPanel>
+                        <Grid Grid.Row="1" Margin="18,12,18,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="0.88*"/>
+                                <ColumnDefinition Width="1.45*"/>
+                                <ColumnDefinition Width="0.88*"/>
+                            </Grid.ColumnDefinitions>
+                            <!-- Selected endpoint card -->
+                            <Border Grid.Column="0" Background="#120B1B" BorderBrush="#4B2B66"
+                                    BorderThickness="1" CornerRadius="16" Padding="13"
+                                    VerticalAlignment="Center" Margin="0,0,5,0">
+                                <StackPanel>
+                                    <TextBlock Text="ВЫБРАННЫЙ УЗЕЛ" Foreground="#A78BB9"
+                                               FontSize="9" FontWeight="Bold"/>
+                                    <TextBlock Text="{Binding ElementName=ServersList, Path=SelectedItem.DisplayName}"
+                                               Foreground="#F3E8FF" FontSize="13"
+                                               FontWeight="SemiBold" Margin="0,12,0,0"
+                                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding ElementName=ServersList, Path=SelectedItem.Protocol}"
+                                               Foreground="#C084FC" FontSize="10" Margin="0,5,0,0"/>
+                                    <Border Height="1" Background="#39264B" Margin="0,12,0,10"/>
+                                    <TextBlock Text="АДРЕС УЗЛА" Foreground="#82738F"
+                                               FontSize="8" FontWeight="Bold"/>
+                                    <TextBlock Text="{Binding ElementName=ServersList, Path=SelectedItem.Address}"
+                                               Foreground="#B7A8C3" FontSize="9" Margin="0,5,0,0"
+                                               TextWrapping="Wrap" MaxHeight="48"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="ДАННЫЕ ИЗ ВЫБРАННОЙ КОНФИГУРАЦИИ"
+                                               Foreground="#695A76" FontSize="7"
+                                               TextWrapping="Wrap" Margin="0,10,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Central power stage -->
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center"
+                                        HorizontalAlignment="Center" Margin="0,0,0,0">
+                                <Grid Width="258" Height="258">
+                                    <Ellipse Width="254" Height="254" Stroke="#542A78"
+                                             StrokeThickness="1" Opacity="0.38"/>
+                                    <Ellipse Width="224" Height="224" Stroke="#6B21A8"
+                                             StrokeThickness="1.5" Opacity="0.55"/>
+                                    <Ellipse Width="198" Height="198" Stroke="#9333EA"
+                                             StrokeThickness="2" Opacity="0.82">
+                                        <Ellipse.Effect><DropShadowEffect Color="#A855F7"
+                                            BlurRadius="26" ShadowDepth="0" Opacity="0.75"/></Ellipse.Effect>
+                                    </Ellipse>
+                                    <Ellipse Width="168" Height="168" Stroke="#E9D5FF"
+                                             StrokeThickness="2" Opacity="0.72"/>
+                                    <Ellipse x:Name="CockpitCoreGlow" Width="150" Height="150"
+                                             Opacity="0.72">
+                                        <Ellipse.Fill>
+                                            <RadialGradientBrush>
+                                                <GradientStop Color="#6D28D9" Offset="0"/>
+                                                <GradientStop Color="#2E1050" Offset="0.68"/>
+                                                <GradientStop Color="#090510" Offset="1"/>
+                                            </RadialGradientBrush>
+                                        </Ellipse.Fill>
+                                        <Ellipse.Effect><BlurEffect Radius="13"/></Ellipse.Effect>
+                                    </Ellipse>
+                                    <Button x:Name="ConnectVpnButton" Width="132" Height="132"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                                            Click="ConnectVpn_Click" IsEnabled="False"
+                                            Background="#170A2A" Foreground="#F3E8FF"
+                                            BorderBrush="#D8B4FE" BorderThickness="3"
+                                            Cursor="Hand" ToolTip="Подключить или отключить VPN">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="PowerSurface" Background="{TemplateBinding Background}"
+                                                        BorderBrush="{TemplateBinding BorderBrush}"
+                                                        BorderThickness="{TemplateBinding BorderThickness}"
+                                                        CornerRadius="66">
+                                                    <ContentPresenter HorizontalAlignment="Center"
+                                                                      VerticalAlignment="Center"/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="PowerSurface" Property="BorderBrush" Value="#F0ABFC"/>
+                                                        <Setter TargetName="PowerSurface" Property="Opacity" Value="0.92"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsPressed" Value="True">
+                                                        <Setter TargetName="PowerSurface" Property="Opacity" Value="0.72"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsEnabled" Value="False">
+                                                        <Setter TargetName="PowerSurface" Property="Opacity" Value="0.48"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                        <TextBlock Text="⏻" FontFamily="Segoe UI Symbol"
+                                                   FontSize="62" Foreground="#F3E8FF"/>
+                                    </Button>
+                                    <Button x:Name="DisconnectVpnButton" Visibility="Collapsed"
+                                            IsEnabled="False" Click="DisconnectVpn_Click"/>
+                                </Grid>
+                                <TextBlock x:Name="ConnectionStatusText" Text="Не подключено"
+                                           Foreground="#F7F1FC" FontSize="21"
+                                           FontWeight="SemiBold" HorizontalAlignment="Center"
+                                           Margin="0,7,0,0"/>
+                                <TextBlock x:Name="ConnectionElapsedText" Text=""
+                                           Foreground="#CBA6F3" FontSize="10"
+                                           HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                                <TextBlock Text="НАЖМИТЕ ДЛЯ ПОДКЛЮЧЕНИЯ"
+                                           Foreground="#B86BFF" FontSize="9"
+                                           FontWeight="Bold" HorizontalAlignment="Center"
+                                           Margin="0,9,0,0"/>
+                                <TextBlock x:Name="SelectedServerSummaryText" Text="Сервер не выбран"
+                                           Foreground="#A99AB5" FontSize="9"
+                                           HorizontalAlignment="Center" Margin="0,5,0,0"
+                                           MaxWidth="240" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+
+                            <!-- Route visualization -->
+                            <Border Grid.Column="2" Background="#100A18" BorderBrush="#4B2B66"
+                                    BorderThickness="1" CornerRadius="16" Padding="13"
+                                    VerticalAlignment="Center" Margin="5,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="МАРШРУТ" Foreground="#A78BB9"
+                                               FontSize="9" FontWeight="Bold"/>
+                                    <Grid Margin="0,18,0,0">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="20"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="20"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="▣" Foreground="#C084FC" FontSize="18"
+                                                       Margin="0,0,8,0"/>
+                                            <StackPanel>
+                                                <TextBlock Text="УСТРОЙСТВО" Foreground="#82738F"
+                                                           FontSize="8" FontWeight="Bold"/>
+                                                <TextBlock Text="Этот компьютер" Foreground="#E9D5FF"
+                                                           FontSize="10"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                        <Rectangle Grid.Row="1" Width="1" Fill="#8B5CF6"
+                                                   HorizontalAlignment="Left" Margin="9,0,0,0"
+                                                   Opacity="0.7"/>
+                                        <StackPanel Grid.Row="2" Orientation="Horizontal">
+                                            <TextBlock Text="◇" Foreground="#D8B4FE" FontSize="20"
+                                                       Margin="0,0,8,0"/>
+                                            <StackPanel>
+                                                <TextBlock Text="VPN-УЗЕЛ" Foreground="#82738F"
+                                                           FontSize="8" FontWeight="Bold"/>
+                                                <TextBlock Text="{Binding ElementName=ServersList, Path=SelectedItem.DisplayName}"
+                                                           Foreground="#E9D5FF" FontSize="10"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           MaxWidth="105"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                        <Rectangle Grid.Row="3" Width="1" Fill="#8B5CF6"
+                                                   HorizontalAlignment="Left" Margin="9,0,0,0"
+                                                   Opacity="0.7"/>
+                                        <StackPanel Grid.Row="4" Orientation="Horizontal">
+                                            <TextBlock Text="◎" Foreground="#C084FC" FontSize="18"
+                                                       Margin="0,0,8,0"/>
+                                            <StackPanel>
+                                                <TextBlock Text="НАЗНАЧЕНИЕ" Foreground="#82738F"
+                                                           FontSize="8" FontWeight="Bold"/>
+                                                <TextBlock Text="Интернет" Foreground="#E9D5FF"
+                                                           FontSize="10"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Border Height="1" Background="#39264B" Margin="0,15,0,10"/>
+                                    <TextBlock Text="СОСТОЯНИЕ ТУННЕЛЯ" Foreground="#82738F"
+                                               FontSize="8" FontWeight="Bold"/>
+                                    <TextBlock Text="{Binding ElementName=ConnectionStatusText, Path=Text}"
+                                               Foreground="#D8B4FE" FontSize="10"
+                                               TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
                         <Grid Grid.Row="2" Margin="24,0,24,20">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
