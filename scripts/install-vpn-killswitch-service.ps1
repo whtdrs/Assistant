@@ -13,7 +13,24 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     throw "Run this installer from an elevated PowerShell session."
 }
 
+function Assert-NoReparsePoint {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    $currentPath = [IO.Path]::GetFullPath($Path)
+    while (-not [string]::IsNullOrWhiteSpace($currentPath)) {
+        if (Test-Path -LiteralPath $currentPath) {
+            $item = Get-Item -LiteralPath $currentPath -Force
+            if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+                throw "Refusing a reparse point in the VPN protection service path: $currentPath"
+            }
+        }
+        $parent = [IO.Directory]::GetParent($currentPath)
+        if ($null -eq $parent) { break }
+        $currentPath = $parent.FullName
+    }
+}
+
 $source = (Resolve-Path -LiteralPath $SourceDirectory).Path
+Assert-NoReparsePoint -Path $source
 $required = @(
     "AssistantVpnKillSwitchService.exe",
     "AssistantVpnKillSwitchService.dll",
@@ -22,13 +39,32 @@ $required = @(
     "VpnKillSwitch.dll"
 )
 foreach ($file in $required) {
-    if (-not (Test-Path -LiteralPath (Join-Path $source $file) -PathType Leaf)) {
+    $sourceFile = Join-Path $source $file
+    if (-not (Test-Path -LiteralPath $sourceFile -PathType Leaf)) {
         throw "Missing required Kill Switch service file: $file"
+    }
+    Assert-NoReparsePoint -Path $sourceFile
+}
+
+$programFiles = [IO.Path]::GetFullPath($env:ProgramFiles)
+$destination = Join-Path $programFiles "Assistant\VpnKillSwitch"
+Assert-NoReparsePoint -Path $programFiles
+Assert-NoReparsePoint -Path $destination
+
+$existing = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
+if ($null -ne $existing -and $existing.Status -ne "Stopped") {
+    Stop-Service -Name $serviceName -Force
+    $stopDeadline = [DateTime]::UtcNow.AddSeconds(30)
+    while ((Get-Service -Name $serviceName).Status -ne "Stopped") {
+        if ([DateTime]::UtcNow -ge $stopDeadline) {
+            throw "Timed out waiting for the Assistant VPN protection service to stop."
+        }
+        Start-Sleep -Milliseconds 250
     }
 }
 
-$destination = Join-Path $env:ProgramFiles "Assistant\VpnKillSwitch"
 New-Item -ItemType Directory -Path $destination -Force | Out-Null
+Assert-NoReparsePoint -Path $destination
 & icacls.exe $destination /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)(F)" "*S-1-5-32-544:(OI)(CI)(F)" "*S-1-5-32-545:(OI)(CI)(RX)" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Could not secure the Kill Switch service directory." }
 
