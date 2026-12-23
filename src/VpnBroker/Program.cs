@@ -72,9 +72,29 @@ internal static class Program
             await RunBrokerAsync(args[1], userSid);
             return 0;
         }
+        catch (Exception exception)
+        {
+            WriteStartupFailureLog(exception);
+            return 1;
+        }
+    }
+
+    private static void WriteStartupFailureLog(Exception exception)
+    {
+        try
+        {
+            var logDirectory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+                "Assistant", "Logs");
+            Directory.CreateDirectory(logDirectory);
+            var logPath = Path.Combine(logDirectory, "VpnBroker-startup.log");
+            var entry = $"[{DateTimeOffset.UtcNow:O}] Broker startup failed{Environment.NewLine}" +
+                        exception + Environment.NewLine + Environment.NewLine;
+            File.AppendAllText(logPath, entry, new UTF8Encoding(false));
+        }
         catch
         {
-            return 1;
+            // Diagnostics must never prevent broker startup or alter VPN protection state.
         }
     }
 
