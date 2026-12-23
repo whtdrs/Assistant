@@ -495,7 +495,7 @@ internal static class Program
         throw new TimeoutException("VPN core did not open its local SOCKS endpoint in time.");
     }
 
-    private static string ExtractCoreServerHost(string configJson, string engine)
+    internal static string ExtractCoreServerHost(string configJson, string engine)
     {
         var root = JsonNode.Parse(configJson) as JsonObject
             ?? throw new InvalidOperationException("VPN core configuration is not a JSON object.");
@@ -521,7 +521,7 @@ internal static class Program
         return host;
     }
 
-    private static string PinCoreServerHost(string configJson, string engine, IPAddress address)
+    internal static string PinCoreServerHost(string configJson, string engine, IPAddress address)
     {
         ArgumentNullException.ThrowIfNull(address);
         var root = JsonNode.Parse(configJson) as JsonObject
