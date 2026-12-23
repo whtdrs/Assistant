@@ -438,7 +438,7 @@ public partial class VpnPanel : UserControl
         _pingCancellation = new CancellationTokenSource();
         var cancellationToken = _pingCancellation.Token;
         PingServersButton.IsEnabled = false;
-        PingServersButton.Content = "Проверяю…";
+        PingServersButton.ToolTip = "Проверка задержки серверов…";
         SelectedServerText.Text = "Измеряю задержку серверов…";
 
         try
@@ -493,7 +493,7 @@ public partial class VpnPanel : UserControl
         finally
         {
             _isPinging = false;
-            PingServersButton.Content = "Проверить пинг";
+            PingServersButton.ToolTip = "Проверить задержку серверов";
             PingServersButton.IsEnabled = !_isRefreshing;
         }
     }
@@ -733,24 +733,31 @@ public partial class VpnPanel : UserControl
 
     private void ApplyServerSearchFilter()
     {
-        if (ServersList.ItemsSource is null)
-            return;
-
         var query = VpnServerSearchInput.Text.Trim();
-        var view = CollectionViewSource.GetDefaultView(ServersList.ItemsSource);
-        view.Filter = item =>
+
+        if (ServersList.ItemsSource is not null)
         {
-            if (item is not VpnServer server)
-                return false;
+            var serverView = CollectionViewSource.GetDefaultView(ServersList.ItemsSource);
+            serverView.Filter = item => item is VpnServer server &&
+                (string.IsNullOrWhiteSpace(query) ||
+                 server.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 server.Protocol.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 server.Address.Contains(query, StringComparison.OrdinalIgnoreCase));
+            serverView.Refresh();
+        }
 
-            if (string.IsNullOrWhiteSpace(query))
-                return true;
-
-            return server.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                   server.Protocol.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                   server.Address.Contains(query, StringComparison.OrdinalIgnoreCase);
-        };
-        view.Refresh();
+        if (SubscriptionsList.ItemsSource is not null)
+        {
+            var subscriptionView = CollectionViewSource.GetDefaultView(SubscriptionsList.ItemsSource);
+            subscriptionView.Filter = item => item is VpnSubscription subscription &&
+                (string.IsNullOrWhiteSpace(query) ||
+                 subscription.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 (subscription.Servers ?? Array.Empty<VpnServer>()).Any(server =>
+                     server.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                     server.Protocol.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                     server.Address.Contains(query, StringComparison.OrdinalIgnoreCase)));
+            subscriptionView.Refresh();
+        }
     }
 
     private void ServersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
