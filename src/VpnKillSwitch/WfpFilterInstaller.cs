@@ -6,14 +6,15 @@ using System.Runtime.InteropServices;
 namespace Assistant.Vpn.KillSwitch;
 
 /// <summary>
-/// Installs Assistant-owned persistent WFP filters as one transaction.
-/// This is service-only infrastructure: callers must confirm the TUN route before
-/// arming, and must stop the engine and remove its routes before disarming.
+/// Manages Assistant-owned persistent base filters and service-lifetime dynamic TUN permits.
+/// This is service-only infrastructure; callers must serialize lifecycle operations and
+/// verify the VPN route before opening a dynamic tunnel-permit session.
 /// </summary>
 internal static class WfpFilterInstaller
 {
     private const uint FilterPersistent = WfpNative.FilterPersistent;
     private const uint FilterClearActionRight = WfpNative.FilterClearActionRight;
+    private static readonly object SyncRoot = new();
 
     /// <summary>
     /// Installs the persistent fail-closed base policy. TUN-interface permits are
@@ -26,24 +27,29 @@ internal static class WfpFilterInstaller
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("WFP filters are available only on Windows.");
 
-        WfpProviderRegistration.EnsureRegistered();
-        var engine = OpenEngine();
-        try
+        lock (SyncRoot)
         {
-            ExecuteTransaction(engine, () =>
+            WfpProviderRegistration.EnsureRegistered();
+            var engine = OpenEngine();
+            try
             {
-                RemovePersistentFiltersCore(engine);
+                ExecuteTransaction(engine, () =>
+                {
+                    RemoveStalePersistentDynamicFiltersCore(engine);
+                    VerifyNoDynamicFilters(engine);
+                    RemovePersistentFiltersCore(engine);
                 var persistentRules = plan.Rules.Where(rule => rule.Persistent).ToArray();
                 foreach (var rule in persistentRules)
                     AddFilter(engine, rule);
 
-                foreach (var rule in persistentRules)
-                    VerifyInstalledFilter(engine, rule);
-            });
-        }
-        finally
-        {
-            _ = WfpNative.FwpmEngineClose(engine);
+                    foreach (var rule in persistentRules)
+                        VerifyInstalledFilter(engine, rule);
+                });
+            }
+            finally
+            {
+                _ = WfpNative.FwpmEngineClose(engine);
+            }
         }
     }
 
@@ -59,38 +65,52 @@ internal static class WfpFilterInstaller
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("WFP filters are available only on Windows.");
 
-        WfpProviderRegistration.EnsureRegistered();
-        var tunnelRules = plan.Rules.Where(rule => !rule.Persistent).ToArray();
-        if (tunnelRules.Length == 0)
-            throw new InvalidOperationException("The policy contains no dynamic TUN permits.");
-
-        var engine = OpenEngine(dynamicSession: true);
-        try
+        lock (SyncRoot)
         {
-            ExecuteTransaction(engine, () =>
-            {
-                VerifyNoDynamicFilters(engine);
-                foreach (var rule in tunnelRules)
-                    AddFilter(engine, rule);
+            WfpProviderRegistration.EnsureRegistered();
+            var tunnelRules = plan.Rules.Where(rule => !rule.Persistent).ToArray();
+            if (tunnelRules.Length == 0)
+                throw new InvalidOperationException("The policy contains no dynamic TUN permits.");
 
-                foreach (var rule in tunnelRules)
-                    VerifyInstalledFilter(engine, rule);
-            });
-
-            return new DynamicTunnelPermitSession(engine);
-        }
-        catch (Exception operationError)
-        {
-            var closeStatus = WfpNative.FwpmEngineClose(engine);
-            if (closeStatus != 0)
+            var baseEngine = OpenEngine();
+            try
             {
-                throw new AggregateException(
-                    operationError,
-                    new Win32Exception(unchecked((int)closeStatus),
-                        $"Close failed dynamic WFP session (0x{closeStatus:X8})."));
+                foreach (var rule in plan.Rules.Where(rule => rule.Persistent))
+                    VerifyInstalledFilter(baseEngine, rule);
+            }
+            finally
+            {
+                _ = WfpNative.FwpmEngineClose(baseEngine);
             }
 
-            throw;
+            var engine = OpenEngine(dynamicSession: true);
+            try
+            {
+                ExecuteTransaction(engine, () =>
+                {
+                    VerifyNoDynamicFilters(engine);
+                    foreach (var rule in tunnelRules)
+                        AddFilter(engine, rule);
+
+                    foreach (var rule in tunnelRules)
+                        VerifyInstalledFilter(engine, rule);
+                });
+
+                return new DynamicTunnelPermitSession(engine);
+            }
+            catch (Exception operationError)
+            {
+                var closeStatus = WfpNative.FwpmEngineClose(engine);
+                if (closeStatus != 0)
+                {
+                    throw new AggregateException(
+                        operationError,
+                        new Win32Exception(unchecked((int)closeStatus),
+                            $"Close failed dynamic WFP session (0x{closeStatus:X8})."));
+                }
+
+                throw;
+            }
         }
     }
 
@@ -103,19 +123,23 @@ internal static class WfpFilterInstaller
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("WFP filters are available only on Windows.");
 
-        var engine = OpenEngine();
-        try
+        lock (SyncRoot)
         {
-            ExecuteTransaction(engine, () =>
+            var engine = OpenEngine();
+            try
             {
-                VerifyNoDynamicFilters(engine);
-                RemovePersistentFiltersCore(engine);
-                VerifyNoPersistentFilters(engine);
-            });
-        }
-        finally
-        {
-            _ = WfpNative.FwpmEngineClose(engine);
+                ExecuteTransaction(engine, () =>
+                {
+                    RemoveStalePersistentDynamicFiltersCore(engine);
+                    VerifyNoDynamicFilters(engine);
+                    RemovePersistentFiltersCore(engine);
+                    VerifyNoPersistentFilters(engine);
+                });
+            }
+            finally
+            {
+                _ = WfpNative.FwpmEngineClose(engine);
+            }
         }
     }
 
@@ -228,6 +252,36 @@ internal static class WfpFilterInstaller
             DeleteOwnedFilter(engine, filterKey);
     }
 
+    private static void RemoveStalePersistentDynamicFiltersCore(IntPtr engine)
+    {
+        foreach (var filterKey in WfpPolicyIdentity.GetDynamicFilterKeys())
+        {
+            var key = filterKey;
+            var status = WfpNative.FwpmFilterGetByKey(engine, ref key, out var filterPointer);
+            if (status == WfpNative.FwpEFilterNotFound)
+                continue;
+            ThrowIfFailed(status, $"Inspect prior dynamic TUN filter {key:D}");
+
+            var isPersistent = false;
+            try
+            {
+                var filter = Marshal.PtrToStructure<WfpNative.FwpmFilter0>(filterPointer);
+                if (filter.ProviderKey == IntPtr.Zero ||
+                    Marshal.PtrToStructure<Guid>(filter.ProviderKey) != WfpPolicyIdentity.ProviderKey)
+                    throw new InvalidOperationException(
+                        $"Refusing to migrate TUN filter {key:D}: it is not owned by Assistant.");
+                isPersistent = (filter.Flags & FilterPersistent) != 0;
+            }
+            finally
+            {
+                WfpNative.FwpmFreeMemory(ref filterPointer);
+            }
+
+            if (isPersistent)
+                DeleteOwnedFilter(engine, key);
+        }
+    }
+
     private static void VerifyNoDynamicFilters(IntPtr engine)
     {
         foreach (var filterKey in WfpPolicyIdentity.GetDynamicFilterKeys())
@@ -278,23 +332,6 @@ internal static class WfpFilterInstaller
         status = WfpNative.FwpmFilterDeleteByKey(engine, ref key);
         if (status != 0 && status != WfpNative.FwpEFilterNotFound)
             ThrowIfFailed(status, $"Remove Assistant WFP filter {key:D}");
-    }
-
-    private static void VerifyNoOwnedFilters(IntPtr engine)
-    {
-        foreach (var filterKey in WfpPolicyIdentity.GetAllOwnedFilterKeys())
-        {
-            var key = filterKey;
-            var status = WfpNative.FwpmFilterGetByKey(engine, ref key, out var filter);
-            if (status == 0)
-            {
-                WfpNative.FwpmFreeMemory(ref filter);
-                throw new InvalidOperationException($"Assistant WFP filter {key:D} remains after cleanup.");
-            }
-
-            if (status != WfpNative.FwpEFilterNotFound)
-                ThrowIfFailed(status, $"Verify removal of Assistant WFP filter {key:D}");
-        }
     }
 
     private static void AddFilter(IntPtr engine, WfpPolicyRule rule)
@@ -625,23 +662,35 @@ internal static class WfpFilterInstaller
 
         public void Dispose()
         {
-            var engine = _engine;
-            if (engine == IntPtr.Zero)
-                return;
-
-            var status = WfpNative.FwpmEngineClose(engine);
-            ThrowIfFailed(status, "Close dynamic VPN tunnel permit session");
-            _engine = IntPtr.Zero;
-
-            var verificationEngine = OpenEngine();
-            try
+            lock (SyncRoot)
             {
-                VerifyNoDynamicFilters(verificationEngine);
+                var engine = _engine;
+                if (engine == IntPtr.Zero)
+                    return;
+
+                var status = WfpNative.FwpmEngineClose(engine);
+                ThrowIfFailed(status, "Close dynamic VPN tunnel permit session");
+                _engine = IntPtr.Zero;
+
+                var verificationEngine = OpenEngine();
+                try
+                {
+                    VerifyNoDynamicFilters(verificationEngine);
+                }
+                finally
+                {
+                    _ = WfpNative.FwpmEngineClose(verificationEngine);
+                }
             }
-            finally
-            {
-                _ = WfpNative.FwpmEngineClose(verificationEngine);
-            }
+
+            GC.SuppressFinalize(this);
+        }
+
+        ~DynamicTunnelPermitSession()
+        {
+            var engine = Interlocked.Exchange(ref _engine, IntPtr.Zero);
+            if (engine != IntPtr.Zero)
+                _ = WfpNative.FwpmEngineClose(engine);
         }
     }
 
