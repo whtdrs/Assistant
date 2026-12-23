@@ -280,28 +280,57 @@
                                 <Ellipse Width="158" Height="158" Fill="#170D24"
                                          Stroke="#B98AE8" StrokeThickness="0.7" Opacity="0.9"
                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                <Grid Width="132" Height="132"
-                                      HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <Path Data="M 66,7 L 116,27 L 110,78 C 106,103 85,119 66,127 C 47,119 26,103 22,78 L 16,27 Z"
-                                          Fill="#211132" Stroke="#C4A0F2"
-                                          StrokeThickness="1.5" StrokeLineJoin="Round"/>
-                                    <Path Data="M 66,20 L 103,35 L 98,76 C 95,94 80,106 66,113 C 52,106 37,94 34,76 L 29,35 Z"
-                                          Fill="#351A50" Stroke="#8B5CF6"
-                                          StrokeThickness="1" StrokeLineJoin="Round"/>
-                                    <Path Data="M 48,66 L 60,78 L 85,51"
-                                          Stroke="#F3E8FF" StrokeThickness="5"
-                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                          StrokeLineJoin="Round" Fill="Transparent"/>
-                                </Grid>
-                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                                            Margin="0,0,0,12">
-                                    <TextBlock Text="ЗАЩИЩЁННЫЙ КАНАЛ"
-                                               Foreground="#A78BBF" FontSize="9"
-                                               FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="READY TO CONNECT" Foreground="#6F5C80"
-                                               FontSize="8" Margin="0,5,0,0"
-                                               HorizontalAlignment="Center"/>
-                                </StackPanel>
+                                <Button x:Name="ConnectVpnButton" Width="156" Height="156"
+                                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        Click="ConnectVpn_Click" IsEnabled="False"
+                                        Background="#151522" Foreground="#F3EEFF"
+                                        BorderBrush="#4B4A70" BorderThickness="2"
+                                        Cursor="Hand" ToolTip="Подключить или отключить VPN">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Grid>
+                                                <Ellipse x:Name="PowerSurface"
+                                                         Fill="{TemplateBinding Background}"
+                                                         Stroke="{TemplateBinding BorderBrush}"
+                                                         StrokeThickness="{TemplateBinding BorderThickness}"/>
+                                                <Ellipse x:Name="PowerInnerRing" Margin="7"
+                                                         Stroke="#34344F" StrokeThickness="1"
+                                                         Fill="Transparent"/>
+                                                <StackPanel HorizontalAlignment="Center"
+                                                            VerticalAlignment="Center">
+                                                    <Path Width="25" Height="25" Margin="0,0,0,12"
+                                                          Data="M 12.5,1 L 12.5,13 M 5.2,5.1 A 10,10 0 1 0 19.8,5.1"
+                                                          Stroke="#9B83FF" StrokeThickness="2.2"
+                                                          StrokeStartLineCap="Round"
+                                                          StrokeEndLineCap="Round"
+                                                          StrokeLineJoin="Round" Fill="Transparent"
+                                                          HorizontalAlignment="Center"/>
+                                                    <TextBlock x:Name="ConnectionStatusText"
+                                                               Text="Не подключено"
+                                                               Foreground="#D8D5E8" FontSize="11"
+                                                               HorizontalAlignment="Center"/>
+                                                    <TextBlock x:Name="ConnectionElapsedText"
+                                                               Text="" Foreground="#F2EEFF"
+                                                               FontSize="10" FontWeight="SemiBold"
+                                                               Margin="0,3,0,0"
+                                                               HorizontalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="PowerSurface" Property="Stroke" Value="#9B83FF"/>
+                                                    <Setter TargetName="PowerInnerRing" Property="Stroke" Value="#7770B0"/>
+                                                </Trigger>
+                                                <Trigger Property="IsPressed" Value="True">
+                                                    <Setter TargetName="PowerSurface" Property="Opacity" Value="0.82"/>
+                                                </Trigger>
+                                                <Trigger Property="IsEnabled" Value="False">
+                                                    <Setter TargetName="PowerSurface" Property="Opacity" Value="0.48"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
                             </Grid>
 
                             <!-- Kept as non-visible animation targets for the existing connection controller. -->
@@ -332,69 +361,7 @@
                             </Grid>
                         </Grid>
 
-                        <Grid Grid.Row="2" Margin="30,0,30,26">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <StackPanel HorizontalAlignment="Center" Margin="0,0,0,18">
-                                <TextBlock x:Name="ConnectionStatusText" Text="Не подключено"
-                                           Foreground="#F8F0FF" FontSize="22"
-                                           FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                                <TextBlock x:Name="ConnectionElapsedText" Text=""
-                                           Foreground="#CBA6F3" FontSize="10"
-                                           Margin="0,6,0,0" HorizontalAlignment="Center"/>
-                            </StackPanel>
-                            <Border Grid.Row="1" Background="#0D0914"
-                                    BorderBrush="#352044" BorderThickness="1"
-                                    CornerRadius="12" Padding="15,10"
-                                    HorizontalAlignment="Center" Margin="0,0,0,15">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="УЗЕЛ" Foreground="#796A88"
-                                               FontSize="8" FontWeight="Bold"
-                                               VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                    <TextBlock Text="{Binding ElementName=ServersList, Path=SelectedItem.DisplayName, TargetNullValue=Не выбран}"
-                                               Foreground="#E9D5FF" FontSize="10"
-                                               FontWeight="SemiBold" MaxWidth="220"
-                                               TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Text="{Binding ElementName=ServersList, Path=SelectedItem.Protocol}"
-                                               Foreground="#B78AE0" FontSize="9"
-                                               Margin="9,0,0,0" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Border>
-                            <Button x:Name="ConnectVpnButton" Grid.Row="2" Width="220" Height="48"
-                                    HorizontalAlignment="Center" Click="ConnectVpn_Click"
-                                    IsEnabled="False" Background="#7C3AED" Foreground="#FFFFFF"
-                                    BorderBrush="#D8B4FE" BorderThickness="1"
-                                    Cursor="Hand" ToolTip="Подключить или отключить VPN">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border x:Name="PowerSurface"
-                                                Background="{TemplateBinding Background}"
-                                                BorderBrush="{TemplateBinding BorderBrush}"
-                                                BorderThickness="{TemplateBinding BorderThickness}"
-                                                CornerRadius="15">
-                                            <ContentPresenter HorizontalAlignment="Center"
-                                                              VerticalAlignment="Center"/>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="PowerSurface" Property="Background" Value="#9333EA"/>
-                                                <Setter TargetName="PowerSurface" Property="BorderBrush" Value="#F5D0FE"/>
-                                            </Trigger>
-                                            <Trigger Property="IsPressed" Value="True">
-                                                <Setter TargetName="PowerSurface" Property="Opacity" Value="0.82"/>
-                                            </Trigger>
-                                            <Trigger Property="IsEnabled" Value="False">
-                                                <Setter TargetName="PowerSurface" Property="Opacity" Value="0.42"/>
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Button.Template>
-                                <TextBlock Text="ПОДКЛЮЧИТЬ" FontSize="11"
-                                           FontWeight="Bold"/>
-                            </Button>
+                        <Grid Grid.Row="2">
                             <Button x:Name="DisconnectVpnButton" Visibility="Collapsed"
                                     IsEnabled="False" Click="DisconnectVpn_Click"/>
                         </Grid>
