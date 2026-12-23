@@ -81,7 +81,7 @@ jobs:
             & icacls.exe $destination /grant "*S-1-5-32-545:(M)"
             if ($LASTEXITCODE -ne 0) { throw "Could not seed the broker directory ACL test." }
 
-            & .\scripts\install-vpn-broker.ps1 -SourceDirectory $source
+            & .\scripts\install-vpn-broker.ps1 -SourceDirectory $source -SkipKillSwitchService
             if ($LASTEXITCODE -ne 0) {
               throw "VPN broker installer returned a non-zero exit code."
             }
