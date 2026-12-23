@@ -134,7 +134,9 @@ public sealed class VpnEngineService : IVpnEngine
                 archivePath = _installer.GetPackageDescriptor().ArchivePath;
             }
 
-            var tun2ProxyPackages = await _tun2ProxyInstaller.EnsurePackagesAvailableAsync(cancellationToken);
+            var tun2ProxyPackages = VpnSettingsStore.Load().TunnelBackend == "tun2proxy"
+                ? await _tun2ProxyInstaller.EnsurePackagesAvailableAsync(cancellationToken)
+                : ((string Tun2ProxyArchivePath, string WintunArchivePath)?)null;
 
             var programFilesRoots = new[]
             {
@@ -245,8 +247,8 @@ public sealed class VpnEngineService : IVpnEngine
                 vpnSettings.DnsProfile,
                 vpnSettings.KillSwitchEnabled,
                 vpnSettings.CustomDnsAddresses,
-                tun2ProxyPackages.Tun2ProxyArchivePath,
-                tun2ProxyPackages.WintunArchivePath);
+                tun2ProxyPackages?.Tun2ProxyArchivePath,
+                tun2ProxyPackages?.WintunArchivePath);
 
             await _writer.WriteLineAsync(JsonSerializer.Serialize(command, JsonOptions));
 
