@@ -156,3 +156,7 @@ jobs:
 
       - name: Test VPN integration
         run: dotnet test .\src\Assistant.Tests\Assistant.Tests.csproj --configuration Release
+
+      - name: Test real WFP filtering on disposable Windows runner
+        shell: pwsh
+        run: .\scripts\test-vpn-wfp-runtime.ps1
