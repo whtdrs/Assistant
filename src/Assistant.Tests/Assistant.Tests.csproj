@@ -17,6 +17,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Assistant\Assistant.csproj" />
+    <ProjectReference Include="..\VpnKillSwitch\VpnKillSwitch.csproj" />
     <ProjectReference Include="..\VpnBroker\VpnBroker.csproj" Aliases="VpnBrokerAssembly" />
   </ItemGroup>
 
