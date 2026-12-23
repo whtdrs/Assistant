@@ -101,10 +101,24 @@ public sealed class VpnEngineService : IVpnEngine
             }
             cancellationToken = preparationCancellation.Token;
 
-            var useSingBox = server.Protocol.Equals("hysteria2", StringComparison.OrdinalIgnoreCase) ||
-                             server.Protocol.Equals("hy2", StringComparison.OrdinalIgnoreCase) ||
-                             server.Protocol.Equals("tuic", StringComparison.OrdinalIgnoreCase);
-            var engine = useSingBox ? "sing-box" : "xray";
+            var protocolUsesSingBox = server.Protocol.Equals("hysteria2", StringComparison.OrdinalIgnoreCase) ||
+                                      server.Protocol.Equals("hy2", StringComparison.OrdinalIgnoreCase) ||
+                                      server.Protocol.Equals("tuic", StringComparison.OrdinalIgnoreCase);
+            var enginePreference = VpnSettingsStore.Load().EngineMode;
+            var engine = enginePreference switch
+            {
+                "xray" => "xray",
+                "sing-box" => "sing-box",
+                _ => protocolUsesSingBox ? "sing-box" : "xray"
+            };
+
+            if (engine == "xray" && protocolUsesSingBox)
+                throw new NotSupportedException(
+                    "Выбранный Xray Core не поддерживает этот тип сервера. Выберите sing-box или автоматический режим.");
+            if (engine == "sing-box" && !protocolUsesSingBox)
+                throw new NotSupportedException(
+                    "Текущая конфигурация этого сервера пока не поддерживается sing-box. Выберите Xray или автоматический режим.");
+            var useSingBox = engine == "sing-box";
 
             StatusChanged?.Invoke("Подготавливаю VPN-движок…");
             string archivePath;
