@@ -238,6 +238,8 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
         if (command.TunnelLuid is null or 0)
             throw new InvalidDataException("A verified non-zero VPN interface LUID is required.");
 
+        VerifyTunnelInterface(command.TunnelLuid.Value);
+
         if (_tunnelPermitSession is not null)
         {
             if (_activeTunnelLuid == command.TunnelLuid.Value)
@@ -401,6 +403,59 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
                 throw new InvalidDataException("VPN engine path contains a reparse point.");
         }
     }
+
+
+    private static void VerifyTunnelInterface(ulong requestedLuid)
+    {
+        NetworkInterface[] candidates;
+        try
+        {
+            candidates = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(network =>
+                    network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
+                    network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+        }
+        catch (NetworkInformationException exception)
+        {
+            throw new InvalidOperationException(
+                "Could not enumerate network interfaces to verify the VPN tunnel.", exception);
+        }
+
+        if (candidates.Length != 1)
+            throw new InvalidOperationException(
+                "The Assistant VPN tunnel interface is missing or ambiguous.");
+
+        var tunnel = candidates[0];
+        if (tunnel.OperationalStatus != OperationalStatus.Up)
+            throw new InvalidOperationException("The Assistant VPN tunnel interface is not up.");
+
+        var properties = tunnel.GetIPProperties();
+        var expectedAddresses = new[]
+        {
+            System.Net.IPAddress.Parse("172.19.0.1"),
+            System.Net.IPAddress.Parse("fdfe:dcba:9876::1")
+        };
+        if (!expectedAddresses.All(expected =>
+                properties.UnicastAddresses.Any(unicast => expected.Equals(unicast.Address))))
+            throw new InvalidOperationException(
+                "The Assistant VPN tunnel interface does not have the expected IPv4 and IPv6 addresses.");
+
+        var ipv4 = properties.GetIPv4Properties()
+            ?? throw new InvalidOperationException("The VPN tunnel has no IPv4 interface index.");
+        var status = ConvertInterfaceIndexToLuid(checked((uint)ipv4.Index), out var actualLuid);
+        if (status != 0 || actualLuid != requestedLuid)
+            throw new InvalidOperationException(
+                "The requested VPN interface LUID does not match the live Assistant tunnel.");
+
+        if (!VpnRouteMonitor.IsTrafficRoutedThrough(tunnel))
+            throw new InvalidOperationException(
+                "Windows is not routing the representative public IPv4/IPv6 traffic through the VPN tunnel.");
+    }
+
+    [System.Runtime.InteropServices.DllImport("iphlpapi.dll", ExactSpelling = true)]
+    private static extern uint ConvertInterfaceIndexToLuid(
+        uint interfaceIndex, out ulong interfaceLuid);
 
     private static bool IsEngineStoppedAndTunnelGone(string? expectedEnginePath)
     {

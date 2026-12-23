@@ -8,6 +8,7 @@
     <RootNamespace>AssistantVpnKillSwitchService</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\Assistant\Services\VpnRouteMonitor.cs" Link="VpnRouteMonitor.cs" />
     <ProjectReference Include="..\VpnKillSwitch\VpnKillSwitch.csproj" />
   </ItemGroup>
 </Project>
