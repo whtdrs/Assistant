@@ -425,7 +425,7 @@
                                     </ControlTemplate>
                                 </Button.Template>
                                 <TextBlock Text="ПОДКЛЮЧИТЬ" FontSize="11"
-                                           FontWeight="Bold" LetterSpacing="1"/>
+                                           FontWeight="Bold"/>
                             </Button>
                             <Button x:Name="DisconnectVpnButton" Visibility="Collapsed"
                                     IsEnabled="False" Click="DisconnectVpn_Click"/>
