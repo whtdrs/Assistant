@@ -296,25 +296,8 @@
                                                 <Ellipse x:Name="PowerInnerRing" Margin="7"
                                                          Stroke="#34344F" StrokeThickness="1"
                                                          Fill="Transparent"/>
-                                                <StackPanel HorizontalAlignment="Center"
-                                                            VerticalAlignment="Center">
-                                                    <Path Width="25" Height="25" Margin="0,0,0,12"
-                                                          Data="M 12.5,1 L 12.5,13 M 5.2,5.1 A 10,10 0 1 0 19.8,5.1"
-                                                          Stroke="#9B83FF" StrokeThickness="2.2"
-                                                          StrokeStartLineCap="Round"
-                                                          StrokeEndLineCap="Round"
-                                                          StrokeLineJoin="Round" Fill="Transparent"
-                                                          HorizontalAlignment="Center"/>
-                                                    <TextBlock x:Name="ConnectionStatusText"
-                                                               Text="Не подключено"
-                                                               Foreground="#D8D5E8" FontSize="11"
-                                                               HorizontalAlignment="Center"/>
-                                                    <TextBlock x:Name="ConnectionElapsedText"
-                                                               Text="" Foreground="#F2EEFF"
-                                                               FontSize="10" FontWeight="SemiBold"
-                                                               Margin="0,3,0,0"
-                                                               HorizontalAlignment="Center"/>
-                                                </StackPanel>
+                                                <ContentPresenter HorizontalAlignment="Center"
+                                                                  VerticalAlignment="Center"/>
                                             </Grid>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
@@ -330,6 +313,21 @@
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
                                     </Button.Template>
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Path Width="25" Height="25" Margin="0,0,0,12"
+                                              Data="M 12.5,1 L 12.5,13 M 5.2,5.1 A 10,10 0 1 0 19.8,5.1"
+                                              Stroke="#9B83FF" StrokeThickness="2.2"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                              StrokeLineJoin="Round" Fill="Transparent"
+                                              HorizontalAlignment="Center"/>
+                                        <TextBlock x:Name="ConnectionStatusText" Text="Не подключено"
+                                                   Foreground="#D8D5E8" FontSize="11"
+                                                   HorizontalAlignment="Center"/>
+                                        <TextBlock x:Name="ConnectionElapsedText" Text=""
+                                                   Foreground="#F2EEFF" FontSize="10"
+                                                   FontWeight="SemiBold" Margin="0,3,0,0"
+                                                   HorizontalAlignment="Center"/>
+                                    </StackPanel>
                                 </Button>
                             </Grid>
 
