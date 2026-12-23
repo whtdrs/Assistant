@@ -44,6 +44,23 @@ internal static class Program
             }
         }
 
+        if (args.Length == 1 && args[0] == "--smoke-check")
+        {
+            // Read-only guard used by the Windows lifecycle smoke test. Never
+            // initialize policy from a manifest or install/remove WFP filters here.
+            if (File.Exists(Path.Combine(AppContext.BaseDirectory, "policy.json")))
+                return 6;
+
+            try
+            {
+                return WfpPolicyDiagnostics.HasAnyOwnedFilters() ? 7 : 0;
+            }
+            catch
+            {
+                return 1;
+            }
+        }
+
         if (args.Length == 1 && args[0] == "--recover")
         {
             if (!IsAdministrator())
