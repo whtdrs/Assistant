@@ -49,6 +49,9 @@ public partial class VpnPanel : UserControl
         AutoUpdateSubscriptionsCheckBox.IsChecked = vpnSettings.AutoUpdateSubscriptions;
         SubscriptionUpdateIntervalCombo.SelectedValue = vpnSettings.SubscriptionUpdateIntervalHours;
         SubscriptionUpdateIntervalCombo.IsEnabled = vpnSettings.AutoUpdateSubscriptions;
+        AutoUpdateStatusText.Text = vpnSettings.AutoUpdateSubscriptions
+            ? $"Автообновление включено: каждые {vpnSettings.SubscriptionUpdateIntervalHours} ч."
+            : "Автообновление отключено.";
         _killSwitchPolicyMayBeArmed = vpnSettings.KillSwitchEnabled;
         if (DnsProfileCombo.SelectedValue is null)
             DnsProfileCombo.SelectedIndex = 1;
