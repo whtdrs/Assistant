@@ -80,6 +80,8 @@ public sealed class Tun2ProxyCommandBuilderTests
     }
 
     [Theory]
+    [InlineData("0.1.2.3")]
+    [InlineData("169.254.1.1")]
     [InlineData("224.0.0.1")]
     [InlineData("240.0.0.1")]
     [InlineData("255.255.255.255")]
