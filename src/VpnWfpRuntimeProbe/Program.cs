@@ -2,6 +2,25 @@ using System.Net;
 using System.Net.Sockets;
 using Assistant.Vpn.KillSwitch;
 
+if (args.Length == 1 && args[0] == "--cleanup-owned-filters")
+{
+    try
+    {
+        if (WfpFilterInstaller.HasAnyDynamicFilters())
+            throw new InvalidOperationException("Refusing to remove the base policy while dynamic WFP permits remain.");
+
+        if (WfpFilterInstaller.HasAnyOwnedFilters())
+            WfpFilterInstaller.RemovePersistentBasePolicy();
+
+        return WfpFilterInstaller.HasAnyOwnedFilters() ? 1 : 0;
+    }
+    catch (Exception exception)
+    {
+        Console.Error.WriteLine(exception);
+        return 1;
+    }
+}
+
 if (args.Length != 4 || args[0] != "--hold-dynamic-session")
 {
     Console.Error.WriteLine("Usage: VpnWfpRuntimeProbe.exe --hold-dynamic-session <bootstrap-ip> <blocked-ip> <ready-file>");
