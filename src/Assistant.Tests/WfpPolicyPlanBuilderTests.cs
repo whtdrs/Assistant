@@ -86,6 +86,22 @@ public sealed class WfpPolicyPlanBuilderTests
     }
 
     [Fact]
+    public void DhcpExceptionsOnlyAuthorizeClientInitiatedFlows()
+    {
+        var plan = CreatePlan("1.1.1.1", VpnTransportProtocol.Tcp, 443);
+
+        Assert.Contains(plan.Rules, rule =>
+            rule.Purpose == "dhcp" &&
+            rule.Layer == WfpAleLayer.AuthConnectV4 &&
+            rule.Conditions.Any(condition => condition.Field == WfpConditionField.LocalPort &&
+                condition.NumericValue == 68) &&
+            rule.Conditions.Any(condition => condition.Field == WfpConditionField.RemotePort &&
+                condition.NumericValue == 67));
+        Assert.DoesNotContain(plan.Rules, rule =>
+            rule.Purpose == "dhcp" && rule.Layer == WfpAleLayer.AuthRecvAcceptV4);
+    }
+
+    [Fact]
     public void TcpAndUdpBootstrapPermitIsBoundToApplicationAddressAndPort()
     {
         var plan = CreatePlan("1.1.1.1", VpnTransportProtocol.TcpAndUdp, 8388);

@@ -196,9 +196,11 @@ public static class WfpPolicyPlanBuilder
                     clearActionRight: false);
             }
 
-            if (!isIpv6)
+            if (!isIpv6 && isConnect)
             {
-                Add(layer, "dhcp", "Permit DHCP client traffic", WfpFilterAction.Permit,
+                // DHCP replies belong to the stateful flow created by the client
+                // request. Do not create a separate inbound exception for UDP 67/68.
+                Add(layer, "dhcp", "Permit DHCP client request", WfpFilterAction.Permit,
                     SystemPermitWeight,
                     [
                         new(WfpConditionField.IpProtocol, NumericValue: Udp),
