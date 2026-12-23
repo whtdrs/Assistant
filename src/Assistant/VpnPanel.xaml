@@ -213,24 +213,10 @@
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <!-- Cockpit header -->
-                        <Grid Margin="26,22,26,12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="VPN" Foreground="#D8B4FE"
-                                               FontSize="10" FontWeight="Bold"/>
-                                    <TextBlock Text="  /  COCKPIT" Foreground="#8B72A4"
-                                               FontSize="10" FontWeight="Bold"/>
-                                </StackPanel>
-                                <TextBlock Text="ЗАЩИЩЁННОЕ СОЕДИНЕНИЕ"
-                                           Foreground="#74677F" FontSize="9"
-                                           Margin="0,6,0,0"/>
-                            </StackPanel>
-                            <Border x:Name="SessionHeaderBadge" Grid.Column="1"
+                        <!-- Session timer only; decorative cockpit labels removed. -->
+                        <Grid Margin="26,14,26,8">
+                            <Border x:Name="SessionHeaderBadge"
+                                    HorizontalAlignment="Right"
                                     Background="#130D1D" BorderBrush="#52366D"
                                     BorderThickness="1" CornerRadius="12"
                                     Padding="12,7" VerticalAlignment="Center"
@@ -253,35 +239,41 @@
                         <!-- Main stage: one focal point, restrained status, no decorative side cards. -->
                         <Grid Grid.Row="1" Margin="20,0,20,14" ClipToBounds="True">
                             <Grid>
-                                <!-- Soft violet atmospheric glow beneath crisp, blurred contour lines. -->
-                                <Path x:Name="CockpitCoreGlow"
-                                      Data="M 0,270 C 95,220 135,300 225,260 C 315,220 390,305 500,245 L 500,390 L 0,390 Z"
-                                      Stretch="Fill" Opacity="0.58" IsHitTestVisible="False">
-                                    <Path.Fill>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                            <GradientStop Color="#050208" Offset="0"/>
-                                            <GradientStop Color="#6924D6" Offset="0.55"/>
-                                            <GradientStop Color="#32105F" Offset="1"/>
-                                        </LinearGradientBrush>
-                                    </Path.Fill>
-                                    <Path.Effect>
-                                        <BlurEffect Radius="34" KernelType="Gaussian"/>
-                                    </Path.Effect>
-                                </Path>
-                                <Path Data="M 0,270 C 95,220 135,300 225,260 C 315,220 390,305 500,245"
-                                      Stretch="Fill" Stroke="#C78BFF" StrokeThickness="1.5"
-                                      Opacity="0.78" IsHitTestVisible="False">
-                                    <Path.Effect>
-                                        <BlurEffect Radius="2.4" KernelType="Gaussian"/>
-                                    </Path.Effect>
-                                </Path>
-                                <Path Data="M 0,292 C 95,250 140,320 230,280 C 320,245 395,325 500,268"
-                                      Stretch="Fill" Stroke="#9B55F5" StrokeThickness="1"
-                                      Opacity="0.64" IsHitTestVisible="False">
-                                    <Path.Effect>
-                                        <BlurEffect Radius="2.8" KernelType="Gaussian"/>
-                                    </Path.Effect>
-                                </Path>
+                                <!-- Minimal world-map network: muted landmasses and fine route lines, no labels or glow. -->
+                                <Path x:Name="CockpitCoreGlow" Opacity="0"
+                                      IsHitTestVisible="False"/>
+                                <Viewbox Stretch="Fill" IsHitTestVisible="False" Opacity="0.76">
+                                    <Canvas Width="520" Height="360">
+                                        <!-- Abstract continent silhouettes -->
+                                        <Path Data="M 34,78 L 55,55 91,47 111,58 129,52 151,70 143,91 126,99 119,119 99,126 88,151 68,145 58,124 42,115 Z"
+                                              Fill="#171320" Stroke="#30233D" StrokeThickness="1"/>
+                                        <Path Data="M 111,153 L 137,143 157,158 162,185 151,211 147,246 130,282 116,264 120,229 106,202 101,174 Z"
+                                              Fill="#171320" Stroke="#30233D" StrokeThickness="1"/>
+                                        <Path Data="M 214,69 L 243,57 268,65 284,58 312,70 333,65 354,82 380,78 404,96 394,116 368,119 350,137 324,131 308,147 284,137 264,149 243,132 222,129 207,106 Z"
+                                              Fill="#171320" Stroke="#30233D" StrokeThickness="1"/>
+                                        <Path Data="M 265,159 L 291,151 317,166 328,193 318,221 306,250 286,277 269,258 260,228 247,204 251,178 Z"
+                                              Fill="#171320" Stroke="#30233D" StrokeThickness="1"/>
+                                        <Path Data="M 391,239 L 414,229 438,239 447,258 432,275 407,270 392,257 Z"
+                                              Fill="#171320" Stroke="#30233D" StrokeThickness="1"/>
+
+                                        <!-- Network routes radiating from the central connection point -->
+                                        <Path Data="M 260,174 C 216,139 165,105 93,91" Stroke="#A879D7" StrokeThickness="1.25" Opacity="0.78" Fill="Transparent"/>
+                                        <Path Data="M 260,174 C 205,193 162,226 127,275" Stroke="#8B5CF6" StrokeThickness="1.15" Opacity="0.66" Fill="Transparent"/>
+                                        <Path Data="M 260,174 C 291,129 333,91 365,57" Stroke="#B98AE8" StrokeThickness="1.25" Opacity="0.78" Fill="Transparent"/>
+                                        <Path Data="M 260,174 C 320,184 370,213 426,250" Stroke="#8B5CF6" StrokeThickness="1.15" Opacity="0.66" Fill="Transparent"/>
+                                        <Path Data="M 260,174 C 220,164 172,159 58,183" Stroke="#6D4A91" StrokeThickness="0.9" Opacity="0.65" Fill="Transparent"/>
+                                        <Path Data="M 260,174 C 315,157 372,146 453,126" Stroke="#6D4A91" StrokeThickness="0.9" Opacity="0.65" Fill="Transparent"/>
+
+                                        <!-- Endpoint nodes -->
+                                        <Ellipse Canvas.Left="84" Canvas.Top="82" Width="18" Height="18" Stroke="#C79BFA" StrokeThickness="1.4" Fill="#100B18"/>
+                                        <Ellipse Canvas.Left="118" Canvas.Top="266" Width="18" Height="18" Stroke="#A879D7" StrokeThickness="1.3" Fill="#100B18"/>
+                                        <Ellipse Canvas.Left="356" Canvas.Top="48" Width="18" Height="18" Stroke="#C79BFA" StrokeThickness="1.4" Fill="#100B18"/>
+                                        <Ellipse Canvas.Left="417" Canvas.Top="241" Width="18" Height="18" Stroke="#A879D7" StrokeThickness="1.3" Fill="#100B18"/>
+                                        <Ellipse Canvas.Left="49" Canvas.Top="174" Width="18" Height="18" Stroke="#8B5CF6" StrokeThickness="1.1" Fill="#100B18"/>
+                                        <Ellipse Canvas.Left="445" Canvas.Top="117" Width="16" Height="16" Stroke="#8B5CF6" StrokeThickness="1.1" Fill="#100B18"/>
+                                        <Ellipse Canvas.Left="252" Canvas.Top="166" Width="16" Height="16" Stroke="#D8B4FE" StrokeThickness="1.5" Fill="#241333"/>
+                                    </Canvas>
+                                </Viewbox>
 
                                 <StackPanel VerticalAlignment="Center"
                                             HorizontalAlignment="Center" Width="280">
