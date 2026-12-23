@@ -49,7 +49,8 @@
                                        FontSize="8" FontWeight="SemiBold"/>
                         </Border>
                         <TextBlock Text="{Binding LatencyLabel}" Foreground="#C4A0E8"
-                                   FontSize="9" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                   FontSize="9" VerticalAlignment="Center" Margin="8,0,0,0"
+                                   ToolTip="{Binding LatencyMethod}"/>
                         <TextBlock Text="  PRIVATE NODE" Foreground="#85748F"
                                    FontSize="8" VerticalAlignment="Center"/>
                     </StackPanel>
