@@ -349,7 +349,8 @@ internal static class Program
                 await WaitForLoopbackSocksAsync(engineProcess, socksPort!.Value, TimeSpan.FromSeconds(20));
                 var arguments = Tun2ProxyCommandBuilder.BuildArguments(
                     socksPort.Value, endpointBypassAddresses!, tun2ProxyDns!);
-                tunnelProcess = StartEngineInKillOnCloseJob(tun2ProxyPath!, arguments, jobHandle);
+                tunnelProcess = StartEngineInKillOnCloseJob(
+                    tun2ProxyPath!, arguments, jobHandle, createHiddenConsole: true);
             }
 
             ulong? readyTunnelLuid = null;
@@ -399,9 +400,7 @@ internal static class Program
             {
                 try
                 {
-                    if (!tunnelProcess.HasExited)
-                        tunnelProcess.Kill(entireProcessTree: true);
-                    await tunnelProcess.WaitForExitAsync();
+                    await StopTun2ProxyAsync(tunnelProcess);
                 }
                 catch
                 {
@@ -888,6 +887,12 @@ internal static class Program
         {
             if (process is null)
                 return;
+
+            if (tunnelProcess is not null && ReferenceEquals(process, tunnelProcess))
+            {
+                await StopTun2ProxyAsync(process);
+                return;
+            }
 
             try
             {
@@ -1983,10 +1988,60 @@ internal static class Program
         }
     }
 
+    private static async Task StopTun2ProxyAsync(Process process)
+    {
+        ArgumentNullException.ThrowIfNull(process);
+        if (process.HasExited)
+            return;
+
+        // tun2proxy owns Windows routes. Send CTRL+BREAK to its private hidden console
+        // first so its shutdown handlers can remove those routes and close Wintun.
+        var attached = false;
+        try
+        {
+            attached = AttachConsole(checked((uint)process.Id));
+            if (attached)
+                _ = GenerateConsoleCtrlEvent(1, checked((uint)process.Id));
+        }
+        catch (Win32Exception)
+        {
+            // Fall back to forced termination if the child console is unavailable.
+        }
+        finally
+        {
+            if (attached)
+                _ = FreeConsole();
+        }
+
+        try
+        {
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(6));
+            return;
+        }
+        catch (TimeoutException)
+        {
+            // A hung adapter must not keep the VPN session alive indefinitely.
+        }
+        catch (InvalidOperationException)
+        {
+            return;
+        }
+
+        try
+        {
+            if (!process.HasExited)
+                process.Kill(entireProcessTree: true);
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch (InvalidOperationException) when (process.HasExited)
+        {
+        }
+    }
     internal static Process StartEngineInKillOnCloseJob(
         string enginePath,
         IReadOnlyList<string> arguments,
-        SafeFileHandle jobHandle)
+        SafeFileHandle jobHandle,
+        bool createHiddenConsole = false)
     {
         var commandLine = new StringBuilder(QuoteWindowsArgument(enginePath));
         foreach (var argument in arguments)
@@ -1997,6 +2052,8 @@ internal static class Program
 
         const uint createSuspended = 0x00000004;
         const uint createNoWindow = 0x08000000;
+        const uint createNewConsole = 0x00000010;
+        const uint createNewProcessGroup = 0x00000200;
         const uint extendedStartupInfoPresent = 0x00080000;
         const int procThreadAttributeJobList = 0x0002000D;
 
@@ -2039,7 +2096,9 @@ internal static class Program
             {
                 StartupInfo = new StartupInfo
                 {
-                    Size = Marshal.SizeOf<StartupInfoEx>()
+                    Size = Marshal.SizeOf<StartupInfoEx>(),
+                    Flags = createHiddenConsole ? 0x00000001u : 0,
+                    ShowWindow = 0
                 },
                 AttributeList = attributeList
             };
@@ -2050,7 +2109,8 @@ internal static class Program
                     IntPtr.Zero,
                     IntPtr.Zero,
                     false,
-                    createSuspended | createNoWindow | extendedStartupInfoPresent,
+                    createSuspended | extendedStartupInfoPresent |
+                    (createHiddenConsole ? createNewConsole | createNewProcessGroup : createNoWindow),
                     IntPtr.Zero,
                     Path.GetDirectoryName(enginePath),
                     ref startupInfo,
@@ -2381,6 +2441,18 @@ internal static class Program
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern uint ResumeThread(IntPtr thread);
+    
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AttachConsole(uint processId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GenerateConsoleCtrlEvent(uint controlEvent, uint processGroupId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool FreeConsole();
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
