@@ -486,20 +486,19 @@ public partial class VpnPanel : UserControl
         PositionFluxSatellite(FluxSatellite7, 235, 102, _fluxOrbitPhaseDegrees + 326);
         PositionFluxSatellite(FluxSatellite8, 244, 111, _fluxOrbitPhaseDegrees + 68);
 
-        // Independent, low-amplitude motion gives the core a liquid-glass feel
-        // without scaling or pulsing the whole object.
+        // Slow moving specular sweeps make the faceted prism feel like lit glass.
+        // The core itself never pulses or scales.
         var t = now.TotalSeconds;
-        var connectionMotion = _isConnecting ? 1.65d : _engine.IsConnected ? 0.62d : 1d;
-        CoreRibbonRotationA.Angle = Math.Sin(t * 0.42d) * 7.5d * connectionMotion;
-        CoreRibbonRotationB.Angle = Math.Cos(t * 0.31d) * 6d * connectionMotion;
-        CoreRibbonRotationC.Angle = Math.Sin(t * 0.24d + 1.2d) * 3.5d * connectionMotion;
+        var motion = _isConnecting ? 1.7d : _engine.IsConnected ? 0.72d : 1d;
+        CoreSweepRotationA.Angle = Math.Sin(t * 0.34d) * 13d * motion;
+        CoreSweepRotationB.Angle = Math.Cos(t * 0.27d + 0.8d) * 9d * motion;
 
-        var driftA = t * (_isConnecting ? 1.35d : 0.48d);
-        var driftB = -t * (_isConnecting ? 0.92d : 0.32d) + 2.1d;
-        PositionCoreLight(CoreDriftLightA, 150d + 91d * Math.Cos(driftA),
-            150d + 65d * Math.Sin(driftA * 0.83d));
-        PositionCoreLight(CoreDriftLightB, 150d + 62d * Math.Cos(driftB),
-            150d + 104d * Math.Sin(driftB * 0.72d));
+        var driftA = t * (_isConnecting ? 1.25d : 0.38d);
+        var driftB = -t * (_isConnecting ? 0.86d : 0.27d) + 2.1d;
+        PositionCoreLight(CoreDriftLightA, 165d + 72d * Math.Cos(driftA),
+            165d + 55d * Math.Sin(driftA * 0.83d));
+        PositionCoreLight(CoreDriftLightB, 165d + 48d * Math.Cos(driftB),
+            165d + 83d * Math.Sin(driftB * 0.72d));
     }
 
     private static void PositionCoreLight(
@@ -535,14 +534,16 @@ public partial class VpnPanel : UserControl
             ? System.Windows.Media.Color.FromRgb(233, 213, 255)
             : System.Windows.Media.Color.FromRgb(46, 16, 80);
 
-        CockpitCoreGlow.Fill = new System.Windows.Media.RadialGradientBrush(
+        CockpitCoreGlow.Fill = new System.Windows.Media.LinearGradientBrush(
             new System.Windows.Media.GradientStopCollection
             {
-                new System.Windows.Media.GradientStop(coreColor, 0),
-                new System.Windows.Media.GradientStop(edgeColor, 0.62),
                 new System.Windows.Media.GradientStop(
-                    System.Windows.Media.Color.FromRgb(9, 5, 16), 1)
-            });
+                    System.Windows.Media.Color.FromRgb(245, 208, 254), 0),
+                new System.Windows.Media.GradientStop(coreColor, 0.36),
+                new System.Windows.Media.GradientStop(edgeColor, 1)
+            },
+            new System.Windows.Point(0, 0),
+            new System.Windows.Point(1, 1));
         RouteStatusIndicator.Background = new System.Windows.Media.SolidColorBrush(
             connected
                 ? System.Windows.Media.Color.FromRgb(74, 222, 128)
