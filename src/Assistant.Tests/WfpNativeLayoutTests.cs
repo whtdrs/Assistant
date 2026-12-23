@@ -12,6 +12,7 @@ public sealed class WfpNativeLayoutTests
         if (IntPtr.Size != 8)
             return;
 
+        Assert.Equal(72, Marshal.SizeOf<WfpNative.FwpmSession0>());
         Assert.Equal(16, Marshal.SizeOf<WfpNative.FwpByteBlob>());
         Assert.Equal(16, Marshal.SizeOf<WfpNative.FwpmDisplayData0>());
         Assert.Equal(16, Marshal.SizeOf<WfpNative.FwpValue0>());

@@ -55,6 +55,19 @@ public sealed class WfpPolicyPlanBuilderTests
             condition.Field == WfpConditionField.RemotePort && condition.NumericValue == (ulong)port);
     }
 
+
+    [Fact]
+    public void OnlyTunnelInterfacePermitsAreDynamic()
+    {
+        var plan = CreatePlan("1.1.1.1", VpnTransportProtocol.Tcp, 443);
+
+        Assert.All(plan.Rules, rule =>
+            Assert.Equal(
+                rule.Purpose is not ("tunnel" or "tunnel-reauth"),
+                rule.Persistent));
+        Assert.Equal(8, plan.Rules.Count(rule => !rule.Persistent));
+    }
+
     [Fact]
     public void NeverCreatesAnUnrestrictedEnginePermit()
     {

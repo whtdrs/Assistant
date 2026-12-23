@@ -59,7 +59,12 @@ Important interaction: Xray's current `autoSystemWfpBlockLeak` implementation cr
 
 ## Native persistent filter installer checkpoint
 
-`WfpFilterInstaller` now maps the canonical policy to native `FWPM_FILTER0` structures and calls the WFP user-mode API. Installation and removal are transactional. Installation replaces only Assistant's reserved filter keys, adds persistent filters under the registered provider/sublayer, and reads each filter back before committing. Readback checks provider ownership, layer, sublayer, action, persistent flags, weight, filter ID, condition identifiers, match modes, value types, and the actual numeric/address/application-ID values. Cleanup first verifies that a filter with a reserved key is actually owned by Assistant; a key collision with another provider is a hard error, not permission to delete it.
+`WfpFilterInstaller` maps the canonical policy to native `FWPM_FILTER0` structures and calls the WFP user-mode API. The policy is split into two lifetimes:
+
+- The default block and narrowly scoped loopback, LAN, DHCP, IPv6 discovery, and VPN-server bootstrap exceptions are persistent filters. They remain after the service crashes or Windows reboots.
+- The TUN-interface and TUN-reauthorization permits are installed in a dynamic WFP session owned by the service. Closing or crashing the service removes these permits automatically. This prevents a stale TUN LUID from remaining permitted across reboot while the persistent default block continues to prevent traffic leaks.
+
+Both installation paths use transactions and read filters back before committing. Readback checks provider ownership, layer, sublayer, action, lifetime flags, weight, filter ID, condition identifiers, match modes, value types, and actual numeric/address/application-ID values. Cleanup verifies provider ownership before deleting any reserved key; a key collision with another provider is a hard error. Persistent base-policy removal refuses to proceed while dynamic TUN permits remain.
 
 The installer is internal to the service and test assemblies. **It is not yet called by the Windows service or Broker.** The current service still only registers the provider and sublayer; no traffic filters are installed and no network traffic is changed by this checkpoint. The remaining work is the authenticated Broker-to-service control protocol, durable policy manifest and reboot reconciliation, and safe stop/recovery ordering. Do not expose a user-facing Kill Switch toggle until those pieces and Windows runtime tests are complete.
 

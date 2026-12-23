@@ -61,6 +61,21 @@ public sealed class WfpPolicyIdentityTests
         Assert.DoesNotContain(WfpPolicyIdentity.SublayerKey, keys);
     }
 
+
+    [Fact]
+    public void SeparatesDynamicTunnelKeysFromPersistentBaseKeys()
+    {
+        var dynamicKeys = WfpPolicyIdentity.GetDynamicFilterKeys();
+        var persistentKeys = WfpPolicyIdentity.GetPersistentFilterKeys();
+
+        Assert.Equal(8, dynamicKeys.Count);
+        Assert.Equal(96, persistentKeys.Count);
+        Assert.Empty(dynamicKeys.Intersect(persistentKeys));
+        Assert.Equal(104, dynamicKeys.Concat(persistentKeys).Distinct().Count());
+        Assert.All(dynamicKeys, key => Assert.True(WfpPolicyIdentity.IsDynamicFilterKey(key)));
+        Assert.All(persistentKeys, key => Assert.False(WfpPolicyIdentity.IsDynamicFilterKey(key)));
+    }
+
     [Fact]
     public void ServiceNameMatchesTheInstalledWindowsService() =>
         Assert.Equal("AssistantVpnKillSwitch", WfpPolicyIdentity.ServiceName);

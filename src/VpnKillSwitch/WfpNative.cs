@@ -8,6 +8,7 @@ namespace Assistant.Vpn.KillSwitch;
 internal static class WfpNative
 {
     internal const uint RpcCAuthnWinnt = 10;
+    internal const uint SessionDynamic = 0x00000001;
     internal const uint FilterPersistent = 0x00000001;
     internal const uint FilterClearActionRight = 0x00000008;
     internal const uint FwpMatchEqual = 0;
@@ -118,6 +119,20 @@ internal static class WfpNative
         };
 
     [StructLayout(LayoutKind.Sequential)]
+    internal struct FwpmSession0
+    {
+        public Guid SessionKey;
+        public FwpmDisplayData0 DisplayData;
+        public uint Flags;
+        public uint TxnWaitTimeoutInMSec;
+        public uint ProcessId;
+        public IntPtr Sid;
+        public IntPtr Username;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool KernelMode;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     internal struct FwpByteBlob
     {
         public uint Size;
@@ -161,7 +176,7 @@ internal static class WfpNative
     [StructLayout(LayoutKind.Sequential)]
     internal struct FwpV6AddrAndMask
     {
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)]
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16, ArraySubType = UnmanagedType.U1)]
         public byte[] Address;
         public byte PrefixLength;
     }

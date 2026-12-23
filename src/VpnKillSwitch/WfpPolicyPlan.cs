@@ -53,6 +53,7 @@ public sealed record WfpPolicyRule(
     WfpFilterAction Action,
     byte Weight,
     bool ClearActionRight,
+    bool Persistent,
     IReadOnlyList<WfpPolicyCondition> Conditions);
 
 public sealed record WfpPolicyPlan(
@@ -142,7 +143,8 @@ public static class WfpPolicyPlanBuilder
                     new(isConnect ? WfpConditionField.NextHopInterface : WfpConditionField.ArrivalInterface,
                         NumericValue: tunnelLuid)
                 ],
-                clearActionRight: false);
+                clearActionRight: false,
+                persistent: false);
 
             // ALE interface metadata is direction-asymmetric during flow reauthorization:
             // outbound flows have ArrivalInterface (not NextHopInterface) on response packets,
@@ -158,7 +160,8 @@ public static class WfpPolicyPlanBuilder
                         NumericValue: tunnelLuid),
                     new(WfpConditionField.Flags, WfpConditionMatch.AllSet, IsReauthorizeFlag)
                 ],
-                clearActionRight: false);
+                clearActionRight: false,
+                persistent: false);
 
             var lanPrefixes = isIpv6 ? Ipv6Lan : Ipv4Lan;
             for (var index = 0; index < lanPrefixes.Length; index++)
@@ -243,7 +246,8 @@ public static class WfpPolicyPlanBuilder
                 WfpFilterAction action,
                 byte weight,
                 IReadOnlyList<WfpPolicyCondition> conditions,
-                bool clearActionRight)
+                bool clearActionRight,
+                bool persistent = true)
             {
                 rules.Add(new WfpPolicyRule(
                     WfpPolicyIdentity.GetFilterKey(ruleLayer, purpose),
@@ -253,6 +257,7 @@ public static class WfpPolicyPlanBuilder
                     action,
                     weight,
                     clearActionRight,
+                    persistent,
                     conditions));
             }
         }

@@ -71,6 +71,25 @@ public static class WfpPolicyIdentity
         return Array.AsReadOnly(keys.ToArray());
     }
 
+    public static IReadOnlyCollection<Guid> GetDynamicFilterKeys() =>
+        Array.AsReadOnly(Enum.GetValues<WfpAleLayer>()
+            .SelectMany(layer => new[]
+            {
+                GetFilterKey(layer, "tunnel"),
+                GetFilterKey(layer, "tunnel-reauth")
+            })
+            .ToArray());
+
+    public static IReadOnlyCollection<Guid> GetPersistentFilterKeys() =>
+        Array.AsReadOnly(GetAllOwnedFilterKeys()
+            .Where(key => !IsDynamicFilterKey(key))
+            .ToArray());
+
+    public static bool IsDynamicFilterKey(Guid filterKey) =>
+        Enum.GetValues<WfpAleLayer>().Any(layer =>
+            filterKey == GetFilterKey(layer, "tunnel") ||
+            filterKey == GetFilterKey(layer, "tunnel-reauth"));
+
     public static bool OwnsFilter(Guid filterKey) =>
         filterKey == Ipv4BlockFilterKey ||
         filterKey == Ipv6BlockFilterKey ||
