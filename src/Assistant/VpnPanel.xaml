@@ -441,7 +441,8 @@
                 <!-- Unified server/subscription drawer -->
                 <Border Grid.Row="0" Grid.Column="2" Background="#08060D"
                         BorderBrush="#392052" BorderThickness="1" CornerRadius="20"
-                        Padding="0" Margin="0,0,0,0" MinHeight="650">
+                        Padding="0" Margin="0,0,0,0" MinHeight="650"
+                        ClipToBounds="True">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*"/>
