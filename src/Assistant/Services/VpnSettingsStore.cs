@@ -14,7 +14,8 @@ public sealed record VpnSettings(
     string? LastServerFingerprint = null,
     bool KillSwitchEnabled = false,
     bool AutoUpdateSubscriptions = true,
-    int SubscriptionUpdateIntervalHours = 12);
+    int SubscriptionUpdateIntervalHours = 12,
+    string EngineMode = "automatic");
 
 public static class VpnSettingsStore
 {
@@ -85,6 +86,7 @@ public static class VpnSettingsStore
 
     private static bool IsValid(VpnSettings settings) =>
         IsSupportedDnsProfile(settings.DnsProfile) &&
+        IsSupportedEngineMode(settings.EngineMode) &&
         settings.SubscriptionUpdateIntervalHours is 1 or 3 or 6 or 12 or 24 &&
         (settings.LastServerSubscriptionId is null) == (settings.LastServerFingerprint is null) &&
         (settings.LastServerFingerprint is not { } fingerprint ||
@@ -92,4 +94,7 @@ public static class VpnSettingsStore
 
     private static bool IsSupportedDnsProfile(string? profile) =>
         profile is "system" or "cloudflare" or "google" or "quad9";
+
+    private static bool IsSupportedEngineMode(string? mode) =>
+        mode is "automatic" or "xray" or "sing-box";
 }
