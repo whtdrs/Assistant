@@ -67,7 +67,7 @@ public partial class HomeWindow : Window
         // Defer the final Close until the current Closing event has fully returned.
         // ShutdownAsync may complete synchronously, in which case calling Close here
         // would re-enter Window.Close while WPF is still processing the first close.
-        Dispatcher.BeginInvoke(new Action(() =>
+        _ = Dispatcher.BeginInvoke(new Action(() =>
         {
             _isClosingAfterVpnShutdown = true;
             Close();
