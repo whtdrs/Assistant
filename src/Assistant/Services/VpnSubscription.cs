@@ -32,4 +32,12 @@ public sealed record VpnServer(
 
     [JsonIgnore]
     public string DisplayName => VpnServerCountry.GetDisplayName(Name);
+
+    [JsonIgnore]
+    public int? LatencyMs { get; init; }
+
+    [JsonIgnore]
+    public string LatencyLabel => LatencyMs is { } latency
+        ? $"{latency} мс"
+        : "—";
 }
