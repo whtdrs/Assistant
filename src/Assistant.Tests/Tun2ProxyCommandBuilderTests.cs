@@ -14,13 +14,13 @@ public sealed class Tun2ProxyCommandBuilderTests
             IPAddress.Parse("1.1.1.1"));
 
         Assert.Contains("--tun", arguments);
-        Assert.Equal("AssistantVPN", arguments[arguments.IndexOf("--tun") + 1]);
-        Assert.Equal("socks5://127.0.0.1:32145", arguments[arguments.IndexOf("--proxy") + 1]);
+        Assert.Equal("AssistantVPN", arguments[arguments.ToList().IndexOf("--tun") + 1]);
+        Assert.Equal("socks5://127.0.0.1:32145", arguments[arguments.ToList().IndexOf("--proxy") + 1]);
         Assert.Contains("--ipv6-enabled", arguments);
         Assert.Equal(2, arguments.Count(value => value == "--bypass"));
         Assert.Contains("203.0.113.12", arguments);
         Assert.Contains("2001:db8::12", arguments);
-        Assert.Equal("1.1.1.1", arguments[arguments.IndexOf("--dns-addr") + 1]);
+        Assert.Equal("1.1.1.1", arguments[arguments.ToList().IndexOf("--dns-addr") + 1]);
     }
 
     [Theory]
