@@ -17,7 +17,6 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
     private static readonly JsonSerializerOptions JsonOptions =
         new(JsonSerializerDefaults.Web);
 
-    private readonly string _installRoot = AppContext.BaseDirectory;
     private readonly string _manifestPath = Path.Combine(AppContext.BaseDirectory, "policy.json");
     private readonly string _commandPath = Path.Combine(AppContext.BaseDirectory, "command.json");
     private readonly string _responsePath = Path.Combine(AppContext.BaseDirectory, "response.json");
@@ -51,8 +50,8 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
 
             if (manifest.State is StateArming or StateArmed)
             {
-                WfpFilterInstaller.InstallPersistentBasePolicy(basePlan);
                 _basePlan = basePlan;
+                WfpFilterInstaller.InstallPersistentBasePolicy(basePlan);
                 _baseArmed = true;
                 _needsRecovery = false;
                 WriteManifest(manifest with
@@ -148,7 +147,17 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
         _activeTunnelLuid = 0;
     }
 
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        try
+        {
+            Stop();
+        }
+        catch
+        {
+            // Process exit closes the dynamic WFP session; persistent base filters remain.
+        }
+    }
 
     private string? ExecuteCommand(WfpKillSwitchServiceCommand command) =>
         command.Command switch
@@ -191,18 +200,34 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
             endpoint.Port,
             DateTimeOffset.UtcNow);
         WriteManifest(manifest);
-
-        WfpFilterInstaller.InstallPersistentBasePolicy(plan);
-        WriteManifest(manifest with
-        {
-            State = StateArmed,
-            UpdatedAtUtc = DateTimeOffset.UtcNow
-        });
-
         _basePlan = plan;
-        _baseArmed = true;
-        _needsRecovery = false;
-        return "Persistent base policy armed.";
+
+        try
+        {
+            WfpFilterInstaller.InstallPersistentBasePolicy(plan);
+            WriteManifest(manifest with
+            {
+                State = StateArmed,
+                UpdatedAtUtc = DateTimeOffset.UtcNow
+            });
+
+            _baseArmed = true;
+            _needsRecovery = false;
+            return "Persistent base policy armed.";
+        }
+        catch
+        {
+            _needsRecovery = true;
+            try
+            {
+                _baseArmed = WfpFilterInstaller.HasAnyOwnedFilters();
+            }
+            catch
+            {
+                _baseArmed = true;
+            }
+            throw;
+        }
     }
 
     private string? OpenTunnel(WfpKillSwitchServiceCommand command)
@@ -381,9 +406,17 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
     {
         try
         {
+            var tunnelAddresses = new[]
+            {
+                System.Net.IPAddress.Parse("172.19.0.1"),
+                System.Net.IPAddress.Parse("fdfe:dcba:9876::1")
+            };
             if (NetworkInterface.GetAllNetworkInterfaces().Any(network =>
-                    network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
-                    network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase)))
+                    network.OperationalStatus == OperationalStatus.Up &&
+                    (network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
+                     network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase)) &&
+                    network.GetIPProperties().UnicastAddresses.Any(unicast =>
+                        tunnelAddresses.Any(address => address.Equals(unicast.Address)))))
                 return false;
         }
         catch
