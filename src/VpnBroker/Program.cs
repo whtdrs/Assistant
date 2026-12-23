@@ -345,6 +345,10 @@ internal static class Program
                 readyTunnelLuid = await WaitForAssistantTunnelLuidAsync(
                     engineProcess, TimeSpan.FromSeconds(35), tunnelProcess,
                     requireKnownTunnelAddresses: tunnelBackend == "native");
+            }
+
+            if (killSwitchEnabled)
+            {
                 var openResponse = await SendKillSwitchServiceCommandAsync(
                     "open-tunnel",
                     tunnelLuid: readyTunnelLuid!.Value);
