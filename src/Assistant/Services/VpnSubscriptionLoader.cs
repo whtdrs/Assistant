@@ -61,24 +61,30 @@ public sealed class VpnSubscriptionLoader
         ArgumentNullException.ThrowIfNull(subscription);
         ValidateInputSize(subscription.Address);
 
-        if (subscription.Address.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("VPN-подписки можно загружать только по HTTPS.");
+        if (subscription.Address.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+            !subscription.AllowInsecureConnection)
+            throw new InvalidOperationException(
+                "HTTP-источник не защищён. Включите «Разрешить небезопасное подключение» только если доверяете этому источнику.");
 
         var address = VpnDeepLinkUnwrapper.Unwrap(subscription.Address);
 
-        if (address.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("VPN-подписки можно загружать только по HTTPS.");
+        if (address.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+            !subscription.AllowInsecureConnection)
+            throw new InvalidOperationException(
+                "Расшифрованная подписка использует HTTP. Разрешите небезопасное подключение в параметрах подписки, если доверяете источнику.");
 
         string text;
         if (Uri.TryCreate(address, UriKind.Absolute, out var source) &&
-            source.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-            text = await DownloadAsync(source, cancellationToken);
+            (source.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
+             (subscription.AllowInsecureConnection &&
+              source.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase))))
+            text = await DownloadAsync(source, cancellationToken, subscription.AllowInsecureConnection);
         else if (address.StartsWith("happ://crypt", StringComparison.OrdinalIgnoreCase))
         {
             var decrypted = HappLinkDecryptor.DecryptLink(address);
             if (Uri.TryCreate(decrypted, UriKind.Absolute, out var decryptedUri) &&
                 decryptedUri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-                text = await DownloadAsync(decryptedUri, cancellationToken);
+                text = await DownloadAsync(decryptedUri, cancellationToken, subscription.AllowInsecureConnection);
             else if (Uri.TryCreate(decrypted, UriKind.Absolute, out decryptedUri) &&
                      decryptedUri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Расшифрованная VPN-подписка использует незащищённый HTTP.");
@@ -107,13 +113,19 @@ public sealed class VpnSubscriptionLoader
         return ParseContent(text, subscription.Id.ToString("D"));
     }
 
-    private async Task<string> DownloadAsync(Uri source, CancellationToken cancellationToken)
+    private async Task<string> DownloadAsync(
+        Uri source,
+        CancellationToken cancellationToken,
+        bool allowInsecureConnection)
     {
         var current = source;
         for (var redirect = 0; redirect <= MaximumRedirects; redirect++)
         {
-            if (!current.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Перенаправление на незащищённый адрес заблокировано.");
+            if (!current.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) &&
+                !(allowInsecureConnection &&
+                  current.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException(
+                    "Перенаправление на незащищённый адрес заблокировано. Разрешите HTTP в параметрах подписки только для доверенного источника.");
 
             using var request = new HttpRequestMessage(HttpMethod.Get, current);
             request.Headers.UserAgent.ParseAdd("Assistant-VPN/1.0");
