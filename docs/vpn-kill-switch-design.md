@@ -35,6 +35,15 @@ References:
 - Xray Windows WFP implementation: https://github.com/XTLS/Xray-core/blob/main/proxy/tun/tun_windows_wfp.go
 - sing-box TUN `strict_route`: https://sing-box.sagernet.org/configuration/inbound/tun/
 
+
+## Deterministic ALE policy planning checkpoint
+
+`WfpPolicyPlanBuilder` now produces a deterministic policy description for all four ALE authorization layers: outbound connect and inbound receive/accept for IPv4 and IPv6. The plan includes a default block, explicit TUN-interface permit conditions, loopback, DHCP/DHCPv6, IPv6 neighbor/multicast discovery, local-network exceptions, and a bootstrap permit constrained by engine executable identity, literal remote address, transport protocol, and port. Filter keys are deterministic and product-owned for reconciliation.
+
+This is a planning model only. It does not marshal conditions into native WFP structures, add filters, activate a transaction, or change network traffic. It is intentionally not wired into the service yet.
+
+Important interaction: Xray's current `autoSystemWfpBlockLeak` implementation creates its own dynamic WFP sublayer and a hard permit for the Xray executable (`FWPM_FILTER_FLAG_CLEAR_ACTION_RIGHT`). That permit can override lower-sublayer block policy for the engine process. When Assistant's persistent policy is armed, the Xray-owned leak policy must therefore be disabled for that engine session; the persistent service policy must own both the tunnel permit and the endpoint-restricted bootstrap exception. Running both policies together would make the bootstrap restriction ineffective. This transition must be coordinated before native filter installation is enabled.
+
 ## Filter lifetime and crash policy
 
 Do not assume that a dynamic WFP session is fail-closed. Microsoft documents that dynamic-session objects are deleted when the owning session ends, including when its process terminates. That behavior is useful for cleanup but would remove the block policy if the service crashes.

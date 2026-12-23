@@ -32,9 +32,35 @@ public static class WfpPolicyIdentity
     public static Guid GetBootstrapAllowFilterKey(bool isIpv6) =>
         isIpv6 ? Ipv6BootstrapAllowFilterKey : Ipv4BootstrapAllowFilterKey;
 
-    public static bool OwnsFilter(Guid filterKey) =>
-        filterKey == Ipv4BlockFilterKey ||
-        filterKey == Ipv6BlockFilterKey ||
-        filterKey == Ipv4BootstrapAllowFilterKey ||
-        filterKey == Ipv6BootstrapAllowFilterKey;
+    private static readonly string[] RulePurposes =
+    [
+        "block-all", "tunnel", "loopback", "lan", "bootstrap",
+        "dhcp", "dhcpv6", "ipv6-discovery"
+    ];
+
+    public static Guid GetFilterKey(WfpAleLayer layer, string purpose)
+    {
+        if (!Enum.IsDefined(layer) || !RulePurposes.Contains(purpose, StringComparer.Ordinal))
+            throw new ArgumentOutOfRangeException(nameof(purpose), "Unknown Assistant WFP policy rule.");
+
+        var material = System.Text.Encoding.UTF8.GetBytes(
+            $"{ProviderKey:D}|{SchemaVersion}|{layer}|{purpose}");
+        var hash = System.Security.Cryptography.SHA256.HashData(material);
+        var bytes = hash[..16];
+        bytes[7] = (byte)((bytes[7] & 0x0F) | 0x50);
+        bytes[8] = (byte)((bytes[8] & 0x3F) | 0x80);
+        return new Guid(bytes);
+    }
+
+    public static bool OwnsFilter(Guid filterKey)
+    {
+        if (filterKey == Ipv4BlockFilterKey ||
+            filterKey == Ipv6BlockFilterKey ||
+            filterKey == Ipv4BootstrapAllowFilterKey ||
+            filterKey == Ipv6BootstrapAllowFilterKey)
+            return true;
+
+        return Enum.GetValues<WfpAleLayer>().Any(layer =>
+            RulePurposes.Any(purpose => GetFilterKey(layer, purpose) == filterKey));
+    }
 }
