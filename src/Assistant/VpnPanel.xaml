@@ -523,7 +523,7 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
-                                    <TextBlock Text="ПРОТОКОЛ" Foreground="#766783"
+                                    <TextBlock Text="ПРОТОКОЛ" Foreground="#9A86AA"
                                                FontSize="9" FontWeight="Bold"/>
                                     <TextBlock Text="{Binding ElementName=ServersList, Path=SelectedItem.Protocol, TargetNullValue=—}"
                                                Foreground="#E9D5FF" FontSize="11"
@@ -531,7 +531,7 @@
                                 </StackPanel>
                                 <Border Grid.Column="1" Background="#30213B" Margin="8,0"/>
                                 <StackPanel Grid.Column="2" Margin="12,0,0,0">
-                                    <TextBlock Text="ДОСТУПНЫЕ УЗЛЫ" Foreground="#766783"
+                                    <TextBlock Text="ДОСТУПНЫЕ УЗЛЫ" Foreground="#9A86AA"
                                                FontSize="8" FontWeight="Bold"/>
                                     <TextBlock Text="{Binding ElementName=ServersList, Path=Items.Count}"
                                                Foreground="#E9D5FF" FontSize="11"
