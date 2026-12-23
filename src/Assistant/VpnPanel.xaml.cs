@@ -435,7 +435,7 @@ public partial class VpnPanel : UserControl
         var cancellationToken = _pingCancellation.Token;
         PingServersButton.IsEnabled = false;
         PingServersButton.Content = "Проверяю…";
-        SelectedServerText.Text = "Измеряю TCP-задержку серверов…";
+        SelectedServerText.Text = "Измеряю задержку серверов…";
 
         try
         {
@@ -476,7 +476,7 @@ public partial class VpnPanel : UserControl
 
             RefreshList();
             var reachable = measured.Values.Count(value => value.HasValue);
-            SelectedServerText.Text = $"Проверка завершена: доступно {reachable} из {measured.Count} серверов. Время измерено по TCP.";
+            SelectedServerText.Text = $"Проверка завершена: доступно {reachable} из {measured.Count} серверов. TCP для TCP-узлов, ICMP для UDP-узлов.";
         }
         catch (OperationCanceledException)
         {
