@@ -436,6 +436,7 @@
                                         <ControlTemplate TargetType="TabItem">
                                             <Grid>
                                                 <Border x:Name="TabSurface" Background="Transparent"
+                                                        CornerRadius="16,0,0,0"
                                                         BorderThickness="0,0,0,2" BorderBrush="Transparent"
                                                         Padding="{TemplateBinding Padding}">
                                                     <ContentPresenter ContentSource="Header"
