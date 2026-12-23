@@ -41,7 +41,10 @@ public sealed class VpnSettingsStoreTests
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, """{"dnsProfile":"cloudflare","autoReconnect":true}""");
 
-            Assert.False(VpnSettingsStore.Load(path).KillSwitchEnabled);
+            var loaded = VpnSettingsStore.Load(path);
+            Assert.False(loaded.KillSwitchEnabled);
+            Assert.True(loaded.AutoUpdateSubscriptions);
+            Assert.Equal(12, loaded.SubscriptionUpdateIntervalHours);
         }
         finally
         {
