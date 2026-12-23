@@ -23,10 +23,24 @@ public sealed class VpnEngineServiceLifecycleTests
 
 
     [Fact]
-    public void ReconnectRetryBudgetIsExactlyFiveAttempts()
+    public void ReconnectBackoffKeepsRetryingAndCapsDelayAtOneMinute()
     {
-        Assert.Equal(new[] { 2, 4, 8, 16, 30 }, VpnEngineService.ReconnectDelaysSeconds);
-        Assert.Equal(5, VpnEngineService.ReconnectDelaysSeconds.Count);
+        Assert.Equal(new[] { 2, 4, 8, 16, 30, 60 }, VpnEngineService.ReconnectDelaysSeconds);
+        Assert.Equal(2, VpnEngineService.GetReconnectDelaySeconds(0));
+        Assert.Equal(4, VpnEngineService.GetReconnectDelaySeconds(1));
+        Assert.Equal(8, VpnEngineService.GetReconnectDelaySeconds(2));
+        Assert.Equal(16, VpnEngineService.GetReconnectDelaySeconds(3));
+        Assert.Equal(30, VpnEngineService.GetReconnectDelaySeconds(4));
+        Assert.Equal(60, VpnEngineService.GetReconnectDelaySeconds(5));
+        Assert.Equal(60, VpnEngineService.GetReconnectDelaySeconds(6));
+        Assert.Equal(60, VpnEngineService.GetReconnectDelaySeconds(100));
+    }
+
+    [Fact]
+    public void ReconnectBackoffRejectsNegativeAttemptNumbers()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            VpnEngineService.GetReconnectDelaySeconds(-1));
     }
 
     [Fact]
