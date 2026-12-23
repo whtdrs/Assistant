@@ -66,6 +66,45 @@ public sealed class WfpNativeLayoutTests
             Assert.NotEqual(Guid.Empty, WfpNative.GetConditionKey(field));
     }
 
+
+    [Fact]
+    public void LayerGuidsMatchWindowsSdkIdentifiers()
+    {
+        Assert.Equal(new Guid("C38D57D1-05A7-4C33-904F-7FBCEEE60E82"),
+            WfpNative.GetLayerKey(WfpAleLayer.AuthConnectV4));
+        Assert.Equal(new Guid("4A72393B-319F-44BC-84C3-BA54DCB3B6B4"),
+            WfpNative.GetLayerKey(WfpAleLayer.AuthConnectV6));
+        Assert.Equal(new Guid("E1CD9FE7-F4B5-4273-96C0-592E487B8650"),
+            WfpNative.GetLayerKey(WfpAleLayer.AuthRecvAcceptV4));
+        Assert.Equal(new Guid("A3B42C97-9F04-4672-B87E-CEE9C483257F"),
+            WfpNative.GetLayerKey(WfpAleLayer.AuthRecvAcceptV6));
+    }
+
+    [Fact]
+    public void ConditionGuidsMatchWindowsSdkIdentifiers()
+    {
+        Assert.Equal(new Guid("632CE23B-5167-435C-86D7-E903684AA80C"),
+            WfpNative.GetConditionKey(WfpConditionField.Flags));
+        Assert.Equal(new Guid("4CD62A49-59C3-4969-B7F3-BDA5D32890A4"),
+            WfpNative.GetConditionKey(WfpConditionField.LocalInterface));
+        Assert.Equal(new Guid("93AE8F5B-7F6F-4719-98C8-14E97429EF04"),
+            WfpNative.GetConditionKey(WfpConditionField.NextHopInterface));
+        Assert.Equal(new Guid("618A9B6D-386B-4136-AD6E-B51587CFB1CD"),
+            WfpNative.GetConditionKey(WfpConditionField.ArrivalInterface));
+        Assert.Equal(new Guid("D9EE00DE-C1EF-4617-BFE3-FFD8F5A08957"),
+            WfpNative.GetConditionKey(WfpConditionField.LocalAddress));
+        Assert.Equal(new Guid("B235AE9A-1D64-49B8-A44C-5FF3D9095045"),
+            WfpNative.GetConditionKey(WfpConditionField.RemoteAddress));
+        Assert.Equal(new Guid("3971EF2B-623E-4F9A-8CB1-6E79B806B9A7"),
+            WfpNative.GetConditionKey(WfpConditionField.IpProtocol));
+        Assert.Equal(new Guid("0C1BA1AF-5765-453F-AF22-A8F791AC775B"),
+            WfpNative.GetConditionKey(WfpConditionField.LocalPort));
+        Assert.Equal(new Guid("C35A604D-D22B-4E1A-91B4-68F674EE674B"),
+            WfpNative.GetConditionKey(WfpConditionField.RemotePort));
+        Assert.Equal(new Guid("D78E1E87-8644-4EA5-9437-D809ECEFC971"),
+            WfpNative.GetConditionKey(WfpConditionField.ApplicationId));
+    }
+
     [Fact]
     public void ConditionValueTypesMatchWfpFieldSchemas()
     {

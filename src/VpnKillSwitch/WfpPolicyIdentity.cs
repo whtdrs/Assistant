@@ -1,81 +1,244 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Buffers.Binary;
+using System.Runtime.InteropServices;
+
 namespace Assistant.Vpn.KillSwitch;
 
-/// <summary>
-/// Stable ownership identifiers for Assistant's future WFP provider.
-/// These identifiers must not change after a release that can install filters.
-/// </summary>
-public static class WfpPolicyIdentity
+internal static class WfpNative
 {
-    public const uint SchemaVersion = 1;
-    public const string ServiceName = "AssistantVpnKillSwitch";
+    internal const uint RpcCAuthnWinnt = 10;
+    internal const uint FilterPersistent = 0x00000001;
+    internal const uint FilterClearActionRight = 0x00000008;
+    internal const uint FwpMatchEqual = 0;
+    internal const uint FwpMatchFlagsAllSet = 6;
+    internal const uint FwpUint8 = 1;
+    internal const uint FwpUint16 = 2;
+    internal const uint FwpUint32 = 3;
+    internal const uint FwpUint64 = 4;
+    internal const uint FwpByteBlobType = 12;
+    internal const uint FwpV4AddrMask = 19;
+    internal const uint FwpV6AddrMask = 20;
+    internal const uint FwpActionBlock = 0x1001;
+    internal const uint FwpActionPermit = 0x1002;
+    internal const uint FwpEFilterNotFound = 0x80320003;
 
-    public static readonly Guid ProviderKey =
-        new("4B7D1E6A-0C4F-4F39-9C2A-6D8B1F7E5A01");
+    internal static readonly Guid LayerAuthConnectV4 =
+        new("C38D57D1-05A7-4C33-904F-7FBCEEE60E82");
+    internal static readonly Guid LayerAuthConnectV6 =
+        new("4A72393B-319F-44BC-84C3-BA54DCB3B6B4");
+    internal static readonly Guid LayerAuthRecvAcceptV4 =
+        new("E1CD9FE7-F4B5-4273-96C0-592E487B8650");
+    internal static readonly Guid LayerAuthRecvAcceptV6 =
+        new("A3B42C97-9F04-4672-B87E-CEE9C483257F");
 
-    public static readonly Guid SublayerKey =
-        new("4B7D1E6A-0C4F-4F39-9C2A-6D8B1F7E5A02");
+    internal static readonly Guid ConditionFlags =
+        new("632CE23B-5167-435C-86D7-E903684AA80C");
+    internal static readonly Guid ConditionLocalInterface =
+        new("4CD62A49-59C3-4969-B7F3-BDA5D32890A4");
+    internal static readonly Guid ConditionNextHopInterface =
+        new("93AE8F5B-7F6F-4719-98C8-14E97429EF04");
+    internal static readonly Guid ConditionArrivalInterface =
+        new("618A9B6D-386B-4136-AD6E-B51587CFB1CD");
+    internal static readonly Guid ConditionLocalAddress =
+        new("D9EE00DE-C1EF-4617-BFE3-FFD8F5A08957");
+    internal static readonly Guid ConditionRemoteAddress =
+        new("B235AE9A-1D64-49B8-A44C-5FF3D9095045");
+    internal static readonly Guid ConditionIpProtocol =
+        new("3971EF2B-623E-4F9A-8CB1-6E79B806B9A7");
+    internal static readonly Guid ConditionLocalPort =
+        new("0C1BA1AF-5765-453F-AF22-A8F791AC775B");
+    internal static readonly Guid ConditionRemotePort =
+        new("C35A604D-D22B-4E1A-91B4-68F674EE674B");
+    internal static readonly Guid ConditionApplicationId =
+        new("D78E1E87-8644-4EA5-9437-D809ECEFC971");
 
-    public static readonly Guid Ipv4BlockFilterKey =
-        new("4B7D1E6A-0C4F-4F39-9C2A-6D8B1F7E5A11");
 
-    public static readonly Guid Ipv6BlockFilterKey =
-        new("4B7D1E6A-0C4F-4F39-9C2A-6D8B1F7E5A12");
-
-    public static readonly Guid Ipv4BootstrapAllowFilterKey =
-        new("4B7D1E6A-0C4F-4F39-9C2A-6D8B1F7E5A13");
-
-    public static readonly Guid Ipv6BootstrapAllowFilterKey =
-        new("4B7D1E6A-0C4F-4F39-9C2A-6D8B1F7E5A14");
-
-    public static Guid GetBlockFilterKey(bool isIpv6) =>
-        isIpv6 ? Ipv6BlockFilterKey : Ipv4BlockFilterKey;
-
-    public static Guid GetBootstrapAllowFilterKey(bool isIpv6) =>
-        isIpv6 ? Ipv6BootstrapAllowFilterKey : Ipv4BootstrapAllowFilterKey;
-
-    private static readonly string[] RulePurposes =
-        new[] { "block-all", "tunnel", "tunnel-reauth", "loopback", "bootstrap", "dhcp", "dhcpv6" }
-            .Concat(Enumerable.Range(0, 6).Select(index => $"lan-v4-{index}"))
-            .Concat(Enumerable.Range(0, 3).Select(index => $"lan-v6-{index}"))
-            .Concat(Enumerable.Range(0, 9).Select(index => $"ipv6-discovery-{index}"))
-            .ToArray();
-
-    public static Guid GetFilterKey(WfpAleLayer layer, string purpose)
+    internal static FwpV4AddrAndMask CreateV4AddressAndMask(IPAddress address, int prefixLength)
     {
-        if (!Enum.IsDefined(layer) || !RulePurposes.Contains(purpose, StringComparer.Ordinal))
-            throw new ArgumentOutOfRangeException(nameof(purpose), "Unknown Assistant WFP policy rule.");
+        if (address.AddressFamily != AddressFamily.InterNetwork)
+            throw new ArgumentException("An IPv4 address is required.", nameof(address));
+        if (prefixLength is < 0 or > 32)
+            throw new ArgumentOutOfRangeException(nameof(prefixLength));
 
-        var material = System.Text.Encoding.UTF8.GetBytes(
-            $"{ProviderKey:D}|{SchemaVersion}|{layer}|{purpose}");
-        var hash = System.Security.Cryptography.SHA256.HashData(material);
-        var bytes = hash[..16];
-        bytes[7] = (byte)((bytes[7] & 0x0F) | 0x50);
-        bytes[8] = (byte)((bytes[8] & 0x3F) | 0x80);
-        return new Guid(bytes);
+        var addressBytes = address.GetAddressBytes();
+        var maskBytes = new byte[4];
+        for (var bit = 0; bit < prefixLength; bit++)
+            maskBytes[bit / 8] |= (byte)(0x80 >> (bit % 8));
+
+        return new FwpV4AddrAndMask
+        {
+            Address = BinaryPrimitives.ReadUInt32LittleEndian(addressBytes),
+            Mask = BinaryPrimitives.ReadUInt32LittleEndian(maskBytes)
+        };
     }
 
-    public static IReadOnlyCollection<Guid> GetAllOwnedFilterKeys()
+    internal static Guid GetLayerKey(WfpAleLayer layer) => layer switch
     {
-        var keys = new HashSet<Guid>
+        WfpAleLayer.AuthConnectV4 => LayerAuthConnectV4,
+        WfpAleLayer.AuthConnectV6 => LayerAuthConnectV6,
+        WfpAleLayer.AuthRecvAcceptV4 => LayerAuthRecvAcceptV4,
+        WfpAleLayer.AuthRecvAcceptV6 => LayerAuthRecvAcceptV6,
+        _ => throw new ArgumentOutOfRangeException(nameof(layer))
+    };
+
+    internal static Guid GetConditionKey(WfpConditionField field) => field switch
+    {
+        WfpConditionField.Flags => ConditionFlags,
+        WfpConditionField.LocalInterface => ConditionLocalInterface,
+        WfpConditionField.NextHopInterface => ConditionNextHopInterface,
+        WfpConditionField.ArrivalInterface => ConditionArrivalInterface,
+        WfpConditionField.LocalAddress => ConditionLocalAddress,
+        WfpConditionField.IpProtocol => ConditionIpProtocol,
+        WfpConditionField.LocalPort => ConditionLocalPort,
+        WfpConditionField.RemotePort => ConditionRemotePort,
+        WfpConditionField.RemoteAddress => ConditionRemoteAddress,
+        WfpConditionField.ApplicationId => ConditionApplicationId,
+        _ => throw new ArgumentOutOfRangeException(nameof(field))
+    };
+
+    internal static uint GetConditionValueType(WfpConditionField field, AddressFamily? addressFamily = null) =>
+        field switch
         {
-            Ipv4BlockFilterKey,
-            Ipv6BlockFilterKey,
-            Ipv4BootstrapAllowFilterKey,
-            Ipv6BootstrapAllowFilterKey
+            WfpConditionField.Flags => FwpUint32,
+            WfpConditionField.LocalInterface or
+            WfpConditionField.NextHopInterface or
+            WfpConditionField.ArrivalInterface => FwpUint64,
+            WfpConditionField.LocalAddress or WfpConditionField.RemoteAddress =>
+                addressFamily switch
+                {
+                    AddressFamily.InterNetwork => FwpV4AddrMask,
+                    AddressFamily.InterNetworkV6 => FwpV6AddrMask,
+                    _ => throw new ArgumentException("An IP address family is required.")
+                },
+            WfpConditionField.IpProtocol => FwpUint8,
+            WfpConditionField.LocalPort or WfpConditionField.RemotePort => FwpUint16,
+            WfpConditionField.ApplicationId => FwpByteBlobType,
+            _ => throw new ArgumentOutOfRangeException(nameof(field))
         };
 
-        foreach (var layer in Enum.GetValues<WfpAleLayer>())
-        foreach (var purpose in RulePurposes)
-            keys.Add(GetFilterKey(layer, purpose));
-
-        return Array.AsReadOnly(keys.ToArray());
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct FwpByteBlob
+    {
+        public uint Size;
+        public IntPtr Data;
     }
 
-    public static bool OwnsFilter(Guid filterKey) =>
-        filterKey == Ipv4BlockFilterKey ||
-        filterKey == Ipv6BlockFilterKey ||
-        filterKey == Ipv4BootstrapAllowFilterKey ||
-        filterKey == Ipv6BootstrapAllowFilterKey ||
-        Enum.GetValues<WfpAleLayer>().Any(layer =>
-            RulePurposes.Any(purpose => GetFilterKey(layer, purpose) == filterKey));
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct FwpmDisplayData0
+    {
+        public IntPtr Name;
+        public IntPtr Description;
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 16)]
+    internal struct FwpValue0
+    {
+        [FieldOffset(0)] public uint Type;
+        [FieldOffset(8)] public byte UInt8;
+        [FieldOffset(8)] public ushort UInt16;
+        [FieldOffset(8)] public uint UInt32;
+        [FieldOffset(8)] public IntPtr Pointer;
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 16)]
+    internal struct FwpConditionValue0
+    {
+        [FieldOffset(0)] public uint Type;
+        [FieldOffset(8)] public byte UInt8;
+        [FieldOffset(8)] public ushort UInt16;
+        [FieldOffset(8)] public uint UInt32;
+        [FieldOffset(8)] public IntPtr Pointer;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct FwpV4AddrAndMask
+    {
+        public uint Address;
+        public uint Mask;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct FwpV6AddrAndMask
+    {
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)]
+        public byte[] Address;
+        public byte PrefixLength;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct FwpmFilterCondition0
+    {
+        public Guid FieldKey;
+        public uint MatchType;
+        public FwpConditionValue0 ConditionValue;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct FwpmAction0
+    {
+        public uint Type;
+        public Guid CalloutKey;
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 16)]
+    internal struct FwpmFilterContextUnion
+    {
+        [FieldOffset(0)] public ulong RawContext;
+        [FieldOffset(0)] public Guid ProviderContextKey;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct FwpmFilter0
+    {
+        public Guid FilterKey;
+        public FwpmDisplayData0 DisplayData;
+        public uint Flags;
+        public IntPtr ProviderKey;
+        public FwpByteBlob ProviderData;
+        public Guid LayerKey;
+        public Guid SubLayerKey;
+        public FwpValue0 Weight;
+        public uint NumFilterConditions;
+        public IntPtr FilterCondition;
+        public FwpmAction0 Action;
+        public FwpmFilterContextUnion Context;
+        public IntPtr Reserved;
+        public ulong FilterId;
+        public FwpValue0 EffectiveWeight;
+    }
+
+    [DllImport("fwpuclnt.dll", EntryPoint = "FwpmEngineOpen0", CharSet = CharSet.Unicode)]
+    internal static extern uint FwpmEngineOpen(
+        string? serverName, uint authnService, IntPtr authIdentity,
+        IntPtr session, out IntPtr engineHandle);
+
+    [DllImport("fwpuclnt.dll", EntryPoint = "FwpmEngineClose0")]
+    internal static extern uint FwpmEngineClose(IntPtr engineHandle);
+
+    [DllImport("fwpuclnt.dll", EntryPoint = "FwpmTransactionBegin0")]
+    internal static extern uint FwpmTransactionBegin(IntPtr engineHandle, uint flags);
+
+    [DllImport("fwpuclnt.dll", EntryPoint = "FwpmTransactionCommit0")]
+    internal static extern uint FwpmTransactionCommit(IntPtr engineHandle);
+
+    [DllImport("fwpuclnt.dll", EntryPoint = "FwpmTransactionAbort0")]
+    internal static extern uint FwpmTransactionAbort(IntPtr engineHandle);
+
+    [DllImport("fwpuclnt.dll", EntryPoint = "FwpmFilterAdd0", CharSet = CharSet.Unicode)]
+    internal static extern uint FwpmFilterAdd(
+        IntPtr engineHandle, ref FwpmFilter0 filter, IntPtr securityDescriptor, out ulong id);
+
+    [DllImport("fwpuclnt.dll", EntryPoint = "FwpmFilterDeleteByKey0")]
+    internal static extern uint FwpmFilterDeleteByKey(IntPtr engineHandle, ref Guid key);
+
+    [DllImport("fwpuclnt.dll", EntryPoint = "FwpmFilterGetByKey0")]
+    internal static extern uint FwpmFilterGetByKey(
+        IntPtr engineHandle, ref Guid key, out IntPtr filter);
+
+    [DllImport("fwpuclnt.dll", EntryPoint = "FwpmGetAppIdFromFileName0", CharSet = CharSet.Unicode)]
+    internal static extern uint FwpmGetAppIdFromFileName(string fileName, out IntPtr appId);
+
+    [DllImport("fwpuclnt.dll", EntryPoint = "FwpmFreeMemory0")]
+    internal static extern void FwpmFreeMemory(ref IntPtr memory);
 }
