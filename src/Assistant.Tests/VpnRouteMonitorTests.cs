@@ -60,6 +60,19 @@ public sealed class VpnRouteMonitorTests
     }
 
     [Fact]
+    public void TunnelAddressRequirementsMatchAvailableAddressFamilies()
+    {
+        var ipv4Only = VpnRouteMonitor.GetRequiredTunnelAddresses(requireIpv6: false);
+        var dualStack = VpnRouteMonitor.GetRequiredTunnelAddresses(requireIpv6: true);
+
+        Assert.Single(ipv4Only);
+        Assert.Equal(IPAddress.Parse("172.19.0.1"), ipv4Only[0]);
+        Assert.Equal(2, dualStack.Count);
+        Assert.Equal(IPAddress.Parse("172.19.0.1"), dualStack[0]);
+        Assert.Equal(IPAddress.Parse("fdfe:dcba:9876::1"), dualStack[1]);
+    }
+
+    [Fact]
     public void Ipv4SockaddrUsesWindowsAfInetLayout()
     {
         var address = IPAddress.Parse("1.1.1.1");

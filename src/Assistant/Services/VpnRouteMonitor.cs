@@ -14,6 +14,14 @@ internal static class VpnRouteMonitor
 {
     private static readonly IPAddress Ipv4Probe = IPAddress.Parse("1.1.1.1");
     private static readonly IPAddress Ipv6Probe = IPAddress.Parse("2606:4700:4700::1111");
+    private static readonly IReadOnlyList<IPAddress> Ipv4TunnelAddresses =
+        Array.AsReadOnly(new[] { IPAddress.Parse("172.19.0.1") });
+    private static readonly IReadOnlyList<IPAddress> DualStackTunnelAddresses =
+        Array.AsReadOnly(new[]
+        {
+            IPAddress.Parse("172.19.0.1"),
+            IPAddress.Parse("fdfe:dcba:9876::1")
+        });
 
     public static bool IsTrafficRoutedThrough(NetworkInterface tunnel)
     {
@@ -71,6 +79,23 @@ internal static class VpnRouteMonitor
                 IsUsableGlobalUnicastIpv6(
                     address.Address, address.DuplicateAddressDetectionState)));
     }
+
+    internal static bool IsIpv6RequiredForTunnel()
+    {
+        try
+        {
+            return IsIpv6AvailableOnActiveInterfaces();
+        }
+        catch
+        {
+            // If IPv6 availability cannot be determined, require its verification.
+            return true;
+        }
+    }
+
+    internal static IReadOnlyList<IPAddress> GetRequiredTunnelAddresses(bool requireIpv6) =>
+        requireIpv6 ? DualStackTunnelAddresses : Ipv4TunnelAddresses;
+
 
     internal static bool IsUsableGlobalUnicastIpv6(
         IPAddress address,

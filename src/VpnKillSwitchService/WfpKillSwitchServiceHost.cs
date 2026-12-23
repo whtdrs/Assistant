@@ -502,15 +502,14 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
             throw new InvalidOperationException("The Assistant VPN tunnel interface is not up.");
 
         var properties = tunnel.GetIPProperties();
-        var expectedAddresses = new[]
-        {
-            System.Net.IPAddress.Parse("172.19.0.1"),
-            System.Net.IPAddress.Parse("fdfe:dcba:9876::1")
-        };
+        var requireIpv6 = VpnRouteMonitor.IsIpv6RequiredForTunnel();
+        var expectedAddresses = VpnRouteMonitor.GetRequiredTunnelAddresses(requireIpv6);
         if (!expectedAddresses.All(expected =>
                 properties.UnicastAddresses.Any(unicast => expected.Equals(unicast.Address))))
             throw new InvalidOperationException(
-                "The Assistant VPN tunnel interface does not have the expected IPv4 and IPv6 addresses.");
+                requireIpv6
+                    ? "The Assistant VPN tunnel interface does not have the expected IPv4 and IPv6 addresses."
+                    : "The Assistant VPN tunnel interface does not have its expected IPv4 address.");
 
         var ipv4 = properties.GetIPv4Properties()
             ?? throw new InvalidOperationException("The VPN tunnel has no IPv4 interface index.");
@@ -519,12 +518,15 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
             throw new InvalidOperationException(
                 "The requested VPN interface LUID does not match the live Assistant tunnel.");
 
-        var ipv6 = properties.GetIPv6Properties()
-            ?? throw new InvalidOperationException("The VPN tunnel has no IPv6 interface index.");
-        status = ConvertInterfaceIndexToLuid(checked((uint)ipv6.Index), out var ipv6Luid);
-        if (status != 0 || ipv6Luid != requestedLuid)
-            throw new InvalidOperationException(
-                "The VPN tunnel IPv6 interface LUID does not match its IPv4 interface LUID.");
+        if (requireIpv6)
+        {
+            var ipv6 = properties.GetIPv6Properties()
+                ?? throw new InvalidOperationException("The VPN tunnel has no IPv6 interface index.");
+            status = ConvertInterfaceIndexToLuid(checked((uint)ipv6.Index), out var ipv6Luid);
+            if (status != 0 || ipv6Luid != requestedLuid)
+                throw new InvalidOperationException(
+                    "The VPN tunnel IPv6 interface LUID does not match its IPv4 interface LUID.");
+        }
 
         if (!VpnRouteMonitor.IsTrafficRoutedThrough(tunnel))
             throw new InvalidOperationException(

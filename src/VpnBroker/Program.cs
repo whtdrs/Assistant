@@ -335,12 +335,6 @@ internal static class Program
         TimeSpan timeout)
     {
         var deadline = DateTimeOffset.UtcNow + timeout;
-        var expectedAddresses = new[]
-        {
-            IPAddress.Parse("172.19.0.1"),
-            IPAddress.Parse("fdfe:dcba:9876::1")
-        };
-
         while (DateTimeOffset.UtcNow < deadline)
         {
             if (engineProcess.HasExited)
@@ -360,6 +354,8 @@ internal static class Program
                 var tunnel = candidates[0];
                 if (tunnel.OperationalStatus == OperationalStatus.Up)
                 {
+                    var requireIpv6 = VpnRouteMonitor.IsIpv6RequiredForTunnel();
+                    var expectedAddresses = VpnRouteMonitor.GetRequiredTunnelAddresses(requireIpv6);
                     var properties = tunnel.GetIPProperties();
                     var hasAddresses = expectedAddresses.All(expected =>
                         properties.UnicastAddresses.Any(unicast => expected.Equals(unicast.Address)));
@@ -367,15 +363,22 @@ internal static class Program
                     {
                         var ipv4 = properties.GetIPv4Properties()
                             ?? throw new InvalidOperationException("VPN tunnel has no IPv4 interface index.");
-                        var ipv6 = properties.GetIPv6Properties()
-                            ?? throw new InvalidOperationException("VPN tunnel has no IPv6 interface index.");
                         var ipv4Status = ConvertInterfaceIndexToLuid(
                             checked((uint)ipv4.Index), out var ipv4Luid);
-                        var ipv6Status = ConvertInterfaceIndexToLuid(
-                            checked((uint)ipv6.Index), out var ipv6Luid);
-                        if (ipv4Status == 0 && ipv6Status == 0 && ipv4Luid != 0 &&
-                            ipv4Luid == ipv6Luid)
-                            return ipv4Luid;
+                        if (ipv4Status == 0 && ipv4Luid != 0)
+                        {
+                            if (!requireIpv6)
+                                return ipv4Luid;
+
+                            var ipv6 = properties.GetIPv6Properties();
+                            if (ipv6 is not null)
+                            {
+                                var ipv6Status = ConvertInterfaceIndexToLuid(
+                                    checked((uint)ipv6.Index), out var ipv6Luid);
+                                if (ipv6Status == 0 && ipv6Luid == ipv4Luid)
+                                    return ipv4Luid;
+                            }
+                        }
                     }
                 }
             }
