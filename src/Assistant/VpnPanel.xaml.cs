@@ -439,7 +439,7 @@ public partial class VpnPanel : UserControl
         var cancellationToken = _pingCancellation.Token;
         PingServersButton.IsEnabled = false;
         PingServersButton.ToolTip = "Проверка задержки серверов…";
-        SelectedServerText.Text = "Измеряю задержку серверов…";
+        SubscriptionStatusText.Text = "Измеряю задержку серверов…";
 
         try
         {
@@ -480,15 +480,15 @@ public partial class VpnPanel : UserControl
 
             RefreshList();
             var reachable = measured.Values.Count(value => value >= 0);
-            SelectedServerText.Text = $"Проверка завершена: доступно {reachable} из {measured.Count} серверов. TCP для TCP-узлов, ICMP для UDP-узлов.";
+            SubscriptionStatusText.Text = $"Проверка завершена: доступно {reachable} из {measured.Count} серверов. TCP для TCP-узлов, ICMP для UDP-узлов.";
         }
         catch (OperationCanceledException)
         {
-            SelectedServerText.Text = "Проверка пинга отменена.";
+            SubscriptionStatusText.Text = "Проверка задержки отменена.";
         }
         catch (Exception exception)
         {
-            SelectedServerText.Text = "Не удалось проверить серверы: " + exception.Message;
+            SubscriptionStatusText.Text = "Не удалось проверить серверы: " + exception.Message;
         }
         finally
         {
@@ -1734,6 +1734,14 @@ public partial class VpnPanel : UserControl
 
         ServersList.SelectedItem = server;
         await ConnectToServerAsync(server);
+    }
+
+    private void SubscriptionMenuRemove_Click(object sender, RoutedEventArgs e)
+    {
+        if (GetSubscriptionFromMenu(sender) is not { } subscription)
+            return;
+
+        RemoveSubscription_Click(new Button { Tag = subscription.Id }, e);
     }
 
     private void RemoveSubscription_Click(object sender, RoutedEventArgs e)
