@@ -109,7 +109,11 @@ $requiredFiles = @(
     "VpnBroker.exe",
     "VpnBroker.dll",
     "VpnBroker.deps.json",
-    "VpnBroker.runtimeconfig.json"
+    "VpnBroker.runtimeconfig.json",
+    # VpnBroker has a project reference to this assembly. It is emitted beside
+    # the broker output and must be deployed beside VpnBroker.dll so the elevated
+    # process can load its kill-switch implementation at startup.
+    "VpnKillSwitch.dll"
 )
 
 foreach ($file in $requiredFiles) {
