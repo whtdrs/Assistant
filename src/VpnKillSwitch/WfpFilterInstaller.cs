@@ -234,7 +234,8 @@ internal static class WfpFilterInstaller
         var canonical = plan.TunnelLuid == 0
             ? WfpPolicyPlanBuilder.CreateBase(plan.EngineExecutablePath, plan.BootstrapEndpoint)
             : WfpPolicyPlanBuilder.Create(
-                plan.TunnelLuid, plan.EngineExecutablePath, plan.BootstrapEndpoint);
+                plan.TunnelLuid, plan.EngineExecutablePath, plan.BootstrapEndpoint,
+                plan.TunnelAddresses);
         if (!string.Equals(plan.EngineExecutablePath, canonical.EngineExecutablePath,
             StringComparison.OrdinalIgnoreCase) ||
             plan.Rules.Count != canonical.Rules.Count)
