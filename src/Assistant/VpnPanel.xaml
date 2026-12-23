@@ -274,10 +274,18 @@
                                       IsHitTestVisible="False"/>
                                 <Path Data="M 0,270 C 95,220 135,300 225,260 C 315,220 390,305 500,245"
                                       Stretch="Fill" Stroke="#B98AE8" StrokeThickness="1.25"
-                                      Opacity="0.82" IsHitTestVisible="False"/>
+                                      Opacity="0.52" IsHitTestVisible="False">
+                                    <Path.Effect>
+                                        <BlurEffect Radius="3" KernelType="Gaussian"/>
+                                    </Path.Effect>
+                                </Path>
                                 <Path Data="M 0,292 C 95,250 140,320 230,280 C 320,245 395,325 500,268"
                                       Stretch="Fill" Stroke="#7541B2" StrokeThickness="0.8"
-                                      Opacity="0.68" IsHitTestVisible="False"/>
+                                      Opacity="0.42" IsHitTestVisible="False">
+                                    <Path.Effect>
+                                        <BlurEffect Radius="3" KernelType="Gaussian"/>
+                                    </Path.Effect>
+                                </Path>
 
                                 <StackPanel VerticalAlignment="Center"
                                             HorizontalAlignment="Center" Width="280">
