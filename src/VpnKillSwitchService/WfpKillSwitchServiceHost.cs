@@ -186,7 +186,10 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
             string.Equals(_basePlan.EngineExecutablePath, plan.EngineExecutablePath,
                 StringComparison.OrdinalIgnoreCase) &&
             _basePlan.BootstrapEndpoint == plan.BootstrapEndpoint)
+        {
+            WfpFilterInstaller.VerifyPersistentBasePolicy(plan);
             return "Persistent base policy is already armed.";
+        }
 
         if (_tunnelPermitSession is not null)
             throw new InvalidOperationException(

@@ -50,6 +50,22 @@ internal static class WfpFilterInstaller
         }
     }
 
+    internal static void VerifyPersistentBasePolicy(WfpPolicyPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ValidatePlan(plan);
+        var engine = OpenEngine();
+        try
+        {
+            foreach (var rule in plan.Rules.Where(rule => rule.Persistent))
+                VerifyInstalledFilter(engine, rule);
+        }
+        finally
+        {
+            _ = WfpNative.FwpmEngineClose(engine);
+        }
+    }
+
     internal static void InstallPersistentBasePolicy(WfpPolicyPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
