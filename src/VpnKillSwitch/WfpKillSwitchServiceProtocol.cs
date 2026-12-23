@@ -75,7 +75,7 @@ public static class WfpKillSwitchServiceClient
         var responsePath = Path.Combine(installRoot, "response.json");
         var temporaryPath = commandPath + ".tmp";
 
-        using var mutex = new Mutex(false, @"Global\\AssistantVpnKillSwitchCommand");
+        using var mutex = new Mutex(false, @"Global\AssistantVpnKillSwitchCommand");
         var ownsMutex = false;
         try
         {
