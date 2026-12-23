@@ -651,7 +651,13 @@ public sealed class VpnEngineService : IVpnEngine
     }
 
     internal static IReadOnlyList<int> ReconnectDelaysSeconds { get; } =
-        Array.AsReadOnly(new[] { 2, 4, 8, 16, 30 });
+        Array.AsReadOnly(new[] { 2, 4, 8, 16, 30, 60 });
+
+    internal static int GetReconnectDelaySeconds(int attempt)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(attempt);
+        return ReconnectDelaysSeconds[Math.Min(attempt, ReconnectDelaysSeconds.Count - 1)];
+    }
 
     private async Task AttemptReconnectAsync(VpnServer server)
     {
@@ -660,11 +666,14 @@ public sealed class VpnEngineService : IVpnEngine
 
         using var cancellation = new CancellationTokenSource();
         Volatile.Write(ref _reconnectCancellation, cancellation);
-        var delays = ReconnectDelaysSeconds;
+        var attempt = 0;
 
         try
         {
-            for (var attempt = 0; attempt < delays.Count; attempt++)
+            // Keep trying while the user wants automatic recovery. The delay grows
+            // exponentially and then stays capped at one minute; a fixed five-attempt
+            // budget could leave a user's VPN disconnected indefinitely after a brief outage.
+            while (true)
             {
                 if (_intentionalDisconnect || cancellation.IsCancellationRequested ||
                     !ReferenceEquals(Volatile.Read(ref _lastServer), server) ||
@@ -673,8 +682,9 @@ public sealed class VpnEngineService : IVpnEngine
                     return;
                 }
 
-                StatusChanged?.Invoke($"Связь потеряна. Повторное подключение через {delays[attempt]} с…");
-                await Task.Delay(TimeSpan.FromSeconds(delays[attempt]), cancellation.Token);
+                var delaySeconds = GetReconnectDelaySeconds(attempt);
+                StatusChanged?.Invoke($"Связь потеряна. Повторное подключение через {delaySeconds} с…");
+                await Task.Delay(TimeSpan.FromSeconds(delaySeconds), cancellation.Token);
 
                 // The user can disable auto-reconnect while the backoff delay is running.
                 if (_intentionalDisconnect || cancellation.IsCancellationRequested ||
@@ -686,7 +696,7 @@ public sealed class VpnEngineService : IVpnEngine
 
                 try
                 {
-                    StatusChanged?.Invoke($"Восстанавливаю VPN · попытка {attempt + 1}/{delays.Count}…");
+                    StatusChanged?.Invoke($"Восстанавливаю VPN · попытка {attempt + 1}…");
                     await ConnectAsync(server, cancellation.Token);
                     return;
                 }
@@ -702,9 +712,9 @@ public sealed class VpnEngineService : IVpnEngine
                 {
                     StatusChanged?.Invoke($"Не удалось восстановить VPN: {exception.Message}");
                 }
-            }
 
-            StatusChanged?.Invoke("Автовосстановление остановлено после 5 неудачных попыток.");
+                attempt = Math.Min(attempt + 1, ReconnectDelaysSeconds.Count - 1);
+            }
         }
         finally
         {
