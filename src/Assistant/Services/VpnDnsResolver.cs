@@ -29,7 +29,7 @@ internal static class VpnDnsResolver
         if (string.IsNullOrWhiteSpace(value))
             throw new InvalidOperationException("Укажите хотя бы один IP-адрес DNS-сервера.");
 
-        var tokens = value.Split(new[] { ',', ';', '\\r', '\\n', '\\t', ' ' },
+        var tokens = value.Split(new[] { ',', ';', '\r', '\n', '\t', ' ' },
             StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (tokens.Length is < 1 or > 4)
             throw new InvalidOperationException("Можно указать от 1 до 4 DNS-адресов.");
