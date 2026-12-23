@@ -31,6 +31,7 @@ public partial class VpnPanel : UserControl
     private readonly DispatcherTimer _subscriptionUpdateTimer = new() { Interval = TimeSpan.FromMinutes(1) };
     private CancellationTokenSource? _pingCancellation;
     private bool _isPinging;
+    private Guid? _pingSubscriptionId;
     private DateTimeOffset? _nextAutoUpdateAttemptAt;
     private readonly Stopwatch _fluxOrbitClock = Stopwatch.StartNew();
     private TimeSpan _lastFluxOrbitFrame;
@@ -446,6 +447,7 @@ public partial class VpnPanel : UserControl
             using var semaphore = new SemaphoreSlim(4, 4);
             var measured = new System.Collections.Concurrent.ConcurrentDictionary<string, int>();
             var servers = _subscriptions
+                .Where(subscription => _pingSubscriptionId is null || subscription.Id == _pingSubscriptionId)
                 .SelectMany(subscription => subscription.Servers ?? Array.Empty<VpnServer>())
                 .ToList();
             await Task.WhenAll(servers.Select(async server =>
@@ -493,6 +495,7 @@ public partial class VpnPanel : UserControl
         finally
         {
             _isPinging = false;
+            _pingSubscriptionId = null;
             PingServersButton.ToolTip = "Проверить задержку серверов";
             PingServersButton.IsEnabled = !_isRefreshing;
         }
@@ -1570,9 +1573,10 @@ public partial class VpnPanel : UserControl
 
     private void SubscriptionMenuPing_Click(object sender, RoutedEventArgs e)
     {
-        if (GetSubscriptionFromMenu(sender) is null)
+        if (GetSubscriptionFromMenu(sender) is not { } subscription)
             return;
 
+        _pingSubscriptionId = subscription.Id;
         PingServers_Click(sender, e);
     }
 
