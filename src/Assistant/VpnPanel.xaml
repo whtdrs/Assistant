@@ -203,8 +203,8 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- Redesigned connection cockpit. The server/subscription panel to the right is intentionally untouched. -->
-                <Border Grid.Row="0" Grid.Column="0" Background="#07060C"
-                        BorderBrush="#39264D" BorderThickness="1" CornerRadius="24"
+                <Border Grid.Row="0" Grid.Column="0" Background="{StaticResource SurfaceRaisedBrush}"
+                        BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="22"
                         VerticalAlignment="Top" ClipToBounds="True">
                     <Grid>
                         <Grid.RowDefinitions>
@@ -410,10 +410,6 @@
                             <Button x:Name="DisconnectVpnButton" Visibility="Collapsed"
                                     IsEnabled="False" Click="DisconnectVpn_Click"/>
                         </Grid>
-                        <!-- Keep the cockpit outline above the map image and all inner content. -->
-                        <Border Panel.ZIndex="20" IsHitTestVisible="False"
-                                Background="Transparent" BorderBrush="#39264D"
-                                BorderThickness="1" CornerRadius="24"/>
                     </Grid>
                 </Border>
                 <!-- Unified server/subscription drawer -->
