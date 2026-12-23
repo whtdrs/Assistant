@@ -1,0 +1,436 @@
+using System.Diagnostics;
+using System.Net.NetworkInformation;
+using System.Text;
+using System.Text.Json;
+using Assistant.Vpn.KillSwitch;
+
+namespace AssistantVpnKillSwitchService;
+
+internal sealed class WfpKillSwitchServiceHost : IDisposable
+{
+    private const string StateArming = "Arming";
+    private const string StateArmed = "Armed";
+    private const string StateDisarming = "Disarming";
+    private const int MaximumStateFileLength = 32 * 1024;
+    private const int MaximumCommandAgeSeconds = 30;
+
+    private static readonly JsonSerializerOptions JsonOptions =
+        new(JsonSerializerDefaults.Web);
+
+    private readonly string _installRoot = AppContext.BaseDirectory;
+    private readonly string _manifestPath = Path.Combine(AppContext.BaseDirectory, "policy.json");
+    private readonly string _commandPath = Path.Combine(AppContext.BaseDirectory, "command.json");
+    private readonly string _responsePath = Path.Combine(AppContext.BaseDirectory, "response.json");
+
+    private WfpPolicyPlan? _basePlan;
+    private IDisposable? _tunnelPermitSession;
+    private ulong _activeTunnelLuid;
+    private bool _baseArmed;
+    private bool _needsRecovery;
+
+    public bool BaseArmed => _baseArmed;
+    public bool TunnelPermitsActive => _tunnelPermitSession is not null;
+    public bool NeedsRecovery => _needsRecovery;
+
+    public void Initialize()
+    {
+        if (!File.Exists(_manifestPath))
+        {
+            _needsRecovery = WfpFilterInstaller.HasAnyOwnedFilters();
+            _baseArmed = _needsRecovery;
+            return;
+        }
+
+        try
+        {
+            var manifest = ReadManifest();
+            var endpoint = CreateEndpoint(manifest.BootstrapAddress,
+                manifest.BootstrapProtocol, manifest.BootstrapPort);
+            var basePlan = WfpPolicyPlanBuilder.CreateBase(
+                ValidateEnginePath(manifest.EngineExecutablePath), endpoint);
+
+            if (manifest.State is StateArming or StateArmed)
+            {
+                WfpFilterInstaller.InstallPersistentBasePolicy(basePlan);
+                _basePlan = basePlan;
+                _baseArmed = true;
+                _needsRecovery = false;
+                WriteManifest(manifest with
+                {
+                    State = StateArmed,
+                    UpdatedAtUtc = DateTimeOffset.UtcNow
+                });
+                return;
+            }
+
+            if (manifest.State == StateDisarming)
+            {
+                _basePlan = basePlan;
+                _baseArmed = true;
+                if (IsEngineStoppedAndTunnelGone(manifest.EngineExecutablePath))
+                {
+                    WfpFilterInstaller.RemovePersistentBasePolicy();
+                    DeleteManifest();
+                    _basePlan = null;
+                    _baseArmed = false;
+                    _needsRecovery = false;
+                }
+                else
+                {
+                    _needsRecovery = true;
+                }
+                return;
+            }
+
+            _needsRecovery = true;
+            _baseArmed = WfpFilterInstaller.HasAnyOwnedFilters();
+            _basePlan = _baseArmed ? basePlan : null;
+        }
+        catch
+        {
+            _needsRecovery = true;
+            try
+            {
+                _baseArmed = WfpFilterInstaller.HasAnyOwnedFilters();
+            }
+            catch
+            {
+                _baseArmed = true;
+            }
+        }
+    }
+
+    public void ProcessPendingCommand()
+    {
+        if (!File.Exists(_commandPath))
+            return;
+
+        WfpKillSwitchServiceCommand? command = null;
+        Guid requestId = Guid.Empty;
+        try
+        {
+            var info = new FileInfo(_commandPath);
+            if (info.Length is <= 0 or > MaximumStateFileLength)
+                throw new InvalidDataException("Invalid Kill Switch service command size.");
+
+            var json = File.ReadAllText(_commandPath, Encoding.UTF8);
+            command = JsonSerializer.Deserialize<WfpKillSwitchServiceCommand>(json, JsonOptions);
+            if (command is null || command.RequestId == Guid.Empty)
+                throw new InvalidDataException("Invalid Kill Switch service command.");
+            requestId = command.RequestId;
+
+            TryDelete(_commandPath);
+            var age = DateTimeOffset.UtcNow - command.IssuedAtUtc;
+            if (command.IssuedAtUtc == default ||
+                age > TimeSpan.FromSeconds(MaximumCommandAgeSeconds) ||
+                age < TimeSpan.FromMinutes(-1))
+                throw new InvalidDataException("Kill Switch service command expired.");
+
+            var message = ExecuteCommand(command);
+            WriteResponse(new WfpKillSwitchServiceResponse(
+                requestId, true, message, _baseArmed, TunnelPermitsActive, _needsRecovery));
+        }
+        catch (Exception exception)
+        {
+            TryDelete(_commandPath);
+            WriteResponse(new WfpKillSwitchServiceResponse(
+                requestId, false, exception.Message, _baseArmed, TunnelPermitsActive, _needsRecovery));
+        }
+    }
+
+    public void Stop()
+    {
+        if (_tunnelPermitSession is null)
+            return;
+
+        _tunnelPermitSession.Dispose();
+        _tunnelPermitSession = null;
+        _activeTunnelLuid = 0;
+    }
+
+    public void Dispose() => Stop();
+
+    private string? ExecuteCommand(WfpKillSwitchServiceCommand command) =>
+        command.Command switch
+        {
+            "arm-base" => ArmBase(command),
+            "open-tunnel" => OpenTunnel(command),
+            "close-tunnel" => CloseTunnel(),
+            "disarm-base" => DisarmBase(),
+            "status" => null,
+            _ => throw new InvalidDataException("Unsupported Kill Switch service command.")
+        };
+
+    private string? ArmBase(WfpKillSwitchServiceCommand command)
+    {
+        if (_needsRecovery)
+            throw new InvalidOperationException(
+                "Kill Switch state needs recovery before another policy can be armed.");
+
+        var enginePath = ValidateEnginePath(command.EngineExecutablePath);
+        var endpoint = CreateEndpoint(
+            command.BootstrapAddress, command.BootstrapProtocol, command.BootstrapPort);
+        var plan = WfpPolicyPlanBuilder.CreateBase(enginePath, endpoint);
+
+        if (_baseArmed && _basePlan is not null &&
+            string.Equals(_basePlan.EngineExecutablePath, plan.EngineExecutablePath,
+                StringComparison.OrdinalIgnoreCase) &&
+            _basePlan.BootstrapEndpoint == plan.BootstrapEndpoint)
+            return "Persistent base policy is already armed.";
+
+        if (_tunnelPermitSession is not null)
+            throw new InvalidOperationException(
+                "Close the active tunnel-permit session before changing the base policy.");
+
+        var manifest = new PolicyManifest(
+            WfpPolicyIdentity.SchemaVersion,
+            StateArming,
+            enginePath,
+            endpoint.Address.ToString(),
+            endpoint.Protocol,
+            endpoint.Port,
+            DateTimeOffset.UtcNow);
+        WriteManifest(manifest);
+
+        WfpFilterInstaller.InstallPersistentBasePolicy(plan);
+        WriteManifest(manifest with
+        {
+            State = StateArmed,
+            UpdatedAtUtc = DateTimeOffset.UtcNow
+        });
+
+        _basePlan = plan;
+        _baseArmed = true;
+        _needsRecovery = false;
+        return "Persistent base policy armed.";
+    }
+
+    private string? OpenTunnel(WfpKillSwitchServiceCommand command)
+    {
+        if (_needsRecovery || !_baseArmed || _basePlan is null)
+            throw new InvalidOperationException("The persistent Kill Switch base policy is not armed.");
+
+        if (command.TunnelLuid is null or 0)
+            throw new InvalidDataException("A verified non-zero VPN interface LUID is required.");
+
+        if (_tunnelPermitSession is not null)
+        {
+            if (_activeTunnelLuid == command.TunnelLuid.Value)
+                return "Tunnel permits are already active for this interface.";
+            throw new InvalidOperationException(
+                "An existing dynamic tunnel-permit session must be closed first.");
+        }
+
+        var fullPlan = WfpPolicyPlanBuilder.Create(
+            command.TunnelLuid.Value,
+            _basePlan.EngineExecutablePath,
+            _basePlan.BootstrapEndpoint);
+        _tunnelPermitSession = WfpFilterInstaller.OpenTunnelPermitSession(fullPlan);
+        _activeTunnelLuid = command.TunnelLuid.Value;
+        return "Dynamic tunnel permits activated.";
+    }
+
+    private string? CloseTunnel()
+    {
+        if (_tunnelPermitSession is null)
+            return "No dynamic tunnel-permit session is active.";
+
+        _tunnelPermitSession.Dispose();
+        _tunnelPermitSession = null;
+        _activeTunnelLuid = 0;
+        return "Dynamic tunnel permits removed; persistent base policy remains armed.";
+    }
+
+    private string? DisarmBase()
+    {
+        var enginePath = _basePlan?.EngineExecutablePath;
+        if (!IsEngineStoppedAndTunnelGone(enginePath))
+            throw new InvalidOperationException(
+                "Cannot disarm Kill Switch while an Assistant VPN engine or tunnel interface is still active.");
+
+        Stop();
+        var manifest = TryReadManifest();
+        if (manifest is not null)
+            WriteManifest(manifest with
+            {
+                State = StateDisarming,
+                UpdatedAtUtc = DateTimeOffset.UtcNow
+            });
+
+        WfpFilterInstaller.RemovePersistentBasePolicy();
+        DeleteManifest();
+        _basePlan = null;
+        _baseArmed = false;
+        _needsRecovery = false;
+        return "Persistent Kill Switch policy disarmed.";
+    }
+
+    private PolicyManifest ReadManifest()
+    {
+        var info = new FileInfo(_manifestPath);
+        if (info.Length is <= 0 or > MaximumStateFileLength)
+            throw new InvalidDataException("Invalid Kill Switch policy manifest size.");
+
+        var manifest = JsonSerializer.Deserialize<PolicyManifest>(
+            File.ReadAllText(_manifestPath, Encoding.UTF8), JsonOptions)
+            ?? throw new InvalidDataException("Kill Switch policy manifest is empty.");
+
+        if (manifest.SchemaVersion != WfpPolicyIdentity.SchemaVersion)
+            throw new InvalidDataException("Unsupported Kill Switch policy manifest version.");
+        return manifest;
+    }
+
+    private PolicyManifest? TryReadManifest()
+    {
+        try
+        {
+            return File.Exists(_manifestPath) ? ReadManifest() : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private void WriteManifest(PolicyManifest manifest) =>
+        WriteAtomic(_manifestPath, JsonSerializer.Serialize(manifest, JsonOptions));
+
+    private void WriteResponse(WfpKillSwitchServiceResponse response) =>
+        WriteAtomic(_responsePath, JsonSerializer.Serialize(response, JsonOptions));
+
+    private static void WriteAtomic(string path, string content)
+    {
+        var temporary = path + ".tmp";
+        TryDelete(temporary);
+        File.WriteAllText(temporary, content, new UTF8Encoding(false));
+        using (var stream = new FileStream(
+                   temporary, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            stream.Flush(flushToDisk: true);
+        File.Move(temporary, path, overwrite: true);
+    }
+
+    private void DeleteManifest()
+    {
+        TryDelete(_manifestPath);
+        TryDelete(_manifestPath + ".tmp");
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch
+        {
+        }
+    }
+
+    private static VpnBootstrapEndpoint CreateEndpoint(
+        string? address, VpnTransportProtocol? protocol, int? port)
+    {
+        if (protocol is null || port is null ||
+            !VpnBootstrapEndpoint.TryCreate(address, protocol.Value, port.Value, out var endpoint))
+            throw new InvalidDataException("Invalid literal VPN bootstrap endpoint.");
+        return endpoint!;
+    }
+
+    private static string ValidateEnginePath(string? engineExecutablePath)
+    {
+        if (string.IsNullOrWhiteSpace(engineExecutablePath) ||
+            !Path.IsPathFullyQualified(engineExecutablePath))
+            throw new InvalidDataException("The VPN engine executable path must be absolute.");
+
+        var fullPath = Path.GetFullPath(engineExecutablePath);
+        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        var engineRoot = Path.GetFullPath(Path.Combine(programFiles, "Assistant", "Vpn", "Engine"))
+            .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        if (!fullPath.StartsWith(engineRoot, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(Path.GetExtension(fullPath), ".exe", StringComparison.OrdinalIgnoreCase) ||
+            !File.Exists(fullPath))
+            throw new InvalidDataException("The VPN engine path is outside the protected Assistant engine directory.");
+
+        EnsureNoReparsePointInPath(fullPath, programFiles);
+        return fullPath;
+    }
+
+    private static void EnsureNoReparsePointInPath(string path, string root)
+    {
+        var fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar);
+        var fullPath = Path.GetFullPath(path);
+        if (!fullPath.StartsWith(fullRoot + Path.DirectorySeparatorChar,
+            StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("The VPN engine path escaped Program Files.");
+
+        var relative = Path.GetRelativePath(fullRoot, fullPath);
+        var current = fullRoot;
+        foreach (var segment in relative.Split(
+                     [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+                     StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = Path.Combine(current, segment);
+            if (!File.Exists(current) && !Directory.Exists(current))
+                throw new FileNotFoundException("VPN engine path component is missing.", current);
+            if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("VPN engine path contains a reparse point.");
+        }
+    }
+
+    private static bool IsEngineStoppedAndTunnelGone(string? expectedEnginePath)
+    {
+        try
+        {
+            if (NetworkInterface.GetAllNetworkInterfaces().Any(network =>
+                    network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
+                    network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase)))
+                return false;
+        }
+        catch
+        {
+            return false;
+        }
+
+        var engineRoot = Path.GetFullPath(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            "Assistant", "Vpn", "Engine")) + Path.DirectorySeparatorChar;
+
+        foreach (var processName in new[] { "xray", "sing-box" })
+        {
+            foreach (var process in Process.GetProcessesByName(processName))
+            {
+                using (process)
+                {
+                    try
+                    {
+                        var processPath = process.MainModule?.FileName;
+                        if (string.IsNullOrWhiteSpace(processPath))
+                            return false;
+
+                        var fullProcessPath = Path.GetFullPath(processPath);
+                        if (fullProcessPath.StartsWith(engineRoot, StringComparison.OrdinalIgnoreCase) ||
+                            (!string.IsNullOrWhiteSpace(expectedEnginePath) &&
+                             string.Equals(fullProcessPath, expectedEnginePath,
+                                 StringComparison.OrdinalIgnoreCase)))
+                            return false;
+                    }
+                    catch
+                    {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private sealed record PolicyManifest(
+        uint SchemaVersion,
+        string State,
+        string EngineExecutablePath,
+        string BootstrapAddress,
+        VpnTransportProtocol BootstrapProtocol,
+        int BootstrapPort,
+        DateTimeOffset UpdatedAtUtc);
+}

@@ -20,6 +20,36 @@ internal static class WfpFilterInstaller
     /// Installs the persistent fail-closed base policy. TUN-interface permits are
     /// deliberately excluded and must be installed through a dynamic service session.
     /// </summary>
+    internal static bool HasAnyOwnedFilters()
+    {
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("WFP filters are available only on Windows.");
+
+        var engine = OpenEngine();
+        try
+        {
+            foreach (var filterKey in WfpPolicyIdentity.GetAllOwnedFilterKeys())
+            {
+                var key = filterKey;
+                var status = WfpNative.FwpmFilterGetByKey(engine, ref key, out var filter);
+                if (status == 0)
+                {
+                    WfpNative.FwpmFreeMemory(ref filter);
+                    return true;
+                }
+
+                if (status != WfpNative.FwpEFilterNotFound)
+                    ThrowIfFailed(status, $"Check Assistant WFP filter {key:D}");
+            }
+
+            return false;
+        }
+        finally
+        {
+            _ = WfpNative.FwpmEngineClose(engine);
+        }
+    }
+
     internal static void InstallPersistentBasePolicy(WfpPolicyPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
