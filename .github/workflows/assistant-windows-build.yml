@@ -48,6 +48,18 @@ jobs:
       - name: Build Release
         run: dotnet build .\src\Assistant\Assistant.csproj --configuration Release --no-restore
 
+      - name: Smoke-test VPN protection service lifecycle without WFP filters
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $publish = Join-Path $env:RUNNER_TEMP "assistant-vpn-killswitch-service"
+          dotnet publish .\src\VpnKillSwitchService\VpnKillSwitchService.csproj --configuration Release --output $publish
+          if ($LASTEXITCODE -ne 0) {
+            throw "VPN protection service publish failed."
+          }
+          & .\scripts\test-vpn-killswitch-service-smoke.ps1 -SourceDirectory $publish
+
+
       - name: Validate protected VPN broker installer
         shell: pwsh
         run: |
