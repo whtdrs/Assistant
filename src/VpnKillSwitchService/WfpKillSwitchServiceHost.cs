@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Net.NetworkInformation;
 using System.Text;
 using System.Text.Json;
@@ -25,6 +26,7 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
     private WfpPolicyPlan? _basePlan;
     private IDisposable? _tunnelPermitSession;
     private ulong _activeTunnelLuid;
+    private IPAddress[]? _activeTunnelAddresses;
     private bool _baseArmed;
     private bool _needsRecovery;
 
@@ -153,7 +155,10 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
 
         try
         {
-            VerifyTunnelInterface(_activeTunnelLuid);
+            var currentAddresses = VerifyTunnelInterface(_activeTunnelLuid);
+            if (_activeTunnelAddresses is null ||
+                !_activeTunnelAddresses.SequenceEqual(currentAddresses))
+                throw new InvalidOperationException("The VPN tunnel interface addresses changed while permits were active.");
         }
         catch
         {
@@ -170,6 +175,7 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
         _tunnelPermitSession.Dispose();
         _tunnelPermitSession = null;
         _activeTunnelLuid = 0;
+        _activeTunnelAddresses = null;
     }
 
     public void Dispose()
@@ -274,9 +280,10 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
         if (command.TunnelLuid is null or 0)
             throw new InvalidDataException("A verified non-zero VPN interface LUID is required.");
 
+        IReadOnlyList<IPAddress> tunnelAddresses;
         try
         {
-            VerifyTunnelInterface(command.TunnelLuid.Value);
+            tunnelAddresses = VerifyTunnelInterface(command.TunnelLuid.Value);
         }
         catch
         {
@@ -290,8 +297,10 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
 
         if (_tunnelPermitSession is not null)
         {
-            if (_activeTunnelLuid == command.TunnelLuid.Value)
-                return "Tunnel permits are already active for this interface.";
+            if (_activeTunnelLuid == command.TunnelLuid.Value &&
+                _activeTunnelAddresses is not null &&
+                _activeTunnelAddresses.SequenceEqual(tunnelAddresses))
+                return "Tunnel permits are already active for this interface and address set.";
             throw new InvalidOperationException(
                 "An existing dynamic tunnel-permit session must be closed first.");
         }
@@ -299,17 +308,20 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
         var fullPlan = WfpPolicyPlanBuilder.Create(
             command.TunnelLuid.Value,
             _basePlan.EngineExecutablePath,
-            _basePlan.BootstrapEndpoint);
+            _basePlan.BootstrapEndpoint,
+            tunnelAddresses);
         try
         {
             _tunnelPermitSession = WfpFilterInstaller.OpenTunnelPermitSession(fullPlan);
             _activeTunnelLuid = command.TunnelLuid.Value;
+            _activeTunnelAddresses = tunnelAddresses.ToArray();
             return "Dynamic tunnel permits activated.";
         }
         catch (WfpFilterInstaller.DynamicSessionCloseException exception)
         {
             _tunnelPermitSession = exception.Session;
             _activeTunnelLuid = command.TunnelLuid.Value;
+            _activeTunnelAddresses = tunnelAddresses.ToArray();
             _needsRecovery = true;
             throw;
         }
@@ -334,6 +346,7 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
 
         _tunnelPermitSession = null;
         _activeTunnelLuid = 0;
+        _activeTunnelAddresses = null;
         if (_basePlan is not null)
             _needsRecovery = false;
         return "Dynamic tunnel permits removed; persistent base policy remains armed.";
@@ -476,7 +489,7 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
     }
 
 
-    private static void VerifyTunnelInterface(ulong requestedLuid)
+    private static IReadOnlyList<IPAddress> VerifyTunnelInterface(ulong requestedLuid)
     {
         NetworkInterface[] candidates;
         try
@@ -503,13 +516,28 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
 
         var properties = tunnel.GetIPProperties();
         var requireIpv6 = VpnRouteMonitor.IsIpv6RequiredForTunnel();
-        var expectedAddresses = VpnRouteMonitor.GetRequiredTunnelAddresses(requireIpv6);
-        if (!expectedAddresses.All(expected =>
-                properties.UnicastAddresses.Any(unicast => expected.Equals(unicast.Address))))
-            throw new InvalidOperationException(
-                requireIpv6
-                    ? "The Assistant VPN tunnel interface does not have the expected IPv4 and IPv6 addresses."
-                    : "The Assistant VPN tunnel interface does not have its expected IPv4 address.");
+        var tunnelAddresses = properties.UnicastAddresses
+            .Select(unicast => unicast.Address)
+            .Where(address =>
+                !IPAddress.IsLoopback(address) &&
+                !address.Equals(IPAddress.Any) &&
+                !address.Equals(IPAddress.IPv6Any) &&
+                !address.IsIPv6LinkLocal &&
+                !address.IsIPv6Multicast &&
+                !address.IsIPv4MappedToIPv6 &&
+                (address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetworkV6 ||
+                 address.ScopeId == 0))
+            .Distinct()
+            .OrderBy(address => address.AddressFamily)
+            .ThenBy(address => address.ToString(), StringComparer.Ordinal)
+            .ToArray();
+
+        if (!tunnelAddresses.Any(address =>
+                address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork))
+            throw new InvalidOperationException("The Assistant VPN tunnel has no usable IPv4 address.");
+        if (requireIpv6 && !tunnelAddresses.Any(address =>
+                address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6))
+            throw new InvalidOperationException("The Assistant VPN tunnel has no usable IPv6 address.");
 
         var ipv4 = properties.GetIPv4Properties()
             ?? throw new InvalidOperationException("The VPN tunnel has no IPv4 interface index.");
@@ -531,6 +559,8 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
         if (!VpnRouteMonitor.IsTrafficRoutedThrough(tunnel))
             throw new InvalidOperationException(
                 "Windows is not routing the representative public IPv4/IPv6 traffic through the VPN tunnel.");
+
+        return Array.AsReadOnly(tunnelAddresses);
     }
 
     [System.Runtime.InteropServices.DllImport("iphlpapi.dll", ExactSpelling = true)]
