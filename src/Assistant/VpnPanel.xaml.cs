@@ -1520,7 +1520,7 @@ public partial class VpnPanel : UserControl
         while (current is not null && current != this)
         {
             if (current is ListBoxItem or Button or TextBox or ComboBox or
-                CheckBox or ScrollBar or Slider or PasswordBox)
+                CheckBox or System.Windows.Controls.Primitives.ScrollBar or Slider or PasswordBox)
                 return;
 
             current = current is Visual or System.Windows.Media.Media3D.Visual3D
@@ -1533,7 +1533,7 @@ public partial class VpnPanel : UserControl
         // Empty panel space clears transient selection and keyboard focus.
         SubscriptionsList.SelectedItem = null;
         ServersList.SelectedItem = null;
-        Keyboard.ClearFocus();
+        System.Windows.Input.Keyboard.ClearFocus();
     }
 
     private void SubscriptionMenu_Click(object sender, RoutedEventArgs e)
