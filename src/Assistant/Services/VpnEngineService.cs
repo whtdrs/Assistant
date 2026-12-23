@@ -187,11 +187,10 @@ public sealed class VpnEngineService : IVpnEngine
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                if (_brokerProcess.HasExited)
+                if (_brokerProcess is { HasExited: true } exitedBroker)
                 {
                     throw new InvalidOperationException(
-                        $"VPN-помощник завершился до создания канала связи. Код завершения: {_brokerProcess.ExitCode}.",
-                        new Win32Exception(_brokerProcess.ExitCode));
+                        $"VPN-помощник завершился до создания канала связи. Код завершения: {exitedBroker.ExitCode}.");
                 }
 
                 var remaining = pipeDeadline - DateTimeOffset.UtcNow;
