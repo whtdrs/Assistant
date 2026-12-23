@@ -410,6 +410,11 @@
                             <Button x:Name="DisconnectVpnButton" Visibility="Collapsed"
                                     IsEnabled="False" Click="DisconnectVpn_Click"/>
                         </Grid>
+                        <!-- The map layers cover the parent Border stroke; redraw the same shared-style outline on top. -->
+                        <Border Panel.ZIndex="100" IsHitTestVisible="False"
+                                Background="Transparent"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="22"/>
                     </Grid>
                 </Border>
                 <!-- Unified server/subscription drawer -->
