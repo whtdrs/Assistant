@@ -221,7 +221,10 @@
                                 <!-- Minimal world-map network: muted landmasses and fine route lines, no labels or glow. -->
                                 <Path x:Name="CockpitCoreGlow" Opacity="0"
                                       IsHitTestVisible="False"/>
-                                <Viewbox Stretch="Uniform" IsHitTestVisible="False" Opacity="0.94">
+                                <Viewbox Stretch="Uniform" IsHitTestVisible="False" Opacity="0.86">
+                                    <Viewbox.Effect>
+                                        <BlurEffect Radius="1.35" KernelType="Gaussian"/>
+                                    </Viewbox.Effect>
                                     <Canvas Width="820" Height="500">
                                         <!-- Fine latitude / longitude guides -->
                                         <Path Data="M 54,125 C 230,58 590,58 766,125 M 30,250 C 230,208 590,208 790,250 M 54,375 C 230,442 590,442 766,375"
@@ -251,23 +254,23 @@
                                         <Path Data="M 105,103 C 139,86 180,91 211,111 M 112,160 C 139,176 163,177 188,163 M 183,236 C 208,253 216,285 207,316 M 350,111 C 385,94 421,101 447,118 M 475,102 C 518,117 552,133 581,157 M 424,252 C 449,275 457,314 446,347"
                                               Stroke="#33263E" StrokeThickness="0.8" Opacity="0.72" Fill="Transparent"/>
 
-                                        <!-- Intercontinental routes with subtle paired under-strokes -->
-                                        <Path Data="M 410,250 C 337,178 263,136 157,137 M 410,250 C 322,281 269,340 209,405 M 410,250 C 472,172 530,115 614,75 M 410,250 C 508,262 582,315 681,363 M 410,250 C 292,226 206,231 83,278 M 410,250 C 527,222 627,205 742,192"
-                                              Stroke="#30233D" StrokeThickness="4.2" Opacity="0.48" Fill="Transparent"/>
-                                        <Path Data="M 410,250 C 337,178 263,136 157,137 M 410,250 C 322,281 269,340 209,405 M 410,250 C 472,172 530,115 614,75 M 410,250 C 508,262 582,315 681,363 M 410,250 C 292,226 206,231 83,278 M 410,250 C 527,222 627,205 742,192"
-                                              Stroke="#9270B8" StrokeThickness="1.15" Opacity="0.82" Fill="Transparent"/>
+                                        <!-- Primary backbone routes, anchored to populated land regions -->
+                                        <Path Data="M 188,145 C 255,112 324,115 388,139 M 388,139 C 453,104 515,112 578,150 M 188,145 C 195,205 203,260 211,316 M 211,316 C 284,286 339,231 388,139 M 388,139 C 405,194 427,246 449,286 M 449,286 C 502,250 541,197 578,150 M 449,286 C 526,309 596,337 675,358 M 578,150 C 625,190 650,242 675,358"
+                                              Stroke="#30233D" StrokeThickness="5" Opacity="0.5" Fill="Transparent"/>
+                                        <Path Data="M 188,145 C 255,112 324,115 388,139 M 388,139 C 453,104 515,112 578,150 M 188,145 C 195,205 203,260 211,316 M 211,316 C 284,286 339,231 388,139 M 388,139 C 405,194 427,246 449,286 M 449,286 C 502,250 541,197 578,150 M 449,286 C 526,309 596,337 675,358 M 578,150 C 625,190 650,242 675,358"
+                                              Stroke="#A985D0" StrokeThickness="1.35" Opacity="0.88" Fill="Transparent"/>
 
-                                        <!-- Secondary routes between remote regions -->
-                                        <Path Data="M 157,137 C 123,181 101,229 83,278 M 614,75 C 673,102 712,144 742,192 M 209,405 C 357,439 529,421 681,363"
-                                              Stroke="#715487" StrokeThickness="0.9" Opacity="0.62" Fill="Transparent"/>
+                                        <!-- Local mesh routes create a denser, coherent network -->
+                                        <Path Data="M 188,145 C 255,165 275,207 211,316 M 188,145 C 250,95 322,88 388,139 M 388,139 C 355,192 388,240 449,286 M 388,139 C 462,154 520,160 578,150 M 449,286 C 472,340 565,369 675,358 M 578,150 C 560,213 583,271 675,358 M 211,316 C 278,354 355,350 449,286 M 388,139 C 430,92 501,84 578,150"
+                                              Stroke="#76588E" StrokeThickness="0.95" Opacity="0.72" Fill="Transparent"/>
 
-                                        <!-- Remote nodes -->
-                                        <Ellipse Canvas.Left="146" Canvas.Top="126" Width="22" Height="22" Stroke="#C5A0E8" StrokeThickness="1.5" Fill="#0A0810"/>
-                                        <Ellipse Canvas.Left="198" Canvas.Top="394" Width="22" Height="22" Stroke="#A987CD" StrokeThickness="1.4" Fill="#0A0810"/>
-                                        <Ellipse Canvas.Left="603" Canvas.Top="64" Width="22" Height="22" Stroke="#C5A0E8" StrokeThickness="1.5" Fill="#0A0810"/>
-                                        <Ellipse Canvas.Left="670" Canvas.Top="352" Width="22" Height="22" Stroke="#A987CD" StrokeThickness="1.4" Fill="#0A0810"/>
-                                        <Ellipse Canvas.Left="72" Canvas.Top="267" Width="22" Height="22" Stroke="#9873BD" StrokeThickness="1.35" Fill="#0A0810"/>
-                                        <Ellipse Canvas.Left="731" Canvas.Top="181" Width="22" Height="22" Stroke="#9873BD" StrokeThickness="1.35" Fill="#0A0810"/>
+                                        <!-- Regional nodes sit on the illustrated continents -->
+                                        <Ellipse Canvas.Left="178" Canvas.Top="135" Width="20" Height="20" Stroke="#D4B4F1" StrokeThickness="1.6" Fill="#100A18"/>
+                                        <Ellipse Canvas.Left="201" Canvas.Top="306" Width="20" Height="20" Stroke="#C5A0E8" StrokeThickness="1.5" Fill="#100A18"/>
+                                        <Ellipse Canvas.Left="378" Canvas.Top="129" Width="20" Height="20" Stroke="#D4B4F1" StrokeThickness="1.6" Fill="#100A18"/>
+                                        <Ellipse Canvas.Left="439" Canvas.Top="276" Width="20" Height="20" Stroke="#C5A0E8" StrokeThickness="1.5" Fill="#100A18"/>
+                                        <Ellipse Canvas.Left="568" Canvas.Top="140" Width="20" Height="20" Stroke="#D4B4F1" StrokeThickness="1.6" Fill="#100A18"/>
+                                        <Ellipse Canvas.Left="665" Canvas.Top="348" Width="20" Height="20" Stroke="#C5A0E8" StrokeThickness="1.5" Fill="#100A18"/>
 
                                         <!-- Central hub remains behind the power control -->
                                         <Ellipse Canvas.Left="394" Canvas.Top="234" Width="32" Height="32"
@@ -291,13 +294,29 @@
                                             <Button.Template>
                                                 <ControlTemplate TargetType="Button">
                                                     <Grid>
-                                                        <Ellipse x:Name="PowerHalo" Margin="-12"
-                                                                 Stroke="#38264B" StrokeThickness="1"
-                                                                 Fill="Transparent" Opacity="0.9"/>
+                                                        <Ellipse x:Name="PowerHalo" Margin="-16"
+                                                                 Stroke="#8B5CF6" StrokeThickness="1.4"
+                                                                 Fill="#26143B" Opacity="0.38">
+                                                            <Ellipse.Effect>
+                                                                <DropShadowEffect Color="#A855F7" BlurRadius="34"
+                                                                                  ShadowDepth="0" Opacity="0.72"/>
+                                                            </Ellipse.Effect>
+                                                        </Ellipse>
                                                         <Ellipse x:Name="PowerSurface"
-                                                                 Fill="{TemplateBinding Background}"
                                                                  Stroke="{TemplateBinding BorderBrush}"
-                                                                 StrokeThickness="{TemplateBinding BorderThickness}"/>
+                                                                 StrokeThickness="{TemplateBinding BorderThickness}">
+                                                            <Ellipse.Fill>
+                                                                <RadialGradientBrush GradientOrigin="0.32,0.22">
+                                                                    <GradientStop Color="#392052" Offset="0"/>
+                                                                    <GradientStop Color="#21132F" Offset="0.58"/>
+                                                                    <GradientStop Color="#100B1A" Offset="1"/>
+                                                                </RadialGradientBrush>
+                                                            </Ellipse.Fill>
+                                                            <Ellipse.Effect>
+                                                                <DropShadowEffect Color="#8B5CF6" BlurRadius="25"
+                                                                                  ShadowDepth="0" Opacity="0.32"/>
+                                                            </Ellipse.Effect>
+                                                        </Ellipse>
                                                         <Ellipse x:Name="PowerInnerRing" Margin="8"
                                                                  Stroke="#49345F" StrokeThickness="1"
                                                                  Fill="Transparent"/>
@@ -306,14 +325,16 @@
                                                     </Grid>
                                                     <ControlTemplate.Triggers>
                                                         <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="PowerSurface" Property="Stroke" Value="#D8B4FE"/>
+                                                            <Setter TargetName="PowerHalo" Property="Opacity" Value="0.78"/>
+                                                            <Setter TargetName="PowerSurface" Property="Stroke" Value="#E9D5FF"/>
                                                             <Setter TargetName="PowerInnerRing" Property="Stroke" Value="#A879D7"/>
                                                         </Trigger>
                                                         <Trigger Property="IsPressed" Value="True">
                                                             <Setter TargetName="PowerSurface" Property="Opacity" Value="0.78"/>
                                                         </Trigger>
                                                         <Trigger Property="IsEnabled" Value="False">
-                                                            <Setter TargetName="PowerSurface" Property="Opacity" Value="0.42"/>
+                                                            <Setter TargetName="PowerSurface" Property="Opacity" Value="0.88"/>
+                                                            <Setter TargetName="PowerHalo" Property="Opacity" Value="0.24"/>
                                                         </Trigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>
