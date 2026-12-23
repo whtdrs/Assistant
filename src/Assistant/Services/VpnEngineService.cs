@@ -180,7 +180,37 @@ public sealed class VpnEngineService : IVpnEngine
                 PipeDirection.InOut,
                 PipeOptions.Asynchronous);
 
-            await _pipe.ConnectAsync(25_000, cancellationToken);
+            // Do not wait the full pipe timeout if the elevated broker has already
+            // exited. Surface its exit code immediately so startup failures are diagnosable.
+            var pipeDeadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(25);
+            while (!_pipe.IsConnected)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (_brokerProcess.HasExited)
+                {
+                    throw new InvalidOperationException(
+                        $"VPN-помощник завершился до создания канала связи. Код завершения: {_brokerProcess.ExitCode}.",
+                        new Win32Exception(_brokerProcess.ExitCode));
+                }
+
+                var remaining = pipeDeadline - DateTimeOffset.UtcNow;
+                if (remaining <= TimeSpan.Zero)
+                    throw new TimeoutException(
+                        "VPN-помощник запущен, но не создал канал связи за 25 секунд. " +
+                        "Проверьте журнал VpnBroker в ProgramData.");
+
+                var attemptMilliseconds = (int)Math.Clamp(
+                    remaining.TotalMilliseconds, 1, 500);
+                try
+                {
+                    await _pipe.ConnectAsync(attemptMilliseconds, cancellationToken);
+                }
+                catch (TimeoutException)
+                {
+                    // Poll broker exit while waiting for the named pipe to appear.
+                }
+            }
 
             _reader = new StreamReader(_pipe, new UTF8Encoding(false), false, 4096, leaveOpen: true);
             _writer = new StreamWriter(_pipe, new UTF8Encoding(false), 4096, leaveOpen: true)
