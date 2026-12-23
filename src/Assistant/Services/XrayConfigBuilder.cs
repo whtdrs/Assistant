@@ -17,16 +17,23 @@ public sealed class XrayConfigBuilder
     public string BuildTunnelConfig(VpnServer server) =>
         BuildTunnelConfig(server.Protocol, server.Address);
 
-    public string BuildTunnelConfig(string serverProtocol, string serverAddress, string dnsProfile = "cloudflare") =>
-        BuildTunnelConfig(serverProtocol, serverAddress, dnsProfile, systemDnsAddresses: null);
+    public string BuildTunnelConfig(
+        string serverProtocol,
+        string serverAddress,
+        string dnsProfile = "cloudflare",
+        string? customDnsAddresses = null) =>
+        BuildTunnelConfig(serverProtocol, serverAddress, dnsProfile,
+            systemDnsAddresses: null, customDnsAddresses);
 
     internal string BuildTunnelConfig(
         string serverProtocol,
         string serverAddress,
         string dnsProfile,
-        IReadOnlyList<IPAddress>? systemDnsAddresses)
+        IReadOnlyList<IPAddress>? systemDnsAddresses,
+        string? customDnsAddresses = null)
     {
-        var dnsAddresses = VpnDnsResolver.ResolveDnsAddresses(dnsProfile, systemDnsAddresses);
+        var dnsAddresses = VpnDnsResolver.ResolveDnsAddresses(
+            dnsProfile, systemDnsAddresses, customDnsAddresses);
         var protocol = serverProtocol.ToUpperInvariant();
         var outbound = protocol switch
         {
