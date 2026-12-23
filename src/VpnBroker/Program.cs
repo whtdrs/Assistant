@@ -253,7 +253,10 @@ internal static class Program
                 {
                     configJson = new SingBoxConfigBuilder().BuildTunnelConfig(
                         command.Protocol, command.Address, command.DnsProfile ?? "cloudflare",
-                        command.CustomDnsAddresses);
+                        systemDnsAddresses: null,
+                        customDnsAddresses: command.CustomDnsAddresses,
+                        routingEnabled: command.RoutingEnabled,
+                        routingProcessNames: command.RoutingProcessNames);
                 }
                 catch (Exception exception) when (
                     exception is InvalidOperationException or NotSupportedException)
@@ -264,6 +267,12 @@ internal static class Program
             }
             else
             {
+                if (command.RoutingEnabled)
+                {
+                    await SendAsync(writer, "error",
+                        "Маршрутизация по приложениям сейчас поддерживается только движком sing-box. Выберите sing-box в настройках VPN.");
+                    return;
+                }
                 enginePath = await EnsureTrustedXrayAsync(command.ArchivePath, userLocalAppData);
                 try
                 {
