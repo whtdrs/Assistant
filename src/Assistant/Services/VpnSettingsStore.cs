@@ -15,7 +15,8 @@ public sealed record VpnSettings(
     bool KillSwitchEnabled = false,
     bool AutoUpdateSubscriptions = true,
     int SubscriptionUpdateIntervalHours = 12,
-    string EngineMode = "automatic");
+    string EngineMode = "automatic",
+    string CustomDnsAddresses = "");
 
 public static class VpnSettingsStore
 {
@@ -88,6 +89,7 @@ public static class VpnSettingsStore
 
     private static bool IsValid(VpnSettings settings) =>
         IsSupportedDnsProfile(settings.DnsProfile) &&
+        (settings.DnsProfile != "custom" || IsValidCustomDns(settings.CustomDnsAddresses)) &&
         IsSupportedEngineMode(settings.EngineMode) &&
         settings.SubscriptionUpdateIntervalHours is 1 or 3 or 6 or 12 or 24 &&
         (settings.LastServerSubscriptionId is null) == (settings.LastServerFingerprint is null) &&
@@ -95,7 +97,19 @@ public static class VpnSettingsStore
          (fingerprint.Length == 64 && fingerprint.All(Uri.IsHexDigit)));
 
     private static bool IsSupportedDnsProfile(string? profile) =>
-        profile is "system" or "cloudflare" or "google" or "quad9";
+        profile is "system" or "cloudflare" or "google" or "quad9" or "custom";
+
+    private static bool IsValidCustomDns(string? addresses)
+    {
+        try
+        {
+            return VpnDnsResolver.ParseCustomDnsAddresses(addresses).Length > 0;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
 
     private static bool IsSupportedEngineMode(string? mode) =>
         mode is "automatic" or "xray" or "sing-box";
