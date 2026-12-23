@@ -319,10 +319,16 @@
                                     </Canvas>
                                 </Grid>
                                 <Path x:Name="CockpitCoreGlow" Data="M 0,0 L 1,0 L 1,1 Z"/>
-                                <RotateTransform x:Name="CoreSweepRotationA"/>
-                                <RotateTransform x:Name="CoreSweepRotationB"/>
-                                <Ellipse x:Name="CoreDriftLightA" Width="7" Height="7"/>
-                                <Ellipse x:Name="CoreDriftLightB" Width="5" Height="5"/>
+                                <Ellipse x:Name="CoreDriftLightA" Width="7" Height="7">
+                                    <Ellipse.RenderTransform>
+                                        <RotateTransform x:Name="CoreSweepRotationA"/>
+                                    </Ellipse.RenderTransform>
+                                </Ellipse>
+                                <Ellipse x:Name="CoreDriftLightB" Width="5" Height="5">
+                                    <Ellipse.RenderTransform>
+                                        <RotateTransform x:Name="CoreSweepRotationB"/>
+                                    </Ellipse.RenderTransform>
+                                </Ellipse>
                             </Grid>
                         </Grid>
 
