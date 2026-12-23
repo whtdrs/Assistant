@@ -68,4 +68,25 @@ public sealed class Tun2ProxyCommandBuilderTests
 
         Assert.DoesNotContain("--ipv6-enabled", arguments);
     }
+    [Fact]
+    public void AllowsPrivateLanVpnEndpointForRouteBypass()
+    {
+        var arguments = Tun2ProxyCommandBuilder.BuildArguments(
+            1080,
+            new[] { IPAddress.Parse("192.168.1.25") },
+            IPAddress.Parse("1.1.1.1"));
+
+        Assert.Contains("192.168.1.25", arguments);
+    }
+
+    [Theory]
+    [InlineData("224.0.0.1")]
+    [InlineData("ff02::1")]
+    public void RejectsMulticastBypassAddresses(string address)
+    {
+        Assert.Throws<ArgumentException>(() =>
+            Tun2ProxyCommandBuilder.BuildArguments(
+                1080, new[] { IPAddress.Parse(address) }, IPAddress.Parse("1.1.1.1")));
+    }
+
 }
