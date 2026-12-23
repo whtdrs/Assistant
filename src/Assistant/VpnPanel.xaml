@@ -574,6 +574,8 @@
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="8"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="8"/>
                                         <ColumnDefinition Width="42"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBox x:Name="VpnServerSearchInput" Height="38"
@@ -581,7 +583,13 @@
                                              VerticalContentAlignment="Center"
                                              FontSize="11" ToolTip="Поиск сервера"
                                              TextChanged="VpnServerSearchInput_TextChanged"/>
-                                    <Button Grid.Column="2" Content="×"
+                                    <Button x:Name="PingServersButton" Grid.Column="2"
+                                            Content="Проверить пинг"
+                                            Style="{StaticResource VpnSecondaryButton}"
+                                            Height="38" Padding="12,0"
+                                            FontSize="10" ToolTip="Измерить TCP-задержку серверов"
+                                            Click="PingServers_Click"/>
+                                    <Button Grid.Column="4" Content="×"
                                             Style="{StaticResource VpnSecondaryButton}"
                                             Height="38" Width="42" Padding="0"
                                             FontSize="17" ToolTip="Очистить поиск"
@@ -821,6 +829,56 @@
                                           Checked="AutoReconnect_Changed" Unchecked="AutoReconnect_Changed"
                                           Foreground="#D8B4FE" ToolTip="Автоматически восстанавливать VPN после неожиданного обрыва"/>
                             </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="ОБНОВЛЕНИЕ ПОДПИСОК" Foreground="#C084FC"
+                                       FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Автоматически обновлять подписки"
+                                               Style="{StaticResource VpnSectionTitle}"/>
+                                    <TextBlock Text="Assistant будет обновлять источники по выбранному интервалу, когда приложение запущено."
+                                               Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                               TextWrapping="Wrap" Margin="0,4,12,0"/>
+                                </StackPanel>
+                                <CheckBox Style="{StaticResource VpnSettingsToggle}"
+                                          x:Name="AutoUpdateSubscriptionsCheckBox" Grid.Column="1"
+                                          VerticalAlignment="Center"
+                                          Checked="AutoUpdateSubscriptions_Changed"
+                                          Unchecked="AutoUpdateSubscriptions_Changed"/>
+                            </Grid>
+                            <Grid Margin="0,14,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="190"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Интервал обновления" Style="{StaticResource VpnSectionTitle}"/>
+                                    <TextBlock Text="Отсчёт ведётся отдельно от времени последнего успешного обновления."
+                                               Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                               TextWrapping="Wrap" Margin="0,4,12,0"/>
+                                </StackPanel>
+                                <ComboBox x:Name="SubscriptionUpdateIntervalCombo"
+                                          Grid.Column="1" Style="{StaticResource VpnSettingsComboBox}"
+                                          SelectedValuePath="Tag"
+                                          SelectionChanged="SubscriptionUpdateInterval_SelectionChanged">
+                                    <ComboBoxItem Content="Каждый час" Tag="1"/>
+                                    <ComboBoxItem Content="Каждые 3 часа" Tag="3"/>
+                                    <ComboBoxItem Content="Каждые 6 часов" Tag="6"/>
+                                    <ComboBoxItem Content="Каждые 12 часов" Tag="12"/>
+                                    <ComboBoxItem Content="Раз в сутки" Tag="24"/>
+                                </ComboBox>
+                            </Grid>
+                            <TextBlock x:Name="AutoUpdateStatusText"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       FontSize="11" Margin="0,10,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
 
