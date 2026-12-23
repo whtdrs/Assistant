@@ -766,7 +766,7 @@
                                 <StackPanel>
                                     <TextBlock Text="Повторное подключение"
                                                Style="{StaticResource VpnSectionTitle}"/>
-                                    <TextBlock Text="Повторять подключение к последнему серверу, если VPN-движок аварийно завершится. Ручное отключение отменяет восстановление."
+                                    <TextBlock Text="Если соединение оборвётся, Assistant будет повторять попытки подключения к последнему серверу с увеличивающимися интервалами. Попытки продолжаются, пока связь не восстановится или вы не отключите эту настройку."
                                                Foreground="{StaticResource VpnMuted}" FontSize="11"
                                                TextWrapping="Wrap" Margin="0,4,12,0"/>
                                 </StackPanel>
