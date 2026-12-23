@@ -11,9 +11,6 @@ public sealed record VpnSubscription(
     DateTimeOffset? LastUpdatedAt = null,
     IReadOnlyList<VpnServer>? Servers = null)
 {
-    /// <summary>Prevents per-server editing controls from being offered for this source.</summary>
-    public bool HideServerSettings { get; init; }
-
     [JsonIgnore]
     public bool IsEncrypted => Address.StartsWith("happ://crypt", StringComparison.OrdinalIgnoreCase) ||
                                Address.StartsWith("v2raytun://crypt/", StringComparison.OrdinalIgnoreCase);
