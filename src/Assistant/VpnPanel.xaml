@@ -812,12 +812,27 @@
                         <StackPanel>
                             <TextBlock Text="ЗАЩИТА СОЕДИНЕНИЯ" Foreground="#C084FC"
                                        FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
-                            <TextBlock Text="Kill Switch" Style="{StaticResource VpnSectionTitle}"/>
-                            <TextBlock Text="Блокирует сетевой трафик при потере VPN-туннеля."
-                                       Foreground="{StaticResource VpnMuted}" FontSize="11"
-                                       TextWrapping="Wrap" Margin="0,4,0,8"/>
-                            <TextBlock Text="Не активирован — функция не включена. Сначала требуется отдельная проверенная реализация защиты от утечек и аварийного восстановления сети."
-                                       Foreground="#D6A7F7" FontSize="11" TextWrapping="Wrap"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Kill Switch" Style="{StaticResource VpnSectionTitle}"/>
+                                    <TextBlock Text="Блокирует внешний сетевой трафик, если VPN-туннель теряется или движок аварийно завершается."
+                                               Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                               TextWrapping="Wrap" Margin="0,4,12,0"/>
+                                </StackPanel>
+                                <CheckBox x:Name="KillSwitchCheckBox" Grid.Column="1"
+                                          VerticalAlignment="Center" IsChecked="False"
+                                          Checked="KillSwitch_Changed" Unchecked="KillSwitch_Changed"
+                                          Foreground="#D8B4FE"
+                                          ToolTip="Включить постоянную сетевую блокировку вне VPN-туннеля"/>
+                            </Grid>
+                            <TextBlock x:Name="KillSwitchStatusText"
+                                       Text="Выключен. Защита будет включена при следующем подключении VPN."
+                                       Foreground="#D6A7F7" FontSize="11" TextWrapping="Wrap"
+                                       Margin="0,10,0,0"/>
                         </StackPanel>
                     </Border>
 
