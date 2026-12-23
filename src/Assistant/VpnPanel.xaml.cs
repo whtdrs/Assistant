@@ -485,6 +485,30 @@ public partial class VpnPanel : UserControl
         PositionFluxSatellite(FluxSatellite6, 252, 119, _fluxOrbitPhaseDegrees + 284);
         PositionFluxSatellite(FluxSatellite7, 235, 102, _fluxOrbitPhaseDegrees + 326);
         PositionFluxSatellite(FluxSatellite8, 244, 111, _fluxOrbitPhaseDegrees + 68);
+
+        // Independent, low-amplitude motion gives the core a liquid-glass feel
+        // without scaling or pulsing the whole object.
+        var t = now.TotalSeconds;
+        var connectionMotion = _isConnecting ? 1.65d : _engine.IsConnected ? 0.62d : 1d;
+        CoreRibbonRotationA.Angle = Math.Sin(t * 0.42d) * 7.5d * connectionMotion;
+        CoreRibbonRotationB.Angle = Math.Cos(t * 0.31d) * 6d * connectionMotion;
+        CoreRibbonRotationC.Angle = Math.Sin(t * 0.24d + 1.2d) * 3.5d * connectionMotion;
+
+        var driftA = t * (_isConnecting ? 1.35d : 0.48d);
+        var driftB = -t * (_isConnecting ? 0.92d : 0.32d) + 2.1d;
+        PositionCoreLight(CoreDriftLightA, 150d + 91d * Math.Cos(driftA),
+            150d + 65d * Math.Sin(driftA * 0.83d));
+        PositionCoreLight(CoreDriftLightB, 150d + 62d * Math.Cos(driftB),
+            150d + 104d * Math.Sin(driftB * 0.72d));
+    }
+
+    private static void PositionCoreLight(
+        System.Windows.Shapes.Ellipse light,
+        double centerX,
+        double centerY)
+    {
+        System.Windows.Controls.Canvas.SetLeft(light, centerX - light.Width / 2d);
+        System.Windows.Controls.Canvas.SetTop(light, centerY - light.Height / 2d);
     }
 
     private static void PositionFluxSatellite(
