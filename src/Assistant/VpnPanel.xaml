@@ -205,7 +205,7 @@
                 <!-- Redesigned connection cockpit. The server/subscription panel to the right is intentionally untouched. -->
                 <Border Grid.Row="0" Grid.Column="0" Background="#07060C"
                         BorderBrush="#39264D" BorderThickness="1" CornerRadius="24"
-                        ClipToBounds="True">
+                        VerticalAlignment="Top" ClipToBounds="True">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*"/>
