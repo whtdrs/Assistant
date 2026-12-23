@@ -684,10 +684,23 @@
                                                                FontWeight="SemiBold"/>
                                                 </Border>
                                             </StackPanel>
-                                            <Button Grid.Column="3" Content="Удалить" Tag="{Binding Id}"
-                                                    Padding="9,6" Style="{StaticResource VpnSecondaryButton}"
-                                                    Height="30" FontSize="10" VerticalAlignment="Center"
-                                                    Click="RemoveSubscription_Click"/>
+                                            <Button Grid.Column="3" Content="⋯" Tag="{Binding Id}"
+                                                    Padding="0" Width="34" Height="34"
+                                                    Style="{StaticResource VpnSecondaryButton}"
+                                                    FontSize="19" VerticalAlignment="Center"
+                                                    ToolTip="Действия с подпиской"
+                                                    Click="SubscriptionMenu_Click">
+                                                <Button.ContextMenu>
+                                                    <ContextMenu>
+                                                        <MenuItem Header="Настройки VPN" Click="SubscriptionMenuSettings_Click"/>
+                                                        <MenuItem Header="Обновить подписки" Click="SubscriptionMenuRefresh_Click"/>
+                                                        <MenuItem Header="Проверить задержку" Click="SubscriptionMenuPing_Click"/>
+                                                        <Separator/>
+                                                        <MenuItem Header="Редактировать" Click="SubscriptionMenuEdit_Click"/>
+                                                        <MenuItem Header="Удалить подписку" Click="SubscriptionMenuRemove_Click"/>
+                                                    </ContextMenu>
+                                                </Button.ContextMenu>
+                                            </Button>
                                         </Grid>
                                     </Border>
                                     <DataTemplate.Triggers>
