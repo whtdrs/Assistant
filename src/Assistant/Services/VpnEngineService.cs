@@ -238,18 +238,18 @@ public sealed class VpnEngineService : IVpnEngine
 
             var vpnSettings = VpnSettingsStore.Load();
             Volatile.Write(ref _killSwitchEnabledForSession, vpnSettings.KillSwitchEnabled ? 1 : 0);
+            var subscription = Guid.TryParse(server.SourceSubscriptionId, out var sourceSubscriptionId)
+                ? new VpnSubscriptionStore().Load().FirstOrDefault(item => item.Id == sourceSubscriptionId)
+                : null;
             var command = new BrokerCommand(
-                "start",
-                archivePath,
-                server.Protocol,
-                server.Address,
-                engine,
-                vpnSettings.DnsProfile,
-                vpnSettings.KillSwitchEnabled,
-                vpnSettings.CustomDnsAddresses,
-                tun2ProxyPackages?.Tun2ProxyArchivePath,
-                tun2ProxyPackages?.WintunArchivePath,
-                vpnSettings.TunnelBackend);
+                "start", archivePath, server.Protocol, server.Address, engine,
+                vpnSettings.DnsProfile, vpnSettings.KillSwitchEnabled, vpnSettings.CustomDnsAddresses,
+                tun2ProxyPackages?.Tun2ProxyArchivePath, tun2ProxyPackages?.WintunArchivePath,
+                vpnSettings.TunnelBackend,
+                subscription?.RoutingEnabled ?? false,
+                subscription?.IgnoreImportedRouting ?? false,
+                subscription?.RoutingRuleProfileId,
+                subscription?.RoutingProcessNames);
 
             await _writer.WriteLineAsync(JsonSerializer.Serialize(command, JsonOptions));
 
@@ -980,7 +980,11 @@ public sealed class VpnEngineService : IVpnEngine
         string? CustomDnsAddresses = null,
         string? Tun2ProxyArchivePath = null,
         string? WintunArchivePath = null,
-        string TunnelBackend = "native");
+        string TunnelBackend = "native",
+        bool RoutingEnabled = false,
+        bool IgnoreImportedRouting = false,
+        string? RoutingRuleProfileId = null,
+        string? RoutingProcessNames = null);
 
     private sealed record BrokerResponse(string Status, string? Message);
 }
