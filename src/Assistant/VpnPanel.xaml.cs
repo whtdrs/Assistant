@@ -711,7 +711,7 @@ public partial class VpnPanel : UserControl
             return;
 
         var elapsed = DateTimeOffset.UtcNow - started;
-        ConnectionElapsedText.Text = elapsed.ToString(@"hh\\:mm\\:ss");
+        ConnectionElapsedText.Text = elapsed.ToString(@"hh\:mm\:ss");
     }
 
     private void Engine_StatusChanged(string status)
