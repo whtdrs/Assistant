@@ -107,6 +107,51 @@ public sealed class VpnSettingsStoreTests
         }
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(6)]
+    [InlineData(12)]
+    [InlineData(24)]
+    public void SavesSupportedSubscriptionUpdateIntervals(int hours)
+    {
+        var path = CreateSettingsPath();
+        try
+        {
+            var settings = new VpnSettings(
+                AutoUpdateSubscriptions: true,
+                SubscriptionUpdateIntervalHours: hours);
+
+            VpnSettingsStore.Save(path, settings);
+
+            Assert.Equal(settings, VpnSettingsStore.Load(path));
+        }
+        finally
+        {
+            DeleteSettingsDirectory(path);
+        }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    [InlineData(5)]
+    [InlineData(48)]
+    public void RejectsUnsupportedSubscriptionUpdateIntervals(int hours)
+    {
+        var path = CreateSettingsPath();
+        try
+        {
+            var settings = new VpnSettings(SubscriptionUpdateIntervalHours: hours);
+            Assert.Throws<ArgumentException>(() => VpnSettingsStore.Save(path, settings));
+            Assert.False(File.Exists(path));
+        }
+        finally
+        {
+            DeleteSettingsDirectory(path);
+        }
+    }
+
     [Fact]
     public void CorruptSettingsAreIgnoredWithoutChangingTheFile()
     {
