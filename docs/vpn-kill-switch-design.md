@@ -4,7 +4,7 @@ Status: design checkpoint; no network filters are installed by this document.
 
 ## Current implementation boundary
 
-The VPN Broker is a short-lived elevated process. It accepts one authenticated named-pipe client, starts Xray or sing-box, and places the engine in a Windows Job Object configured with `KILL_ON_JOB_CLOSE`. The Assistant build and publish targets copy the Broker executable alongside the desktop application. The repository currently has no Windows Service project, service registration/removal script, or WFP policy implementation.
+The VPN Broker is a short-lived elevated process. It accepts one authenticated named-pipe client, starts Xray or sing-box, and places the engine in a Windows Job Object configured with `KILL_ON_JOB_CLOSE`. The Assistant build and publish targets copy the Broker executable alongside the desktop application. A separate `AssistantVpnKillSwitchService` Windows Service host now exists, with an elevated installation script and automatic service recovery configuration. On startup it transactionally registers the persistent Assistant WFP provider and sublayer. It does not install traffic filters, expose a user-facing toggle, or change network traffic.
 
 The Job Object protects process lifetime. It does not prevent other applications or Windows components from opening direct network connections when the tunnel disappears. The current route monitor is detection/reconnect logic, not a network-enforcement boundary.
 
@@ -79,7 +79,7 @@ Windows integration tests on a disposable VM:
 - No claim of protection before the Windows VM matrix passes.
 - No changes to `main` or PR base branch.
 
-This checkpoint records the implementation contract. It is not a Kill Switch implementation and does not change network behavior.
+This checkpoint records the implementation contract and the first service/WFP registration milestone. The service host and persistent provider/sublayer registration are implemented, but no traffic filters are installed. This is not yet a Kill Switch and does not change network behavior.
 
 ## Stable WFP ownership identifiers
 
