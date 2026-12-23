@@ -24,10 +24,12 @@ public sealed class VpnSubscriptionStorePersistenceTests
                 new[]
                 {
                     new VpnServer("Example", secretLink, "VLESS", "subscription-id")
-                },
-                IsPinned: false,
-                HideServerSettings: true,
-                AllowInsecureConnection: true);
+                })
+            {
+                IsPinned = false,
+                HideServerSettings = true,
+                AllowInsecureConnection = true
+            };
 
             var store = new VpnSubscriptionStore(path);
             store.Save(new[] { expected });
