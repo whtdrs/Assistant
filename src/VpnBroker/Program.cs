@@ -45,8 +45,13 @@ internal static class Program
     [STAThread]
     private static async Task<int> Main(string[] args)
     {
-        if (!OperatingSystem.IsWindows() ||
-            args.Length != 3 ||
+        if (!OperatingSystem.IsWindows())
+            return 2;
+
+        if (args.Length == 1 && args[0] == "--disarm-killswitch")
+            return await DisarmKillSwitchAsync();
+
+        if (args.Length != 3 ||
             args[0] != "--vpn-broker" ||
             !args[1].StartsWith("AssistantVpn_", StringComparison.Ordinal) ||
             !Guid.TryParseExact(args[1]["AssistantVpn_".Length..], "N", out _))
@@ -70,6 +75,52 @@ internal static class Program
         catch
         {
             return 1;
+        }
+    }
+
+    private static async Task<int> DisarmKillSwitchAsync()
+    {
+        if (!IsAdministrator())
+            return 5;
+
+        try
+        {
+            var response = await WfpKillSwitchServiceClient.SendAsync(
+                new WfpKillSwitchServiceCommand(Guid.Empty, "disarm-base", default));
+
+            if (response.Success &&
+                !response.BaseArmed &&
+                !response.TunnelPermitsActive &&
+                !response.NeedsRecovery)
+                return 0;
+
+            return response.NeedsRecovery ? 3 : 2;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return 6;
+        }
+        catch (Win32Exception exception) when (exception.NativeErrorCode == 1060)
+        {
+            return 6;
+        }
+        catch
+        {
+            return 4;
+        }
+    }
+
+    private static bool IsAdministrator()
+    {
+        try
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            return new WindowsPrincipal(identity).IsInRole(
+                WindowsBuiltInRole.Administrator);
+        }
+        catch
+        {
+            return false;
         }
     }
 
