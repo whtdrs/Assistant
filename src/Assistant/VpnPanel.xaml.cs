@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Assistant.Services;
 
@@ -35,6 +36,7 @@ public partial class VpnPanel : UserControl
     public VpnPanel()
     {
         InitializeComponent();
+        LoadNetworkMapImage();
         CompositionTarget.Rendering += UpdateFluxOrbitAnimation;
         var vpnSettings = VpnSettingsStore.Load();
         DnsProfileCombo.SelectedValue = vpnSettings.DnsProfile;
@@ -49,6 +51,23 @@ public partial class VpnPanel : UserControl
         _connectionTimer.Tick += (_, _) => UpdateConnectionTimer();
         UpdateKillSwitchStatus();
         LoadSubscriptions();
+    }
+
+    private void LoadNetworkMapImage()
+    {
+        var encodedMapPath = Path.Combine(AppContext.BaseDirectory, "Assets", "vpn-network-map.webp.b64");
+        if (!File.Exists(encodedMapPath))
+            return;
+
+        var imageBytes = Convert.FromBase64String(File.ReadAllText(encodedMapPath));
+        using var imageStream = new MemoryStream(imageBytes);
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.StreamSource = imageStream;
+        bitmap.EndInit();
+        bitmap.Freeze();
+        NetworkMapImage.Source = bitmap;
     }
 
     private bool _shutdownStarted;
