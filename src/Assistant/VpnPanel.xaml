@@ -247,6 +247,31 @@
                                                          Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
                                                          From="0" To="360" Duration="0:0:28"
                                                          RepeatBehavior="Forever"/>
+                                        <DoubleAnimation Storyboard.TargetName="CockpitInnerOrbit"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                         From="360" To="0" Duration="0:0:19"
+                                                         RepeatBehavior="Forever"/>
+                                        <DoubleAnimation Storyboard.TargetName="CockpitCorePulse"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         From="0.12" To="0.72" Duration="0:0:1.9"
+                                                         AutoReverse="True" RepeatBehavior="Forever"/>
+                                        <DoubleAnimation Storyboard.TargetName="CockpitCorePulse"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                         From="0.92" To="1.08" Duration="0:0:1.9"
+                                                         AutoReverse="True" RepeatBehavior="Forever"/>
+                                        <DoubleAnimation Storyboard.TargetName="CockpitCorePulse"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                         From="0.92" To="1.08" Duration="0:0:1.9"
+                                                         AutoReverse="True" RepeatBehavior="Forever"/>
+                                        <DoubleAnimation Storyboard.TargetName="RoutePulseDevice"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         From="0.08" To="0.95" Duration="0:0:1.4"
+                                                         AutoReverse="True" RepeatBehavior="Forever"/>
+                                        <DoubleAnimation Storyboard.TargetName="RoutePulseVpn"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         From="0.08" To="0.95" Duration="0:0:1.4"
+                                                         BeginTime="0:0:0.45" AutoReverse="True"
+                                                         RepeatBehavior="Forever"/>
                                     </Storyboard>
                                 </BeginStoryboard>
                             </EventTrigger>
@@ -307,6 +332,15 @@
                                      Margin="0,70,0,0" Stroke="#8B5CF6"
                                      StrokeThickness="1" StrokeDashArray="0.18,0.82"
                                      Opacity="0.38"/>
+                            <Ellipse x:Name="CockpitInnerOrbit" Width="202" Height="202"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                                     Margin="0,70,0,0" Stroke="#E9D5FF"
+                                     StrokeThickness="1.2" StrokeDashArray="0.025,0.975"
+                                     Opacity="0.76">
+                                <Ellipse.RenderTransform>
+                                    <RotateTransform CenterX="101" CenterY="101"/>
+                                </Ellipse.RenderTransform>
+                            </Ellipse>
                         </Grid>
                         <Grid Margin="24,20,24,0">
                             <Grid.ColumnDefinitions>
@@ -372,6 +406,13 @@
                                     </Ellipse>
                                     <Ellipse Width="168" Height="168" Stroke="#E9D5FF"
                                              StrokeThickness="2" Opacity="0.72"/>
+                                    <Ellipse x:Name="CockpitCorePulse" Width="158" Height="158"
+                                             Stroke="#D8B4FE" StrokeThickness="1.2"
+                                             Opacity="0.3" IsHitTestVisible="False">
+                                        <Ellipse.RenderTransform>
+                                            <ScaleTransform CenterX="79" CenterY="79"/>
+                                        </Ellipse.RenderTransform>
+                                    </Ellipse>
                                     <Ellipse x:Name="CockpitCoreGlow" Width="150" Height="150"
                                              Opacity="0.72">
                                         <Ellipse.Fill>
@@ -412,8 +453,12 @@
                                                 </ControlTemplate.Triggers>
                                             </ControlTemplate>
                                         </Button.Template>
-                                        <TextBlock Text="⏻" FontFamily="Segoe UI Symbol"
-                                                   FontSize="62" Foreground="#F3E8FF"/>
+                                        <Viewbox Width="42" Height="42">
+                                            <Path Data="M 10,1 L 10,9 M 4.2,4.7 A 8,8 0 1 0 15.8,4.7"
+                                                  Stroke="#F3E8FF" StrokeThickness="1.8"
+                                                  Fill="Transparent" StrokeStartLineCap="Round"
+                                                  StrokeEndLineCap="Round"/>
+                                        </Viewbox>
                                     </Button>
                                     <Button x:Name="DisconnectVpnButton" Visibility="Collapsed"
                                             IsEnabled="False" Click="DisconnectVpn_Click"/>
@@ -464,9 +509,17 @@
                                                            FontSize="10"/>
                                             </StackPanel>
                                         </StackPanel>
-                                        <Rectangle Grid.Row="1" Width="1" Fill="#8B5CF6"
-                                                   HorizontalAlignment="Left" Margin="9,0,0,0"
-                                                   Opacity="0.7"/>
+                                        <Grid Grid.Row="1" Width="4" HorizontalAlignment="Left"
+                                              Margin="8,0,0,0" IsHitTestVisible="False">
+                                            <Rectangle Width="1" Fill="#8B5CF6" Opacity="0.7"/>
+                                            <Ellipse x:Name="RoutePulseDevice" Width="4" Height="4"
+                                                     Fill="#F3D8FF" Opacity="0.2">
+                                                <Ellipse.Effect>
+                                                    <DropShadowEffect Color="#C084FC" BlurRadius="8"
+                                                                      ShadowDepth="0"/>
+                                                </Ellipse.Effect>
+                                            </Ellipse>
+                                        </Grid>
                                         <StackPanel Grid.Row="2" Orientation="Horizontal">
                                             <Border Width="28" Height="28" CornerRadius="8" Background="#21112F"
                                                     BorderBrush="#7040A0" BorderThickness="1" Margin="0,0,8,0">
@@ -482,9 +535,17 @@
                                                            MaxWidth="105"/>
                                             </StackPanel>
                                         </StackPanel>
-                                        <Rectangle Grid.Row="3" Width="1" Fill="#8B5CF6"
-                                                   HorizontalAlignment="Left" Margin="9,0,0,0"
-                                                   Opacity="0.7"/>
+                                        <Grid Grid.Row="3" Width="4" HorizontalAlignment="Left"
+                                              Margin="8,0,0,0" IsHitTestVisible="False">
+                                            <Rectangle Width="1" Fill="#8B5CF6" Opacity="0.7"/>
+                                            <Ellipse x:Name="RoutePulseVpn" Width="4" Height="4"
+                                                     Fill="#F3D8FF" Opacity="0.2">
+                                                <Ellipse.Effect>
+                                                    <DropShadowEffect Color="#C084FC" BlurRadius="8"
+                                                                      ShadowDepth="0"/>
+                                                </Ellipse.Effect>
+                                            </Ellipse>
+                                        </Grid>
                                         <StackPanel Grid.Row="4" Orientation="Horizontal">
                                             <Border Width="28" Height="28" CornerRadius="8" Background="#21112F"
                                                     BorderBrush="#7040A0" BorderThickness="1" Margin="0,0,8,0">
