@@ -25,6 +25,8 @@ public static class Tun2ProxyCommandBuilder
         if (dnsAddress.Equals(IPAddress.Any) ||
             dnsAddress.Equals(IPAddress.IPv6Any) ||
             IPAddress.IsLoopback(dnsAddress) ||
+            (dnsAddress.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 &&
+             (dnsAddress.IsIPv6SiteLocal || dnsAddress.ScopeId != 0)) ||
             (dnsAddress.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
              (dnsAddress.GetAddressBytes()[0] == 0 ||
               (dnsAddress.GetAddressBytes()[0] == 169 && dnsAddress.GetAddressBytes()[1] == 254))))
@@ -40,7 +42,10 @@ public static class Tun2ProxyCommandBuilder
                 address.Equals(IPAddress.IPv6Any) ||
                 IPAddress.IsLoopback(address) ||
                 address.IsIPv6LinkLocal ||
+                address.IsIPv6SiteLocal ||
                 address.IsIPv6Multicast ||
+                address.IsIPv4MappedToIPv6 ||
+                (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 && address.ScopeId != 0) ||
                 (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
                  (address.GetAddressBytes()[0] is 0 or >= 224 ||
                   (address.GetAddressBytes()[0] == 169 && address.GetAddressBytes()[1] == 254)))))
