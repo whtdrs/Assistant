@@ -241,7 +241,8 @@ public sealed class VpnEngineService : IVpnEngine
                 engine,
                 vpnSettings.DnsProfile,
                 vpnSettings.KillSwitchEnabled,
-                vpnSettings.CustomDnsAddresses);
+                vpnSettings.CustomDnsAddresses,
+                vpnSettings.TunnelBackend);
 
             await _writer.WriteLineAsync(JsonSerializer.Serialize(command, JsonOptions));
 
@@ -969,7 +970,8 @@ public sealed class VpnEngineService : IVpnEngine
         string? Engine = null,
         string? DnsProfile = null,
         bool KillSwitchEnabled = false,
-        string? CustomDnsAddresses = null);
+        string? CustomDnsAddresses = null,
+        string? TunnelBackend = "native");
 
     private sealed record BrokerResponse(string Status, string? Message);
 }
