@@ -1,4 +1,5 @@
 using Assistant.Services;
+using Xunit;
 
 namespace Assistant.Tests;
 
