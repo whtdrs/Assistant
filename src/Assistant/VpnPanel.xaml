@@ -242,46 +242,59 @@
                                 <!-- Minimal world-map network: muted landmasses and fine route lines, no labels or glow. -->
                                 <Path x:Name="CockpitCoreGlow" Opacity="0"
                                       IsHitTestVisible="False"/>
-                                <Viewbox Stretch="Uniform" IsHitTestVisible="False" Opacity="0.9">
-                                    <Canvas Width="760" Height="470">
-                                        <!-- Quiet cartographic grid -->
-                                        <Path Data="M 70,118 C 245,52 515,52 690,118 M 38,232 C 240,188 520,188 722,232 M 70,346 C 245,410 515,410 690,346"
-                                              Stroke="#211A2D" StrokeThickness="0.8" Opacity="0.7" Fill="Transparent"/>
-                                        <Path Data="M 190,35 C 130,150 130,320 190,435 M 380,18 C 340,150 340,320 380,452 M 570,35 C 630,150 630,320 570,435"
-                                              Stroke="#211A2D" StrokeThickness="0.8" Opacity="0.55" Fill="Transparent"/>
+                                <Viewbox Stretch="Uniform" IsHitTestVisible="False" Opacity="0.94">
+                                    <Canvas Width="820" Height="500">
+                                        <!-- Fine latitude / longitude guides -->
+                                        <Path Data="M 54,125 C 230,58 590,58 766,125 M 30,250 C 230,208 590,208 790,250 M 54,375 C 230,442 590,442 766,375"
+                                              Stroke="#211A2B" StrokeThickness="0.8" Opacity="0.72" Fill="Transparent"/>
+                                        <Path Data="M 205,28 C 145,150 145,350 205,472 M 410,12 C 372,150 372,350 410,488 M 615,28 C 675,150 675,350 615,472"
+                                              Stroke="#211A2B" StrokeThickness="0.8" Opacity="0.62" Fill="Transparent"/>
+                                        <Ellipse Canvas.Left="165" Canvas.Top="36" Width="490" Height="428"
+                                                 Stroke="#2A2035" StrokeThickness="0.9" Fill="Transparent"
+                                                 Opacity="0.55"/>
 
-                                        <!-- Smooth, understated continent silhouettes -->
-                                        <Path Data="M 72,105 C 88,77 119,58 151,62 L 181,48 214,62 242,55 268,77 258,106 238,121 229,150 203,164 190,195 162,204 135,188 112,181 91,151 Z"
-                                              Fill="#11101A" Stroke="#30263D" StrokeThickness="1.1"/>
-                                        <Path Data="M 201,215 C 225,202 251,211 265,237 L 271,276 258,315 249,361 224,408 207,379 212,342 194,302 188,264 Z"
-                                              Fill="#100F18" Stroke="#2B2338" StrokeThickness="1.1"/>
-                                        <Path Data="M 324,105 C 348,81 382,73 411,82 L 440,65 473,79 501,70 526,91 558,84 587,102 614,99 640,121 624,151 598,160 580,186 550,180 528,205 499,197 477,219 448,207 422,222 395,201 366,206 344,181 316,169 Z"
-                                              Fill="#11101A" Stroke="#30263D" StrokeThickness="1.1"/>
-                                        <Path Data="M 437,225 C 462,211 489,218 506,242 L 516,279 502,321 484,361 461,395 440,368 431,331 414,292 418,255 Z"
-                                              Fill="#100F18" Stroke="#2B2338" StrokeThickness="1.1"/>
-                                        <Path Data="M 598,322 C 621,306 650,311 670,330 L 681,356 662,380 632,375 609,356 Z"
-                                              Fill="#11101A" Stroke="#30263D" StrokeThickness="1.1"/>
+                                        <!-- World geography: softly shaded, detailed coast silhouettes -->
+                                        <Path Data="M 75,116 L 92,88 121,70 151,73 173,57 201,66 218,58 244,74 263,96 253,119 235,132 229,154 208,164 195,187 172,195 157,216 133,207 121,187 103,180 91,155 78,145 Z"
+                                              Fill="#15111D" Stroke="#453451" StrokeThickness="1.25"/>
+                                        <Path Data="M 178,215 L 202,201 224,208 243,228 249,255 241,284 233,310 225,345 207,383 194,417 180,399 181,366 170,337 168,306 155,278 159,248 Z"
+                                              Fill="#14101B" Stroke="#403049" StrokeThickness="1.2"/>
+                                        <Path Data="M 328,108 L 350,87 377,82 396,69 424,78 447,68 471,81 495,72 519,88 545,81 569,96 593,91 618,108 645,112 671,135 659,157 636,165 619,187 592,184 576,207 549,203 527,221 503,213 485,230 461,220 442,237 420,224 399,232 382,211 360,211 345,190 322,179 312,154 Z"
+                                              Fill="#15111D" Stroke="#453451" StrokeThickness="1.25"/>
+                                        <Path Data="M 425,226 L 450,214 476,223 494,245 502,273 493,303 481,331 468,363 449,397 430,381 419,351 405,325 399,292 389,266 400,242 Z"
+                                              Fill="#14101B" Stroke="#403049" StrokeThickness="1.2"/>
+                                        <Path Data="M 635,327 L 660,316 685,324 704,341 716,365 702,386 678,392 655,381 639,359 Z"
+                                              Fill="#15111D" Stroke="#453451" StrokeThickness="1.2"/>
+                                        <!-- Small island groups -->
+                                        <Path Data="M 300,166 L 307,159 313,165 310,175 Z M 319,181 L 325,177 329,184 324,190 Z M 720,254 L 726,249 731,255 726,262 Z"
+                                              Fill="#181320" Stroke="#382B44" StrokeThickness="0.8"/>
 
-                                        <!-- Curved network paths, routed around the hub rather than all meeting at its edge -->
-                                        <Path Data="M 375,230 C 313,170 244,133 164,127" Stroke="#6F5590" StrokeThickness="1.35" Opacity="0.82" Fill="Transparent"/>
-                                        <Path Data="M 375,230 C 310,265 270,323 228,372" Stroke="#7651A2" StrokeThickness="1.25" Opacity="0.78" Fill="Transparent"/>
-                                        <Path Data="M 375,230 C 430,165 477,112 548,77" Stroke="#9270B8" StrokeThickness="1.35" Opacity="0.82" Fill="Transparent"/>
-                                        <Path Data="M 375,230 C 466,246 535,291 625,345" Stroke="#7651A2" StrokeThickness="1.25" Opacity="0.76" Fill="Transparent"/>
-                                        <Path Data="M 375,230 C 285,219 205,224 91,262" Stroke="#58436F" StrokeThickness="1.05" Opacity="0.72" Fill="Transparent"/>
-                                        <Path Data="M 375,230 C 471,210 550,194 678,184" Stroke="#58436F" StrokeThickness="1.05" Opacity="0.72" Fill="Transparent"/>
+                                        <!-- Coastline detail strokes -->
+                                        <Path Data="M 105,103 C 139,86 180,91 211,111 M 112,160 C 139,176 163,177 188,163 M 183,236 C 208,253 216,285 207,316 M 350,111 C 385,94 421,101 447,118 M 475,102 C 518,117 552,133 581,157 M 424,252 C 449,275 457,314 446,347"
+                                              Stroke="#33263E" StrokeThickness="0.8" Opacity="0.72" Fill="Transparent"/>
 
-                                        <!-- Secondary links add depth to the network -->
-                                        <Path Data="M 164,127 C 133,171 118,216 91,262 M 548,77 C 598,103 640,141 678,184 M 228,372 C 360,407 493,394 625,345"
-                                              Stroke="#463454" StrokeThickness="0.8" Opacity="0.62" Fill="Transparent"/>
+                                        <!-- Intercontinental routes with subtle paired under-strokes -->
+                                        <Path Data="M 410,250 C 337,178 263,136 157,137 M 410,250 C 322,281 269,340 209,405 M 410,250 C 472,172 530,115 614,75 M 410,250 C 508,262 582,315 681,363 M 410,250 C 292,226 206,231 83,278 M 410,250 C 527,222 627,205 742,192"
+                                              Stroke="#30233D" StrokeThickness="4.2" Opacity="0.48" Fill="Transparent"/>
+                                        <Path Data="M 410,250 C 337,178 263,136 157,137 M 410,250 C 322,281 269,340 209,405 M 410,250 C 472,172 530,115 614,75 M 410,250 C 508,262 582,315 681,363 M 410,250 C 292,226 206,231 83,278 M 410,250 C 527,222 627,205 742,192"
+                                              Stroke="#9270B8" StrokeThickness="1.15" Opacity="0.82" Fill="Transparent"/>
 
-                                        <!-- Endpoint nodes: restrained rings with a subtle filled core -->
-                                        <Ellipse Canvas.Left="154" Canvas.Top="117" Width="20" Height="20" Stroke="#B18AD8" StrokeThickness="1.5" Fill="#0B0911"/>
-                                        <Ellipse Canvas.Left="218" Canvas.Top="362" Width="20" Height="20" Stroke="#9B75C1" StrokeThickness="1.4" Fill="#0B0911"/>
-                                        <Ellipse Canvas.Left="538" Canvas.Top="67" Width="20" Height="20" Stroke="#B18AD8" StrokeThickness="1.5" Fill="#0B0911"/>
-                                        <Ellipse Canvas.Left="615" Canvas.Top="335" Width="20" Height="20" Stroke="#9B75C1" StrokeThickness="1.4" Fill="#0B0911"/>
-                                        <Ellipse Canvas.Left="81" Canvas.Top="252" Width="20" Height="20" Stroke="#8D6AB2" StrokeThickness="1.3" Fill="#0B0911"/>
-                                        <Ellipse Canvas.Left="668" Canvas.Top="174" Width="20" Height="20" Stroke="#8D6AB2" StrokeThickness="1.3" Fill="#0B0911"/>
-                                        <Ellipse Canvas.Left="366" Canvas.Top="221" Width="18" Height="18" Stroke="#C9A6E8" StrokeThickness="1.3" Fill="#21152D"/>
+                                        <!-- Secondary routes between remote regions -->
+                                        <Path Data="M 157,137 C 123,181 101,229 83,278 M 614,75 C 673,102 712,144 742,192 M 209,405 C 357,439 529,421 681,363"
+                                              Stroke="#715487" StrokeThickness="0.9" Opacity="0.62" Fill="Transparent"/>
+
+                                        <!-- Remote nodes -->
+                                        <Ellipse Canvas.Left="146" Canvas.Top="126" Width="22" Height="22" Stroke="#C5A0E8" StrokeThickness="1.5" Fill="#0A0810"/>
+                                        <Ellipse Canvas.Left="198" Canvas.Top="394" Width="22" Height="22" Stroke="#A987CD" StrokeThickness="1.4" Fill="#0A0810"/>
+                                        <Ellipse Canvas.Left="603" Canvas.Top="64" Width="22" Height="22" Stroke="#C5A0E8" StrokeThickness="1.5" Fill="#0A0810"/>
+                                        <Ellipse Canvas.Left="670" Canvas.Top="352" Width="22" Height="22" Stroke="#A987CD" StrokeThickness="1.4" Fill="#0A0810"/>
+                                        <Ellipse Canvas.Left="72" Canvas.Top="267" Width="22" Height="22" Stroke="#9873BD" StrokeThickness="1.35" Fill="#0A0810"/>
+                                        <Ellipse Canvas.Left="731" Canvas.Top="181" Width="22" Height="22" Stroke="#9873BD" StrokeThickness="1.35" Fill="#0A0810"/>
+
+                                        <!-- Central hub remains behind the power control -->
+                                        <Ellipse Canvas.Left="394" Canvas.Top="234" Width="32" Height="32"
+                                                 Fill="#21152D" Stroke="#C9A6E8" StrokeThickness="1.4"/>
+                                        <Ellipse Canvas.Left="402" Canvas.Top="242" Width="16" Height="16"
+                                                 Fill="#A879D7" Opacity="0.22"/>
                                     </Canvas>
                                 </Viewbox>
 
