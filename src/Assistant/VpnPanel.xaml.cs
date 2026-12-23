@@ -475,10 +475,6 @@ public partial class VpnPanel : UserControl
         {
             SelectedServerText.Text = "Проверка пинга отменена.";
         }
-        catch (OperationCanceledException)
-        {
-            SelectedServerText.Text = "Проверка пинга отменена.";
-        }
         catch (Exception exception)
         {
             SelectedServerText.Text = "Не удалось проверить серверы: " + exception.Message;
