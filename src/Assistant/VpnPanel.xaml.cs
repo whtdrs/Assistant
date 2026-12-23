@@ -1206,7 +1206,9 @@ public partial class VpnPanel : UserControl
                 : "Clash YAML"
             : isBase64Feed
                 ? "Base64 · подписка"
-                : scheme switch
+                : scheme == "http"
+                    ? "HTTP · небезопасная подписка"
+                    : scheme switch
                 {
                     "vless" => "VLESS · отдельный сервер",
                     "vmess" => "VMess · отдельный сервер",
