@@ -139,7 +139,7 @@ Windows integration tests on a disposable VM:
 
 The current implementation includes a persistent WFP policy installer, a Windows service command host, a durable Arming/Armed/Disarming manifest, an elevated Broker integration path, and an administrator recovery command. When the setting is enabled, the Broker resolves the server hostname before arming, rewrites the engine endpoint to a literal IP while preserving TLS SNI, arms the persistent base policy before engine startup, and requests dynamic TUN permits only after the interface and Windows route are verified. Xray's own dynamic WFP leak filters are removed from that session's config so they cannot override the service-owned bootstrap boundary. A one-second service monitor revokes dynamic permits if the tunnel route or interface becomes invalid.
 
-The setting defaults off and is not exposed in the UI. No claim of production readiness is made: the native WFP policy, crash recovery, service installation, upgrade/uninstall, sleep/resume and network handoff still require runtime validation on disposable Windows systems.
+The setting defaults off and is not exposed in the UI. The initial native WFP base-policy and dynamic-session process-crash checks now run in CI on disposable Windows hosts. No claim of production readiness is made: actual TUN-route traffic, live IPv6 blocking, SCM service restart with an armed policy, reboot, upgrade/uninstall, sleep/resume and network handoff still require runtime validation on disposable Windows systems.
 
 ## Stable WFP ownership identifiers
 
