@@ -285,45 +285,63 @@
                                     </Canvas>
                                 </Grid>
 
-                                <!-- Plasma core: layered translucent volume, not a pulsing button. -->
-                                <Grid Width="260" Height="260"
-                                      HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <Ellipse Width="252" Height="252"
+                                <!-- Organic plasma body: asymmetrical translucent volume with flowing folds. -->
+                                <Grid Width="300" Height="300"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      IsHitTestVisible="False">
+                                    <Ellipse Width="286" Height="286"
                                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                                             Fill="#281039" Opacity="0.44"/>
-                                    <Ellipse x:Name="CockpitCoreGlow" Width="226" Height="226"
-                                             HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <Ellipse.Fill>
-                                            <RadialGradientBrush Center="0.48,0.46"
-                                                                 GradientOrigin="0.43,0.4"
-                                                                 RadiusX="0.72" RadiusY="0.72">
-                                                <GradientStop Color="#F5D0FE" Offset="0"/>
-                                                <GradientStop Color="#D8A4F5" Offset="0.22"/>
-                                                <GradientStop Color="#A855D8" Offset="0.55"/>
-                                                <GradientStop Color="#552477" Offset="0.82"/>
-                                                <GradientStop Color="#170B25" Offset="1"/>
-                                            </RadialGradientBrush>
-                                        </Ellipse.Fill>
+                                             Fill="#18051F" Opacity="0.72">
                                         <Ellipse.Effect>
-                                            <DropShadowEffect Color="#D946EF"
-                                                BlurRadius="42" ShadowDepth="0" Opacity="0.48"/>
+                                            <DropShadowEffect Color="#A21CAF" BlurRadius="54"
+                                                              ShadowDepth="0" Opacity="0.62"/>
                                         </Ellipse.Effect>
                                     </Ellipse>
-                                    <Ellipse Width="190" Height="190" HorizontalAlignment="Center"
-                                             VerticalAlignment="Center" Stroke="#F5D0FE"
-                                             StrokeThickness="0.8" Opacity="0.32"/>
-                                    <Canvas Width="220" Height="220" HorizontalAlignment="Center"
-                                            VerticalAlignment="Center" IsHitTestVisible="False">
-                                        <Path Data="M 110,110 C 78,92 66,54 39,31 M 110,110 C 91,75 97,43 86,12 M 110,110 C 129,76 148,48 176,23 M 110,110 C 143,96 178,92 210,76 M 110,110 C 144,127 172,151 199,185 M 110,110 C 91,143 79,174 63,209 M 110,110 C 76,126 48,148 20,178 M 110,110 C 76,102 42,101 8,111"
-                                              Stroke="#FCE7FF" StrokeThickness="2.1"
+
+                                    <Path x:Name="CockpitCoreGlow"
+                                          Data="M 151,13 C 184,18 224,54 244,91 C 265,130 256,174 230,213 C 204,252 165,282 126,275 C 83,269 46,231 31,190 C 16,148 28,104 53,69 C 77,35 113,5 151,13 Z"
+                                          Stroke="#E9B8FF" StrokeThickness="1.2" Opacity="0.98">
+                                        <Path.Fill>
+                                            <RadialGradientBrush Center="0.48,0.43"
+                                                                 GradientOrigin="0.39,0.34"
+                                                                 RadiusX="0.78" RadiusY="0.76">
+                                                <GradientStop Color="#F8E7FF" Offset="0"/>
+                                                <GradientStop Color="#DDB0FA" Offset="0.16"/>
+                                                <GradientStop Color="#B56CE0" Offset="0.39"/>
+                                                <GradientStop Color="#71349F" Offset="0.68"/>
+                                                <GradientStop Color="#281039" Offset="1"/>
+                                            </RadialGradientBrush>
+                                        </Path.Fill>
+                                        <Path.Effect>
+                                            <DropShadowEffect Color="#C026D3" BlurRadius="34"
+                                                              ShadowDepth="0" Opacity="0.42"/>
+                                        </Path.Effect>
+                                    </Path>
+
+                                    <!-- Soft translucent folds; curved, not radial spokes. -->
+                                    <Canvas Width="300" Height="300"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Path Data="M 150,150 C 112,122 91,87 75,49 C 117,72 139,108 150,150 C 162,108 188,72 225,43 C 211,91 184,127 150,150"
+                                              Fill="#F7D9FF" Opacity="0.22"/>
+                                        <Path Data="M 150,150 C 111,158 75,145 37,120 C 83,111 119,126 150,150 C 177,119 210,104 259,104 C 225,139 190,154 150,150"
+                                              Fill="#FCE7FF" Opacity="0.19"/>
+                                        <Path Data="M 150,150 C 119,177 103,214 98,257 C 78,216 91,176 150,150 C 181,177 203,213 207,255 C 175,224 157,188 150,150"
+                                              Fill="#E9D5FF" Opacity="0.2"/>
+                                        <Path Data="M 150,150 C 108,137 76,107 57,70 M 150,150 C 191,132 220,101 240,65 M 150,150 C 190,168 218,198 235,233 M 150,150 C 112,176 86,205 68,239"
+                                              Stroke="#FFF1FF" StrokeThickness="2.2"
                                               StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                              Opacity="0.62"/>
-                                        <Path Data="M 110,110 C 88,83 91,55 72,26 M 110,110 C 128,86 131,56 151,31 M 110,110 C 145,116 174,132 205,151 M 110,110 C 92,145 102,178 89,211 M 110,110 C 77,115 52,132 24,151"
-                                              Stroke="#E9D5FF" StrokeThickness="1.2"
+                                              Opacity="0.38"/>
+                                        <Path Data="M 150,150 C 130,113 132,77 145,40 M 150,150 C 171,116 183,87 190,57 M 150,150 C 112,150 79,158 48,177 M 150,150 C 180,155 211,170 244,193"
+                                              Stroke="#F5D0FE" StrokeThickness="1.1"
                                               StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                              Opacity="0.46"/>
-                                        <Ellipse Canvas.Left="104" Canvas.Top="104" Width="12" Height="12"
-                                                 Fill="#FFFFFF" Opacity="0.9"/>
+                                              Opacity="0.34"/>
+                                        <Ellipse Canvas.Left="143" Canvas.Top="143" Width="14" Height="14"
+                                                 Fill="#FFFFFF" Opacity="0.94">
+                                            <Ellipse.Effect>
+                                                <DropShadowEffect Color="#FFFFFF" BlurRadius="16"
+                                                                  ShadowDepth="0" Opacity="0.8"/>
+                                            </Ellipse.Effect>
+                                        </Ellipse>
                                     </Canvas>
                                 </Grid>
 
