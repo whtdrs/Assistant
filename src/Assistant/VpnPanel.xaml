@@ -343,20 +343,28 @@
                                             </StackPanel>
                                         </Button>
                                     </Grid>
-                                    <TextBlock Text="{Binding ElementName=ConnectionStatusText, Path=Text}"
-                                               Foreground="#F1E8FA" FontSize="17"
-                                               FontWeight="SemiBold" Margin="0,3,0,0"
-                                               HorizontalAlignment="Center"
-                                               TextAlignment="Center"/>
-                                    <TextBlock Text="{Binding ElementName=ServersList, Path=SelectedItem.DisplayName, TargetNullValue=Выберите сервер справа}"
-                                               Foreground="#A99AB5" FontSize="11"
-                                               Margin="0,9,0,0" MaxWidth="260"
-                                               TextTrimming="CharacterEllipsis"
-                                               HorizontalAlignment="Center"/>
-                                    <TextBlock Text="КНОПКА УПРАВЛЯЕТ ПОДКЛЮЧЕНИЕМ"
-                                               Foreground="#776783" FontSize="8"
-                                               FontWeight="SemiBold" Margin="0,15,0,0"
-                                               HorizontalAlignment="Center"/>
+                                    <!-- Dark translucent glass backing separates labels from the contour lines. -->
+                                    <Border Margin="0,2,0,0" Padding="18,10"
+                                            Background="#D9080610" CornerRadius="10"
+                                            BorderBrush="#241A30" BorderThickness="1"
+                                            HorizontalAlignment="Center">
+                                        <StackPanel HorizontalAlignment="Center">
+                                            <TextBlock Text="{Binding ElementName=ConnectionStatusText, Path=Text}"
+                                                       Foreground="#F1E8FA" FontSize="17"
+                                                       FontWeight="SemiBold"
+                                                       HorizontalAlignment="Center"
+                                                       TextAlignment="Center"/>
+                                            <TextBlock Text="{Binding ElementName=ServersList, Path=SelectedItem.DisplayName, TargetNullValue=Выберите сервер справа}"
+                                                       Foreground="#C5B6D2" FontSize="11"
+                                                       Margin="0,7,0,0" MaxWidth="260"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       HorizontalAlignment="Center"/>
+                                            <TextBlock Text="КНОПКА УПРАВЛЯЕТ ПОДКЛЮЧЕНИЕМ"
+                                                       Foreground="#9A8AA7" FontSize="8"
+                                                       FontWeight="SemiBold" Margin="0,10,0,0"
+                                                       HorizontalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Border>
                                 </StackPanel>
 
                                 <!-- Retained code-behind targets; the visual no longer uses side cards. -->
