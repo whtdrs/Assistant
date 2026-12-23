@@ -53,6 +53,60 @@ public sealed class VpnSettingsStoreTests
     }
 
     [Fact]
+    public void ExistingSettingsWithoutTunnelBackendDefaultToNative()
+    {
+        var path = CreateSettingsPath();
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, """{"dnsProfile":"cloudflare","engineMode":"automatic"}""");
+
+            Assert.Equal("native", VpnSettingsStore.Load(path).TunnelBackend);
+        }
+        finally
+        {
+            DeleteSettingsDirectory(path);
+        }
+    }
+
+    [Theory]
+    [InlineData("native")]
+    [InlineData("tun2proxy")]
+    public void SavesSupportedTunnelBackends(string backend)
+    {
+        var path = CreateSettingsPath();
+        try
+        {
+            var settings = new VpnSettings(TunnelBackend: backend);
+            VpnSettingsStore.Save(path, settings);
+
+            Assert.Equal(backend, VpnSettingsStore.Load(path).TunnelBackend);
+        }
+        finally
+        {
+            DeleteSettingsDirectory(path);
+        }
+    }
+
+    [Theory]
+    [InlineData("unknown")]
+    [InlineData("")]
+    public void RejectsUnsupportedTunnelBackends(string backend)
+    {
+        var path = CreateSettingsPath();
+        try
+        {
+            Assert.Throws<ArgumentException>(() =>
+                VpnSettingsStore.Save(path, new VpnSettings(TunnelBackend: backend)));
+            Assert.False(File.Exists(path));
+        }
+        finally
+        {
+            DeleteSettingsDirectory(path);
+        }
+    }
+
+    [Fact]
     public void ExistingSettingsWithoutEngineModeDefaultToAutomatic()
     {
         var path = CreateSettingsPath();
