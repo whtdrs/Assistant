@@ -227,7 +227,7 @@
                                              VerticalAlignment="Center"/>
                                     <StackPanel>
                                         <TextBlock Text="ВРЕМЯ СЕССИИ" Foreground="#A98BC5"
-                                                   FontSize="7" FontWeight="Bold"/>
+                                                   FontSize="9" FontWeight="Bold"/>
                                         <TextBlock Text="{Binding ElementName=ConnectionElapsedText, Path=Text}"
                                                    Foreground="#E8DDF5" FontSize="10"
                                                    FontWeight="SemiBold" Margin="0,3,0,0"/>
@@ -423,31 +423,31 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel x:Name="ProtocolMetricPanel" Visibility="Collapsed">
                                     <TextBlock Text="ПРОТОКОЛ" Foreground="#82738F"
-                                               FontSize="7" FontWeight="Bold"/>
+                                               FontSize="9" FontWeight="Bold"/>
                                     <TextBlock Text="{Binding ElementName=ServersList, Path=SelectedItem.Protocol, TargetNullValue=—}"
-                                               Foreground="#E8DDF5" FontSize="10"
-                                               FontWeight="SemiBold" Margin="0,7,0,0"/>
+                                               Foreground="#F1E8FA" FontSize="12"
+                                               FontWeight="SemiBold" Margin="0,6,0,0"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1">
                                     <TextBlock Text="ДОСТУПНЫЕ УЗЛЫ" Foreground="#82738F"
-                                               FontSize="7" FontWeight="Bold"/>
+                                               FontSize="9" FontWeight="Bold"/>
                                     <TextBlock Text="{Binding ElementName=ServersList, Path=Items.Count}"
-                                               Foreground="#E8DDF5" FontSize="10"
-                                               FontWeight="SemiBold" Margin="0,7,0,0"/>
+                                               Foreground="#F1E8FA" FontSize="12"
+                                               FontWeight="SemiBold" Margin="0,6,0,0"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <TextBlock Text="ПОДПИСКИ" Foreground="#82738F"
-                                               FontSize="7" FontWeight="Bold"/>
+                                               FontSize="9" FontWeight="Bold"/>
                                     <TextBlock Text="{Binding ElementName=SubscriptionsList, Path=Items.Count}"
-                                               Foreground="#E8DDF5" FontSize="10"
-                                               FontWeight="SemiBold" Margin="0,7,0,0"/>
+                                               Foreground="#F1E8FA" FontSize="12"
+                                               FontWeight="SemiBold" Margin="0,6,0,0"/>
                                 </StackPanel>
                                 <StackPanel x:Name="SessionMetricPanel" Grid.Column="3" Visibility="Collapsed">
                                     <TextBlock Text="ВРЕМЯ СЕССИИ" Foreground="#82738F"
-                                               FontSize="7" FontWeight="Bold"/>
+                                               FontSize="9" FontWeight="Bold"/>
                                     <TextBlock Text="{Binding ElementName=ConnectionElapsedText, Path=Text, TargetNullValue=—}"
-                                               Foreground="#E8DDF5" FontSize="10"
-                                               FontWeight="SemiBold" Margin="0,7,0,0"/>
+                                               Foreground="#F1E8FA" FontSize="12"
+                                               FontWeight="SemiBold" Margin="0,6,0,0"/>
                                 </StackPanel>
                             </Grid>
                         </Border>
