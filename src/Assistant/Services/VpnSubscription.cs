@@ -9,11 +9,12 @@ public sealed record VpnSubscription(
     string Format,
     DateTimeOffset AddedAt,
     DateTimeOffset? LastUpdatedAt = null,
-    IReadOnlyList<VpnServer>? Servers = null,
-    bool IsPinned = true,
-    bool HideServerSettings = false,
-    bool AllowInsecureConnection = false)
+    IReadOnlyList<VpnServer>? Servers = null)
 {
+    public bool IsPinned { get; init; } = true;
+    public bool HideServerSettings { get; init; }
+    public bool AllowInsecureConnection { get; init; }
+
     [JsonIgnore]
     public bool IsEncrypted => Address.StartsWith("happ://crypt", StringComparison.OrdinalIgnoreCase) ||
                                Address.StartsWith("v2raytun://crypt/", StringComparison.OrdinalIgnoreCase);
