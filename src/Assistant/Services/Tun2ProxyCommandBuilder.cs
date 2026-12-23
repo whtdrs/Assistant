@@ -36,9 +36,12 @@ public static class Tun2ProxyCommandBuilder
                 address.Equals(IPAddress.Any) ||
                 address.Equals(IPAddress.IPv6Any) ||
                 IPAddress.IsLoopback(address) ||
-                address.IsIPv6LinkLocal))
+                address.IsIPv6LinkLocal ||
+                address.IsIPv6Multicast ||
+                (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
+                 address.GetAddressBytes()[0] is >= 224 and <= 239)))
             throw new ArgumentException(
-                "One to sixteen valid public VPN server endpoint addresses are required for route bypass.",
+                "One to sixteen valid unicast VPN server endpoint addresses are required for route bypass.",
                 nameof(bypassAddresses));
 
         var arguments = new List<string>
