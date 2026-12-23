@@ -269,17 +269,9 @@
                         <!-- Main stage: one focal point, restrained status, no decorative side cards. -->
                         <Grid Grid.Row="1" Margin="20,0,20,14" ClipToBounds="True">
                             <Grid>
-                                <Path x:Name="CockpitCoreGlow"
-                                      Data="M 0,270 C 95,220 135,300 225,260 C 315,220 390,305 500,245 L 500,390 L 0,390 Z"
-                                      Stretch="Fill" Opacity="0.22" IsHitTestVisible="False">
-                                    <Path.Fill>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                            <GradientStop Color="#130B20" Offset="0"/>
-                                            <GradientStop Color="#6D28D9" Offset="0.72"/>
-                                            <GradientStop Color="#170D25" Offset="1"/>
-                                        </LinearGradientBrush>
-                                    </Path.Fill>
-                                </Path>
+                                <!-- Keep the thin flowing contour lines; remove the filled wave backdrop. -->
+                                <Path x:Name="CockpitCoreGlow" Opacity="0"
+                                      IsHitTestVisible="False"/>
                                 <Path Data="M 0,270 C 95,220 135,300 225,260 C 315,220 390,305 500,245"
                                       Stretch="Fill" Stroke="#B98AE8" StrokeThickness="1.25"
                                       Opacity="0.82" IsHitTestVisible="False"/>
@@ -294,17 +286,6 @@
                                                FontWeight="SemiBold"
                                                HorizontalAlignment="Center"/>
                                     <Grid Width="226" Height="226" Margin="0,20,0,14">
-                                        <Ellipse Width="218" Height="218" Stroke="#241632"
-                                                 StrokeThickness="1" HorizontalAlignment="Center"
-                                                 VerticalAlignment="Center"/>
-                                        <Ellipse Width="190" Height="190" Stroke="#59347B"
-                                                 StrokeThickness="1" Opacity="0.72"
-                                                 HorizontalAlignment="Center"
-                                                 VerticalAlignment="Center"/>
-                                        <Ellipse Width="164" Height="164" Stroke="#8D5DB8"
-                                                 StrokeThickness="1" Opacity="0.56"
-                                                 HorizontalAlignment="Center"
-                                                 VerticalAlignment="Center"/>
                                         <Button x:Name="ConnectVpnButton" Width="142" Height="142"
                                                 HorizontalAlignment="Center"
                                                 VerticalAlignment="Center"
