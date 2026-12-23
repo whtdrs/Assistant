@@ -1228,8 +1228,10 @@ public partial class VpnPanel : UserControl
                 : scheme.ToUpperInvariant() + " · " + uri!.Host;
 
         var subscription = new VpnSubscription(
-            Guid.NewGuid(), name, value, format, DateTimeOffset.UtcNow,
-            AllowInsecureConnection: allowInsecureConnection);
+            Guid.NewGuid(), name, value, format, DateTimeOffset.UtcNow)
+        {
+            AllowInsecureConnection = allowInsecureConnection
+        };
 
         _subscriptions.Add(subscription);
         try
