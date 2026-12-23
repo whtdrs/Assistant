@@ -456,21 +456,10 @@ public partial class VpnPanel : UserControl
             new System.Windows.Media.GradientStopCollection
             {
                 new System.Windows.Media.GradientStop(coreColor, 0),
-                new System.Windows.Media.GradientStop(edgeColor, 0.68),
+                new System.Windows.Media.GradientStop(edgeColor, 0.62),
                 new System.Windows.Media.GradientStop(
                     System.Windows.Media.Color.FromRgb(9, 5, 16), 1)
             });
-        CockpitCorePulse.Stroke = new System.Windows.Media.SolidColorBrush(
-            connected
-                ? System.Windows.Media.Color.FromRgb(233, 213, 255)
-                : System.Windows.Media.Color.FromRgb(192, 132, 252));
-        CockpitCorePulse.Opacity = connected ? 0.58 : 0.28;
-        var routeSignal = new System.Windows.Media.SolidColorBrush(
-            connected
-                ? System.Windows.Media.Color.FromRgb(243, 216, 255)
-                : System.Windows.Media.Color.FromRgb(109, 70, 145));
-        RoutePulseDevice.Fill = routeSignal;
-        RoutePulseVpn.Fill = routeSignal;
         RouteStatusIndicator.Background = new System.Windows.Media.SolidColorBrush(
             connected
                 ? System.Windows.Media.Color.FromRgb(74, 222, 128)
