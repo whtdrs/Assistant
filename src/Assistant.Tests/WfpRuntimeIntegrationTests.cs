@@ -133,9 +133,9 @@ public sealed class WfpRuntimeIntegrationTests
             WfpPolicyDiagnostics.HasAnyOwnedFilters(),
             "Assistant-owned WFP filters already exist. Refusing to modify an existing policy.");
 
-        await ArmServiceBasePolicyAsync();
         try
         {
+            await ArmServiceBasePolicyAsync();
             Assert.True(WfpPolicyDiagnostics.HasAnyOwnedFilters());
 
             await VpnBrokerAssembly::VpnBroker.Program.ReconcileDisabledKillSwitchPolicyAsync();
