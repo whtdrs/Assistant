@@ -1576,7 +1576,8 @@ public partial class VpnPanel : UserControl
     }
     private void SubscriptionMenuPing_Click(object sender, RoutedEventArgs e)
     {
-        if (GetSubscriptionFromMenu(sender) is not { } subscription)
+        if (_isRefreshing || _isPinging ||
+            GetSubscriptionFromMenu(sender) is not { } subscription)
             return;
 
         _pingSubscriptionId = subscription.Id;
