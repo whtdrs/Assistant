@@ -246,16 +246,19 @@
                                            Foreground="#74677F" FontSize="9"
                                            Margin="0,6,0,0"/>
                             </StackPanel>
-                            <Border Grid.Column="1" Background="#130D1D"
-                                    BorderBrush="#52366D" BorderThickness="1"
-                                    CornerRadius="12" Padding="12,7"
-                                    VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal">
-                                    <Ellipse x:Name="RouteStatusIndicator" Width="6" Height="6"
-                                             Fill="#8B5CF6" Margin="0,0,7,0"
-                                             VerticalAlignment="Center"/>
-                                    <TextBlock Text="PRIVATE ROUTE" Foreground="#D8B4FE"
-                                               FontSize="8" FontWeight="Bold"/>
+                            <Border x:Name="SessionHeaderBadge" Grid.Column="1"
+                                    Background="#130D1D" BorderBrush="#52366D"
+                                    BorderThickness="1" CornerRadius="12"
+                                    Padding="12,7" VerticalAlignment="Center"
+                                    Visibility="Collapsed">
+                                <StackPanel>
+                                    <TextBlock Text="ВРЕМЯ СЕССИИ" Foreground="#A98BC5"
+                                               FontSize="7" FontWeight="Bold"
+                                               HorizontalAlignment="Right"/>
+                                    <TextBlock Text="{Binding ElementName=ConnectionElapsedText, Path=Text}"
+                                               Foreground="#E8DDF5" FontSize="10"
+                                               FontWeight="SemiBold" Margin="0,3,0,0"
+                                               HorizontalAlignment="Right"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -295,7 +298,7 @@
                                       Opacity="0.58" IsHitTestVisible="False"/>
 
                                 <!-- Selected node card -->
-                                <Border Grid.Column="0" Width="168" Height="142"
+                                <Border x:Name="SelectedNodeCard" Grid.Column="0" Width="168" Height="142"
                                         HorizontalAlignment="Left" VerticalAlignment="Center"
                                         Background="#100B18" BorderBrush="#3B2A4D"
                                         BorderThickness="1" CornerRadius="16"
@@ -455,7 +458,7 @@
                                                            Margin="0,2,0,0"/>
                                             </StackPanel>
                                         </Grid>
-                                        <Grid Margin="0,0,0,10">
+                                        <Grid x:Name="RouteVpnNodePanel" Margin="0,0,0,10">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="28"/>
                                                 <ColumnDefinition Width="*"/>
@@ -528,7 +531,7 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel>
+                                <StackPanel x:Name="ProtocolMetricPanel" Visibility="Collapsed">
                                     <TextBlock Text="ПРОТОКОЛ" Foreground="#82738F"
                                                FontSize="7" FontWeight="Bold"/>
                                     <TextBlock Text="{Binding ElementName=ServersList, Path=SelectedItem.Protocol, TargetNullValue=—}"
@@ -549,7 +552,7 @@
                                                Foreground="#E8DDF5" FontSize="10"
                                                FontWeight="SemiBold" Margin="0,7,0,0"/>
                                 </StackPanel>
-                                <StackPanel Grid.Column="3">
+                                <StackPanel x:Name="SessionMetricPanel" Grid.Column="3" Visibility="Collapsed">
                                     <TextBlock Text="ВРЕМЯ СЕССИИ" Foreground="#82738F"
                                                FontSize="7" FontWeight="Bold"/>
                                     <TextBlock Text="{Binding ElementName=ConnectionElapsedText, Path=Text, TargetNullValue=—}"
