@@ -447,7 +447,10 @@ public sealed class WfpRuntimeIntegrationTests
             var standardErrorTask = engineProcess.StandardError.ReadToEndAsync();
 
             var tunnel = await WaitForAssistantTunnelAsync(
-                engineProcess, TimeSpan.FromSeconds(60));
+                engineProcess,
+                standardOutputTask,
+                standardErrorTask,
+                TimeSpan.FromSeconds(60));
             Assert.True(
                 VpnRouteMonitor.IsTrafficRoutedThrough(tunnel),
                 "Windows did not select the live Assistant TUN interface for public IPv4/IPv6 routes.");
@@ -569,14 +572,21 @@ public sealed class WfpRuntimeIntegrationTests
 
     private static async Task<NetworkInterface> WaitForAssistantTunnelAsync(
         Process engineProcess,
+        Task<string> standardOutputTask,
+        Task<string> standardErrorTask,
         TimeSpan timeout)
     {
         var deadline = DateTime.UtcNow.Add(timeout);
         while (DateTime.UtcNow < deadline)
         {
             if (engineProcess.HasExited)
+            {
+                var standardOutput = await standardOutputTask;
+                var standardError = await standardErrorTask;
                 throw new InvalidOperationException(
-                    $"sing-box exited before creating the TUN interface (exit code {engineProcess.ExitCode}).");
+                    $"sing-box exited before creating the TUN interface (exit code {engineProcess.ExitCode}). " +
+                    $"stdout: {standardOutput} stderr: {standardError}");
+            }
 
             var candidates = NetworkInterface.GetAllNetworkInterfaces()
                 .Where(network =>
@@ -609,11 +619,21 @@ public sealed class WfpRuntimeIntegrationTests
         var deadline = DateTime.UtcNow.Add(timeout);
         while (DateTime.UtcNow < deadline)
         {
-            var tunnelIsUp = NetworkInterface.GetAllNetworkInterfaces().Any(network =>
-                network.OperationalStatus == OperationalStatus.Up &&
-                (network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
-                 network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase)));
-            if (!tunnelIsUp)
+            var tunnelIsRouting = NetworkInterface.GetAllNetworkInterfaces().Any(network =>
+            {
+                if (network.OperationalStatus != OperationalStatus.Up)
+                    return false;
+
+                var isAssistantTunnel =
+                    network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
+                    network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase);
+                var hasTunnelAddress = network.GetIPProperties().UnicastAddresses.Any(unicast =>
+                    unicast.Address.Equals(IPAddress.Parse("172.19.0.1")) ||
+                    unicast.Address.Equals(IPAddress.Parse("fdfe:dcba:9876::1")));
+                return (isAssistantTunnel || hasTunnelAddress) &&
+                    VpnRouteMonitor.IsTrafficRoutedThrough(network);
+            });
+            if (!tunnelIsRouting)
                 return true;
 
             await Task.Delay(250);
