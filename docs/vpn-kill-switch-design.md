@@ -43,7 +43,7 @@ The policy planner emits one filter per LAN prefix because WFP combines the cond
 
 Tunnel permits now require the expected TUN interface LUID, the direction-appropriate next-hop/arrival interface, and the configured local TUN address (`172.19.0.1` or `fdfe:dcba:9876::1`). This reduces the risk of a stale interface LUID being reused by another adapter. The addresses must remain synchronized with both engine config builders.
 
-Every explicit permit exception clears the action right only after its conditions match. In particular, the Xray process is not granted a broad application-wide permit: its bootstrap exception remains bound to one literal endpoint, protocol, and port. The persistent Assistant policy and Xray's dynamic leak filters must not be active together because Xray's own engine permit can defeat the endpoint restriction.
+Assistant permit filters intentionally do not set `FWPM_FILTER_FLAG_CLEAR_ACTION_RIGHT`. Within Assistant's sublayer, higher-weight matching exception permits are evaluated before the lower-weight default block; across sublayers these remain soft permits, so Windows Firewall and other security products can still deny traffic. The default block remains hard. In particular, the Xray process is not granted a broad application-wide permit: its bootstrap exception remains bound to one literal endpoint, protocol, and port. The persistent Assistant policy and Xray's dynamic leak filters must not be active together because Xray's own engine permit can defeat the endpoint restriction.
 
 ## Deterministic ALE policy planning checkpoint
 
