@@ -44,6 +44,13 @@ public static class WfpPolicyIdentity
             .Concat(Enumerable.Range(0, 3).Select(index => $"lan-v6-{index}"))
             // Retain legacy keys for safe cleanup of pre-correction policies.
             .Concat(Enumerable.Range(0, 9).Select(index => $"ipv6-discovery-{index}"))
+            .Concat(Enumerable.Range(0, 8).SelectMany(index => new[]
+            {
+                $"tunnel-v4-{index}",
+                $"tunnel-v6-{index}",
+                $"tunnel-reauth-v4-{index}",
+                $"tunnel-reauth-v6-{index}"
+            }))
             .ToArray();
 
     public static Guid GetFilterKey(WfpAleLayer layer, string purpose)
@@ -83,7 +90,13 @@ public static class WfpPolicyIdentity
             {
                 GetFilterKey(layer, "tunnel"),
                 GetFilterKey(layer, "tunnel-reauth")
-            })
+            }.Concat(Enumerable.Range(0, 8).SelectMany(index => new[]
+            {
+                GetFilterKey(layer, $"tunnel-v4-{index}"),
+                GetFilterKey(layer, $"tunnel-v6-{index}"),
+                GetFilterKey(layer, $"tunnel-reauth-v4-{index}"),
+                GetFilterKey(layer, $"tunnel-reauth-v6-{index}")
+            })))
             .ToArray());
 
     public static IReadOnlyCollection<Guid> GetPersistentFilterKeys() =>
@@ -92,9 +105,7 @@ public static class WfpPolicyIdentity
             .ToArray());
 
     public static bool IsDynamicFilterKey(Guid filterKey) =>
-        Enum.GetValues<WfpAleLayer>().Any(layer =>
-            filterKey == GetFilterKey(layer, "tunnel") ||
-            filterKey == GetFilterKey(layer, "tunnel-reauth"));
+        GetDynamicFilterKeys().Contains(filterKey);
 
     public static bool OwnsFilter(Guid filterKey) =>
         filterKey == Ipv4BlockFilterKey ||
