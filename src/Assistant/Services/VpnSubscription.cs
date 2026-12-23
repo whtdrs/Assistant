@@ -14,6 +14,9 @@ public sealed record VpnSubscription(
     public bool IsPinned { get; init; } = true;
     public bool HideServerSettings { get; init; }
     public bool AllowInsecureConnection { get; init; }
+    public bool RoutingEnabled { get; init; }
+    public bool IgnoreImportedRouting { get; init; }
+    public string RoutingRuleProfileId { get; init; } = "ru-apps-direct";
 
     [JsonIgnore]
     public bool IsEncrypted => Address.StartsWith("happ://crypt", StringComparison.OrdinalIgnoreCase) ||
