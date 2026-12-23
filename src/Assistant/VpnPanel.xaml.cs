@@ -440,7 +440,7 @@ public partial class VpnPanel : UserControl
         try
         {
             using var semaphore = new SemaphoreSlim(4, 4);
-            var measured = new System.Collections.Concurrent.ConcurrentDictionary<string, int?>();
+            var measured = new System.Collections.Concurrent.ConcurrentDictionary<string, int>();
             var servers = _subscriptions
                 .SelectMany(subscription => subscription.Servers ?? Array.Empty<VpnServer>())
                 .ToList();
@@ -451,7 +451,7 @@ public partial class VpnPanel : UserControl
                 {
                     var latency = await VpnServerLatencyProbe.MeasureAsync(server, cancellationToken);
                     measured[server.SourceSubscriptionId + "|" +
-                             VpnServerIdentity.CreateFingerprint(server.Address)] = latency;
+                             VpnServerIdentity.CreateFingerprint(server.Address)] = latency ?? -1;
                 }
                 finally
                 {
@@ -467,7 +467,7 @@ public partial class VpnPanel : UserControl
                         var key = server.SourceSubscriptionId + "|" +
                                   VpnServerIdentity.CreateFingerprint(server.Address);
                         return measured.TryGetValue(key, out var latency)
-                            ? server with { LatencyMs = latency }
+                            ? server with { LatencyMs = latency >= 0 ? latency : null }
                             : server;
                     })
                     .ToList();
@@ -475,7 +475,7 @@ public partial class VpnPanel : UserControl
             }
 
             RefreshList();
-            var reachable = measured.Values.Count(value => value.HasValue);
+            var reachable = measured.Values.Count(value => value >= 0);
             SelectedServerText.Text = $"Проверка завершена: доступно {reachable} из {measured.Count} серверов. TCP для TCP-узлов, ICMP для UDP-узлов.";
         }
         catch (OperationCanceledException)
