@@ -144,6 +144,8 @@ public sealed class WfpNativeLayoutTests
     [Fact]
     public void ConditionValueTypesMatchWfpFieldSchemas()
     {
+        Assert.Equal(0x100u, WfpNative.FwpV4AddrMask);
+        Assert.Equal(0x101u, WfpNative.FwpV6AddrMask);
         Assert.Equal(WfpNative.FwpUint32,
             WfpNative.GetConditionValueType(WfpConditionField.Flags));
         Assert.Equal(WfpNative.FwpUint64,
