@@ -410,6 +410,10 @@
                             <Button x:Name="DisconnectVpnButton" Visibility="Collapsed"
                                     IsEnabled="False" Click="DisconnectVpn_Click"/>
                         </Grid>
+                        <!-- Keep the cockpit outline above the map image and all inner content. -->
+                        <Border Panel.ZIndex="20" IsHitTestVisible="False"
+                                Background="Transparent" BorderBrush="#39264D"
+                                BorderThickness="1" CornerRadius="24"/>
                     </Grid>
                 </Border>
                 <!-- Unified server/subscription drawer -->
