@@ -23,6 +23,11 @@ public sealed record VpnSubscription(
 
     [JsonIgnore]
     public string ServerCountLabel => $"Серверов: {ServerCount}";
+
+    [JsonIgnore]
+    public string LastUpdatedLabel => LastUpdatedAt is { } updated
+        ? $"Обновлено {updated.ToLocalTime():dd.MM.yyyy HH:mm}"
+        : "Ещё не обновлялась";
 }
 
 public sealed record VpnServer(
