@@ -24,7 +24,7 @@ internal static class Program
     private const string SingBoxVersion = "1.14.10";
     private const string Tun2ProxyVersion = "0.8.10";
     private const string WintunVersion = "0.14.1";
-    private const string Tun2ProxySha256 = "bac7972aebcf79d12b9b83f215510867c9adff86301bb04f129be27dc5e3238e";
+    private const string Tun2ProxySha256 = "552e2057f1d7af6970fce0ffe83009ae691eae2bea80e6fca48bb45d07a6386e";
     private const string WintunSha256 = "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51";
     private const uint JobObjectLimitKillOnJobClose = 0x00002000;
     private const int JobObjectInfoClassExtendedLimitInformation = 9;
