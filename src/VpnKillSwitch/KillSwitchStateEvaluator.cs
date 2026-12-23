@@ -19,7 +19,8 @@ public sealed record WfpPolicyObservation(
 
     public bool HasAnyProductPolicy =>
         ProviderPresent || SublayerPresent ||
-        Ipv4BlockFilterPresent || Ipv6BlockFilterPresent;
+        Ipv4BlockFilterPresent || Ipv6BlockFilterPresent ||
+        BootstrapAllowRuleValid;
 }
 
 public enum KillSwitchStatus
