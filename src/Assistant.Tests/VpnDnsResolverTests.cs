@@ -72,6 +72,42 @@ public sealed class VpnDnsResolverTests
     }
 
     [Fact]
+    public void CustomProfileAcceptsPrivateLanAndPublicIpv4AndIpv6Resolvers()
+    {
+        Assert.Equal(
+            new[] { "192.168.1.1", "10.0.0.53", "2606:4700:4700::1111" },
+            VpnDnsResolver.ResolveDnsAddresses(
+                "custom", customDnsAddresses: "192.168.1.1, 10.0.0.53; 2606:4700:4700::1111"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("localhost")]
+    [InlineData("127.0.0.1")]
+    [InlineData("0.0.0.0")]
+    [InlineData("224.0.0.1")]
+    [InlineData("169.254.1.1")]
+    [InlineData("::1")]
+    [InlineData("fe80::1")]
+    public void CustomProfileRejectsInvalidLoopbackAndLinkLocalResolvers(string address)
+    {
+        Assert.Throws<InvalidOperationException>(() =>
+            VpnDnsResolver.ResolveDnsAddresses("custom", customDnsAddresses: address));
+    }
+
+    [Fact]
+    public void CustomProfileDeduplicatesAndLimitsResolverCount()
+    {
+        Assert.Equal(
+            new[] { "192.168.1.1" },
+            VpnDnsResolver.ParseCustomDnsAddresses("192.168.1.1, 192.168.1.1"));
+
+        Assert.Throws<InvalidOperationException>(() =>
+            VpnDnsResolver.ParseCustomDnsAddresses(
+                "192.168.1.1, 192.168.1.2, 192.168.1.3, 192.168.1.4, 192.168.1.5"));
+    }
+
+    [Fact]
     public void UnknownDnsProfileIsRejected()
     {
         Assert.Throws<InvalidOperationException>(() =>
