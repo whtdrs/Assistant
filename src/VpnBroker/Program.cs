@@ -3,12 +3,14 @@ using System.Diagnostics;
 using System.IO.Compression;
 using System.Net;
 using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using Microsoft.Win32;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Win32.SafeHandles;
 using Assistant.Services;
 using Assistant.Vpn.KillSwitch;
@@ -183,6 +185,7 @@ internal static class Program
 
         string? configPath = null;
         Process? engineProcess = null;
+        Process? tunnelProcess = null;
         SafeFileHandle? jobHandle = null;
         FileStream? vpnLock = null;
         var killSwitchEnabled = false;
@@ -234,6 +237,13 @@ internal static class Program
                 return;
             }
 
+            var tunnelBackend = command.TunnelBackend?.Trim().ToLowerInvariant() ?? "native";
+            if (tunnelBackend is not ("native" or "tun2proxy"))
+            {
+                await SendAsync(writer, "error", "Unsupported VPN tunnel backend.");
+                return;
+            }
+
             string enginePath;
             string configJson;
             if (engine == "sing-box")
@@ -269,6 +279,26 @@ internal static class Program
                 }
             }
 
+            string? tun2ProxyPath = null;
+            int? socksPort = null;
+            IPAddress? tun2ProxyDns = null;
+            IPAddress[]? endpointBypassAddresses = null;
+
+            if (tunnelBackend == "tun2proxy")
+            {
+                tun2ProxyPath = await EnsureTrustedTun2ProxyAsync(
+                    command.Tun2ProxyArchivePath, command.WintunArchivePath, userLocalAppData);
+                socksPort = GetAvailableLoopbackPort();
+                var dnsAddresses = VpnDnsResolver.ResolveDnsAddresses(
+                    command.DnsProfile ?? "cloudflare", customDnsAddresses: command.CustomDnsAddresses);
+                tun2ProxyDns = IPAddress.Parse(dnsAddresses[0]);
+                var endpointHost = ExtractCoreServerHost(configJson, engine);
+                endpointBypassAddresses = await ResolveEndpointAddressesAsync(endpointHost);
+                configJson = engine == "sing-box"
+                    ? VpnProxyInboundConfigBuilder.BuildSingBoxSocksConfig(configJson, socksPort.Value)
+                    : VpnProxyInboundConfigBuilder.BuildXraySocksConfig(configJson, socksPort.Value);
+            }
+
             if (!killSwitchEnabled)
                 await ReconcileDisabledKillSwitchPolicyAsync();
 
@@ -301,13 +331,23 @@ internal static class Program
             // before its primary thread resumes.
             engineProcess = StartEngineInKillOnCloseJob(enginePath, new[] { "run", "-c", configPath }, jobHandle);
 
-            if (killSwitchEnabled)
+            if (tunnelBackend == "tun2proxy")
             {
-                var tunnelLuid = await WaitForAssistantTunnelLuidAsync(
-                    engineProcess, TimeSpan.FromSeconds(25));
+                await WaitForLoopbackSocksAsync(engineProcess, socksPort!.Value, TimeSpan.FromSeconds(20));
+                var arguments = Tun2ProxyCommandBuilder.BuildArguments(
+                    socksPort.Value, endpointBypassAddresses!, tun2ProxyDns!);
+                tunnelProcess = StartEngineInKillOnCloseJob(tun2ProxyPath!, arguments, jobHandle);
+            }
+
+            ulong? readyTunnelLuid = null;
+            if (killSwitchEnabled || tunnelBackend == "tun2proxy")
+            {
+                readyTunnelLuid = await WaitForAssistantTunnelLuidAsync(
+                    engineProcess, TimeSpan.FromSeconds(35), tunnelProcess,
+                    requireKnownTunnelAddresses: tunnelBackend == "native");
                 var openResponse = await SendKillSwitchServiceCommandAsync(
                     "open-tunnel",
-                    tunnelLuid: tunnelLuid);
+                    tunnelLuid: readyTunnelLuid!.Value);
                 if (!openResponse.BaseArmed || !openResponse.TunnelPermitsActive ||
                     openResponse.NeedsRecovery)
                     throw new InvalidOperationException(
@@ -317,7 +357,7 @@ internal static class Program
 
             await SendAsync(writer, "started", null);
 
-            await RunEngineCommandLoopAsync(reader, writer, engineProcess, killSwitchEnabled);
+            await RunEngineCommandLoopAsync(reader, writer, engineProcess, killSwitchEnabled, tunnelProcess);
         }
         catch (Exception exception)
         {
@@ -338,6 +378,20 @@ internal static class Program
         }
         finally
         {
+            if (tunnelProcess is not null)
+            {
+                try
+                {
+                    if (!tunnelProcess.HasExited)
+                        tunnelProcess.Kill(entireProcessTree: true);
+                    await tunnelProcess.WaitForExitAsync();
+                }
+                catch
+                {
+                }
+                tunnelProcess.Dispose();
+            }
+
             if (engineProcess is not null)
             {
                 try
@@ -393,6 +447,86 @@ internal static class Program
         }
     }
 
+
+    private static int GetAvailableLoopbackPort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+
+    private static async Task WaitForLoopbackSocksAsync(
+        Process engineProcess, int port, TimeSpan timeout)
+    {
+        var deadline = DateTimeOffset.UtcNow + timeout;
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            if (engineProcess.HasExited)
+                throw new InvalidOperationException("VPN core exited before its local SOCKS endpoint became ready.");
+
+            try
+            {
+                using var client = new TcpClient();
+                await client.ConnectAsync(IPAddress.Loopback, port);
+                return;
+            }
+            catch (SocketException)
+            {
+                await Task.Delay(100);
+            }
+        }
+
+        throw new TimeoutException("VPN core did not open its local SOCKS endpoint in time.");
+    }
+
+    private static string ExtractCoreServerHost(string configJson, string engine)
+    {
+        var root = JsonNode.Parse(configJson) as JsonObject
+            ?? throw new InvalidOperationException("VPN core configuration is not a JSON object.");
+        var outbound = (root["outbounds"] as JsonArray)?.FirstOrDefault() as JsonObject
+            ?? throw new InvalidOperationException("VPN core configuration has no proxy outbound.");
+
+        string? host = null;
+        if (engine == "sing-box")
+        {
+            host = outbound["server"]?.GetValue<string>();
+        }
+        else
+        {
+            var settings = outbound["settings"] as JsonObject;
+            host = (settings?["vnext"] as JsonArray)?.FirstOrDefault()?["address"]?.GetValue<string>()
+                ?? (settings?["servers"] as JsonArray)?.FirstOrDefault()?["address"]?.GetValue<string>();
+        }
+
+        if (string.IsNullOrWhiteSpace(host) || host.Length > 253 ||
+            host.Any(char.IsWhiteSpace) || host.Contains('/') || host.Contains('@'))
+            throw new InvalidOperationException("Could not safely determine the VPN server endpoint for route bypass.");
+        return host;
+    }
+
+    private static async Task<IPAddress[]> ResolveEndpointAddressesAsync(string host)
+    {
+        IPAddress[] addresses;
+        if (IPAddress.TryParse(host, out var literal))
+            addresses = new[] { literal };
+        else
+            addresses = await Dns.GetHostAddressesAsync(host);
+
+        var usable = addresses.Distinct().Where(address =>
+            !address.Equals(IPAddress.Any) &&
+            !address.Equals(IPAddress.IPv6Any) &&
+            !IPAddress.IsLoopback(address) &&
+            !address.IsIPv6LinkLocal &&
+            !address.IsIPv6Multicast &&
+            !(address.AddressFamily == AddressFamily.InterNetwork &&
+              address.GetAddressBytes()[0] is >= 224 and <= 239))
+            .Take(17)
+            .ToArray();
+
+        if (usable.Length is < 1 or > 16)
+            throw new InvalidOperationException("VPN server hostname did not resolve to one to sixteen safe bypass addresses.");
+        return usable;
+    }
 
     private static async Task<string> EnsureTrustedTun2ProxyAsync(
         string? tun2ProxyArchivePath,
@@ -1990,7 +2124,10 @@ internal static class Program
         string? Engine = null,
         string? DnsProfile = null,
         bool KillSwitchEnabled = false,
-        string? CustomDnsAddresses = null);
+        string? CustomDnsAddresses = null,
+        string? Tun2ProxyArchivePath = null,
+        string? WintunArchivePath = null,
+        string? TunnelBackend = "native");
 
     private sealed record BrokerResponse(string Status, string? Message);
 
