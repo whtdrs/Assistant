@@ -139,7 +139,7 @@ Windows integration tests on a disposable VM:
 
 The current implementation includes a persistent WFP policy installer, a Windows service command host, a durable Arming/Armed/Disarming manifest, an elevated Broker integration path, and an administrator recovery command. When the setting is enabled, the Broker resolves the server hostname before arming, rewrites the engine endpoint to a literal IP while preserving TLS SNI, arms the persistent base policy before engine startup, and requests dynamic TUN permits only after the interface and Windows route are verified. Xray's own dynamic WFP leak filters are removed from that session's config so they cannot override the service-owned bootstrap boundary. A one-second service monitor revokes dynamic permits if the tunnel route or interface becomes invalid.
 
-The setting defaults off and is not exposed in the UI. The initial native WFP base-policy and dynamic-session process-crash checks now run in CI on disposable Windows hosts. No claim of production readiness is made: actual TUN-route traffic, live IPv6 blocking, SCM service restart with an armed policy, reboot, upgrade/uninstall, sleep/resume and network handoff still require runtime validation on disposable Windows systems.
+The setting defaults off and is not exposed in the UI. The initial native WFP base-policy and dynamic-session process-crash checks now run in CI on disposable Windows hosts. No claim of production readiness is made: actual TUN-route traffic, live IPv6 blocking, reboot, upgrade/uninstall, sleep/resume and network handoff still require runtime validation on disposable Windows systems.
 
 ## Stable WFP ownership identifiers
 
@@ -159,8 +159,10 @@ The runtime checks exercise the native WFP API rather than only the policy plann
 - Remove the persistent policy and verify that no Assistant-owned filters remain.
 - In a separate child process, install the persistent base policy and a dynamic tunnel-permit session, then forcibly terminate that process.
 - Verify that the dynamic tunnel permits disappear with the owning process while the persistent base block policy remains installed and queryable; finally remove the persistent policy and verify cleanup.
+- Install and start the actual Windows protection service, arm its persistent base policy through the service command channel, forcibly terminate the service process, and verify SCM restarts it.
+- Query the restarted service to confirm it recovered the armed policy without dynamic permits, then disarm through the service command channel and verify all Assistant-owned filters are removed.
 
-The dynamic-session crash test uses a synthetic non-zero interface LUID. It validates WFP filter installation, readback and session lifetime only; it does not claim that packets traverse a real Wintun/TUN adapter. The live traffic assertion currently covers IPv4 TCP only. IPv6 filters are installed and read back, but live IPv6 blocking, actual tunnel-route traffic, service SCM restart with an armed policy, reboot, sleep/resume, network handoff, upgrade and uninstall remain separate validation requirements.
+The dynamic-session crash test uses a synthetic non-zero interface LUID. It validates WFP filter installation, readback and session lifetime only; it does not claim that packets traverse a real Wintun/TUN adapter. The live traffic assertion currently covers IPv4 TCP only. IPv6 filters are installed and read back, but live IPv6 blocking, actual tunnel-route traffic and dynamic permits over a real tunnel remain unverified. Reboot, sleep/resume, network handoff, upgrade and uninstall also remain separate validation requirements.
 
 The WFP runtime test registers Assistant's provider and sublayer on the disposable runner. It removes all Assistant-owned filters before the job completes; the runner itself is discarded after the job. No test is intended to run against an existing user installation or an ordinary developer workstation.
 
