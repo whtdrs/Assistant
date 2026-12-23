@@ -243,6 +243,14 @@
                                                          Storyboard.TargetProperty="Opacity"
                                                          From="0.22" To="0.82" Duration="0:0:2.8"
                                                          AutoReverse="True" RepeatBehavior="Forever"/>
+                                        <DoubleAnimation Storyboard.TargetName="CockpitWaveSpark"
+                                                         Storyboard.TargetProperty="StrokeDashOffset"
+                                                         From="0" To="-1" Duration="0:0:1.8"
+                                                         RepeatBehavior="Forever"/>
+                                        <DoubleAnimation Storyboard.TargetName="CockpitWaveSpark"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         From="0.08" To="0.9" Duration="0:0:1.5"
+                                                         AutoReverse="True" RepeatBehavior="Forever"/>
                                         <DoubleAnimation Storyboard.TargetName="CockpitOrbit"
                                                          Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
                                                          From="0" To="360" Duration="0:0:28"
@@ -316,6 +324,17 @@
                                 <Path.Effect>
                                     <DropShadowEffect Color="#C084FC" BlurRadius="22"
                                                       ShadowDepth="0" Opacity="0.9"/>
+                                </Path.Effect>
+                            </Path>
+                            <Path x:Name="CockpitWaveSpark"
+                                  Data="M 0,190 C 170,65 255,300 420,185 S 700,75 920,190"
+                                  Stroke="#FFFFFF" StrokeThickness="2"
+                                  StrokeDashArray="0.018,0.982" StrokeDashOffset="0"
+                                  Opacity="0.3" Stretch="Fill"
+                                  Margin="-50,100,-50,60">
+                                <Path.Effect>
+                                    <DropShadowEffect Color="#E9D5FF" BlurRadius="12"
+                                                      ShadowDepth="0" Opacity="0.95"/>
                                 </Path.Effect>
                             </Path>
                             <Ellipse x:Name="CockpitOrbit" Width="218" Height="218"
