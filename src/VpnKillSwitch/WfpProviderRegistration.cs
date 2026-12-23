@@ -188,9 +188,10 @@ public static class WfpProviderRegistration
                     : Marshal.PtrToStructure<Guid>(sublayer.ProviderKey);
 
                 if ((sublayer.Flags & SublayerPersistent) == 0 ||
-                    actualProvider != WfpPolicyIdentity.ProviderKey)
+                    actualProvider != WfpPolicyIdentity.ProviderKey ||
+                    sublayer.Weight != SublayerWeight)
                     throw new InvalidOperationException(
-                        "The existing Assistant WFP sublayer has unexpected ownership or lifetime.");
+                        "The existing Assistant WFP sublayer has unexpected ownership, lifetime, or arbitration weight.");
                 return;
             }
             finally
