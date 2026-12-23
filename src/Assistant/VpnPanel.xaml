@@ -16,11 +16,93 @@
         <SolidColorBrush x:Key="VpnAccent" Color="#A855F7"/>
 
         <Style x:Key="VpnCard" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource VpnSurface}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource VpnStroke}"/>
+            <Setter Property="Background" Value="{StaticResource SurfaceRaisedBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="18"/>
-            <Setter Property="Padding" Value="18"/>
+            <Setter Property="Padding" Value="20,18"/>
+        </Style>
+        <Style x:Key="VpnSettingsToggle" TargetType="{x:Type CheckBox}">
+            <Setter Property="Width" Value="42"/><Setter Property="Height" Value="24"/>
+            <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template"><Setter.Value>
+                <ControlTemplate TargetType="{x:Type CheckBox}">
+                    <Grid Width="42" Height="24">
+                        <Border x:Name="Track" Background="#17111F" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="12"/>
+                        <Ellipse x:Name="Thumb" Width="16" Height="16" Fill="#8B7B98" HorizontalAlignment="Left" Margin="4,0,0,0"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Track" Property="Background" Value="{StaticResource AccentGradientBrush}"/>
+                            <Setter TargetName="Track" Property="BorderBrush" Value="#B56CFF"/>
+                            <Setter TargetName="Thumb" Property="Fill" Value="#FFFFFF"/>
+                            <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
+                            <Setter TargetName="Thumb" Property="Margin" Value="0,0,4,0"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="#A855F7"/></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value></Setter>
+        </Style>
+        <Style x:Key="VpnSettingsComboBox" TargetType="{x:Type ComboBox}">
+            <Setter Property="Height" Value="44"/><Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+            <Setter Property="Background" Value="#08060D"/><Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="12,0"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/><Setter Property="FontSize" Value="13"/>
+            <Setter Property="ItemContainerStyle"><Setter.Value>
+                <Style TargetType="{x:Type ComboBoxItem}">
+                    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+                    <Setter Property="Background" Value="#100B18"/><Setter Property="Padding" Value="12,9"/>
+                    <Setter Property="Template"><Setter.Value>
+                        <ControlTemplate TargetType="{x:Type ComboBoxItem}">
+                            <Border x:Name="ItemSurface" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="ItemSurface" Property="Background" Value="#24152F"/></Trigger>
+                                <Trigger Property="IsSelected" Value="True"><Setter TargetName="ItemSurface" Property="Background" Value="#2A1838"/></Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value></Setter>
+                </Style>
+            </Setter.Value></Setter>
+            <Setter Property="Template"><Setter.Value>
+                <ControlTemplate TargetType="{x:Type ComboBox}">
+                    <Grid>
+                        <Border x:Name="ComboSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12"/>
+                        <ContentPresenter Margin="12,0,38,0" VerticalAlignment="Center" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"/>
+                        <ToggleButton Width="32" HorizontalAlignment="Right" Focusable="False" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" ClickMode="Press" Background="Transparent" BorderThickness="0">
+                            <Path Data="M 0 0 L 4 4 L 8 0" Stroke="#CDB8E8" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </ToggleButton>
+                        <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False" IsOpen="{TemplateBinding IsDropDownOpen}" PopupAnimation="Fade">
+                            <Border Background="#100B18" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="12" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ScrollViewer MaxHeight="220" CanContentScroll="True"><ItemsPresenter/></ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="ComboSurface" Property="BorderBrush" Value="#A855F7"/></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value></Setter>
+        </Style>
+        <Style x:Key="VpnSettingsBackButton" TargetType="{x:Type Button}">
+            <Setter Property="Width" Value="42"/><Setter Property="Height" Value="42"/>
+            <Setter Property="Foreground" Value="#D8B4FE"/><Setter Property="Background" Value="#100B18"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/><Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template"><Setter.Value>
+                <ControlTemplate TargetType="{x:Type Button}">
+                    <Border x:Name="BackSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="BackSurface" Property="BorderBrush" Value="#A855F7"/><Setter TargetName="BackSurface" Property="Background" Value="#1B1026"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value></Setter>
         </Style>
 
         <Style x:Key="VpnSectionTitle" TargetType="TextBlock">
@@ -568,7 +650,7 @@
                                                     <Button Tag="{Binding Id}" ToolTip="Изменить название"
                                                             Width="24" Height="24" Padding="0"
                                                             Background="Transparent" BorderThickness="0"
-                                                            Foreground="#C084FC" Click="EditSubscriptionName_Click">
+                                                            Foreground="{StaticResource AccentVioletBrush}" Click="EditSubscriptionName_Click">
                                                         <Viewbox Width="12" Height="12">
                                                             <Path Data="M 3,15 L 4,11 L 13,2 L 17,6 L 8,15 Z M 3,15 L 8,15"
                                                                   Stroke="#D8B4FE" StrokeThickness="1.5"
@@ -675,36 +757,33 @@
                 </Border>
                 <TextBlock Grid.Row="2" Grid.ColumnSpan="3"
                            Text="Подписки хранятся локально и защищаются Windows DPAPI."
-                           Foreground="#6F6479" FontSize="10" Margin="3,12,0,4"/>
+                           Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="3,12,0,4"/>
             </Grid>
         </ScrollViewer>
         <Grid x:Name="VpnSettingsView" Grid.RowSpan="3" Visibility="Collapsed"
-              Panel.ZIndex="10" Background="#F507060A">
+              Panel.ZIndex="10" Background="{StaticResource BackgroundBrush}">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
-                    <Grid Margin="0,0,0,20">
+                    <Grid Margin="0,0,0,24">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Button Width="42" Height="42" Click="CloseVpnSettings_Click"
-                                Background="#130D1C" Foreground="#D8B4FE"
-                                BorderBrush="#39264B" BorderThickness="1" Cursor="Hand"
-                                ToolTip="Вернуться к VPN">
+                        <Button Style="{StaticResource VpnSettingsBackButton}" Click="CloseVpnSettings_Click" ToolTip="Вернуться к VPN">
                             <TextBlock Text="‹" FontSize="28" Margin="0,-5,0,0"/>
                         </Button>
                         <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
                             <TextBlock Text="Настройки VPN" Foreground="#F8F4FA"
                                        FontFamily="Segoe UI Semibold" FontSize="25"/>
                             <TextBlock Text="Управление подключением, безопасностью и поведением VPN"
-                                       Foreground="{StaticResource VpnMuted}" FontSize="12" Margin="0,4,0,0"/>
+                                       Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" Margin="0,5,0,0"/>
                         </StackPanel>
                     </Grid>
 
                     <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="ПОДКЛЮЧЕНИЕ" Foreground="#C084FC"
-                                       FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
+                                       FontSize="11" FontWeight="Bold" Margin="0,0,0,16"/>
                             <Grid Margin="0,0,0,14">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -714,10 +793,10 @@
                                     <TextBlock Text="Автоматическое подключение"
                                                Style="{StaticResource VpnSectionTitle}"/>
                                     <TextBlock Text="При запуске Assistant восстановить последний выбранный сервер и запросить подключение. Нужна сохранённая подписка."
-                                               Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                               Foreground="{StaticResource TextSecondaryBrush}" FontSize="12"
                                                TextWrapping="Wrap" Margin="0,4,0,0"/>
                                 </StackPanel>
-                                <CheckBox x:Name="AutoConnectCheckBox" Grid.Column="1"
+                                <CheckBox Style="{StaticResource VpnSettingsToggle}" x:Name="AutoConnectCheckBox" Grid.Column="1"
                                           VerticalAlignment="Center" IsChecked="False"
                                           Checked="AutoConnect_Changed" Unchecked="AutoConnect_Changed"
                                           Foreground="#D8B4FE"
@@ -736,7 +815,7 @@
                                                Foreground="{StaticResource VpnMuted}" FontSize="11"
                                                TextWrapping="Wrap" Margin="0,4,12,0"/>
                                 </StackPanel>
-                                <CheckBox x:Name="AutoReconnectCheckBox" Grid.Column="1"
+                                <CheckBox Style="{StaticResource VpnSettingsToggle}" x:Name="AutoReconnectCheckBox" Grid.Column="1"
                                           VerticalAlignment="Center" IsChecked="False"
                                           Checked="AutoReconnect_Changed" Unchecked="AutoReconnect_Changed"
                                           Foreground="#D8B4FE" ToolTip="Автоматически восстанавливать VPN после неожиданного обрыва"/>
@@ -752,10 +831,7 @@
                             <TextBlock Text="Используются публичные DNS-адреса из активных настроек Windows. Локальные адреса роутера исключаются, чтобы DNS не обходил удалённый туннель."
                                        Foreground="{StaticResource VpnMuted}" FontSize="11"
                                        TextWrapping="Wrap" Margin="0,4,0,10"/>
-                            <ComboBox x:Name="DnsProfileCombo" Height="38" SelectedValuePath="Tag" SelectedIndex="1"
-                                      SelectionChanged="DnsProfileCombo_SelectionChanged"
-                                      Background="#100B18" Foreground="#D8B4FE"
-                                      BorderBrush="#39264B">
+                            <ComboBox x:Name="DnsProfileCombo" Style="{StaticResource VpnSettingsComboBox}" SelectedValuePath="Tag" SelectedIndex="1" SelectionChanged="DnsProfileCombo_SelectionChanged">
                                 <ComboBoxItem Content="Публичные DNS Windows" Tag="system"/>
                                 <ComboBoxItem Content="Cloudflare · 1.1.1.1" Tag="cloudflare"/>
                                 <ComboBoxItem Content="Google · 8.8.8.8" Tag="google"/>
@@ -763,7 +839,7 @@
                             </ComboBox>
                             <TextBlock x:Name="DnsSettingsStatusText"
                                        Text="Профиль применяется при следующем подключении VPN."
-                                       Foreground="#8B7B98" FontSize="10" Margin="0,8,0,0"/>
+                                       Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,8,0,0"/>
                             <Button x:Name="ApplyDnsNowButton"
                                     Content="Переподключить с новым DNS"
                                     Style="{StaticResource VpnSecondaryButton}"
@@ -789,7 +865,7 @@
                                                Foreground="{StaticResource VpnMuted}" FontSize="11"
                                                TextWrapping="Wrap" Margin="0,4,12,0"/>
                                 </StackPanel>
-                                <CheckBox x:Name="KillSwitchCheckBox" Grid.Column="1"
+                                <CheckBox Style="{StaticResource VpnSettingsToggle}" x:Name="KillSwitchCheckBox" Grid.Column="1"
                                           VerticalAlignment="Center" IsChecked="False"
                                           Checked="KillSwitch_Changed" Unchecked="KillSwitch_Changed"
                                           Foreground="#D8B4FE"
@@ -797,7 +873,7 @@
                             </Grid>
                             <TextBlock x:Name="KillSwitchStatusText"
                                        Text="Выключен. Защита будет включена при следующем подключении VPN."
-                                       Foreground="#D6A7F7" FontSize="11" TextWrapping="Wrap"
+                                       Foreground="{StaticResource AccentVioletBrush}" FontSize="12" TextWrapping="Wrap"
                                        Margin="0,10,0,0"/>
                         </StackPanel>
                     </Border>
@@ -817,7 +893,7 @@
                         </StackPanel>
                     </Border>
                     <TextBlock Text="Настройки, которые ещё не подключены к VPN-движку, намеренно отключены — они не имитируют работу."
-                               Foreground="#756A80" FontSize="10" TextWrapping="Wrap"
+                               Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" TextWrapping="Wrap"
                                Margin="3,0,3,12"/>
                 </StackPanel>
             </ScrollViewer>
