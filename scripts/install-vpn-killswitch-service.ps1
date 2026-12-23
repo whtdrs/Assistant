@@ -86,10 +86,15 @@ if ($LASTEXITCODE -ne 0) { throw "Could not set the service description." }
 & sc.exe failure $serviceName reset= 86400 actions= restart/5000/restart/15000/restart/60000
 if ($LASTEXITCODE -ne 0) { throw "Could not configure service recovery actions." }
 
+& sc.exe sdset $serviceName "D:P(A;;GA;;;SY)(A;;GA;;;BA)" | Out-Null
+if ($LASTEXITCODE -ne 0) {
+    throw "Could not restrict Kill Switch service controls to SYSTEM and Administrators."
+}
+
 Start-Service -Name $serviceName
 $service = Get-Service -Name $serviceName
 if ($service.Status -ne "Running") {
     throw "Assistant VPN protection service did not reach the Running state."
 }
 Write-Host "Assistant VPN protection service installed and running."
-Write-Host "This build registers only the persistent WFP provider and sublayer; it does not block or redirect network traffic."
+Write-Host "The service is ready but does not arm a network policy until an authenticated administrative command requests it."

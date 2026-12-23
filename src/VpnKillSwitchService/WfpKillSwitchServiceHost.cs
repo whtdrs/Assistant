@@ -475,11 +475,17 @@ internal sealed class WfpKillSwitchServiceHost : IDisposable
                 System.Net.IPAddress.Parse("fdfe:dcba:9876::1")
             };
             if (NetworkInterface.GetAllNetworkInterfaces().Any(network =>
-                    network.OperationalStatus == OperationalStatus.Up &&
-                    (network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
-                     network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase)) &&
-                    network.GetIPProperties().UnicastAddresses.Any(unicast =>
-                        tunnelAddresses.Any(address => address.Equals(unicast.Address)))))
+                {
+                    if (network.OperationalStatus != OperationalStatus.Up ||
+                        (!network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) &&
+                         !network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase)))
+                        return false;
+
+                    var properties = network.GetIPProperties();
+                    var hasTunnelAddress = properties.UnicastAddresses.Any(unicast =>
+                        tunnelAddresses.Any(address => address.Equals(unicast.Address)));
+                    return hasTunnelAddress || VpnRouteMonitor.IsTrafficRoutedThrough(network);
+                }))
                 return false;
         }
         catch
