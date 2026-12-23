@@ -18,8 +18,8 @@ internal static class WfpNative
     internal const uint FwpUint32 = 3;
     internal const uint FwpUint64 = 4;
     internal const uint FwpByteBlobType = 12;
-    internal const uint FwpV4AddrMask = 19;
-    internal const uint FwpV6AddrMask = 20;
+    internal const uint FwpV4AddrMask = 0x100;
+    internal const uint FwpV6AddrMask = 0x101;
     internal const uint FwpActionBlock = 0x1001;
     internal const uint FwpActionPermit = 0x1002;
     internal const uint FwpEFilterNotFound = 0x80320003;
