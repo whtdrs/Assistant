@@ -3,6 +3,24 @@ namespace Assistant.Services;
 /// <summary>Builds a safe, deterministic endpoint list for automatic VPN recovery.</summary>
 public static class VpnReconnectCandidateSelector
 {
+    public static bool ContainsSubscriptionServer(
+        IReadOnlyList<VpnServer> servers,
+        VpnServer server,
+        Guid subscriptionId)
+    {
+        ArgumentNullException.ThrowIfNull(servers);
+        ArgumentNullException.ThrowIfNull(server);
+        if (subscriptionId == Guid.Empty)
+            return false;
+
+        var fingerprint = VpnServerIdentity.CreateFingerprint(server.Address);
+        return servers.Any(candidate => candidate is not null &&
+            string.Equals(candidate.SourceSubscriptionId, subscriptionId.ToString("D"),
+                StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(VpnServerIdentity.CreateFingerprint(candidate.Address), fingerprint,
+                StringComparison.Ordinal));
+    }
+
     public static IReadOnlyList<VpnServer> Select(
         VpnServer primary,
         IReadOnlyList<VpnServer> fallbackServers)
