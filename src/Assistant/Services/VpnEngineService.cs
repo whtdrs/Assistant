@@ -810,8 +810,13 @@ public sealed class VpnEngineService : IVpnEngine, IVpnReconnectFailover
         Volatile.Write(ref _reconnectCancellation, cancellation);
         var attempt = 0;
 
+        // Keep the user's originally selected endpoint as the preferred target
+        // across repeated recovery cycles, even after a backup became the active server.
+        var reconnectPrimary = Volatile.Read(ref _reconnectPrimaryServer) ?? server;
+
         IReadOnlyList<VpnServer> GetCurrentCandidates() =>
-            VpnReconnectCandidateSelector.Select(server, Volatile.Read(ref _reconnectFallbackServers));
+            VpnReconnectCandidateSelector.Select(
+                reconnectPrimary, Volatile.Read(ref _reconnectFallbackServers));
 
         bool IsCurrentReconnectTarget()
         {
