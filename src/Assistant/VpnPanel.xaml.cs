@@ -435,6 +435,26 @@ public partial class VpnPanel : UserControl
         UpdateSubscriptionServerSelectionVisuals();
     }
 
+    private static FrameworkElement CreateSubscriptionToggleRow(CheckBox toggle, string label, Thickness margin)
+    {
+        var row = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = margin
+        };
+        row.Children.Add(toggle);
+        row.Children.Add(new TextBlock
+        {
+            Text = label,
+            Foreground = new SolidColorBrush(Color.FromRgb(216, 180, 254)),
+            FontSize = 11,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(10, 0, 0, 0)
+        });
+        return row;
+    }
+
     private void ShowVpnModal()
     {
         var wasVisible = VpnModalOverlay.Visibility == Visibility.Visible;
@@ -2306,6 +2326,7 @@ public partial class VpnPanel : UserControl
         var nameInput = new TextBox
         {
             Text = subscription.Name,
+            Style = (Style)FindResource("VpnInput"),
             Height = 40,
             Padding = new Thickness(12, 8, 12, 8),
             Background = new SolidColorBrush(Color.FromRgb(8, 6, 13)),
@@ -2319,6 +2340,7 @@ public partial class VpnPanel : UserControl
         var addressInput = new TextBox
         {
             Text = subscription.Address,
+            Style = (Style)FindResource("VpnInput"),
             Height = 68,
             Padding = new Thickness(12, 9, 12, 9),
             Background = new SolidColorBrush(Color.FromRgb(8, 6, 13)),
@@ -2347,26 +2369,23 @@ public partial class VpnPanel : UserControl
             Content = "Зашифрованная подписка",
             IsChecked = subscription.IsEncrypted,
             IsEnabled = false,
-            Foreground = new SolidColorBrush(Color.FromRgb(196, 160, 232)),
-            FontSize = 11,
-            Margin = new Thickness(0, 10, 0, 0)
+            Style = (Style)FindResource("VpnSettingsToggle"),
+            Margin = new Thickness(0)
         };
         var hideServerSettingsInput = new CheckBox
         {
             Content = "Скрыть настройки сервера",
             IsChecked = subscription.HideServerSettings,
-            Foreground = new SolidColorBrush(Color.FromRgb(216, 180, 254)),
-            FontSize = 11,
-            Margin = new Thickness(0, 12, 0, 0),
+            Style = (Style)FindResource("VpnSettingsToggle"),
+            Margin = new Thickness(0),
             Cursor = System.Windows.Input.Cursors.Hand
         };
         var allowInsecureInput = new CheckBox
         {
             Content = "Разрешить небезопасное подключение (HTTP)",
             IsChecked = subscription.AllowInsecureConnection,
-            Foreground = new SolidColorBrush(Color.FromRgb(216, 180, 254)),
-            FontSize = 11,
-            Margin = new Thickness(0, 10, 0, 0),
+            Style = (Style)FindResource("VpnSettingsToggle"),
+            Margin = new Thickness(0),
             Cursor = System.Windows.Input.Cursors.Hand
         };
         var securityInfo = new TextBlock
@@ -2435,9 +2454,9 @@ public partial class VpnPanel : UserControl
             Margin = new Thickness(0, 14, 0, 7)
         });
         dialogContent.Children.Add(addressInput);
-        dialogContent.Children.Add(encryptedSubscriptionStatus);
-        dialogContent.Children.Add(hideServerSettingsInput);
-        dialogContent.Children.Add(allowInsecureInput);
+        dialogContent.Children.Add(CreateSubscriptionToggleRow(encryptedSubscriptionStatus, "Зашифрованная подписка", new Thickness(0, 10, 0, 0)));
+        dialogContent.Children.Add(CreateSubscriptionToggleRow(hideServerSettingsInput, "Скрыть настройки сервера", new Thickness(0, 12, 0, 0)));
+        dialogContent.Children.Add(CreateSubscriptionToggleRow(allowInsecureInput, "Разрешить небезопасное подключение (HTTP)", new Thickness(0, 10, 0, 0)));
         dialogContent.Children.Add(encryptionInfo);
         dialogContent.Children.Add(securityInfo);
         var actions = new StackPanel
