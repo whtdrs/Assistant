@@ -77,7 +77,7 @@
                         </ToggleButton>
                         <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False" IsOpen="{TemplateBinding IsDropDownOpen}" PopupAnimation="Fade">
                             <Border Background="#100B18" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="12" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
-                                <ScrollViewer MaxHeight="220" CanContentScroll="True"><ItemsPresenter/></ScrollViewer>
+                                <ScrollViewer local:SmoothScrollBehavior.IsEnabled="True" MaxHeight="220" CanContentScroll="True"><ItemsPresenter/></ScrollViewer>
                             </Border>
                         </Popup>
                     </Grid>
@@ -376,7 +376,7 @@
             </Button>
         </Grid>
 
-        <ScrollViewer x:Name="VpnMainContent" Grid.Row="2" VerticalScrollBarVisibility="Auto"
+        <ScrollViewer local:SmoothScrollBehavior.IsEnabled="True" x:Name="VpnMainContent" Grid.Row="2" VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
             <Grid>
                 <Grid.RowDefinitions>
@@ -609,7 +609,7 @@
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto"
+                        <ScrollViewer local:SmoothScrollBehavior.IsEnabled="True" Grid.Row="0" VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Margin="14,14,14,16">
                                 <Grid Margin="0,0,0,12">
@@ -896,7 +896,7 @@
         </ScrollViewer>
         <Grid x:Name="VpnSettingsView" Grid.RowSpan="3" Visibility="Collapsed"
               Panel.ZIndex="10" Background="{StaticResource BackgroundBrush}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,18,24,20">
+            <ScrollViewer local:SmoothScrollBehavior.IsEnabled="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,18,24,20">
                 <StackPanel>
                     <Grid Margin="0,0,0,24">
                         <Grid.ColumnDefinitions>
@@ -1129,7 +1129,7 @@
                 <Border.Effect>
                     <DropShadowEffect BlurRadius="30" ShadowDepth="8" Opacity="0.48" Color="#000000"/>
                 </Border.Effect>
-                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                <ScrollViewer local:SmoothScrollBehavior.IsEnabled="True" VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
                     <ContentControl x:Name="VpnModalContent"/>
                 </ScrollViewer>
