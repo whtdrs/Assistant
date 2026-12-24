@@ -2127,34 +2127,29 @@ public partial class VpnPanel : UserControl
 
         var enabled = new CheckBox
         {
-            Content = "Включить маршрутизацию приложений напрямую",
             IsChecked = subscription.RoutingEnabled,
-            Foreground = new SolidColorBrush(Color.FromRgb(216, 180, 254)),
-            Margin = new Thickness(0, 0, 0, 12),
-            FontSize = 12
+            Style = (Style)FindResource("VpnSettingsToggle"),
+            Margin = new Thickness(0)
         };
         var ignoreImported = new CheckBox
         {
-            Content = "Игнорировать импорт роутинга",
             IsChecked = subscription.IgnoreImportedRouting,
             IsEnabled = importedRuleCount > 0,
             ToolTip = importedRuleCount > 0
                 ? $"Игнорировать импортированные правила ({importedRuleCount})."
                 : "В этой подписке нет импортированных правил.",
-            Foreground = new SolidColorBrush(Color.FromRgb(216, 180, 254)),
-            Margin = new Thickness(0, 0, 0, 8),
-            FontSize = 12
+            Style = (Style)FindResource("VpnSettingsToggle"),
+            Margin = new Thickness(0)
         };
         var processNames = new TextBox
         {
             Text = subscription.RoutingProcessNames,
-            MinHeight = 86,
-            Padding = new Thickness(12, 9, 12, 9),
-            Background = new SolidColorBrush(Color.FromRgb(8, 6, 13)),
-            Foreground = new SolidColorBrush(Color.FromRgb(248, 244, 250)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(57, 38, 75)),
-            BorderThickness = new Thickness(1),
-            CaretBrush = new SolidColorBrush(Color.FromRgb(192, 132, 252)),
+            Style = (Style)FindResource("VpnInput"),
+            MinHeight = 112,
+            Height = 112,
+            Padding = new Thickness(12, 10, 12, 10),
+            VerticalContentAlignment = VerticalAlignment.Top,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
             FontSize = 12,
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
@@ -2178,20 +2173,19 @@ public partial class VpnPanel : UserControl
         };
         var save = new Button
         {
-            Content = "Сохранить", Width = 112, Height = 36, IsDefault = true,
-            Background = new SolidColorBrush(Color.FromRgb(124, 58, 237)),
-            Foreground = Brushes.White, BorderThickness = new Thickness(0),
-            Cursor = System.Windows.Input.Cursors.Hand
+            Content = "Сохранить", Width = 112, Height = 40, IsDefault = true,
+            Style = (Style)FindResource("VpnActionButton")
         };
         var cancel = new Button
         {
-            Content = "Отмена", Width = 92, Height = 36, IsCancel = true,
-            Background = new SolidColorBrush(Color.FromRgb(19, 13, 28)),
-            Foreground = new SolidColorBrush(Color.FromRgb(216, 180, 254)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(57, 38, 75)),
-            BorderThickness = new Thickness(1), Cursor = System.Windows.Input.Cursors.Hand
+            Content = "Отмена", Width = 92, Height = 40, IsCancel = true,
+            Style = (Style)FindResource("VpnSecondaryButton")
         };
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
         actions.Children.Add(cancel);
         actions.Children.Add(save);
         var editorError = new TextBlock
@@ -2202,13 +2196,28 @@ public partial class VpnPanel : UserControl
             Margin = new Thickness(0, 0, 0, 12),
             Visibility = Visibility.Collapsed
         };
-        var content = new StackPanel { Margin = new Thickness(20) };
-        content.Children.Add(new TextBlock { Text = subscription.Name, Foreground = Brushes.White, FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 16) });
-        content.Children.Add(enabled);
-        content.Children.Add(new TextBlock { Text = "Имена процессов (.exe)", Foreground = new SolidColorBrush(Color.FromRgb(196, 160, 232)), FontSize = 11, Margin = new Thickness(0, 0, 0, 7) });
+        var content = new StackPanel { Margin = new Thickness(2) };
+        content.Children.Add(new TextBlock
+        {
+            Text = subscription.Name,
+            Foreground = Brushes.White,
+            FontSize = 16,
+            FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(0, 0, 0, 16)
+        });
+        content.Children.Add(CreateSubscriptionToggleRow(enabled,
+            "Включить маршрутизацию приложений напрямую", new Thickness(0, 0, 0, 14)));
+        content.Children.Add(new TextBlock
+        {
+            Text = "Имена процессов (.exe)",
+            Foreground = new SolidColorBrush(Color.FromRgb(196, 160, 232)),
+            FontSize = 11,
+            Margin = new Thickness(0, 0, 0, 7)
+        });
         content.Children.Add(processNames);
         content.Children.Add(note);
-        content.Children.Add(ignoreImported);
+        content.Children.Add(CreateSubscriptionToggleRow(ignoreImported,
+            "Игнорировать импорт роутинга", new Thickness(0, 0, 0, 8)));
         content.Children.Add(importNote);
         content.Children.Add(editorError);
         content.Children.Add(actions);
