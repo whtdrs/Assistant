@@ -186,17 +186,11 @@ public partial class VpnPanel : UserControl
     private VpnSubscription? _draggedSubscription;
     private Guid? _pingSubscriptionId;
     private DateTimeOffset? _nextAutoUpdateAttemptAt;
-    private readonly Stopwatch _fluxOrbitClock = Stopwatch.StartNew();
-    private TimeSpan _lastFluxOrbitFrame;
-    private double _fluxOrbitDegreesPerSecond = 24;
-    private double _fluxOrbitPhaseDegrees;
-    private bool _isFluxOrbitSubscribed;
 
     public VpnPanel()
     {
         InitializeComponent();
         LoadNetworkMapImage();
-        IsVisibleChanged += VpnPanel_IsVisibleChanged;
         var vpnSettings = VpnSettingsStore.Load();
         VpnEngineModeCombo.SelectedValue = vpnSettings.EngineMode;
         DnsProfileCombo.SelectedValue = vpnSettings.DnsProfile;
@@ -271,7 +265,6 @@ public partial class VpnPanel : UserControl
         _pingCancellation?.Cancel();
         _pingCancellation?.Dispose();
         _pingCancellation = null;
-        StopFluxOrbitAnimation();
         _engine.StatusChanged -= Engine_StatusChanged;
         try
         {
@@ -1483,108 +1476,6 @@ public partial class VpnPanel : UserControl
              (!_isRefreshing && ServersList.SelectedItem is VpnServer));
         DisconnectVpnButton.IsEnabled = connected && !_isConnecting && !_isDisconnecting;
         KillSwitchCheckBox.IsEnabled = !_isConnecting && !_isDisconnecting;
-    }
-
-    private void VpnPanel_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
-    {
-        if (e.NewValue is true)
-        {
-            if (_shutdownStarted || _isFluxOrbitSubscribed)
-                return;
-
-            _lastFluxOrbitFrame = _fluxOrbitClock.Elapsed;
-            CompositionTarget.Rendering += UpdateFluxOrbitAnimation;
-            _isFluxOrbitSubscribed = true;
-            return;
-        }
-
-        StopFluxOrbitAnimation();
-    }
-
-    private void StopFluxOrbitAnimation()
-    {
-        if (!_isFluxOrbitSubscribed)
-            return;
-
-        CompositionTarget.Rendering -= UpdateFluxOrbitAnimation;
-        _isFluxOrbitSubscribed = false;
-    }
-
-    private void UpdateFluxOrbitAnimation(object? sender, EventArgs e)
-    {
-        if (_shutdownStarted)
-            return;
-
-        var now = _fluxOrbitClock.Elapsed;
-        var deltaSeconds = (now - _lastFluxOrbitFrame).TotalSeconds;
-        _lastFluxOrbitFrame = now;
-        if (deltaSeconds <= 0 || deltaSeconds > 0.1)
-            return;
-
-        // Accelerate while the tunnel is being established, then ease down to a
-        // calm continuous orbit once the engine confirms the connection.
-        var targetSpeed = _isDisconnecting
-            ? 150d
-            : _isConnecting && !_engine.IsConnected
-                ? 240d
-                : _engine.IsConnected
-                    ? 16d
-                    : 24d;
-
-        var easing = 1d - Math.Exp(-deltaSeconds * 2.8d);
-        _fluxOrbitDegreesPerSecond +=
-            (targetSpeed - _fluxOrbitDegreesPerSecond) * easing;
-
-        _fluxOrbitPhaseDegrees =
-            (_fluxOrbitPhaseDegrees + _fluxOrbitDegreesPerSecond * deltaSeconds) % 360d;
-
-        // The orbital paths remain fixed and horizontal. Individual satellites
-        // travel around the elliptical paths, creating actual orbital motion.
-        PositionFluxSatellite(FluxSatellite1, 260, 125, _fluxOrbitPhaseDegrees);
-        PositionFluxSatellite(FluxSatellite2, 252, 119, _fluxOrbitPhaseDegrees + 45);
-        PositionFluxSatellite(FluxSatellite3, 244, 111, _fluxOrbitPhaseDegrees + 112);
-        PositionFluxSatellite(FluxSatellite4, 235, 102, _fluxOrbitPhaseDegrees + 188);
-        PositionFluxSatellite(FluxSatellite5, 224, 92, _fluxOrbitPhaseDegrees + 236);
-        PositionFluxSatellite(FluxSatellite6, 252, 119, _fluxOrbitPhaseDegrees + 284);
-        PositionFluxSatellite(FluxSatellite7, 235, 102, _fluxOrbitPhaseDegrees + 326);
-        PositionFluxSatellite(FluxSatellite8, 244, 111, _fluxOrbitPhaseDegrees + 68);
-
-        // Slow moving specular sweeps make the faceted prism feel like lit glass.
-        // The core itself never pulses or scales.
-        var t = now.TotalSeconds;
-        var motion = _isConnecting ? 1.7d : _engine.IsConnected ? 0.72d : 1d;
-        CoreSweepRotationA.Angle = Math.Sin(t * 0.34d) * 13d * motion;
-        CoreSweepRotationB.Angle = Math.Cos(t * 0.27d + 0.8d) * 9d * motion;
-
-        var driftA = t * (_isConnecting ? 1.25d : 0.38d);
-        var driftB = -t * (_isConnecting ? 0.86d : 0.27d) + 2.1d;
-        PositionCoreLight(CoreDriftLightA, 165d + 72d * Math.Cos(driftA),
-            165d + 55d * Math.Sin(driftA * 0.83d));
-        PositionCoreLight(CoreDriftLightB, 165d + 48d * Math.Cos(driftB),
-            165d + 83d * Math.Sin(driftB * 0.72d));
-    }
-
-    private static void PositionCoreLight(
-        System.Windows.Shapes.Ellipse light,
-        double centerX,
-        double centerY)
-    {
-        System.Windows.Controls.Canvas.SetLeft(light, centerX - light.Width / 2d);
-        System.Windows.Controls.Canvas.SetTop(light, centerY - light.Height / 2d);
-    }
-
-    private static void PositionFluxSatellite(
-        System.Windows.Shapes.Ellipse satellite,
-        double radiusX,
-        double radiusY,
-        double phaseDegrees)
-    {
-        if (satellite.RenderTransform is not TranslateTransform transform)
-            return;
-
-        var radians = phaseDegrees * Math.PI / 180d;
-        transform.X = radiusX * Math.Cos(radians);
-        transform.Y = radiusY * Math.Sin(radians);
     }
 
     private void UpdateCockpitVisualState(bool connected)
