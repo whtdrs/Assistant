@@ -101,8 +101,8 @@ public partial class VpnPanel : UserControl
         VpnEngineModeCombo.SelectedValue = vpnSettings.EngineMode;
         DnsProfileCombo.SelectedValue = vpnSettings.DnsProfile;
         CustomDnsAddressesTextBox.Text = vpnSettings.CustomDnsAddresses;
-        CustomDnsEditorPanel.Visibility = vpnSettings.DnsProfile == "custom"
-            ? Visibility.Visible : Visibility.Collapsed;
+        SetAnimatedVisibility(CustomDnsEditorPanel, vpnSettings.DnsProfile == "custom"
+            ? Visibility.Visible : Visibility.Collapsed);
         AutoReconnectCheckBox.IsChecked = vpnSettings.AutoReconnect;
         AutoConnectCheckBox.IsChecked = vpnSettings.AutoConnect;
         KillSwitchCheckBox.IsChecked = vpnSettings.KillSwitchEnabled;
@@ -1288,18 +1288,18 @@ public partial class VpnPanel : UserControl
     {
         var connected = _engine.IsConnected;
         var hasSelectedServer = ServersList.SelectedItem is VpnServer;
-        SessionMetricPanel.Visibility = connected
+        SetAnimatedVisibility(SessionMetricPanel, connected
             ? Visibility.Visible
-            : Visibility.Collapsed;
-        ProtocolMetricPanel.Visibility = hasSelectedServer
+            : Visibility.Collapsed);
+        SetAnimatedVisibility(ProtocolMetricPanel, hasSelectedServer
             ? Visibility.Visible
-            : Visibility.Collapsed;
-        SelectedNodeCard.Visibility = hasSelectedServer
+            : Visibility.Collapsed);
+        SetAnimatedVisibility(SelectedNodeCard, hasSelectedServer
             ? Visibility.Visible
-            : Visibility.Collapsed;
-        RouteVpnNodePanel.Visibility = hasSelectedServer
+            : Visibility.Collapsed);
+        SetAnimatedVisibility(RouteVpnNodePanel, hasSelectedServer
             ? Visibility.Visible
-            : Visibility.Collapsed;
+            : Visibility.Collapsed);
         UpdateCockpitVisualState(connected);
         ConnectButtonStateText.Text = _isDisconnecting
             ? "Отключение…"
