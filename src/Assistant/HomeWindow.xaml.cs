@@ -577,8 +577,15 @@ public partial class HomeWindow : Window
     {
         try
         {
-            _hardwareMonitor = await Task.Run(() => new HardwareMonitorService());
+            var hardwareMonitor = await Task.Run(() => new HardwareMonitorService());
+            if (_isShuttingDown || _isClosingAfterVpnShutdown)
+                return;
+
+            _hardwareMonitor = hardwareMonitor;
             await RefreshHardwareSnapshotAsync();
+            if (_isShuttingDown || _isClosingAfterVpnShutdown)
+                return;
+
             _sensorTimer.Tick += async (_, _) => await RefreshHardwareSnapshotAsync();
             _sensorTimer.Start();
         }
@@ -594,6 +601,9 @@ public partial class HomeWindow : Window
         try
         {
             var snapshot = await _hardwareMonitor.ReadSnapshotAsync();
+            if (_isShuttingDown || _isClosingAfterVpnShutdown || !IsLoaded)
+                return;
+
             CpuNameText.Text = snapshot.CpuName;
             GpuNameText.Text = snapshot.GpuName + " | " + snapshot.GpuMemorySummary;
             CpuUsageText.Text = FormatPercent(snapshot.CpuUsage);
