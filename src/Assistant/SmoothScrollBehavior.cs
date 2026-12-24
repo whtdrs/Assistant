@@ -32,10 +32,22 @@ public static class SmoothScrollBehavior
         if ((bool)e.NewValue)
         {
             viewer.PreviewMouseWheel += OnPreviewMouseWheel;
+            viewer.Unloaded += OnViewerUnloaded;
             return;
         }
 
         viewer.PreviewMouseWheel -= OnPreviewMouseWheel;
+        viewer.Unloaded -= OnViewerUnloaded;
+        if (viewer.GetValue(StateProperty) is ScrollAnimationState state)
+            state.StopTracking();
+        viewer.ClearValue(StateProperty);
+    }
+
+    private static void OnViewerUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ScrollViewer viewer)
+            return;
+
         if (viewer.GetValue(StateProperty) is ScrollAnimationState state)
             state.StopTracking();
         viewer.ClearValue(StateProperty);
@@ -162,6 +174,16 @@ public static class SmoothScrollBehavior
         {
             if (_applyingAnimatedOffset)
                 return;
+
+            // Extent/viewport changes are not user scrolling. Keep the active
+            // animation alive, but clamp its destination to the new scroll range.
+            if (Math.Abs(e.VerticalChange) < 0.01)
+            {
+                var clampedTarget = Math.Clamp(TargetOffset, 0, _viewer.ScrollableHeight);
+                if (Math.Abs(clampedTarget - TargetOffset) >= 0.01)
+                    AnimateTo(clampedTarget);
+                return;
+            }
 
             // Scrollbar dragging, keyboard navigation and external ScrollTo calls
             // must become the new origin for the next animated wheel movement.
