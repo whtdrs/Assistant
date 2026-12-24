@@ -41,13 +41,16 @@ public static class SmoothScrollBehavior
             !SystemParameters.ClientAreaAnimation || viewer.ScrollableHeight <= 0)
             return;
 
-        if (FindNearestScrollViewer(e.OriginalSource as DependencyObject) != viewer)
+        var nearestViewer = FindNearestScrollViewer(e.OriginalSource as DependencyObject);
+        if (nearestViewer is not null &&
+            !ReferenceEquals(nearestViewer, viewer) &&
+            CanScroll(nearestViewer, e.Delta))
+            return;
+
+        if (!CanScroll(viewer, e.Delta))
             return;
 
         var direction = Math.Sign(e.Delta);
-        if ((direction < 0 && viewer.VerticalOffset >= viewer.ScrollableHeight) ||
-            (direction > 0 && viewer.VerticalOffset <= 0))
-            return;
 
         var state = (ScrollAnimationState?)viewer.GetValue(StateProperty);
         if (state is null)
@@ -61,6 +64,14 @@ public static class SmoothScrollBehavior
         var target = Math.Clamp(state.TargetOffset - (direction * distance), 0, viewer.ScrollableHeight);
         state.AnimateTo(target);
         e.Handled = true;
+    }
+
+    private static bool CanScroll(ScrollViewer viewer, int delta)
+    {
+        const double edgeTolerance = 0.5;
+        return delta > 0
+            ? viewer.VerticalOffset > edgeTolerance
+            : delta < 0 && viewer.VerticalOffset < viewer.ScrollableHeight - edgeTolerance;
     }
 
     private static ScrollViewer? FindNearestScrollViewer(DependencyObject? source)
