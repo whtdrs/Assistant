@@ -72,6 +72,22 @@ public partial class VpnPanel : UserControl
         _subscriptionUpdateTimer.Start();
     }
 
+    private static VpnSubscription ApplySubscriptionMetadata(
+        VpnSubscription subscription,
+        VpnSubscriptionMetadata? metadata)
+    {
+        if (metadata is null)
+            return subscription;
+
+        return subscription with
+        {
+            TrafficUploadBytes = metadata.UploadBytes ?? subscription.TrafficUploadBytes,
+            TrafficDownloadBytes = metadata.DownloadBytes ?? subscription.TrafficDownloadBytes,
+            TrafficTotalBytes = metadata.TotalBytes ?? subscription.TrafficTotalBytes,
+            ExpiresAt = metadata.ExpiresAt ?? subscription.ExpiresAt
+        };
+    }
+
     private void LoadNetworkMapImage()
     {
         var encodedMapPath = Path.Combine(AppContext.BaseDirectory, "Assets", "vpn-network-map.webp.b64");
@@ -1349,12 +1365,12 @@ public partial class VpnPanel : UserControl
         try
         {
             var loadResult = await _loader.LoadWithRoutingAsync(subscription);
-            var updated = subscription with
+            var updated = ApplySubscriptionMetadata(subscription with
             {
                 Servers = loadResult.Servers,
                 ImportedRoutingRules = loadResult.RoutingRules,
                 LastUpdatedAt = DateTimeOffset.UtcNow
-            };
+            }, loadResult.Metadata);
             ReplaceSubscription(updated);
             _store.Save(_subscriptions);
             RefreshList();
@@ -1457,12 +1473,12 @@ public partial class VpnPanel : UserControl
                 try
                 {
                     var loadResult = await _loader.LoadWithRoutingAsync(current);
-                    refreshedSubscriptions[index] = current with
+                    refreshedSubscriptions[index] = ApplySubscriptionMetadata(current with
                     {
                         Servers = loadResult.Servers,
                         ImportedRoutingRules = loadResult.RoutingRules,
                         LastUpdatedAt = DateTimeOffset.UtcNow
-                    };
+                    }, loadResult.Metadata);
                     refreshedServerSets.Add((current.Id, loadResult.Servers));
                     updatedCount++;
                 }
@@ -1880,12 +1896,12 @@ public partial class VpnPanel : UserControl
         try
         {
             var loadResult = await _loader.LoadWithRoutingAsync(previous);
-            var updated = previous with
+            var updated = ApplySubscriptionMetadata(previous with
             {
                 Servers = loadResult.Servers,
                 ImportedRoutingRules = loadResult.RoutingRules,
                 LastUpdatedAt = DateTimeOffset.UtcNow
-            };
+            }, loadResult.Metadata);
             _subscriptions[index] = updated;
             _store.Save(_subscriptions);
             _engine.ReconcileSubscriptionServers(updated.Id, loadResult.Servers);
@@ -2129,12 +2145,12 @@ public partial class VpnPanel : UserControl
                     previous.AllowInsecureConnection != allowInsecureConnection)
                 {
                     var loadResult = await _loader.LoadWithRoutingAsync(updated);
-                    updated = updated with
+                    updated = ApplySubscriptionMetadata(updated with
                     {
                         Servers = loadResult.Servers,
-                ImportedRoutingRules = loadResult.RoutingRules,
-                LastUpdatedAt = DateTimeOffset.UtcNow
-                    };
+                        ImportedRoutingRules = loadResult.RoutingRules,
+                        LastUpdatedAt = DateTimeOffset.UtcNow
+                    }, loadResult.Metadata);
                 }
 
                 _subscriptions[index] = updated;
