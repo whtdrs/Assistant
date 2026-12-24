@@ -280,11 +280,18 @@ public partial class WindowsSettingsPanel : UserControl
         {
             _resourceMonitorTimer?.Stop();
             _resourceGraphAnimationTimer?.Stop();
+            _taskManagerRefreshTimer?.Stop();
         };
         Loaded += (_, _) =>
         {
             if (_resourceGraphs.Values.Any(graph => graph.IsAnimating))
                 _resourceGraphAnimationTimer?.Start();
+
+            if (!_resourceMonitorPaused && PerformancePage.Visibility == Visibility.Visible)
+                _resourceMonitorTimer?.Start();
+
+            if (!_taskManagerPaused && TaskManagerPage.Visibility == Visibility.Visible)
+                _taskManagerRefreshTimer?.Start();
         };
         _taskManagerRefreshTimer = new System.Windows.Threading.DispatcherTimer
         {
@@ -1673,6 +1680,9 @@ public partial class WindowsSettingsPanel : UserControl
         try
         {
             var snapshot = await _resourceMonitor.ReadSnapshotAsync();
+            if (!IsLoaded || PerformancePage.Visibility != Visibility.Visible || _resourceMonitorPaused)
+                return;
+
             RefreshResourceSelectors(snapshot);
 
             var gpuId = ResourceGpuCombo.SelectedValue as string;
@@ -1773,7 +1783,8 @@ public partial class WindowsSettingsPanel : UserControl
         }
         catch (Exception exception)
         {
-            ResourceMonitorStatusText.Text = "Не удалось обновить показатели: " + exception.Message;
+            if (IsLoaded && PerformancePage.Visibility == Visibility.Visible && !_resourceMonitorPaused)
+                ResourceMonitorStatusText.Text = "Не удалось обновить показатели: " + exception.Message;
         }
         finally
         {
@@ -4365,6 +4376,9 @@ public partial class WindowsSettingsPanel : UserControl
         try
         {
             var processes = await _service.ReadTaskManagerProcessesAsync();
+            if (!IsLoaded || TaskManagerPage.Visibility != Visibility.Visible || _taskManagerPaused)
+                return;
+
             var sampledAt = DateTimeOffset.UtcNow;
             var views = new List<TaskManagerProcessView>(processes.Count);
 
@@ -4406,11 +4420,14 @@ public partial class WindowsSettingsPanel : UserControl
         }
         catch (Exception exception)
         {
-            TaskManagerProcessesList.ItemsSource = null;
-            TaskManagerEndProcessButton.IsEnabled = false;
-            TaskManagerOpenLocationButton.IsEnabled = false;
-            TaskManagerExcludeButton.IsEnabled = false;
-            TaskManagerStatusText.Text = "Не удалось получить список процессов: " + exception.Message;
+            if (IsLoaded && TaskManagerPage.Visibility == Visibility.Visible && !_taskManagerPaused)
+            {
+                TaskManagerProcessesList.ItemsSource = null;
+                TaskManagerEndProcessButton.IsEnabled = false;
+                TaskManagerOpenLocationButton.IsEnabled = false;
+                TaskManagerExcludeButton.IsEnabled = false;
+                TaskManagerStatusText.Text = "Не удалось получить список процессов: " + exception.Message;
+            }
         }
         finally
         {
