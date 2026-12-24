@@ -448,11 +448,23 @@ public partial class HomeWindow : Window
         {
             var card = cards[index];
             card.BeginAnimation(UIElement.OpacityProperty, null);
-            if (card.RenderTransform is TranslateTransform previousTransform)
-                previousTransform.BeginAnimation(TranslateTransform.YProperty, null);
+            if (card.RenderTransform is not TransformGroup transformGroup)
+            {
+                transformGroup = new TransformGroup();
+                transformGroup.Children.Add(new ScaleTransform(1, 1));
+                transformGroup.Children.Add(new TranslateTransform());
+                card.RenderTransform = transformGroup;
+            }
 
-            var transform = new TranslateTransform(0, 9);
-            card.RenderTransform = transform;
+            var transform = transformGroup.Children.OfType<TranslateTransform>().FirstOrDefault();
+            if (transform is null)
+            {
+                transform = new TranslateTransform();
+                transformGroup.Children.Add(transform);
+            }
+
+            transform.BeginAnimation(TranslateTransform.YProperty, null);
+            transform.Y = 9;
             card.Opacity = 0;
             var delay = TimeSpan.FromMilliseconds(index * 55);
             var duration = TimeSpan.FromMilliseconds(235);
