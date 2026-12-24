@@ -233,6 +233,7 @@ public sealed class SingBoxIntegrationTests
         var rule = Assert.Single(root.GetProperty("route").GetProperty("rules").EnumerateArray());
         Assert.Equal(new[] { "telegram.exe", "vk.exe" },
             rule.GetProperty("process_name").EnumerateArray().Select(value => value.GetString()).ToArray());
+        Assert.Equal("route", rule.GetProperty("action").GetString());
         Assert.Equal("direct", rule.GetProperty("outbound").GetString());
     }
 
