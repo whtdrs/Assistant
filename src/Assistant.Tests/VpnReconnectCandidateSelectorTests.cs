@@ -6,6 +6,32 @@ namespace Assistant.Tests;
 public sealed class VpnReconnectCandidateSelectorTests
 {
     [Fact]
+    public void ContainsSubscriptionServerDetectsRemovedPrimaryWhileRetainingActiveBackup()
+    {
+        var subscriptionId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var primary = Server("Primary", "vless://primary@example.com:443", subscriptionId.ToString("D"), 100);
+        var activeBackup = Server("Backup", "vless://backup@example.com:443", subscriptionId.ToString("D"), 20);
+        var refreshedServers = new[] { activeBackup };
+
+        Assert.False(VpnReconnectCandidateSelector.ContainsSubscriptionServer(
+            refreshedServers, primary, subscriptionId));
+        Assert.True(VpnReconnectCandidateSelector.ContainsSubscriptionServer(
+            refreshedServers, activeBackup, subscriptionId));
+    }
+
+    [Fact]
+    public void ContainsSubscriptionServerRejectsEndpointFromAnotherSubscription()
+    {
+        var subscriptionId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var otherSubscriptionId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+        var server = Server("Server", "vless://server@example.com:443", subscriptionId.ToString("D"), 50);
+        var foreign = Server("Foreign", server.Address, otherSubscriptionId.ToString("D"), 10);
+
+        Assert.False(VpnReconnectCandidateSelector.ContainsSubscriptionServer(
+            new[] { foreign }, server, subscriptionId));
+    }
+
+    [Fact]
     public void SelectKeepsPrimaryFirstAndSortsSameSubscriptionBackupsByLatency()
     {
         const string subscriptionId = "11111111-1111-1111-1111-111111111111";
