@@ -119,7 +119,7 @@
                     </Border>
                 </Grid>
             </Border>
-            <Border x:Name="ServerSelectedOverlay" Background="#76509A" BorderBrush="#B56CFF"
+            <Border x:Name="ServerSelectedOverlay" Background="#A855F7" BorderBrush="#E9D5FF"
                     BorderThickness="1" CornerRadius="12" Opacity="0" IsHitTestVisible="False"/>
         </Grid>
         <DataTemplate.Triggers>
@@ -129,7 +129,7 @@
                         <Storyboard>
                             <DoubleAnimation Storyboard.TargetName="ServerSelectedOverlay"
                                              Storyboard.TargetProperty="Opacity"
-                                             To="0.13" Duration="0:0:0.17">
+                                             To="0.24" Duration="0:0:0.17">
                                 <DoubleAnimation.EasingFunction>
                                     <CubicEase EasingMode="EaseOut"/>
                                 </DoubleAnimation.EasingFunction>
