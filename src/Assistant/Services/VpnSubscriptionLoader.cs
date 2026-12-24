@@ -236,7 +236,10 @@ public sealed class VpnSubscriptionLoader
         if (candidate.StartsWith("{", StringComparison.Ordinal))
         {
             var servers = SingBoxJsonImporter.Parse(candidate, sourceId, allowRouting: true);
-            var routingRules = candidate.Contains("\\\"route\\\"", StringComparison.Ordinal)
+            using var routingDocument = JsonDocument.Parse(candidate);
+            var routingRules = routingDocument.RootElement.TryGetProperty("route", out _)
+                ? SingBoxRoutingImporter.Parse(candidate)
+                : Array.Empty<VpnRoutingRule>();
                 ? SingBoxRoutingImporter.Parse(candidate)
                 : Array.Empty<VpnRoutingRule>();
             return new VpnSubscriptionLoadResult(servers, routingRules);
