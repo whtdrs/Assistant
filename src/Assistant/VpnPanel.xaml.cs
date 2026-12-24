@@ -74,17 +74,18 @@ public partial class VpnPanel : UserControl
 
     private static VpnSubscription ApplySubscriptionMetadata(
         VpnSubscription subscription,
-        VpnSubscriptionMetadata? metadata)
+        VpnSubscriptionMetadata? metadata,
+        bool clearWhenMissing = false)
     {
-        if (metadata is null)
+        if (metadata is null && !clearWhenMissing)
             return subscription;
 
         return subscription with
         {
-            TrafficUploadBytes = metadata.UploadBytes ?? subscription.TrafficUploadBytes,
-            TrafficDownloadBytes = metadata.DownloadBytes ?? subscription.TrafficDownloadBytes,
-            TrafficTotalBytes = metadata.TotalBytes ?? subscription.TrafficTotalBytes,
-            ExpiresAt = metadata.ExpiresAt ?? subscription.ExpiresAt
+            TrafficUploadBytes = metadata?.UploadBytes ?? (clearWhenMissing ? null : subscription.TrafficUploadBytes),
+            TrafficDownloadBytes = metadata?.DownloadBytes ?? (clearWhenMissing ? null : subscription.TrafficDownloadBytes),
+            TrafficTotalBytes = metadata?.TotalBytes ?? (clearWhenMissing ? null : subscription.TrafficTotalBytes),
+            ExpiresAt = metadata?.ExpiresAt ?? (clearWhenMissing ? null : subscription.ExpiresAt)
         };
     }
 
@@ -2150,7 +2151,8 @@ public partial class VpnPanel : UserControl
                         Servers = loadResult.Servers,
                         ImportedRoutingRules = loadResult.RoutingRules,
                         LastUpdatedAt = DateTimeOffset.UtcNow
-                    }, loadResult.Metadata);
+                    }, loadResult.Metadata,
+                        clearWhenMissing: !string.Equals(previous.Address, address, StringComparison.Ordinal));
                 }
 
                 _subscriptions[index] = updated;
