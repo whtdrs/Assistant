@@ -474,9 +474,18 @@ public partial class VpnPanel : UserControl
                     {
                         var key = server.SourceSubscriptionId + "|" +
                                   VpnServerIdentity.CreateFingerprint(server.Address);
-                        return measured.TryGetValue(key, out var latency)
-                            ? server with { LatencyMs = latency >= 0 ? latency : null }
-                            : server;
+                        if (!measured.TryGetValue(key, out var latency))
+                            return server;
+
+                        var history = (server.LatencyHistoryMs ?? Array.Empty<int>())
+                            .Append(latency)
+                            .TakeLast(20)
+                            .ToArray();
+                        return server with
+                        {
+                            LatencyMs = latency >= 0 ? latency : null,
+                            LatencyHistoryMs = history
+                        };
                     })
                     .ToList();
                 ReplaceSubscription(subscription with { Servers = updatedServers });
