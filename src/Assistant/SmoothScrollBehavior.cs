@@ -38,7 +38,7 @@ public static class SmoothScrollBehavior
     private static void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
         if (sender is not ScrollViewer viewer || e.Handled ||
-            !SystemParameters.ClientAreaAnimation || viewer.ScrollableHeight <= 0)
+            viewer.ScrollableHeight <= 0)
             return;
 
         var nearestViewer = FindNearestScrollViewer(e.OriginalSource as DependencyObject);
