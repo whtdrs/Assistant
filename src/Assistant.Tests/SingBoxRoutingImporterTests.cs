@@ -159,4 +159,16 @@ public sealed class SingBoxRoutingImporterTests
 
         Assert.Throws<InvalidOperationException>(() => SingBoxRoutingImporter.Parse(json));
     }
+    [Fact]
+    public void ParsesNativeRejectActionWithoutOutbound()
+    {
+        var json = BuildConfig(
+            """{ "action": "reject", "domain": ["ads.example"] }""");
+
+        var rule = Assert.Single(SingBoxRoutingImporter.Parse(json));
+
+        Assert.Equal(VpnRoutingAction.Block, rule.Action);
+        Assert.Equal("ads.example", rule.Value);
+    }
+
 }
