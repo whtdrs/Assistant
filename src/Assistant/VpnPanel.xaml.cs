@@ -237,21 +237,22 @@ public partial class VpnPanel : UserControl
         // New subscription cards and server rows enter with a short, low-amplitude motion.
         // A weak table prevents recycled/reloaded elements from replaying and avoids retaining them.
         element.Opacity = 0;
-        element.RenderTransform = new TranslateTransform(0, 7);
+        var entranceTransform = new TranslateTransform(0, 7);
+        element.RenderTransform = entranceTransform;
         element.BeginAnimation(UIElement.OpacityProperty,
             new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(210))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
                 FillBehavior = FillBehavior.Stop
             });
-        ((TranslateTransform)element.RenderTransform).BeginAnimation(TranslateTransform.YProperty,
+        entranceTransform.BeginAnimation(TranslateTransform.YProperty,
             new DoubleAnimation(7, 0, TimeSpan.FromMilliseconds(250))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
                 FillBehavior = FillBehavior.Stop
             });
         element.Opacity = 1;
-        element.RenderTransform = Transform.Identity;
+        entranceTransform.Y = 0;
     }
 
     private void ShowVpnModal()
