@@ -107,6 +107,7 @@ public sealed class VpnSubscriptionLoader
                 var downloaded = await DownloadAsync(decryptedUri, cancellationToken, allowInsecureConnection: true);
                 text = downloaded.Content;
                 metadata = downloaded.Metadata;
+            }
             else text = decrypted;
         }
         else if (address.StartsWith("v2raytun://crypt/", StringComparison.OrdinalIgnoreCase))
