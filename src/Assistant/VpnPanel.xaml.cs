@@ -1673,7 +1673,7 @@ public partial class VpnPanel : UserControl
         {
             var names = processNames.Text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (enabled.IsChecked == true && names.Length == 0 &&
-                importedRuleCount == 0)
+                (importedRuleCount == 0 || ignoreImported.IsChecked == true))
             {
                 MessageBox.Show(dialog, "Укажите хотя бы один .exe-процесс или добавьте подписку с поддерживаемыми правилами маршрутизации.", "Assistant VPN", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
