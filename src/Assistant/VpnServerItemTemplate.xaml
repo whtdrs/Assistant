@@ -122,35 +122,6 @@
             <Border x:Name="ServerSelectedOverlay" Background="#A855F7" BorderBrush="#E9D5FF"
                     BorderThickness="1" CornerRadius="12" Opacity="0" IsHitTestVisible="False"/>
         </Grid>
-        <DataTemplate.Triggers>
-            <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}, Path=IsSelected}" Value="True">
-                <DataTrigger.EnterActions>
-                    <BeginStoryboard>
-                        <Storyboard>
-                            <DoubleAnimation Storyboard.TargetName="ServerSelectedOverlay"
-                                             Storyboard.TargetProperty="Opacity"
-                                             To="0.24" Duration="0:0:0.17">
-                                <DoubleAnimation.EasingFunction>
-                                    <CubicEase EasingMode="EaseOut"/>
-                                </DoubleAnimation.EasingFunction>
-                            </DoubleAnimation>
-                        </Storyboard>
-                    </BeginStoryboard>
-                </DataTrigger.EnterActions>
-                <DataTrigger.ExitActions>
-                    <BeginStoryboard>
-                        <Storyboard>
-                            <DoubleAnimation Storyboard.TargetName="ServerSelectedOverlay"
-                                             Storyboard.TargetProperty="Opacity"
-                                             To="0" Duration="0:0:0.14">
-                                <DoubleAnimation.EasingFunction>
-                                    <CubicEase EasingMode="EaseOut"/>
-                                </DoubleAnimation.EasingFunction>
-                            </DoubleAnimation>
-                        </Storyboard>
-                    </BeginStoryboard>
-                </DataTrigger.ExitActions>
-            </DataTrigger>
-        </DataTemplate.Triggers>
+riggers>
     </DataTemplate>
 </ResourceDictionary>
