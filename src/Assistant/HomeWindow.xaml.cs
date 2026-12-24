@@ -678,6 +678,19 @@ public partial class HomeWindow : Window
                 state.Timer = null;
                 ChartStates.Remove(canvas);
             };
+            canvas.IsVisibleChanged += (_, args) =>
+            {
+                if (args.NewValue is true)
+                {
+                    if (state.DisplayedValues.Length > 1)
+                        Render(state.DisplayedValues);
+                    return;
+                }
+
+                state.Timer?.Stop();
+                state.Timer = null;
+                state.DisplayedValues = (double[])state.TargetValues.Clone();
+            };
         }
 
         state.Timer?.Stop();
