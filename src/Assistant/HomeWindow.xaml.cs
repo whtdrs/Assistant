@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.IO;
 using System.Net.Http;
 using Microsoft.Win32;
@@ -24,22 +25,59 @@ public partial class HomeWindow : Window
     private bool _profileOperationInProgress;
     private string? _avatarLoadError;
     private bool _logoGlitchPlayed;
+    private bool _isClosingAfterVpnShutdown;
+    private bool _isShuttingDown;
     private HardwareMonitorService? _hardwareMonitor;
     private readonly DispatcherTimer _sensorTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private bool _sensorReadInProgress;
     private readonly Queue<double> _cpuHistory = new();
     private readonly Queue<double> _gpuHistory = new();
     private readonly Queue<double> _ramHistory = new();
+    private UIElement? _activeContentPanel;
+    private CancellationTokenSource? _navigationTransition;
 
     public HomeWindow(AuthSession session)
     {
         InitializeComponent();
+        _activeContentPanel = DashboardPanel;
         _session = session;
         SidebarUsernameText.Text = session.Username;
         UsernameInput.Text = session.Username;
         SidebarAvatarFallbackText.Text = GetAvatarInitials(session.Username);
         SettingsAvatarFallbackText.Text = GetAvatarInitials(session.Username);
         Loaded += HomeWindow_Loaded;
+        Closing += HomeWindow_Closing;
+        DashboardPanel.IsVisibleChanged += DashboardPanel_IsVisibleChanged;
+    }
+
+    private async void HomeWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (_isClosingAfterVpnShutdown)
+            return;
+
+        e.Cancel = true;
+        if (_isShuttingDown)
+            return;
+
+        _isShuttingDown = true;
+        try
+        {
+            await VpnPanelView.ShutdownAsync();
+        }
+        catch
+        {
+            // The broker also terminates its engine when the named pipe closes.
+        }
+
+        // Defer the final Close until the current Closing event has fully returned.
+        // ShutdownAsync may complete synchronously, in which case calling Close here
+        // would re-enter Window.Close while WPF is still processing the first close.
+        _ = Dispatcher.BeginInvoke(new Action(() =>
+        {
+            StopBackgroundAnimations();
+            _isClosingAfterVpnShutdown = true;
+            Close();
+        }), DispatcherPriority.Background);
     }
 
     private void HomeWindow_Loaded(object sender, RoutedEventArgs e)
@@ -48,6 +86,54 @@ public partial class HomeWindow : Window
         PlayWelcomeSequence();
         StartHardwareMonitoring();
         _ = LoadAvatarAsync();
+    }
+
+    private void StopBackgroundAnimations()
+    {
+        _sensorTimer.Stop();
+        StopWelcomeAnimations();
+        CancelContentCardEntrance();
+
+        _navigationTransition?.Cancel();
+        _navigationTransition?.Dispose();
+        _navigationTransition = null;
+
+        foreach (var panel in new UIElement[]
+        {
+            DashboardPanel, SettingsPanel, WindowsSettingsPanelView, VpnPanelView
+        })
+        {
+            panel.BeginAnimation(UIElement.OpacityProperty, null);
+            panel.Opacity = 1;
+
+            if (panel.RenderTransform is TranslateTransform transform)
+            {
+                transform.BeginAnimation(TranslateTransform.XProperty, null);
+                transform.BeginAnimation(TranslateTransform.YProperty, null);
+                panel.RenderTransform = Transform.Identity;
+            }
+        }
+
+        // Chart states are stored statically for efficient updates. Stop their
+        // dispatcher timers, detach canvas lifecycle handlers, and release references
+        // when this window closes.
+        foreach (var entry in ChartStates)
+        {
+            var canvas = entry.Key;
+            var state = entry.Value;
+            state.Timer?.Stop();
+            state.Timer = null;
+
+            if (state.UnloadedHandler is not null)
+                canvas.Unloaded -= state.UnloadedHandler;
+            if (state.VisibilityChangedHandler is not null)
+                canvas.IsVisibleChanged -= state.VisibilityChangedHandler;
+
+            state.UnloadedHandler = null;
+            state.VisibilityChangedHandler = null;
+        }
+
+        ChartStates.Clear();
     }
 
     private static string GetAvatarInitials(string username)
@@ -92,6 +178,77 @@ public partial class HomeWindow : Window
         }
     }
 
+    private sealed class AnimatedVisibilityState
+    {
+        public long Generation { get; set; }
+    }
+
+    private static readonly ConditionalWeakTable<FrameworkElement, AnimatedVisibilityState> AnimatedVisibilityStates = new();
+
+    private static void SetAnimatedVisibility(FrameworkElement element, Visibility visibility)
+    {
+        var state = AnimatedVisibilityStates.GetValue(element, static _ => new AnimatedVisibilityState());
+        var generation = ++state.Generation;
+        var shouldShow = visibility == Visibility.Visible;
+        var isVisible = element.Visibility == Visibility.Visible;
+        var currentOpacity = element.Opacity;
+
+        // Read the animated value before removing the clock, then always cancel the previous
+        // transition before any early return. This prevents a stale fade-out hiding a reopened panel.
+        element.BeginAnimation(UIElement.OpacityProperty, null);
+
+        if (shouldShow && isVisible && currentOpacity >= 0.999)
+        {
+            element.Opacity = 1;
+            return;
+        }
+
+        if (!shouldShow && !isVisible)
+        {
+            element.Opacity = 1;
+            return;
+        }
+
+        if (shouldShow)
+        {
+            if (!isVisible)
+                currentOpacity = 0;
+
+            element.Visibility = Visibility.Visible;
+            element.Opacity = currentOpacity;
+            var fadeIn = new DoubleAnimation(currentOpacity, 1, TimeSpan.FromMilliseconds(165))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            fadeIn.Completed += (_, _) =>
+            {
+                if (state.Generation != generation || element.Visibility != Visibility.Visible)
+                    return;
+
+                element.BeginAnimation(UIElement.OpacityProperty, null);
+                element.Opacity = 1;
+            };
+            element.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+            return;
+        }
+
+        element.Opacity = currentOpacity;
+        var fadeOut = new DoubleAnimation(currentOpacity, 0, TimeSpan.FromMilliseconds(125))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+        fadeOut.Completed += (_, _) =>
+        {
+            if (state.Generation != generation || element.Visibility != Visibility.Visible)
+                return;
+
+            element.BeginAnimation(UIElement.OpacityProperty, null);
+            element.Visibility = Visibility.Collapsed;
+            element.Opacity = 1;
+        };
+        element.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+    }
+
     private void SetAvatarImage(BitmapImage? image)
     {
         Brush avatarFill = image is null
@@ -99,8 +256,8 @@ public partial class HomeWindow : Window
             : new ImageBrush(image) { Stretch = Stretch.UniformToFill };
         SidebarAvatarEllipse.Fill = avatarFill;
         SettingsAvatarEllipse.Fill = avatarFill;
-        SidebarAvatarFallbackText.Visibility = image is null ? Visibility.Visible : Visibility.Collapsed;
-        SettingsAvatarFallbackText.Visibility = image is null ? Visibility.Visible : Visibility.Collapsed;
+        SetAnimatedVisibility(SidebarAvatarFallbackText, image is null ? Visibility.Visible : Visibility.Collapsed);
+        SetAnimatedVisibility(SettingsAvatarFallbackText, image is null ? Visibility.Visible : Visibility.Collapsed);
         RemoveAvatarButton.IsEnabled = image is not null;
     }
 
@@ -118,51 +275,303 @@ public partial class HomeWindow : Window
         AuthSessionStore.Save(_session);
     }
 
-    private void Dashboard_Click(object sender, RoutedEventArgs e)
+    private async void Dashboard_Click(object sender, RoutedEventArgs e)
     {
-        DashboardPanel.Visibility = Visibility.Visible;
-        SettingsPanel.Visibility = Visibility.Collapsed;
-        WindowsSettingsPanelView.Visibility = Visibility.Collapsed;
-        DashboardNavigationButton.Background = new SolidColorBrush(Color.FromRgb(27, 16, 40));
-        DashboardNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(233, 213, 255));
-        WindowsSettingsNavigationButton.Background = Brushes.Transparent;
-        WindowsSettingsNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(191, 180, 201));
+        UpdateNavigationSelection(DashboardNavigationButton);
+        await NavigateToPanelAsync(DashboardPanel);
     }
 
-    private void WindowsSettings_Click(object sender, RoutedEventArgs e)
+    private async void WindowsSettings_Click(object sender, RoutedEventArgs e)
     {
-        DashboardPanel.Visibility = Visibility.Collapsed;
-        SettingsPanel.Visibility = Visibility.Collapsed;
-        WindowsSettingsPanelView.Visibility = Visibility.Visible;
-        DashboardNavigationButton.Background = Brushes.Transparent;
-        DashboardNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(191, 180, 201));
-        WindowsSettingsNavigationButton.Background = new SolidColorBrush(Color.FromRgb(27, 16, 40));
-        WindowsSettingsNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(233, 213, 255));
+        UpdateNavigationSelection(WindowsSettingsNavigationButton);
+        await NavigateToPanelAsync(WindowsSettingsPanelView);
     }
 
-    private void Settings_Click(object sender, RoutedEventArgs e)
+    private async void Vpn_Click(object sender, RoutedEventArgs e)
     {
-        var openingSettings = SettingsPanel.Visibility != Visibility.Visible;
-        DashboardPanel.Visibility = Visibility.Collapsed;
-        WindowsSettingsPanelView.Visibility = Visibility.Collapsed;
-        SettingsPanel.Visibility = openingSettings ? Visibility.Visible : Visibility.Collapsed;
-        DashboardNavigationButton.Background = Brushes.Transparent;
-        DashboardNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(191, 180, 201));
-        WindowsSettingsNavigationButton.Background = Brushes.Transparent;
-        WindowsSettingsNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(191, 180, 201));
+        UpdateNavigationSelection(VpnNavigationButton);
+        await NavigateToPanelAsync(VpnPanelView);
+    }
 
+    private async void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        var openingSettings = _activeContentPanel != SettingsPanel;
         if (openingSettings)
         {
             UsernameInput.Text = _session.Username;
             SettingsStatusText.Text = _avatarLoadError ?? string.Empty;
             NewPasswordInput.Clear();
             ConfirmNewPasswordInput.Clear();
+            UpdateNavigationSelection(null);
+            await NavigateToPanelAsync(SettingsPanel);
+            return;
         }
-        else
+
+        UpdateNavigationSelection(DashboardNavigationButton);
+        await NavigateToPanelAsync(DashboardPanel);
+    }
+
+    private void UpdateNavigationSelection(Button? selectedButton)
+    {
+        var activeBackground = Color.FromRgb(27, 16, 40);
+        var activeForeground = Color.FromRgb(233, 213, 255);
+        var inactiveForeground = Color.FromRgb(191, 180, 201);
+
+        foreach (var button in new[] { DashboardNavigationButton, WindowsSettingsNavigationButton, VpnNavigationButton })
         {
-            DashboardPanel.Visibility = Visibility.Visible;
-            DashboardNavigationButton.Background = new SolidColorBrush(Color.FromRgb(27, 16, 40));
-            DashboardNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(233, 213, 255));
+            var isSelected = ReferenceEquals(button, selectedButton);
+            AnimateNavigationBrush(button, Control.BackgroundProperty,
+                isSelected ? activeBackground : Colors.Transparent);
+            AnimateNavigationBrush(button, Control.ForegroundProperty,
+                isSelected ? activeForeground : inactiveForeground);
+        }
+    }
+
+    private static void AnimateNavigationBrush(Control control, DependencyProperty property, Color targetColor)
+    {
+        var current = control.GetValue(property) as SolidColorBrush;
+        var startColor = current?.Color ?? targetColor;
+        var animatedBrush = new SolidColorBrush(startColor);
+        control.SetValue(property, animatedBrush);
+        animatedBrush.BeginAnimation(SolidColorBrush.ColorProperty,
+            new ColorAnimation(startColor, targetColor, TimeSpan.FromMilliseconds(190))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.Stop
+            });
+        animatedBrush.Color = targetColor;
+    }
+
+    private async Task NavigateToPanelAsync(UIElement target)
+    {
+        if (ReferenceEquals(_activeContentPanel, target) && target.Visibility == Visibility.Visible)
+            return;
+
+        // Card entrance animations belong to the panel being left. Stop them before
+        // starting any other navigation so hidden cards never keep animating.
+        CancelContentCardEntrance();
+
+        UIElement[] panels = [DashboardPanel, SettingsPanel, WindowsSettingsPanelView, VpnPanelView];
+        var states = panels.ToDictionary(panel => panel, panel => new
+        {
+            Visible = panel.Visibility == Visibility.Visible,
+            Opacity = panel.Opacity,
+            X = (panel.RenderTransform as TranslateTransform)?.X ?? 0
+        });
+        var outgoingPanels = panels.Where(panel => states[panel].Visible && !ReferenceEquals(panel, target)).ToArray();
+
+        _navigationTransition?.Cancel();
+        _navigationTransition?.Dispose();
+        var transition = new CancellationTokenSource();
+        _navigationTransition = transition;
+        var token = transition.Token;
+
+        foreach (var panel in panels)
+        {
+            panel.BeginAnimation(OpacityProperty, null);
+            panel.Opacity = states[panel].Opacity;
+            panel.RenderTransform = new TranslateTransform(states[panel].X, 0);
+            if (!outgoingPanels.Contains(panel) && !ReferenceEquals(panel, target))
+            {
+                panel.Visibility = Visibility.Collapsed;
+                panel.Opacity = 1;
+                panel.RenderTransform = Transform.Identity;
+            }
+        }
+
+        var exitEase = new CubicEase { EasingMode = EasingMode.EaseIn };
+        foreach (var panel in outgoingPanels)
+        {
+            panel.BeginAnimation(OpacityProperty,
+                new DoubleAnimation(states[panel].Opacity, 0, TimeSpan.FromMilliseconds(210))
+                {
+                    EasingFunction = exitEase,
+                    FillBehavior = FillBehavior.HoldEnd
+                });
+            panel.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(states[panel].X, -9, TimeSpan.FromMilliseconds(240))
+                {
+                    EasingFunction = exitEase
+                });
+        }
+
+        var targetState = states[target];
+        var targetStartsVisible = targetState.Visible;
+        var targetStartOpacity = targetStartsVisible ? targetState.Opacity : 0;
+        var targetStartX = targetStartsVisible ? targetState.X : 13;
+        target.Visibility = Visibility.Visible;
+        target.Opacity = targetStartOpacity;
+        target.RenderTransform = new TranslateTransform(targetStartX, 0);
+        target.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(targetStartOpacity, 1, TimeSpan.FromMilliseconds(320))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                BeginTime = targetStartsVisible ? TimeSpan.Zero : TimeSpan.FromMilliseconds(25),
+                FillBehavior = FillBehavior.HoldEnd
+            });
+        target.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
+            new DoubleAnimation(targetStartX, 0, TimeSpan.FromMilliseconds(360))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+
+        _activeContentPanel = target;
+
+        if (ReferenceEquals(target, SettingsPanel))
+            AnimateCards([ProfileAvatarCard, ProfileUsernameCard, ProfilePasswordCard]);
+        else if (ReferenceEquals(target, DashboardPanel))
+            AnimateCards([CpuMetricCard, GpuMetricCard, RamMetricCard, DiskMetricCard]);
+
+        try
+        {
+            await Task.Delay(245, token);
+            foreach (var panel in outgoingPanels)
+            {
+                panel.Visibility = Visibility.Collapsed;
+                panel.BeginAnimation(OpacityProperty, null);
+                panel.RenderTransform = Transform.Identity;
+                panel.Opacity = 1;
+            }
+
+            await Task.Delay(140, token);
+            target.BeginAnimation(OpacityProperty, null);
+            target.RenderTransform = Transform.Identity;
+            target.Opacity = 1;
+        }
+        catch (OperationCanceledException)
+        {
+            // The next navigation request takes ownership and continues from the current visual state.
+        }
+    }
+
+    private long _contentCardEntranceGeneration;
+
+    private void CancelContentCardEntrance()
+    {
+        ++_contentCardEntranceGeneration;
+
+        FrameworkElement[] cards =
+        [
+            CpuMetricCard, GpuMetricCard, RamMetricCard, DiskMetricCard,
+            ProfileAvatarCard, ProfileUsernameCard, ProfilePasswordCard
+        ];
+
+        foreach (var card in cards)
+        {
+            card.BeginAnimation(UIElement.OpacityProperty, null);
+            card.Opacity = 1;
+
+            var transformGroup = GetMutableCardTransformGroup(card, create: false);
+            if (transformGroup is null)
+                continue;
+
+            for (var index = 0; index < transformGroup.Children.Count; index++)
+            {
+                if (transformGroup.Children[index] is not TranslateTransform originalTransform)
+                    continue;
+
+                var transform = originalTransform.IsFrozen
+                    ? (TranslateTransform)originalTransform.Clone()
+                    : originalTransform;
+                if (!ReferenceEquals(transform, originalTransform))
+                    transformGroup.Children[index] = transform;
+
+                transform.BeginAnimation(TranslateTransform.XProperty, null);
+                transform.BeginAnimation(TranslateTransform.YProperty, null);
+                transform.X = 0;
+                transform.Y = 0;
+            }
+        }
+    }
+
+    private static TransformGroup? GetMutableCardTransformGroup(FrameworkElement card, bool create)
+    {
+        if (card.RenderTransform is TransformGroup existingGroup)
+        {
+            var mutableGroup = existingGroup.IsFrozen
+                ? (TransformGroup)existingGroup.Clone()
+                : existingGroup;
+            if (!ReferenceEquals(mutableGroup, existingGroup))
+                card.RenderTransform = mutableGroup;
+            return mutableGroup;
+        }
+
+        if (!create)
+            return null;
+
+        var group = new TransformGroup();
+        group.Children.Add(new ScaleTransform(1, 1));
+        group.Children.Add(new TranslateTransform());
+        card.RenderTransform = group;
+        return group;
+    }
+
+    private static TranslateTransform GetMutableCardTranslateTransform(TransformGroup transformGroup)
+    {
+        for (var index = 0; index < transformGroup.Children.Count; index++)
+        {
+            if (transformGroup.Children[index] is not TranslateTransform originalTransform)
+                continue;
+
+            var mutableTransform = originalTransform.IsFrozen
+                ? (TranslateTransform)originalTransform.Clone()
+                : originalTransform;
+            if (!ReferenceEquals(mutableTransform, originalTransform))
+                transformGroup.Children[index] = mutableTransform;
+            return mutableTransform;
+        }
+
+        var transform = new TranslateTransform();
+        transformGroup.Children.Add(transform);
+        return transform;
+    }
+
+    private void AnimateCards(FrameworkElement[] cards)
+    {
+        var generation = ++_contentCardEntranceGeneration;
+        for (var index = 0; index < cards.Length; index++)
+        {
+            var card = cards[index];
+            card.BeginAnimation(UIElement.OpacityProperty, null);
+            var transformGroup = GetMutableCardTransformGroup(card, create: true)!;
+            var transform = GetMutableCardTranslateTransform(transformGroup);
+
+            transform.BeginAnimation(TranslateTransform.YProperty, null);
+            transform.Y = 9;
+            card.Opacity = 0;
+            var delay = TimeSpan.FromMilliseconds(index * 55);
+            var duration = TimeSpan.FromMilliseconds(235);
+
+            var fade = new DoubleAnimation(0, 1, duration)
+            {
+                BeginTime = delay,
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.Stop
+            };
+            fade.Completed += (_, _) =>
+            {
+                if (generation != _contentCardEntranceGeneration)
+                    return;
+                card.BeginAnimation(UIElement.OpacityProperty, null);
+                card.Opacity = 1;
+            };
+
+            var slide = new DoubleAnimation(9, 0, duration)
+            {
+                BeginTime = delay,
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.Stop
+            };
+            slide.Completed += (_, _) =>
+            {
+                if (generation != _contentCardEntranceGeneration)
+                    return;
+                transform.BeginAnimation(TranslateTransform.YProperty, null);
+                transform.Y = 0;
+            };
+
+            card.BeginAnimation(UIElement.OpacityProperty, fade);
+            transform.BeginAnimation(TranslateTransform.YProperty, slide);
         }
     }
 
@@ -338,14 +747,37 @@ public partial class HomeWindow : Window
     {
         try
         {
-            _hardwareMonitor = await Task.Run(() => new HardwareMonitorService());
-            await RefreshHardwareSnapshotAsync();
+            var hardwareMonitor = await Task.Run(() => new HardwareMonitorService());
+            if (_isShuttingDown || _isClosingAfterVpnShutdown)
+                return;
+
+            _hardwareMonitor = hardwareMonitor;
             _sensorTimer.Tick += async (_, _) => await RefreshHardwareSnapshotAsync();
-            _sensorTimer.Start();
+            UpdateHardwarePollingState();
         }
         catch
         {
         }
+    }
+
+    private void DashboardPanel_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        UpdateHardwarePollingState();
+    }
+
+    private void UpdateHardwarePollingState()
+    {
+        if (DashboardPanel.IsVisible)
+        {
+            if (_hardwareMonitor is not null && !_isShuttingDown && !_isClosingAfterVpnShutdown)
+            {
+                _ = RefreshHardwareSnapshotAsync();
+                _sensorTimer.Start();
+            }
+            return;
+        }
+
+        _sensorTimer.Stop();
     }
 
     private async Task RefreshHardwareSnapshotAsync()
@@ -355,6 +787,9 @@ public partial class HomeWindow : Window
         try
         {
             var snapshot = await _hardwareMonitor.ReadSnapshotAsync();
+            if (_isShuttingDown || _isClosingAfterVpnShutdown || !IsLoaded || !DashboardPanel.IsVisible)
+                return;
+
             CpuNameText.Text = snapshot.CpuName;
             GpuNameText.Text = snapshot.GpuName + " | " + snapshot.GpuMemorySummary;
             CpuUsageText.Text = FormatPercent(snapshot.CpuUsage);
@@ -383,6 +818,14 @@ public partial class HomeWindow : Window
         public double[] TargetValues { get; set; } = Array.Empty<double>();
         public DateTime StartedAt { get; set; }
         public DispatcherTimer? Timer { get; set; }
+        public bool VisualsInitialized { get; set; }
+        public Line[] GridLines { get; set; } = Array.Empty<Line>();
+        public System.Windows.Shapes.Path? FillPath { get; set; }
+        public System.Windows.Shapes.Path? StrokePath { get; set; }
+        public SolidColorBrush? StrokeBrush { get; set; }
+        public LinearGradientBrush? FillBrush { get; set; }
+        public RoutedEventHandler? UnloadedHandler { get; set; }
+        public DependencyPropertyChangedEventHandler? VisibilityChangedHandler { get; set; }
     }
 
     private static readonly Dictionary<Canvas, ChartAnimationState> ChartStates = new();
@@ -417,6 +860,42 @@ public partial class HomeWindow : Window
                 TargetValues = (double[])targetValues.Clone()
             };
             ChartStates[canvas] = state;
+            state.UnloadedHandler = (_, _) =>
+            {
+                state.Timer?.Stop();
+                state.Timer = null;
+
+                // Detach both lifecycle handlers. Canvas instances can be unloaded and
+                // loaded again; retaining this closure would let an obsolete chart state
+                // redraw over the new state and accumulate event subscriptions.
+                if (state.UnloadedHandler is not null)
+                    canvas.Unloaded -= state.UnloadedHandler;
+                if (state.VisibilityChangedHandler is not null)
+                    canvas.IsVisibleChanged -= state.VisibilityChangedHandler;
+
+                state.UnloadedHandler = null;
+                state.VisibilityChangedHandler = null;
+
+                if (ChartStates.TryGetValue(canvas, out var currentState) &&
+                    ReferenceEquals(currentState, state))
+                    ChartStates.Remove(canvas);
+            };
+            state.VisibilityChangedHandler = (_, args) =>
+            {
+                if (args.NewValue is true)
+                {
+                    if (state.DisplayedValues.Length > 1)
+                        Render(state.DisplayedValues);
+                    return;
+                }
+
+                state.Timer?.Stop();
+                state.Timer = null;
+                state.DisplayedValues = (double[])state.TargetValues.Clone();
+            };
+
+            canvas.Unloaded += state.UnloadedHandler;
+            canvas.IsVisibleChanged += state.VisibilityChangedHandler;
         }
 
         state.Timer?.Stop();
@@ -435,22 +914,56 @@ public partial class HomeWindow : Window
         {
             var width = canvas.ActualWidth;
             var height = canvas.ActualHeight;
-            canvas.Children.Clear();
             if (width <= 1 || height <= 1 || values.Count < 2)
                 return;
 
-            for (var row = 1; row <= 2; row++)
+            if (!state.VisualsInitialized)
             {
-                canvas.Children.Add(new Line
+                canvas.Children.Clear();
+                state.GridLines = new Line[2];
+                for (var row = 1; row <= 2; row++)
                 {
-                    X1 = 0,
-                    X2 = width,
-                    Y1 = row * height / 3,
-                    Y2 = row * height / 3,
-                    Stroke = new SolidColorBrush(Color.FromArgb(16, 190, 150, 225)),
-                    StrokeThickness = 1,
-                    StrokeDashArray = new DoubleCollection { 2, 6 }
-                });
+                    var line = new Line
+                    {
+                        Stroke = new SolidColorBrush(Color.FromArgb(16, 190, 150, 225)),
+                        StrokeThickness = 1,
+                        StrokeDashArray = new DoubleCollection { 2, 6 },
+                        IsHitTestVisible = false
+                    };
+                    state.GridLines[row - 1] = line;
+                    canvas.Children.Add(line);
+                }
+
+                state.FillBrush = new LinearGradientBrush(
+                    Color.FromArgb(24, accent.R, accent.G, accent.B),
+                    Color.FromArgb(0, accent.R, accent.G, accent.B),
+                    new Point(0, 0),
+                    new Point(0, 1));
+                state.StrokeBrush = new SolidColorBrush(accent);
+                state.FillPath = new System.Windows.Shapes.Path
+                {
+                    Fill = state.FillBrush,
+                    IsHitTestVisible = false
+                };
+                state.StrokePath = new System.Windows.Shapes.Path
+                {
+                    Stroke = state.StrokeBrush,
+                    StrokeThickness = 2,
+                    StrokeStartLineCap = PenLineCap.Round,
+                    StrokeEndLineCap = PenLineCap.Round,
+                    StrokeLineJoin = PenLineJoin.Round,
+                    IsHitTestVisible = false
+                };
+                canvas.Children.Add(state.FillPath);
+                canvas.Children.Add(state.StrokePath);
+                state.VisualsInitialized = true;
+            }
+
+            for (var row = 1; row <= state.GridLines.Length; row++)
+            {
+                var line = state.GridLines[row - 1];
+                line.X2 = width;
+                line.Y1 = line.Y2 = row * height / 3;
             }
 
             var points = new List<Point>(values.Count);
@@ -490,30 +1003,20 @@ public partial class HomeWindow : Window
                 fill.Segments.Add(segment.Clone());
             fill.Segments.Add(new LineSegment(new Point(points[^1].X, height), true));
 
-            canvas.Children.Add(new System.Windows.Shapes.Path
-            {
-                Data = new PathGeometry(new[] { fill }),
-                Fill = new LinearGradientBrush(
-                    Color.FromArgb(24, accent.R, accent.G, accent.B),
-                    Color.FromArgb(0, accent.R, accent.G, accent.B),
-                    new Point(0, 0),
-                    new Point(0, 1))
-            });
-
-            // One crisp stroke only: no blurred underlay, halo, or endpoint marker.
-            canvas.Children.Add(new System.Windows.Shapes.Path
-            {
-                Data = geometry,
-                Stroke = new SolidColorBrush(accent),
-                StrokeThickness = 2,
-                StrokeStartLineCap = PenLineCap.Round,
-                StrokeEndLineCap = PenLineCap.Round,
-                StrokeLineJoin = PenLineJoin.Round
-            });
+            state.FillPath!.Data = new PathGeometry(new[] { fill });
+            state.StrokePath!.Data = geometry;
         }
-
         if (fromValues.Length != targetValues.Length)
             fromValues = (double[])targetValues.Clone();
+
+        // Hidden dashboard charts should keep their latest sample without running
+        // a frame timer for visuals that cannot currently be seen.
+        if (!canvas.IsVisible || canvas.ActualWidth <= 1 || canvas.ActualHeight <= 1)
+        {
+            state.DisplayedValues = (double[])targetValues.Clone();
+            state.Timer = null;
+            return;
+        }
 
         Render(fromValues);
         state.Timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
@@ -567,11 +1070,12 @@ public partial class HomeWindow : Window
         WelcomeLogoScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.86, 1, TimeSpan.FromMilliseconds(680)) { BeginTime = TimeSpan.FromMilliseconds(90), EasingFunction = ease });
         WelcomeLogoScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.86, 1, TimeSpan.FromMilliseconds(680)) { BeginTime = TimeSpan.FromMilliseconds(90), EasingFunction = ease });
 
-        WelcomeAccentLine.BeginAnimation(WidthProperty, new DoubleAnimation(0, 250, TimeSpan.FromMilliseconds(560))
-        {
-            BeginTime = TimeSpan.FromMilliseconds(450),
-            EasingFunction = ease
-        });
+        WelcomeAccentLineScale.BeginAnimation(ScaleTransform.ScaleXProperty,
+            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(560))
+            {
+                BeginTime = TimeSpan.FromMilliseconds(450),
+                EasingFunction = ease
+            });
         Fade(WelcomeAccentLine, 450, 350);
         Fade(WelcomeMessageText, 700, 450);
         Fade(WelcomeUserPlate, 1050, 450);
@@ -581,8 +1085,47 @@ public partial class HomeWindow : Window
             BeginTime = TimeSpan.FromMilliseconds(2750),
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         };
-        overlayFade.Completed += (_, _) => WelcomeOverlay.Visibility = Visibility.Collapsed;
+        overlayFade.Completed += async (_, _) =>
+        {
+            // Closing the window can race the welcome animation's completion callback.
+            if (_isShuttingDown || _isClosingAfterVpnShutdown)
+                return;
+
+            WelcomeOverlay.Visibility = Visibility.Collapsed;
+            StopWelcomeAnimations();
+            WelcomeOverlay.Opacity = 1;
+
+            // The dashboard is already the active panel on first launch, so normal
+            // navigation will not trigger its card entrance animation.
+            AnimateCards([CpuMetricCard, GpuMetricCard, RamMetricCard, DiskMetricCard]);
+
+            await VpnPanelView.StartupAsync();
+        };
         WelcomeOverlay.BeginAnimation(OpacityProperty, overlayFade);
+    }
+
+    private void StopLogoGlitch()
+    {
+        WelcomeLogoTopTransform.BeginAnimation(TranslateTransform.XProperty, null);
+        WelcomeLogoMiddleTransform.BeginAnimation(TranslateTransform.XProperty, null);
+        WelcomeLogoBottomTransform.BeginAnimation(TranslateTransform.XProperty, null);
+        WelcomeLogoSliceTop.BeginAnimation(OpacityProperty, null);
+        WelcomeLogoSliceMiddle.BeginAnimation(OpacityProperty, null);
+        WelcomeLogoSliceBottom.BeginAnimation(OpacityProperty, null);
+    }
+
+    private void StopWelcomeAnimations()
+    {
+        StopLogoGlitch();
+
+        WelcomeOverlay.BeginAnimation(OpacityProperty, null);
+        WelcomeLogoText.BeginAnimation(OpacityProperty, null);
+        WelcomeLogoScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        WelcomeLogoScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        WelcomeAccentLine.BeginAnimation(OpacityProperty, null);
+        WelcomeAccentLineScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        WelcomeMessageText.BeginAnimation(OpacityProperty, null);
+        WelcomeUserPlate.BeginAnimation(OpacityProperty, null);
     }
 
     private void PlayLogoGlitchOnce()

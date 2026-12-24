@@ -12,6 +12,7 @@ public partial class MainWindow : Window
 {
     private bool _isRegisterMode;
     private bool _isLoginPasswordVisible;
+    private bool _isLoginPasswordTransitioning;
     private bool _isModeTransitioning;
     private bool _logoGlitchPlayed;
 
@@ -19,6 +20,30 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Loaded += MainWindow_Loaded;
+        Closed += MainWindow_Closed;
+    }
+
+    private void MainWindow_Closed(object? sender, EventArgs e)
+    {
+        if (Resources["CardEntrance"] is Storyboard storyboard)
+            storyboard.Stop(this);
+
+        LogoBaseText.BeginAnimation(UIElement.OpacityProperty, null);
+        LogoTopTransform.BeginAnimation(TranslateTransform.XProperty, null);
+        LogoMiddleTransform.BeginAnimation(TranslateTransform.XProperty, null);
+        LogoBottomTransform.BeginAnimation(TranslateTransform.XProperty, null);
+        LogoSliceTop.BeginAnimation(UIElement.OpacityProperty, null);
+        LogoSliceMiddle.BeginAnimation(UIElement.OpacityProperty, null);
+        LogoSliceBottom.BeginAnimation(UIElement.OpacityProperty, null);
+
+        MainCard.BeginAnimation(FrameworkElement.HeightProperty, null);
+        foreach (var element in new UIElement[]
+        {
+            HeadingText, DescriptionText, LoginPanel, RegisterPanel,
+            LoginSwitchPanel, RegisterSwitchPanel, StatusText,
+            LoginPasswordBox, LoginVisiblePasswordBox, EyeSlash, EyeOpen
+        })
+            element.BeginAnimation(UIElement.OpacityProperty, null);
     }
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -104,26 +129,80 @@ public partial class MainWindow : Window
         var easingIn = new CubicEase { EasingMode = EasingMode.EaseOut };
         var fadeOutDuration = TimeSpan.FromMilliseconds(170);
         var fadeInDuration = TimeSpan.FromMilliseconds(300);
+        var startingCardHeight = MainCard.ActualHeight;
+
+        void AnimateCardHeight()
+        {
+            MainCard.Height = double.NaN;
+            MainCard.Measure(new Size(MainCard.ActualWidth, double.PositiveInfinity));
+            var targetHeight = MainCard.DesiredSize.Height;
+            if (Math.Abs(targetHeight - startingCardHeight) < 1)
+            {
+                MainCard.Height = double.NaN;
+                return;
+            }
+
+            MainCard.Height = startingCardHeight;
+            var heightAnimation = new DoubleAnimation(
+                startingCardHeight, targetHeight, TimeSpan.FromMilliseconds(280))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
+                FillBehavior = FillBehavior.HoldEnd
+            };
+            heightAnimation.Completed += (_, _) =>
+            {
+                MainCard.BeginAnimation(FrameworkElement.HeightProperty, null);
+                MainCard.Height = double.NaN;
+            };
+            MainCard.BeginAnimation(FrameworkElement.HeightProperty, heightAnimation);
+        }
 
         void Fade(UIElement element, double from, double to, TimeSpan duration,
                   IEasingFunction easing, EventHandler? completed = null)
         {
             var animation = new DoubleAnimation(from, to, duration)
             {
-                EasingFunction = easing
+                EasingFunction = easing,
+                FillBehavior = FillBehavior.Stop
             };
 
-            if (completed is not null)
-                animation.Completed += completed;
+            animation.Completed += (_, args) =>
+            {
+                // Commit the final value and release the clock. Repeated auth-mode
+                // switches must not leave completed opacity clocks attached to controls.
+                element.BeginAnimation(OpacityProperty, null);
+                element.Opacity = to;
+                completed?.Invoke(element, args);
+            };
 
             element.BeginAnimation(OpacityProperty, animation);
         }
 
-        // Fade all changing content together so headings and footer do not snap.
-        Fade(HeadingText, 1, 0, fadeOutDuration, easingOut);
-        Fade(DescriptionText, 1, 0, fadeOutDuration, easingOut);
-        Fade(outgoing, 1, 0, fadeOutDuration, easingOut);
-        Fade(outgoingSwitch, 1, 0, fadeOutDuration, easingOut);
+        void Slide(UIElement element, double from, double to, TimeSpan duration,
+                   IEasingFunction easing)
+        {
+            var transform = new TranslateTransform(from, 0);
+            element.RenderTransform = transform;
+            var animation = new DoubleAnimation(from, to, duration)
+            {
+                EasingFunction = easing,
+                FillBehavior = FillBehavior.HoldEnd
+            };
+            animation.Completed += (_, _) =>
+            {
+                transform.BeginAnimation(TranslateTransform.XProperty, null);
+                element.RenderTransform = Transform.Identity;
+            };
+            transform.BeginAnimation(TranslateTransform.XProperty, animation);
+        }
+
+        // Fade and translate the changing content as one coordinated transition.
+        Fade(HeadingText, HeadingText.Opacity, 0, fadeOutDuration, easingOut);
+        Fade(DescriptionText, DescriptionText.Opacity, 0, fadeOutDuration, easingOut);
+        Fade(outgoing, outgoing.Opacity, 0, fadeOutDuration, easingOut);
+        Fade(outgoingSwitch, outgoingSwitch.Opacity, 0, fadeOutDuration, easingOut);
+        Slide(outgoing, 0, -8, fadeOutDuration, easingOut);
+        Slide(outgoingSwitch, 0, -6, fadeOutDuration, easingOut);
         Fade(StatusText, StatusText.Opacity, 0, fadeOutDuration, easingOut, (_, _) =>
         {
             _isRegisterMode = register;
@@ -152,10 +231,16 @@ public partial class MainWindow : Window
             incomingSwitch.Visibility = Visibility.Visible;
             incomingSwitch.Opacity = 0;
 
+            AnimateCardHeight();
+
+            HeadingText.Opacity = 0;
+            DescriptionText.Opacity = 0;
             Fade(HeadingText, 0, 1, fadeInDuration, easingIn);
             Fade(DescriptionText, 0, 1, fadeInDuration, easingIn);
             Fade(incoming, 0, 1, fadeInDuration, easingIn);
             Fade(incomingSwitch, 0, 1, fadeInDuration, easingIn);
+            Slide(incoming, 10, 0, fadeInDuration, easingIn);
+            Slide(incomingSwitch, 7, 0, fadeInDuration, easingIn);
             Fade(StatusText, 0, 1, fadeInDuration, easingIn, (_, _) =>
             {
                 _isModeTransitioning = false;
@@ -165,33 +250,80 @@ public partial class MainWindow : Window
 
     private void LoginPasswordToggle_Click(object sender, RoutedEventArgs e)
     {
-        if (_isLoginPasswordVisible)
+        if (_isLoginPasswordTransitioning)
+            return;
+
+        _isLoginPasswordTransitioning = true;
+        var showPassword = !_isLoginPasswordVisible;
+        FrameworkElement outgoing;
+        FrameworkElement incoming;
+
+        if (showPassword)
         {
-            LoginPasswordBox.Password = LoginVisiblePasswordBox.Text;
-            LoginVisiblePasswordBox.Visibility = Visibility.Collapsed;
-            LoginPasswordBox.Visibility = Visibility.Visible;
-            LoginPasswordToggle.ToolTip = "Показать пароль";
+            LoginVisiblePasswordBox.Text = LoginPasswordBox.Password;
+            outgoing = LoginPasswordBox;
+            incoming = LoginVisiblePasswordBox;
         }
         else
         {
-            LoginVisiblePasswordBox.Text = LoginPasswordBox.Password;
-            LoginPasswordBox.Visibility = Visibility.Collapsed;
-            LoginVisiblePasswordBox.Visibility = Visibility.Visible;
-            LoginPasswordToggle.ToolTip = "Скрыть пароль";
+            LoginPasswordBox.Password = LoginVisiblePasswordBox.Text;
+            outgoing = LoginVisiblePasswordBox;
+            incoming = LoginPasswordBox;
         }
 
-        _isLoginPasswordVisible = !_isLoginPasswordVisible;
+        _isLoginPasswordVisible = showPassword;
+        incoming.Visibility = Visibility.Visible;
+        incoming.Opacity = 0;
 
-        var duration = TimeSpan.FromMilliseconds(160);
+        var duration = TimeSpan.FromMilliseconds(145);
         var easing = new CubicEase { EasingMode = EasingMode.EaseInOut };
+        var incomingFade = new DoubleAnimation(0, 1, duration) { EasingFunction = easing };
+        incomingFade.Completed += (_, _) =>
+        {
+            outgoing.BeginAnimation(UIElement.OpacityProperty, null);
+            outgoing.Visibility = Visibility.Collapsed;
+            outgoing.Opacity = 1;
+
+            incoming.BeginAnimation(UIElement.OpacityProperty, null);
+            incoming.Opacity = 1;
+            incoming.Focus();
+
+            if (incoming is TextBox visiblePassword)
+                visiblePassword.CaretIndex = visiblePassword.Text.Length;
+
+            _isLoginPasswordTransitioning = false;
+        };
+
+        outgoing.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(1, 0, duration) { EasingFunction = easing });
+        incoming.BeginAnimation(UIElement.OpacityProperty, incomingFade);
 
         // Hidden password: eye-off. Visible password: clean eye.
-        EyeSlash.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(_isLoginPasswordVisible ? 0 : 1, duration) { EasingFunction = easing });
-        EyeOpen.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(1, duration) { EasingFunction = easing });
+        var eyeSlashTarget = showPassword ? 0d : 1d;
+        var eyeSlashAnimation = new DoubleAnimation(EyeSlash.Opacity, eyeSlashTarget, TimeSpan.FromMilliseconds(160))
+        {
+            EasingFunction = easing,
+            FillBehavior = FillBehavior.Stop
+        };
+        eyeSlashAnimation.Completed += (_, _) =>
+        {
+            EyeSlash.BeginAnimation(UIElement.OpacityProperty, null);
+            EyeSlash.Opacity = eyeSlashTarget;
+        };
+        var eyeOpenAnimation = new DoubleAnimation(EyeOpen.Opacity, 1, TimeSpan.FromMilliseconds(160))
+        {
+            EasingFunction = easing,
+            FillBehavior = FillBehavior.Stop
+        };
+        eyeOpenAnimation.Completed += (_, _) =>
+        {
+            EyeOpen.BeginAnimation(UIElement.OpacityProperty, null);
+            EyeOpen.Opacity = 1;
+        };
+        EyeSlash.BeginAnimation(UIElement.OpacityProperty, eyeSlashAnimation);
+        EyeOpen.BeginAnimation(UIElement.OpacityProperty, eyeOpenAnimation);
 
-        LoginPasswordToggle.ToolTip = _isLoginPasswordVisible
+        LoginPasswordToggle.ToolTip = showPassword
             ? "Скрыть пароль"
             : "Показать пароль";
     }
