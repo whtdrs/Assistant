@@ -854,11 +854,15 @@
                                          VerticalContentAlignment="Center"
                                          AcceptsReturn="True" TextWrapping="Wrap"
                                          ToolTip="Вставьте ссылку, ключ или конфигурацию"/>
-                                <CheckBox x:Name="AllowInsecureSubscriptionCheckBox" Grid.Row="2"
-                                           Style="{StaticResource VpnSettingsToggle}"
-                                           Content="Разрешить HTTP для этого источника"
-                                           FontSize="11" Margin="2,8,0,0"
-                                           ToolTip="HTTP не шифрует трафик. Включайте только для источника, которому доверяете."/>
+                                 <StackPanel Grid.Row="2" Orientation="Horizontal"
+                                             VerticalAlignment="Center" Margin="2,8,0,0">
+                                     <CheckBox x:Name="AllowInsecureSubscriptionCheckBox"
+                                               Style="{StaticResource VpnSettingsToggle}"
+                                               ToolTip="HTTP не шифрует трафик. Включайте только для источника, которому доверяете."/>
+                                     <TextBlock Text="Разрешить HTTP для этого источника"
+                                                Foreground="#D8B4FE" FontSize="11"
+                                                VerticalAlignment="Center" Margin="9,0,0,0"/>
+                                 </StackPanel>
                                 <Grid Grid.Row="3" Margin="0,8,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
