@@ -76,6 +76,24 @@ public sealed class VpnReconnectCandidateSelectorTests
     }
 
     [Fact]
+    public void SelectKeepsOriginalPrimaryFirstWhenBackupWasActiveInPreviousRecoveryCycle()
+    {
+        const string subscriptionId = "11111111-1111-1111-1111-111111111111";
+        var originalPrimary = Server("Original primary", "vless://primary@example.com:443", subscriptionId, 120);
+        var activeBackup = Server("Previously active backup", "vless://backup@example.com:443", subscriptionId, 15);
+        var anotherBackup = Server("Another backup", "vless://other@example.com:443", subscriptionId, 40);
+
+        // The engine retains originalPrimary separately from the currently active endpoint.
+        var selected = VpnReconnectCandidateSelector.Select(
+            originalPrimary, new[] { activeBackup, anotherBackup, originalPrimary });
+
+        Assert.Collection(selected,
+            item => Assert.Same(originalPrimary, item),
+            item => Assert.Same(activeBackup, item),
+            item => Assert.Same(anotherBackup, item));
+    }
+
+    [Fact]
     public void SelectExcludesServersFromOtherSubscriptions()
     {
         const string subscriptionId = "11111111-1111-1111-1111-111111111111";
