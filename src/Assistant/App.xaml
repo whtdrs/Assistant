@@ -36,7 +36,21 @@
 
         <!-- Shared micro-interactions. Explicit control styles inherit these motion defaults. -->
         <CubicEase x:Key="AssistantMotionEase" EasingMode="EaseOut"/>
+
+        <!-- Consistent purple keyboard-focus adorner for shared interactive controls. -->
+        <Style x:Key="AssistantFocusVisualStyle" TargetType="{x:Type Control}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border Margin="-3" CornerRadius="7" BorderBrush="#A855F7"
+                                BorderThickness="1" IsHitTestVisible="False"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style TargetType="{x:Type Button}">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource AssistantFocusVisualStyle}"/>
             <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
             <Setter Property="RenderTransform">
                 <Setter.Value><ScaleTransform ScaleX="1" ScaleY="1"/></Setter.Value>
@@ -81,6 +95,7 @@
             </Style.Triggers>
         </Style>
         <Style TargetType="{x:Type ToggleButton}">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource AssistantFocusVisualStyle}"/>
             <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
             <Setter Property="RenderTransform">
                 <Setter.Value><ScaleTransform ScaleX="1" ScaleY="1"/></Setter.Value>
