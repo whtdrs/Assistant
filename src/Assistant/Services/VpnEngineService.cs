@@ -420,20 +420,10 @@ public sealed class VpnEngineService : IVpnEngine, IVpnReconnectFailover
         }
 
         var reconnectPrimary = Volatile.Read(ref _reconnectPrimaryServer) ?? server;
-        var primaryFingerprint = VpnServerIdentity.CreateFingerprint(reconnectPrimary.Address);
-        var primaryStillAvailable = availableServers.Any(candidate =>
-            candidate is not null &&
-            string.Equals(candidate.SourceSubscriptionId, subscriptionId.ToString("D"),
-                StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(VpnServerIdentity.CreateFingerprint(candidate.Address), primaryFingerprint,
-                StringComparison.Ordinal));
-        var activeServerFingerprint = VpnServerIdentity.CreateFingerprint(server.Address);
-        var activeServerStillAvailable = availableServers.Any(candidate =>
-            candidate is not null &&
-            string.Equals(candidate.SourceSubscriptionId, subscriptionId.ToString("D"),
-                StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(VpnServerIdentity.CreateFingerprint(candidate.Address), activeServerFingerprint,
-                StringComparison.Ordinal));
+        var primaryStillAvailable = VpnReconnectCandidateSelector.ContainsSubscriptionServer(
+            availableServers, reconnectPrimary, subscriptionId);
+        var activeServerStillAvailable = VpnReconnectCandidateSelector.ContainsSubscriptionServer(
+            availableServers, server, subscriptionId);
 
         var refreshedCandidates = availableServers
             .Where(candidate => candidate is not null &&
