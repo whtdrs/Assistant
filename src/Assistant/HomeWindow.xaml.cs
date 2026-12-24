@@ -47,6 +47,7 @@ public partial class HomeWindow : Window
         SettingsAvatarFallbackText.Text = GetAvatarInitials(session.Username);
         Loaded += HomeWindow_Loaded;
         Closing += HomeWindow_Closing;
+        DashboardPanel.IsVisibleChanged += DashboardPanel_IsVisibleChanged;
     }
 
     private async void HomeWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
@@ -582,16 +583,28 @@ public partial class HomeWindow : Window
                 return;
 
             _hardwareMonitor = hardwareMonitor;
-            await RefreshHardwareSnapshotAsync();
-            if (_isShuttingDown || _isClosingAfterVpnShutdown)
-                return;
-
             _sensorTimer.Tick += async (_, _) => await RefreshHardwareSnapshotAsync();
-            _sensorTimer.Start();
+            DashboardPanel_IsVisibleChanged(DashboardPanel, new DependencyPropertyChangedEventArgs(
+                UIElement.IsVisibleProperty, false, DashboardPanel.IsVisible));
         }
         catch
         {
         }
+    }
+
+    private void DashboardPanel_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true)
+        {
+            if (_hardwareMonitor is not null && !_isShuttingDown && !_isClosingAfterVpnShutdown)
+            {
+                _ = RefreshHardwareSnapshotAsync();
+                _sensorTimer.Start();
+            }
+            return;
+        }
+
+        _sensorTimer.Stop();
     }
 
     private async Task RefreshHardwareSnapshotAsync()
@@ -601,7 +614,7 @@ public partial class HomeWindow : Window
         try
         {
             var snapshot = await _hardwareMonitor.ReadSnapshotAsync();
-            if (_isShuttingDown || _isClosingAfterVpnShutdown || !IsLoaded)
+            if (_isShuttingDown || _isClosingAfterVpnShutdown || !IsLoaded || !DashboardPanel.IsVisible)
                 return;
 
             CpuNameText.Text = snapshot.CpuName;
