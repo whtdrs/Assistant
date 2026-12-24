@@ -91,6 +91,7 @@ public partial class HomeWindow : Window
     private void StopBackgroundAnimations()
     {
         _sensorTimer.Stop();
+        StopWelcomeAnimations();
 
         _navigationTransition?.Cancel();
         _navigationTransition?.Dispose();
@@ -918,6 +919,20 @@ public partial class HomeWindow : Window
         WelcomeLogoSliceTop.BeginAnimation(OpacityProperty, null);
         WelcomeLogoSliceMiddle.BeginAnimation(OpacityProperty, null);
         WelcomeLogoSliceBottom.BeginAnimation(OpacityProperty, null);
+    }
+
+    private void StopWelcomeAnimations()
+    {
+        StopLogoGlitch();
+
+        WelcomeOverlay.BeginAnimation(OpacityProperty, null);
+        WelcomeLogoText.BeginAnimation(OpacityProperty, null);
+        WelcomeLogoScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        WelcomeLogoScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        WelcomeAccentLine.BeginAnimation(OpacityProperty, null);
+        WelcomeAccentLineScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        WelcomeMessageText.BeginAnimation(OpacityProperty, null);
+        WelcomeUserPlate.BeginAnimation(OpacityProperty, null);
     }
 
     private void PlayLogoGlitchOnce()
