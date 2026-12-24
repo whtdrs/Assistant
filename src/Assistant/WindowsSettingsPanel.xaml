@@ -1926,8 +1926,7 @@
           <Button x:Name="TaskManagerClearExclusionsButton" Content="Сбросить исключения" Style="{StaticResource ProfileSecondaryButtonStyle}" Click="TaskManagerClearExclusions_Click" IsEnabled="False" Margin="0,0,0,8"/>
          </WrapPanel>
          <Expander Header="Настройки отображения" Style="{StaticResource QuickSectionExpanderStyle}" IsExpanded="False" Margin="0,0,0,10" Foreground="#C4B5FD">
-          <Border Background="#100B16" BorderBrush="#352044" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,8,0,0">
-           <StackPanel>
+          <StackPanel Margin="0,8,0,0">
             <Grid Margin="0,0,0,10">
              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="220"/></Grid.ColumnDefinitions>
              <TextBlock Text="Как показывать названия процессов" Foreground="#BFB4C9" FontSize="11" VerticalAlignment="Center"/>
@@ -1949,8 +1948,7 @@
             </Grid>
             <Slider x:Name="ResourceMonitorUpdateIntervalSlider" Minimum="500" Maximum="10000" Value="1000" TickFrequency="100" IsSnapToTickEnabled="True" TickPlacement="BottomRight" Margin="0,6,0,0" ValueChanged="ResourceMonitorUpdateInterval_ValueChanged" ToolTip="Чем меньше интервал, тем чаще обновляются показатели и тем выше нагрузка на сам мониторинг."/>
             <Grid Margin="0,0,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="500 мс" Foreground="#74687D" FontSize="10"/><TextBlock Grid.Column="1" Text="10000 мс" Foreground="#74687D" FontSize="10"/></Grid>
-           </StackPanel>
-          </Border>
+          </StackPanel>
          </Expander>
          <Grid Margin="6,0,6,7">
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="78"/><ColumnDefinition Width="78"/><ColumnDefinition Width="100"/></Grid.ColumnDefinitions>
