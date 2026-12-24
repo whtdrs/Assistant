@@ -863,7 +863,10 @@ public sealed class VpnEngineService : IVpnEngine, IVpnReconnectFailover
 
                     try
                     {
-                        StatusChanged?.Invoke(candidate == server
+                        var isPreferredEndpoint =
+                            VpnReconnectCandidateSelector.IsSameSubscriptionEndpoint(
+                                candidate, reconnectPrimary);
+                        StatusChanged?.Invoke(isPreferredEndpoint
                             ? $"Восстанавливаю VPN · попытка {attempt + 1}…"
                             : $"Основной сервер недоступен. Пробую резервный: {candidate.Name}…");
                         await ConnectAsync(candidate, cancellation.Token);
