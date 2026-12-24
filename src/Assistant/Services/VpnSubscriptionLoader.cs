@@ -56,32 +56,58 @@ public sealed class VpnSubscriptionLoader
 
     public async Task<IReadOnlyList<VpnServer>> LoadAsync(
         VpnSubscription subscription,
+        CancellationToken cancellationToken = default) =>
+        (await LoadWithRoutingAsync(subscription, cancellationToken)).Servers;
+
+    public async Task<VpnSubscriptionLoadResult> LoadWithRoutingAsync(
+        VpnSubscription subscription,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(subscription);
         ValidateInputSize(subscription.Address);
 
-        if (subscription.Address.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("VPN-подписки можно загружать только по HTTPS.");
+        if (subscription.Address.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+            !subscription.AllowInsecureConnection)
+            throw new InvalidOperationException(
+                "HTTP-источник не защищён. Включите «Разрешить небезопасное подключение» только если доверяете этому источнику.");
 
         var address = VpnDeepLinkUnwrapper.Unwrap(subscription.Address);
 
-        if (address.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("VPN-подписки можно загружать только по HTTPS.");
+        if (address.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+            !subscription.AllowInsecureConnection)
+            throw new InvalidOperationException(
+                "Расшифрованная подписка использует HTTP. Разрешите небезопасное подключение в параметрах подписки, если доверяете источнику.");
 
         string text;
+        VpnSubscriptionMetadata? metadata = null;
         if (Uri.TryCreate(address, UriKind.Absolute, out var source) &&
-            source.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-            text = await DownloadAsync(source, cancellationToken);
+            (source.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
+             (subscription.AllowInsecureConnection &&
+              source.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase))))
+        {
+            var downloaded = await DownloadAsync(source, cancellationToken, subscription.AllowInsecureConnection);
+            text = downloaded.Content;
+            metadata = downloaded.Metadata;
+        }
         else if (address.StartsWith("happ://crypt", StringComparison.OrdinalIgnoreCase))
         {
             var decrypted = HappLinkDecryptor.DecryptLink(address);
             if (Uri.TryCreate(decrypted, UriKind.Absolute, out var decryptedUri) &&
                 decryptedUri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-                text = await DownloadAsync(decryptedUri, cancellationToken);
+            {
+                var downloaded = await DownloadAsync(decryptedUri, cancellationToken, subscription.AllowInsecureConnection);
+                text = downloaded.Content;
+                metadata = downloaded.Metadata;
+            }
             else if (Uri.TryCreate(decrypted, UriKind.Absolute, out decryptedUri) &&
                      decryptedUri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Расшифрованная VPN-подписка использует незащищённый HTTP.");
+            {
+                if (!subscription.AllowInsecureConnection)
+                    throw new InvalidOperationException("Расшифрованная VPN-подписка использует незащищённый HTTP.");
+                var downloaded = await DownloadAsync(decryptedUri, cancellationToken, allowInsecureConnection: true);
+                text = downloaded.Content;
+                metadata = downloaded.Metadata;
+            }
             else text = decrypted;
         }
         else if (address.StartsWith("v2raytun://crypt/", StringComparison.OrdinalIgnoreCase))
@@ -89,7 +115,11 @@ public sealed class VpnSubscriptionLoader
             var decrypted = V2RayTunLinkDecryptor.DecryptLink(address);
             if (Uri.TryCreate(decrypted, UriKind.Absolute, out var decryptedUri) &&
                 decryptedUri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-                text = await DownloadAsync(decryptedUri, cancellationToken);
+            {
+                var downloaded = await DownloadAsync(decryptedUri, cancellationToken, subscription.AllowInsecureConnection);
+                text = downloaded.Content;
+                metadata = downloaded.Metadata;
+            }
             else if (Uri.TryCreate(decrypted, UriKind.Absolute, out decryptedUri) &&
                      decryptedUri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Расшифрованная VPN-подписка использует незащищённый HTTP.");
@@ -104,16 +134,22 @@ public sealed class VpnSubscriptionLoader
         else
             text = address;
 
-        return ParseContent(text, subscription.Id.ToString("D"));
+        return ParseContentWithRouting(text, subscription.Id.ToString("D")) with { Metadata = metadata };
     }
 
-    private async Task<string> DownloadAsync(Uri source, CancellationToken cancellationToken)
+    private async Task<DownloadedSubscriptionContent> DownloadAsync(
+        Uri source,
+        CancellationToken cancellationToken,
+        bool allowInsecureConnection)
     {
         var current = source;
         for (var redirect = 0; redirect <= MaximumRedirects; redirect++)
         {
-            if (!current.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Перенаправление на незащищённый адрес заблокировано.");
+            if (!current.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) &&
+                !(allowInsecureConnection &&
+                  current.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException(
+                    "Перенаправление на незащищённый адрес заблокировано. Разрешите HTTP в параметрах подписки только для доверенного источника.");
 
             using var request = new HttpRequestMessage(HttpMethod.Get, current);
             request.Headers.UserAgent.ParseAdd("Assistant-VPN/1.0");
@@ -157,9 +193,11 @@ public sealed class VpnSubscriptionLoader
                         : response.Content.Headers.TryGetValues("Encrypt-Tag", out var contentTagValues)
                             ? contentTagValues.FirstOrDefault()
                             : null;
-                    return HappResponseDecryptor.TryDecrypt(current, responseText, encryptTag, out var decrypted)
+                    var content = HappResponseDecryptor.TryDecrypt(current, responseText, encryptTag, out var decrypted)
                         ? decrypted.Trim()
                         : responseText;
+                    return new DownloadedSubscriptionContent(content,
+                        VpnSubscriptionMetadataParser.Parse(response.Headers, response.Content.Headers));
                 }
                 finally
                 {
@@ -177,7 +215,7 @@ public sealed class VpnSubscriptionLoader
         throw new InvalidOperationException("Не удалось загрузить подписку.");
     }
 
-    private static IReadOnlyList<VpnServer> ParseContent(string content, string sourceId)
+    private static VpnSubscriptionLoadResult ParseContentWithRouting(string content, string sourceId)
     {
         var candidate = content.Trim().Trim('\uFEFF');
         if (candidate.Length == 0)
@@ -194,13 +232,13 @@ public sealed class VpnSubscriptionLoader
             var oversizedDecoded = TryDecodeBase64(candidate);
             if (oversizedDecoded is null)
                 throw new InvalidOperationException("Содержимое VPN-подписки превышает допустимый размер 2 МБ.");
-            return ParseDecodedContent(oversizedDecoded, sourceId);
+            return ParseDecodedContentWithRouting(oversizedDecoded, sourceId);
         }
 
-        return ParseDecodedContent(candidate, sourceId, allowBase64: true);
+        return ParseDecodedContentWithRouting(candidate, sourceId, allowBase64: true);
     }
 
-    private static IReadOnlyList<VpnServer> ParseDecodedContent(
+    private static VpnSubscriptionLoadResult ParseDecodedContentWithRouting(
         string content,
         string sourceId,
         bool allowBase64 = false)
@@ -213,22 +251,31 @@ public sealed class VpnSubscriptionLoader
             throw new InvalidOperationException("Содержимое VPN-подписки превышает допустимый размер 2 МБ.");
 
         if (candidate.StartsWith("{", StringComparison.Ordinal))
-            return SingBoxJsonImporter.Parse(candidate, sourceId);
+        {
+            var servers = SingBoxJsonImporter.Parse(candidate, sourceId, allowRouting: true);
+            using var routingDocument = JsonDocument.Parse(candidate);
+            var routingRules = routingDocument.RootElement.TryGetProperty("route", out _)
+                ? SingBoxRoutingImporter.Parse(candidate)
+                : Array.Empty<VpnRoutingRule>();
+            return new VpnSubscriptionLoadResult(servers, routingRules);
+        }
         if (LooksLikeClashYaml(candidate))
-            return ClashYamlImporter.Parse(candidate, sourceId);
+            return new VpnSubscriptionLoadResult(
+                ClashYamlImporter.Parse(candidate, sourceId, allowRouting: true),
+                ClashYamlImporter.ParseRoutingRules(candidate));
 
         var lines = candidate.Split(new[] { '\r', '\n' },
             StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
         var parsed = ParseLines(lines, sourceId);
         if (parsed.Count > 0)
-            return parsed;
+            return new VpnSubscriptionLoadResult(parsed, Array.Empty<VpnRoutingRule>());
 
         if (allowBase64)
         {
             var decoded = TryDecodeBase64(candidate);
             if (decoded is not null)
-                return ParseDecodedContent(decoded, sourceId);
+                return ParseDecodedContentWithRouting(decoded, sourceId);
         }
 
         throw new InvalidOperationException(
@@ -331,4 +378,5 @@ public sealed class VpnSubscriptionLoader
             return null;
         }
     }
+    private sealed record DownloadedSubscriptionContent(string Content, VpnSubscriptionMetadata? Metadata);
 }

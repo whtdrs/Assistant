@@ -72,6 +72,28 @@ public sealed record WfpPolicyPlan(
 /// </summary>
 public static class WfpPolicyPlanBuilder
 {
+    private static bool IsUnusableTunnelAddress(IPAddress address)
+    {
+        if (IPAddress.IsLoopback(address) ||
+            address.Equals(IPAddress.Any) ||
+            address.Equals(IPAddress.IPv6Any) ||
+            address.IsIPv6Multicast ||
+            address.IsIPv6LinkLocal ||
+            address.IsIPv6SiteLocal ||
+            address.IsIPv4MappedToIPv6)
+            return true;
+
+        if (address.AddressFamily == AddressFamily.InterNetworkV6)
+            return address.ScopeId != 0;
+
+        if (address.AddressFamily != AddressFamily.InterNetwork)
+            return true;
+
+        var bytes = address.GetAddressBytes();
+        return bytes[0] is 0 or >= 224 ||
+               (bytes[0] == 169 && bytes[1] == 254);
+    }
+
     private const byte BlockWeight = 1;
     private const byte LanPermitWeight = 2;
     private const byte TunnelPermitWeight = 3;
@@ -152,18 +174,7 @@ public static class WfpPolicyPlanBuilder
              tunnelAddresses.Count(address => address.AddressFamily == AddressFamily.InterNetwork) > 8 ||
              tunnelAddresses.Count(address => address.AddressFamily == AddressFamily.InterNetworkV6) > 8 ||
              !tunnelAddresses.Any(address => address.AddressFamily == AddressFamily.InterNetwork) ||
-             tunnelAddresses.Any(address =>
-                 IPAddress.IsLoopback(address) ||
-                 address.Equals(IPAddress.Any) ||
-                 address.Equals(IPAddress.IPv6Any) ||
-                 address.IsIPv6Multicast ||
-                 address.IsIPv6LinkLocal ||
-                 address.IsIPv6SiteLocal ||
-                 address.IsIPv4MappedToIPv6 ||
-                 (address.AddressFamily == AddressFamily.InterNetworkV6 && address.ScopeId != 0) ||
-                 (address.AddressFamily == AddressFamily.InterNetwork &&
-                  (address.GetAddressBytes()[0] is 0 or >= 224 ||
-                   (address.GetAddressBytes()[0] == 169 && address.GetAddressBytes()[1] == 254))))))
+             tunnelAddresses.Any(IsUnusableTunnelAddress)))
             throw new ArgumentException("The verified tunnel must have one to sixteen usable unicast addresses.", nameof(requestedTunnelAddresses));
 
         var useLegacyTunnelKeys = tunnelAddresses.SequenceEqual(

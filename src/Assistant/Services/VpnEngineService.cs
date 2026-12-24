@@ -10,7 +10,7 @@ using System.Security.Principal;
 
 namespace Assistant.Services;
 
-public sealed class VpnEngineService : IVpnEngine
+public sealed class VpnEngineService : IVpnEngine, IVpnReconnectFailover
 {
     private static readonly JsonSerializerOptions JsonOptions =
         new(JsonSerializerDefaults.Web);
@@ -38,6 +38,8 @@ public sealed class VpnEngineService : IVpnEngine
     private volatile bool _disposed;
     private volatile bool _intentionalDisconnect;
     private VpnServer? _lastServer;
+    private VpnServer? _reconnectPrimaryServer;
+    private VpnServer[] _reconnectFallbackServers = Array.Empty<VpnServer>();
     private CancellationTokenSource? _reconnectCancellation;
     private CancellationTokenSource? _connectionPreparationCancellation;
     private long _connectionIntentGeneration;
@@ -238,18 +240,21 @@ public sealed class VpnEngineService : IVpnEngine
 
             var vpnSettings = VpnSettingsStore.Load();
             Volatile.Write(ref _killSwitchEnabledForSession, vpnSettings.KillSwitchEnabled ? 1 : 0);
+            var subscription = Guid.TryParse(server.SourceSubscriptionId, out var sourceSubscriptionId)
+                ? new VpnSubscriptionStore().Load().FirstOrDefault(item => item.Id == sourceSubscriptionId)
+                : null;
             var command = new BrokerCommand(
-                "start",
-                archivePath,
-                server.Protocol,
-                server.Address,
-                engine,
-                vpnSettings.DnsProfile,
-                vpnSettings.KillSwitchEnabled,
-                vpnSettings.CustomDnsAddresses,
-                tun2ProxyPackages?.Tun2ProxyArchivePath,
-                tun2ProxyPackages?.WintunArchivePath,
-                vpnSettings.TunnelBackend);
+                "start", archivePath, server.Protocol, server.Address, engine,
+                vpnSettings.DnsProfile, vpnSettings.KillSwitchEnabled, vpnSettings.CustomDnsAddresses,
+                tun2ProxyPackages?.Tun2ProxyArchivePath, tun2ProxyPackages?.WintunArchivePath,
+                vpnSettings.TunnelBackend,
+                subscription?.RoutingEnabled ?? false,
+                subscription?.IgnoreImportedRouting ?? false,
+                subscription?.RoutingRuleProfileId,
+                subscription?.RoutingProcessNames,
+                subscription is { RoutingEnabled: true, IgnoreImportedRouting: false }
+                    ? subscription.ImportedRoutingRules
+                    : Array.Empty<VpnRoutingRule>());
 
             await _writer.WriteLineAsync(JsonSerializer.Serialize(command, JsonOptions));
 
@@ -370,6 +375,8 @@ public sealed class VpnEngineService : IVpnEngine
                 return;
 
             Volatile.Write(ref _lastServer, null);
+            Volatile.Write(ref _reconnectPrimaryServer, null);
+            Volatile.Write(ref _reconnectFallbackServers, Array.Empty<VpnServer>());
             if (!IsConnected)
                 preparationCancellation = _connectionPreparationCancellation;
         }
@@ -412,20 +419,59 @@ public sealed class VpnEngineService : IVpnEngine
             return;
         }
 
-        var fingerprint = VpnServerIdentity.CreateFingerprint(server.Address);
-        var stillAvailable = availableServers.Any(candidate =>
-            candidate is not null &&
-            string.Equals(candidate.SourceSubscriptionId, subscriptionId.ToString("D"),
-                StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(VpnServerIdentity.CreateFingerprint(candidate.Address), fingerprint,
-                StringComparison.Ordinal));
+        var reconnectPrimary = Volatile.Read(ref _reconnectPrimaryServer) ?? server;
+        var primaryStillAvailable = VpnReconnectCandidateSelector.ContainsSubscriptionServer(
+            availableServers, reconnectPrimary, subscriptionId);
+        var activeServerStillAvailable = VpnReconnectCandidateSelector.ContainsSubscriptionServer(
+            availableServers, server, subscriptionId);
 
-        if (stillAvailable)
+        var refreshedCandidates = availableServers
+            .Where(candidate => candidate is not null &&
+                string.Equals(candidate.SourceSubscriptionId, subscriptionId.ToString("D"),
+                    StringComparison.OrdinalIgnoreCase))
+            .GroupBy(candidate => VpnServerIdentity.CreateFingerprint(candidate.Address), StringComparer.Ordinal)
+            .Select(group => group.First())
+            .ToArray();
+
+        if (activeServerStillAvailable && primaryStillAvailable)
+        {
+            // Refresh the complete candidate set, not only the old entries. This makes
+            // newly added subscription endpoints available to the next recovery cycle
+            // while dropping endpoints removed by the provider.
+            Volatile.Write(ref _reconnectFallbackServers, refreshedCandidates);
             return;
+        }
 
-        // A successful subscription refresh removed or changed the selected endpoint.
-        // Do not let a reconnect use credentials that are no longer in the subscription.
+        // The active endpoint or the original preferred endpoint was removed. The
+        // reconnect loop always retains its original primary for later cycles, so
+        // continuing with a stale anchor could reuse credentials no longer in the feed.
+        // Keep an already active tunnel running, but disable automatic recovery.
         ClearReconnectTarget(server);
+    }
+
+    public void SetReconnectFallbackServers(VpnServer primary, IReadOnlyList<VpnServer> fallbackServers)
+    {
+        ArgumentNullException.ThrowIfNull(primary);
+        ArgumentNullException.ThrowIfNull(fallbackServers);
+
+        Volatile.Write(ref _reconnectPrimaryServer, primary);
+        var sourceId = primary.SourceSubscriptionId;
+        if (string.IsNullOrWhiteSpace(sourceId))
+        {
+            Volatile.Write(ref _reconnectFallbackServers, Array.Empty<VpnServer>());
+            return;
+        }
+
+        var candidates = fallbackServers
+            .Where(candidate => candidate is not null &&
+                string.Equals(candidate.SourceSubscriptionId, sourceId, StringComparison.OrdinalIgnoreCase))
+            .GroupBy(candidate => VpnServerIdentity.CreateFingerprint(candidate.Address), StringComparer.Ordinal)
+            .Select(group => group.First())
+            .OrderBy(candidate => candidate.LatencyMs is > 0 ? 0 : 1)
+            .ThenBy(candidate => candidate.LatencyMs ?? int.MaxValue)
+            .ToArray();
+
+        Volatile.Write(ref _reconnectFallbackServers, candidates);
     }
 
     public void CancelPendingReconnect()
@@ -764,50 +810,85 @@ public sealed class VpnEngineService : IVpnEngine
         Volatile.Write(ref _reconnectCancellation, cancellation);
         var attempt = 0;
 
+        // Keep the user's originally selected endpoint as the preferred target
+        // across repeated recovery cycles, even after a backup became the active server.
+        var reconnectPrimary = Volatile.Read(ref _reconnectPrimaryServer) ?? server;
+
+        IReadOnlyList<VpnServer> GetCurrentCandidates() =>
+            VpnReconnectCandidateSelector.Select(
+                reconnectPrimary, Volatile.Read(ref _reconnectFallbackServers));
+
+        bool IsCurrentReconnectTarget()
+        {
+            var currentServer = Volatile.Read(ref _lastServer);
+            return currentServer is not null &&
+                   GetCurrentCandidates().Any(candidate =>
+                       VpnReconnectCandidateSelector.IsSameSubscriptionEndpoint(candidate, currentServer));
+        }
+
         try
         {
-            // Keep trying while the user wants automatic recovery. The delay grows
-            // exponentially and then stays capped at one minute; a fixed five-attempt
-            // budget could leave a user's VPN disconnected indefinitely after a brief outage.
+            // Retry the preferred endpoint first, then other endpoints from the same
+            // subscription. Never mix credentials or endpoints from another profile.
             while (true)
             {
                 if (_intentionalDisconnect || cancellation.IsCancellationRequested ||
-                    !ReferenceEquals(Volatile.Read(ref _lastServer), server) ||
+                    !IsCurrentReconnectTarget() ||
                     !VpnSettingsStore.Load().AutoReconnect || _disposed)
-                {
                     return;
-                }
 
                 var delaySeconds = GetReconnectDelaySeconds(attempt);
                 StatusChanged?.Invoke($"Связь потеряна. Повторное подключение через {delaySeconds} с…");
                 await Task.Delay(TimeSpan.FromSeconds(delaySeconds), cancellation.Token);
 
-                // The user can disable auto-reconnect while the backoff delay is running.
                 if (_intentionalDisconnect || cancellation.IsCancellationRequested ||
-                    !ReferenceEquals(Volatile.Read(ref _lastServer), server) ||
+                    !IsCurrentReconnectTarget() ||
                     !VpnSettingsStore.Load().AutoReconnect || _disposed)
-                {
                     return;
+
+                var connected = false;
+                foreach (var candidate in GetCurrentCandidates())
+                {
+                    if (_intentionalDisconnect || cancellation.IsCancellationRequested ||
+                        !IsCurrentReconnectTarget() ||
+                        !VpnSettingsStore.Load().AutoReconnect || _disposed)
+                        return;
+
+                    // A subscription refresh can remove a backup while this recovery
+                    // cycle is running. Re-read the current candidate set before use.
+                    if (!VpnReconnectCandidateSelector.IsSameSubscriptionEndpoint(candidate, server) &&
+                        !Volatile.Read(ref _reconnectFallbackServers).Any(available =>
+                            VpnReconnectCandidateSelector.IsSameSubscriptionEndpoint(available, candidate)))
+                        continue;
+
+                    try
+                    {
+                        var isPreferredEndpoint =
+                            VpnReconnectCandidateSelector.IsSameSubscriptionEndpoint(
+                                candidate, reconnectPrimary);
+                        StatusChanged?.Invoke(isPreferredEndpoint
+                            ? $"Восстанавливаю VPN · попытка {attempt + 1}…"
+                            : $"Основной сервер недоступен. Пробую резервный: {candidate.Name}…");
+                        await ConnectAsync(candidate, cancellation.Token);
+                        connected = true;
+                        break;
+                    }
+                    catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                    catch (InvalidOperationException) when (IsConnected || _pipe is not null)
+                    {
+                        return;
+                    }
+                    catch (Exception exception)
+                    {
+                        StatusChanged?.Invoke($"Сервер {candidate.Name} недоступен: {exception.Message}");
+                    }
                 }
 
-                try
-                {
-                    StatusChanged?.Invoke($"Восстанавливаю VPN · попытка {attempt + 1}…");
-                    await ConnectAsync(server, cancellation.Token);
+                if (connected)
                     return;
-                }
-                catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-                {
-                    return;
-                }
-                catch (InvalidOperationException) when (IsConnected || _pipe is not null)
-                {
-                    return;
-                }
-                catch (Exception exception)
-                {
-                    StatusChanged?.Invoke($"Не удалось восстановить VPN: {exception.Message}");
-                }
 
                 attempt = Math.Min(attempt + 1, ReconnectDelaysSeconds.Count - 1);
             }
@@ -980,7 +1061,12 @@ public sealed class VpnEngineService : IVpnEngine
         string? CustomDnsAddresses = null,
         string? Tun2ProxyArchivePath = null,
         string? WintunArchivePath = null,
-        string TunnelBackend = "native");
+        string TunnelBackend = "native",
+        bool RoutingEnabled = false,
+        bool IgnoreImportedRouting = false,
+        string? RoutingRuleProfileId = null,
+        string? RoutingProcessNames = null,
+        IReadOnlyList<VpnRoutingRule>? ImportedRoutingRules = null);
 
     private sealed record BrokerResponse(string Status, string? Message);
 }

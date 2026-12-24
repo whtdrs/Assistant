@@ -78,6 +78,29 @@ public sealed class ClashYamlImportTests
     }
 
     [Fact]
+    public async Task RejectsClashRoutingInsteadOfSilentlyDroppingRules()
+    {
+        const string yaml = """
+        proxies:
+          - type: trojan
+            server: trojan.example
+            port: 443
+            password: dummy-password
+            tls: true
+        proxy-groups:
+          - name: Auto
+            type: select
+            proxies: [DIRECT, trojan.example]
+        rules:
+          - DOMAIN-SUFFIX,example.com,Auto
+        """;
+        var subscription = new VpnSubscription(Guid.NewGuid(), "clash-routing", yaml, "yaml", DateTimeOffset.UtcNow);
+
+        var exception = await Assert.ThrowsAsync<NotSupportedException>(() => _loader.LoadAsync(subscription));
+        Assert.Contains("маршрутизации", exception.Message);
+    }
+
+    [Fact]
     public async Task ImportsBase64EncodedClashYaml()
     {
         const string yaml = """
@@ -394,6 +417,56 @@ public sealed class ClashYamlImportTests
 
         Assert.Equal(2, servers.Count);
         Assert.All(servers, server => Assert.Equal("TROJAN", server.Protocol));
+    }
+
+    [Fact]
+    public async Task ImportsSafeClashDirectAndRejectRules()
+    {
+        const string yaml = """
+        proxies:
+          - name: Primary
+            type: trojan
+            server: trojan.example
+            port: 443
+            password: dummy-password
+            tls: true
+        rules:
+          - DOMAIN,example.com,DIRECT
+          - DOMAIN-SUFFIX,ads.example,REJECT
+          - IP-CIDR,192.0.2.0/24,DIRECT
+          - MATCH,Primary
+        """;
+        var subscription = new VpnSubscription(Guid.NewGuid(), "clash-routing", yaml, "yaml", DateTimeOffset.UtcNow);
+
+        var result = await _loader.LoadWithRoutingAsync(subscription);
+
+        Assert.Single(result.Servers);
+        Assert.Equal(3, result.RoutingRules.Count);
+        Assert.Equal(VpnRoutingMatchType.Domain, result.RoutingRules[0].MatchType);
+        Assert.Equal(VpnRoutingAction.Direct, result.RoutingRules[0].Action);
+        Assert.Equal(VpnRoutingAction.Block, result.RoutingRules[1].Action);
+        Assert.Equal(VpnRoutingMatchType.IpCidr, result.RoutingRules[2].MatchType);
+    }
+
+    [Fact]
+    public async Task ImportsClashProxyTargetWhenItIsTheOnlyProxy()
+    {
+        const string yaml = """
+        proxies:
+          - name: Primary
+            type: trojan
+            server: trojan.example
+            port: 443
+            password: dummy-password
+            tls: true
+        rules:
+          - DOMAIN,example.com,Primary
+          - MATCH,Primary
+        """;
+        var subscription = new VpnSubscription(Guid.NewGuid(), "clash-routing", yaml, "yaml", DateTimeOffset.UtcNow);
+
+        var result = await _loader.LoadWithRoutingAsync(subscription);
+        Assert.Equal(VpnRoutingAction.Proxy, Assert.Single(result.RoutingRules).Action);
     }
 
 }

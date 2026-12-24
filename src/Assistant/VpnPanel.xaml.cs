@@ -4,8 +4,11 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Runtime.CompilerServices;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Assistant.Services;
@@ -14,10 +17,186 @@ namespace Assistant;
 
 public partial class VpnPanel : UserControl
 {
+    private sealed class ExpanderAnimationState
+    {
+        public long Generation { get; set; }
+    }
+
+    private static readonly ConditionalWeakTable<Expander, ExpanderAnimationState> ExpanderAnimationStates = new();
+
+    private void VpnExpander_Expanded(object sender, RoutedEventArgs e)
+    {
+        if (sender is Expander expander)
+            AnimateExpanderContent(expander, expanded: true);
+    }
+
+    private void VpnExpander_Collapsed(object sender, RoutedEventArgs e)
+    {
+        if (sender is Expander expander)
+            AnimateExpanderContent(expander, expanded: false);
+    }
+
+    private void VpnExpanderHeader_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton header)
+            return;
+
+        DependencyObject? current = header;
+        while (current is not null && current is not Expander)
+            current = current is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(current)
+                : current is FrameworkContentElement contentElement
+                    ? contentElement.Parent
+                    : null;
+
+        if (current is Expander expander)
+        {
+            expander.IsExpanded = header.IsChecked == true;
+            e.Handled = true;
+        }
+    }
+
+    private static void AnimateExpanderContent(Expander expander, bool expanded)
+    {
+        var animationState = ExpanderAnimationStates.GetValue(expander, static _ => new ExpanderAnimationState());
+        var generation = ++animationState.Generation;
+
+        expander.ApplyTemplate();
+        if (expander.Template?.FindName("ExpandSite", expander) is not ContentPresenter presenter)
+            return;
+
+        if (presenter.RenderTransform is not TranslateTransform transform)
+        {
+            transform = new TranslateTransform(0, -6);
+            presenter.RenderTransform = transform;
+        }
+        else if (transform.IsFrozen)
+        {
+            // Control templates may provide frozen transforms. Animation clocks require
+            // a mutable instance, so clone it before reading or changing animated values.
+            transform = transform.Clone();
+            presenter.RenderTransform = transform;
+        }
+
+        var currentOpacity = presenter.Opacity;
+        var currentY = transform.Y;
+        presenter.BeginAnimation(UIElement.OpacityProperty, null);
+        transform.BeginAnimation(TranslateTransform.YProperty, null);
+        presenter.Opacity = currentOpacity;
+        transform.Y = currentY;
+        presenter.Visibility = Visibility.Visible;
+
+        var duration = TimeSpan.FromMilliseconds(expanded ? 245 : 185);
+        var easing = new CubicEase
+        {
+            EasingMode = expanded ? EasingMode.EaseOut : EasingMode.EaseIn
+        };
+        var opacityAnimation = new DoubleAnimation(currentOpacity, expanded ? 1 : 0, duration)
+        {
+            EasingFunction = easing,
+            FillBehavior = FillBehavior.HoldEnd
+        };
+        var offsetAnimation = new DoubleAnimation(currentY, expanded ? 0 : -6, duration)
+        {
+            EasingFunction = easing,
+            FillBehavior = FillBehavior.HoldEnd
+        };
+
+        opacityAnimation.Completed += (_, _) =>
+        {
+            if (animationState.Generation != generation || expander.IsExpanded != expanded)
+                return;
+
+            presenter.BeginAnimation(UIElement.OpacityProperty, null);
+            transform.BeginAnimation(TranslateTransform.YProperty, null);
+            presenter.Opacity = expanded ? 1 : 0;
+            transform.Y = expanded ? 0 : -6;
+            if (!expanded)
+                presenter.Visibility = Visibility.Collapsed;
+        };
+
+        presenter.BeginAnimation(UIElement.OpacityProperty, opacityAnimation);
+        transform.BeginAnimation(TranslateTransform.YProperty, offsetAnimation);
+    }
+
+    private sealed class AnimatedVisibilityState
+    {
+        public long Generation { get; set; }
+    }
+
+    private static readonly ConditionalWeakTable<FrameworkElement, AnimatedVisibilityState> AnimatedVisibilityStates = new();
+
+    private static void SetAnimatedVisibility(FrameworkElement element, Visibility visibility)
+    {
+        var state = AnimatedVisibilityStates.GetValue(element, static _ => new AnimatedVisibilityState());
+        var generation = ++state.Generation;
+        var shouldShow = visibility == Visibility.Visible;
+        var isVisible = element.Visibility == Visibility.Visible;
+        var currentOpacity = element.Opacity;
+
+        // Read the animated value before removing the clock, then always cancel the previous
+        // transition before any early return. This prevents a stale fade-out hiding a reopened panel.
+        element.BeginAnimation(UIElement.OpacityProperty, null);
+
+        if (shouldShow && isVisible && currentOpacity >= 0.999)
+        {
+            element.Opacity = 1;
+            return;
+        }
+
+        if (!shouldShow && !isVisible)
+        {
+            element.Opacity = 1;
+            return;
+        }
+
+        if (shouldShow)
+        {
+            if (!isVisible)
+                currentOpacity = 0;
+
+            element.Visibility = Visibility.Visible;
+            element.Opacity = currentOpacity;
+            var fadeIn = new DoubleAnimation(currentOpacity, 1, TimeSpan.FromMilliseconds(175))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            fadeIn.Completed += (_, _) =>
+            {
+                if (state.Generation != generation || element.Visibility != Visibility.Visible)
+                    return;
+
+                element.BeginAnimation(UIElement.OpacityProperty, null);
+                element.Opacity = 1;
+            };
+            element.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+            return;
+        }
+
+        element.Opacity = currentOpacity;
+        var fadeOut = new DoubleAnimation(currentOpacity, 0, TimeSpan.FromMilliseconds(185))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+        fadeOut.Completed += (_, _) =>
+        {
+            if (state.Generation != generation || element.Visibility != Visibility.Visible)
+                return;
+
+            element.BeginAnimation(UIElement.OpacityProperty, null);
+            element.Visibility = Visibility.Collapsed;
+            element.Opacity = 1;
+        };
+        element.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+    }
+
     private readonly VpnSubscriptionStore _store = new();
     private readonly VpnSubscriptionLoader _loader = new();
     private readonly IVpnEngine _engine = new VpnEngineService();
     private readonly List<VpnSubscription> _subscriptions = new();
+    private CancellationTokenSource? _vpnSettingsTransition;
+    private CancellationTokenSource? _vpnModalTransition;
+    private static readonly ConditionalWeakTable<FrameworkElement, object> AnimatedVpnListItems = new();
     private bool _isRefreshing;
     private bool _isConnecting;
     private bool _isDisconnecting;
@@ -31,23 +210,24 @@ public partial class VpnPanel : UserControl
     private readonly DispatcherTimer _subscriptionUpdateTimer = new() { Interval = TimeSpan.FromMinutes(1) };
     private CancellationTokenSource? _pingCancellation;
     private bool _isPinging;
+    private System.Windows.Point _subscriptionDragStart;
+    private VpnSubscription? _draggedSubscription;
+    private Guid? _pingSubscriptionId;
     private DateTimeOffset? _nextAutoUpdateAttemptAt;
-    private readonly Stopwatch _fluxOrbitClock = Stopwatch.StartNew();
-    private TimeSpan _lastFluxOrbitFrame;
-    private double _fluxOrbitDegreesPerSecond = 24;
-    private double _fluxOrbitPhaseDegrees;
 
     public VpnPanel()
     {
         InitializeComponent();
+        Loaded += VpnPanel_Loaded;
+        Unloaded += VpnPanel_Unloaded;
+        SizeChanged += VpnPanel_SizeChanged;
         LoadNetworkMapImage();
-        CompositionTarget.Rendering += UpdateFluxOrbitAnimation;
         var vpnSettings = VpnSettingsStore.Load();
         VpnEngineModeCombo.SelectedValue = vpnSettings.EngineMode;
         DnsProfileCombo.SelectedValue = vpnSettings.DnsProfile;
         CustomDnsAddressesTextBox.Text = vpnSettings.CustomDnsAddresses;
-        CustomDnsEditorPanel.Visibility = vpnSettings.DnsProfile == "custom"
-            ? Visibility.Visible : Visibility.Collapsed;
+        SetAnimatedVisibility(CustomDnsEditorPanel, vpnSettings.DnsProfile == "custom"
+            ? Visibility.Visible : Visibility.Collapsed);
         AutoReconnectCheckBox.IsChecked = vpnSettings.AutoReconnect;
         AutoConnectCheckBox.IsChecked = vpnSettings.AutoConnect;
         KillSwitchCheckBox.IsChecked = vpnSettings.KillSwitchEnabled;
@@ -67,6 +247,23 @@ public partial class VpnPanel : UserControl
         UpdateKillSwitchStatus();
         LoadSubscriptions();
         _subscriptionUpdateTimer.Start();
+    }
+
+    private static VpnSubscription ApplySubscriptionMetadata(
+        VpnSubscription subscription,
+        VpnSubscriptionMetadata? metadata,
+        bool clearWhenMissing = false)
+    {
+        if (metadata is null && !clearWhenMissing)
+            return subscription;
+
+        return subscription with
+        {
+            TrafficUploadBytes = metadata?.UploadBytes ?? (clearWhenMissing ? null : subscription.TrafficUploadBytes),
+            TrafficDownloadBytes = metadata?.DownloadBytes ?? (clearWhenMissing ? null : subscription.TrafficDownloadBytes),
+            TrafficTotalBytes = metadata?.TotalBytes ?? (clearWhenMissing ? null : subscription.TrafficTotalBytes),
+            ExpiresAt = metadata?.ExpiresAt ?? (clearWhenMissing ? null : subscription.ExpiresAt)
+        };
     }
 
     private void LoadNetworkMapImage()
@@ -99,7 +296,6 @@ public partial class VpnPanel : UserControl
         _pingCancellation?.Cancel();
         _pingCancellation?.Dispose();
         _pingCancellation = null;
-        CompositionTarget.Rendering -= UpdateFluxOrbitAnimation;
         _engine.StatusChanged -= Engine_StatusChanged;
         try
         {
@@ -125,14 +321,245 @@ public partial class VpnPanel : UserControl
         }
     }
 
-    private void OpenVpnSettings_Click(object sender, RoutedEventArgs e)
+    private void OpenVpnSettings_Click(object sender, RoutedEventArgs e) =>
+        _ = SetVpnSettingsVisibilityAsync(true);
+
+    private void CloseVpnSettings_Click(object sender, RoutedEventArgs e) =>
+        _ = SetVpnSettingsVisibilityAsync(false);
+
+    private async Task SetVpnSettingsVisibilityAsync(bool visible)
     {
-        VpnSettingsView.Visibility = Visibility.Visible;
+        var currentOpacity = VpnSettingsView.Opacity;
+        var currentX = (VpnSettingsView.RenderTransform as TranslateTransform)?.X ?? 0;
+
+        _vpnSettingsTransition?.Cancel();
+        _vpnSettingsTransition?.Dispose();
+        var transition = new CancellationTokenSource();
+        _vpnSettingsTransition = transition;
+        var token = transition.Token;
+
+        VpnSettingsView.BeginAnimation(UIElement.OpacityProperty, null);
+        if (visible)
+        {
+            if (VpnSettingsView.Visibility != Visibility.Visible)
+            {
+                currentOpacity = 0;
+                currentX = 12;
+            }
+
+            VpnSettingsView.Visibility = Visibility.Visible;
+            VpnSettingsView.Opacity = currentOpacity;
+            VpnSettingsView.RenderTransform = new TranslateTransform(currentX, 0);
+            VpnSettingsView.BeginAnimation(UIElement.OpacityProperty,
+                new DoubleAnimation(currentOpacity, 1, TimeSpan.FromMilliseconds(280))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+            VpnSettingsView.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(currentX, 0, TimeSpan.FromMilliseconds(340))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+
+            try
+            {
+                await Task.Delay(350, token);
+                VpnSettingsView.BeginAnimation(UIElement.OpacityProperty, null);
+                VpnSettingsView.RenderTransform = Transform.Identity;
+                VpnSettingsView.Opacity = 1;
+            }
+            catch (OperationCanceledException) { }
+            return;
+        }
+
+        if (VpnSettingsView.Visibility != Visibility.Visible)
+            return;
+
+        VpnSettingsView.Opacity = currentOpacity;
+        VpnSettingsView.RenderTransform = new TranslateTransform(currentX, 0);
+        VpnSettingsView.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(currentOpacity, 0, TimeSpan.FromMilliseconds(185))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            });
+        VpnSettingsView.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
+            new DoubleAnimation(currentX, 8, TimeSpan.FromMilliseconds(205))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            });
+        try
+        {
+            await Task.Delay(210, token);
+            VpnSettingsView.Visibility = Visibility.Collapsed;
+            VpnSettingsView.BeginAnimation(UIElement.OpacityProperty, null);
+            VpnSettingsView.RenderTransform = Transform.Identity;
+            VpnSettingsView.Opacity = 1;
+        }
+        catch (OperationCanceledException) { }
     }
 
-    private void CloseVpnSettings_Click(object sender, RoutedEventArgs e)
+    private void VpnListItem_Loaded(object sender, RoutedEventArgs e)
     {
-        VpnSettingsView.Visibility = Visibility.Collapsed;
+        if (sender is not FrameworkElement element ||
+            AnimatedVpnListItems.TryGetValue(element, out _))
+            return;
+
+        AnimatedVpnListItems.GetValue(element, _ => new object());
+        // New subscription cards and server rows enter with a short, low-amplitude motion.
+        // A weak table prevents recycled/reloaded elements from replaying and avoids retaining them.
+        element.Opacity = 0;
+        var entranceTransform = new TranslateTransform(0, 7);
+        element.RenderTransform = entranceTransform;
+        var opacityEntrance = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(210))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        opacityEntrance.Completed += (_, _) =>
+        {
+            element.BeginAnimation(UIElement.OpacityProperty, null);
+            element.Opacity = 1;
+        };
+        element.BeginAnimation(UIElement.OpacityProperty, opacityEntrance);
+
+        var offsetEntrance = new DoubleAnimation(7, 0, TimeSpan.FromMilliseconds(250))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        offsetEntrance.Completed += (_, _) =>
+        {
+            entranceTransform.BeginAnimation(TranslateTransform.YProperty, null);
+            entranceTransform.Y = 0;
+        };
+        entranceTransform.BeginAnimation(TranslateTransform.YProperty, offsetEntrance);
+        element.Opacity = 1;
+        entranceTransform.Y = 0;
+        UpdateSubscriptionServerSelectionVisuals();
+    }
+
+    private Window? _modalOwnerWindow;
+
+    private void VpnPanel_Loaded(object sender, RoutedEventArgs e)
+    {
+        _modalOwnerWindow = Window.GetWindow(this);
+        if (_modalOwnerWindow is not null)
+        {
+            _modalOwnerWindow.SizeChanged -= ModalOwnerWindow_SizeChanged;
+            _modalOwnerWindow.SizeChanged += ModalOwnerWindow_SizeChanged;
+        }
+        UpdateVpnModalCentering();
+    }
+
+    private void VpnPanel_Unloaded(object sender, RoutedEventArgs e)
+    {
+        if (_modalOwnerWindow is not null)
+            _modalOwnerWindow.SizeChanged -= ModalOwnerWindow_SizeChanged;
+        _modalOwnerWindow = null;
+    }
+
+    private void VpnPanel_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateVpnModalCentering();
+
+    private void ModalOwnerWindow_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateVpnModalCentering();
+
+    private void UpdateVpnModalCentering()
+    {
+        var window = _modalOwnerWindow ?? Window.GetWindow(this);
+        if (window is null || !IsLoaded || ActualWidth <= 0 || window.ActualWidth <= 0)
+            return;
+
+        try
+        {
+            var panelOrigin = TransformToAncestor(window).Transform(new Point(0, 0));
+            var windowCenterInPanel = window.ActualWidth / 2 - panelOrigin.X;
+            var horizontalOffset = windowCenterInPanel - ActualWidth / 2;
+            VpnModalSurface.Margin = new Thickness(horizontalOffset * 2, 0, 0, 0);
+        }
+        catch (InvalidOperationException)
+        {
+            // The visual tree may be reconnecting during navigation; Loaded/SizeChanged retries.
+        }
+    }
+
+    private static FrameworkElement CreateSubscriptionToggleRow(CheckBox toggle, string label, Thickness margin)
+    {
+        var row = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = margin
+        };
+        row.Children.Add(toggle);
+        row.Children.Add(new TextBlock
+        {
+            Text = label,
+            Foreground = new SolidColorBrush(Color.FromRgb(216, 180, 254)),
+            FontSize = 11,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(10, 0, 0, 0)
+        });
+        return row;
+    }
+
+    private void ShowVpnModal()
+    {
+        var wasVisible = VpnModalOverlay.Visibility == Visibility.Visible;
+        var overlayOpacity = VpnModalOverlay.Opacity;
+        var surfaceOpacity = VpnModalSurface.Opacity;
+        var currentScale = VpnModalSurface.RenderTransform is ScaleTransform activeScale
+            ? activeScale.ScaleX
+            : 1;
+
+        _vpnModalTransition?.Cancel();
+        _vpnModalTransition?.Dispose();
+        _vpnModalTransition = new CancellationTokenSource();
+
+        VpnModalOverlay.BeginAnimation(UIElement.OpacityProperty, null);
+        VpnModalSurface.BeginAnimation(UIElement.OpacityProperty, null);
+        if (VpnModalSurface.RenderTransform is ScaleTransform previousScale)
+        {
+            previousScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+            previousScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        }
+
+        if (!wasVisible)
+        {
+            overlayOpacity = 0;
+            surfaceOpacity = 0;
+            currentScale = 0.965;
+        }
+
+        VpnModalOverlay.Visibility = Visibility.Visible;
+        VpnModalOverlay.Opacity = overlayOpacity;
+        VpnModalOverlay.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(overlayOpacity, 1, TimeSpan.FromMilliseconds(190))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+
+        VpnModalSurface.Opacity = surfaceOpacity;
+        VpnModalSurface.RenderTransformOrigin = new Point(0.5, 0.5);
+        var scale = new ScaleTransform(currentScale, currentScale);
+        VpnModalSurface.RenderTransform = scale;
+        VpnModalSurface.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(surfaceOpacity, 1, TimeSpan.FromMilliseconds(240))
+            {
+                BeginTime = TimeSpan.FromMilliseconds(20),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty,
+            new DoubleAnimation(currentScale, 1, TimeSpan.FromMilliseconds(300))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty,
+            new DoubleAnimation(currentScale, 1, TimeSpan.FromMilliseconds(300))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+        VpnModalOverlay.Focus();
     }
 
     private void AutoReconnect_Changed(object sender, RoutedEventArgs e)
@@ -432,20 +859,27 @@ public partial class VpnPanel : UserControl
         if (_isRefreshing || _isPinging || _subscriptions.Count == 0)
             return;
 
+        // Keep each subscription's disclosure state while ping results replace the
+        // server collections and RefreshList rebuilds the subscription item containers.
+        var expandedSubscriptions = _subscriptions.ToDictionary(
+            subscription => subscription.Id,
+            subscription => subscription.IsExpanded);
+
         _isPinging = true;
         _pingCancellation?.Cancel();
         _pingCancellation?.Dispose();
         _pingCancellation = new CancellationTokenSource();
         var cancellationToken = _pingCancellation.Token;
         PingServersButton.IsEnabled = false;
-        PingServersButton.Content = "Проверяю…";
-        SelectedServerText.Text = "Измеряю задержку серверов…";
+        PingServersButton.ToolTip = "Проверка задержки серверов…";
+        SubscriptionStatusText.Text = "Измеряю задержку серверов…";
 
         try
         {
             using var semaphore = new SemaphoreSlim(4, 4);
             var measured = new System.Collections.Concurrent.ConcurrentDictionary<string, int>();
             var servers = _subscriptions
+                .Where(subscription => _pingSubscriptionId is null || subscription.Id == _pingSubscriptionId)
                 .SelectMany(subscription => subscription.Servers ?? Array.Empty<VpnServer>())
                 .ToList();
             await Task.WhenAll(servers.Select(async server =>
@@ -470,30 +904,47 @@ public partial class VpnPanel : UserControl
                     {
                         var key = server.SourceSubscriptionId + "|" +
                                   VpnServerIdentity.CreateFingerprint(server.Address);
-                        return measured.TryGetValue(key, out var latency)
-                            ? server with { LatencyMs = latency >= 0 ? latency : null }
-                            : server;
+                        if (!measured.TryGetValue(key, out var latency))
+                            return server;
+
+                        var history = (server.LatencyHistoryMs ?? Array.Empty<int>())
+                            .Append(latency)
+                            .TakeLast(20)
+                            .ToArray();
+                        return server with
+                        {
+                            LatencyMs = latency >= 0 ? latency : null,
+                            LatencyHistoryMs = history
+                        };
                     })
                     .ToList();
-                ReplaceSubscription(subscription with { Servers = updatedServers });
+                var wasExpanded = expandedSubscriptions.TryGetValue(
+                    subscription.Id, out var expanded) && expanded;
+                ReplaceSubscription(subscription with
+                {
+                    Servers = updatedServers,
+                    IsExpanded = wasExpanded
+                });
             }
 
+            _store.Save(_subscriptions);
             RefreshList();
             var reachable = measured.Values.Count(value => value >= 0);
-            SelectedServerText.Text = $"Проверка завершена: доступно {reachable} из {measured.Count} серверов. TCP для TCP-узлов, ICMP для UDP-узлов.";
+            SubscriptionStatusText.Text = $"Проверка завершена: доступно {reachable} из {measured.Count} серверов. TCP для TCP-узлов, ICMP для UDP-узлов.";
         }
         catch (OperationCanceledException)
         {
-            SelectedServerText.Text = "Проверка пинга отменена.";
+            SubscriptionStatusText.Text = "Проверка задержки отменена.";
         }
         catch (Exception exception)
         {
-            SelectedServerText.Text = "Не удалось проверить серверы: " + exception.Message;
+            SubscriptionStatusText.Text = "Не удалось проверить серверы: " + exception.Message;
         }
         finally
         {
             _isPinging = false;
-            PingServersButton.Content = "Проверить пинг";
+            _pingSubscriptionId = null;
+            PingServersButton.ToolTip = "Проверить задержку серверов";
             PingServersButton.IsEnabled = !_isRefreshing;
         }
     }
@@ -534,7 +985,7 @@ public partial class VpnPanel : UserControl
 
         if (profile == "custom")
         {
-            CustomDnsEditorPanel.Visibility = Visibility.Visible;
+            SetAnimatedVisibility(CustomDnsEditorPanel, Visibility.Visible);
             var saved = VpnSettingsStore.Load();
             CustomDnsAddressesTextBox.Text = saved.CustomDnsAddresses;
             DnsSettingsStatusText.Text =
@@ -546,10 +997,10 @@ public partial class VpnPanel : UserControl
         {
             var current = VpnSettingsStore.Load();
             VpnSettingsStore.Save(current with { DnsProfile = profile });
-            CustomDnsEditorPanel.Visibility = Visibility.Collapsed;
-            ApplyDnsNowButton.Visibility = _engine.IsConnected
+            SetAnimatedVisibility(CustomDnsEditorPanel, Visibility.Collapsed);
+            SetAnimatedVisibility(ApplyDnsNowButton, _engine.IsConnected
                 ? Visibility.Visible
-                : Visibility.Collapsed;
+                : Visibility.Collapsed);
             DnsSettingsStatusText.Text = _engine.IsConnected
                 ? "DNS сохранён. Нажмите кнопку ниже, чтобы переподключиться с новым DNS."
                 : "Настройка DNS сохранена и будет применена при следующем подключении.";
@@ -577,10 +1028,10 @@ public partial class VpnPanel : UserControl
             });
             CustomDnsAddressesTextBox.Text = normalized;
             DnsProfileCombo.SelectedValue = "custom";
-            CustomDnsEditorPanel.Visibility = Visibility.Visible;
-            ApplyDnsNowButton.Visibility = _engine.IsConnected
+            SetAnimatedVisibility(CustomDnsEditorPanel, Visibility.Visible);
+            SetAnimatedVisibility(ApplyDnsNowButton, _engine.IsConnected
                 ? Visibility.Visible
-                : Visibility.Collapsed;
+                : Visibility.Collapsed);
             DnsSettingsStatusText.Text = _engine.IsConnected
                 ? "Собственный DNS сохранён. Переподключитесь, чтобы применить его к текущему сеансу."
                 : "Собственный DNS сохранён и будет использоваться при следующем подключении.";
@@ -600,7 +1051,7 @@ public partial class VpnPanel : UserControl
         if (!_engine.IsConnected || _isConnecting || _isDisconnecting ||
             ServersList.SelectedItem is not VpnServer server)
         {
-            ApplyDnsNowButton.Visibility = Visibility.Collapsed;
+            SetAnimatedVisibility(ApplyDnsNowButton, Visibility.Collapsed);
             return;
         }
 
@@ -626,9 +1077,9 @@ public partial class VpnPanel : UserControl
         {
             ApplyDnsNowButton.Content = "Переподключить с новым DNS";
             ApplyDnsNowButton.IsEnabled = true;
-            ApplyDnsNowButton.Visibility = _engine.IsConnected
+            SetAnimatedVisibility(ApplyDnsNowButton, _engine.IsConnected
                 ? Visibility.Visible
-                : Visibility.Collapsed;
+                : Visibility.Collapsed);
         }
     }
 
@@ -658,10 +1109,14 @@ public partial class VpnPanel : UserControl
             : VpnServerIdentity.CreateFingerprint(selectedServer.Address);
 
         SubscriptionsList.ItemsSource = null;
-        SubscriptionsList.ItemsSource = _subscriptions.ToList();
-        EmptySubscriptionsText.Visibility = _subscriptions.Count == 0
+        SubscriptionsList.ItemsSource = _subscriptions
+            .OrderByDescending(item => item.IsPinned)
+            .ThenBy(item => item.SortOrder)
+            .ThenByDescending(item => item.AddedAt)
+            .ToList();
+        SetAnimatedVisibility(EmptySubscriptionsText, _subscriptions.Count == 0
             ? Visibility.Visible
-            : Visibility.Collapsed;
+            : Visibility.Collapsed);
 
         if (selectedSubscriptionId is { } id)
             SubscriptionsList.SelectedItem = _subscriptions.FirstOrDefault(item => item.Id == id);
@@ -670,12 +1125,13 @@ public partial class VpnPanel : UserControl
         // immediately, without requiring the user to open each subscription first.
         var allServers = _subscriptions
             .SelectMany(subscription => subscription.Servers ?? Array.Empty<VpnServer>())
+            .OrderBy(server => server.LatencyMs ?? int.MaxValue)
             .ToList();
         ServersList.ItemsSource = allServers;
         ApplyServerSearchFilter();
-        EmptyServersText.Visibility = allServers.Count == 0
+        SetAnimatedVisibility(EmptyServersText, allServers.Count == 0
             ? Visibility.Visible
-            : Visibility.Collapsed;
+            : Visibility.Collapsed);
         EmptyServersText.Text = _subscriptions.Count == 0
             ? "Добавьте подписку, чтобы загрузить серверы."
             : "Серверы ещё не загружены. Обновите подписки.";
@@ -698,6 +1154,84 @@ public partial class VpnPanel : UserControl
             SelectedServerText.Text = string.Empty;
 
         UpdateConnectionControls();
+    }
+
+    private void SubscriptionsList_PreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        _subscriptionDragStart = e.GetPosition(SubscriptionsList);
+        _draggedSubscription = FindSubscriptionAt(e.OriginalSource as DependencyObject);
+    }
+
+    private void SubscriptionsList_PreviewMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (e.LeftButton != System.Windows.Input.MouseButtonState.Pressed ||
+            _draggedSubscription is null)
+            return;
+
+        var position = e.GetPosition(SubscriptionsList);
+        if (Math.Abs(position.X - _subscriptionDragStart.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(position.Y - _subscriptionDragStart.Y) < SystemParameters.MinimumVerticalDragDistance)
+            return;
+
+        var dragged = _draggedSubscription;
+        _draggedSubscription = null;
+        System.Windows.DragDrop.DoDragDrop(SubscriptionsList, dragged, System.Windows.DragDropEffects.Move);
+    }
+
+    private void SubscriptionsList_Drop(object sender, System.Windows.DragEventArgs e)
+    {
+        if (e.Data.GetData(typeof(VpnSubscription)) is not VpnSubscription dragged ||
+            FindSubscriptionAt(e.OriginalSource as DependencyObject) is not { } target ||
+            dragged.Id == target.Id || dragged.IsPinned != target.IsPinned)
+            return;
+
+        var previous = _subscriptions.ToList();
+        var orderedGroup = _subscriptions
+            .Where(item => item.IsPinned == dragged.IsPinned)
+            .OrderBy(item => item.SortOrder)
+            .ThenByDescending(item => item.AddedAt)
+            .ToList();
+        var sourceIndex = orderedGroup.FindIndex(item => item.Id == dragged.Id);
+        var targetIndex = orderedGroup.FindIndex(item => item.Id == target.Id);
+        if (sourceIndex < 0 || targetIndex < 0)
+            return;
+
+        orderedGroup.RemoveAt(sourceIndex);
+        orderedGroup.Insert(targetIndex, dragged);
+        for (var index = 0; index < orderedGroup.Count; index++)
+            ReplaceSubscription(orderedGroup[index] with { SortOrder = index });
+
+        try
+        {
+            _store.Save(_subscriptions);
+            RefreshList();
+            SubscriptionsList.SelectedItem = _subscriptions.FirstOrDefault(item => item.Id == dragged.Id);
+            SubscriptionStatusText.Text = "Порядок подписок сохранён.";
+        }
+        catch
+        {
+            _subscriptions.Clear();
+            _subscriptions.AddRange(previous);
+            RefreshList();
+            SubscriptionStatusText.Text = "Не удалось сохранить порядок подписок. Предыдущий порядок восстановлен.";
+        }
+    }
+
+    private VpnSubscription? FindSubscriptionAt(DependencyObject? source)
+    {
+        while (source is not null)
+        {
+            if (source is ListBoxItem item && item.DataContext is VpnSubscription subscription)
+                return subscription;
+
+            source = source is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(source)
+                : source is FrameworkContentElement contentElement
+                    ? contentElement.Parent
+                    : null;
+        }
+
+        return null;
     }
 
     private void RestoreLastSelectedServer()
@@ -733,24 +1267,31 @@ public partial class VpnPanel : UserControl
 
     private void ApplyServerSearchFilter()
     {
-        if (ServersList.ItemsSource is null)
-            return;
-
         var query = VpnServerSearchInput.Text.Trim();
-        var view = CollectionViewSource.GetDefaultView(ServersList.ItemsSource);
-        view.Filter = item =>
+
+        if (ServersList.ItemsSource is not null)
         {
-            if (item is not VpnServer server)
-                return false;
+            var serverView = CollectionViewSource.GetDefaultView(ServersList.ItemsSource);
+            serverView.Filter = item => item is VpnServer server &&
+                (string.IsNullOrWhiteSpace(query) ||
+                 server.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 server.Protocol.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 server.Address.Contains(query, StringComparison.OrdinalIgnoreCase));
+            serverView.Refresh();
+        }
 
-            if (string.IsNullOrWhiteSpace(query))
-                return true;
-
-            return server.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                   server.Protocol.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                   server.Address.Contains(query, StringComparison.OrdinalIgnoreCase);
-        };
-        view.Refresh();
+        if (SubscriptionsList.ItemsSource is not null)
+        {
+            var subscriptionView = CollectionViewSource.GetDefaultView(SubscriptionsList.ItemsSource);
+            subscriptionView.Filter = item => item is VpnSubscription subscription &&
+                (string.IsNullOrWhiteSpace(query) ||
+                 subscription.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 (subscription.Servers ?? Array.Empty<VpnServer>()).Any(server =>
+                     server.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                     server.Protocol.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                     server.Address.Contains(query, StringComparison.OrdinalIgnoreCase)));
+            subscriptionView.Refresh();
+        }
     }
 
     private void ServersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -781,6 +1322,83 @@ public partial class VpnPanel : UserControl
         }
 
         UpdateConnectionControls();
+        UpdateSubscriptionServerSelectionVisuals();
+    }
+
+    private void UpdateSubscriptionServerSelectionVisuals()
+    {
+        if (SubscriptionsList is null)
+            return;
+
+        var selected = ServersList?.SelectedItem as VpnServer;
+        var selectedFingerprint = selected is null
+            ? null
+            : VpnServerIdentity.CreateFingerprint(selected.Address);
+        var selectedSubscriptionId = selected?.SourceSubscriptionId;
+
+        void Visit(DependencyObject parent)
+        {
+            for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, index);
+                if (child is Button button && button.Tag is VpnServer candidate)
+                {
+                    var isSelected = selected is not null &&
+                        string.Equals(candidate.SourceSubscriptionId, selectedSubscriptionId,
+                            StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(VpnServerIdentity.CreateFingerprint(candidate.Address),
+                            selectedFingerprint, StringComparison.OrdinalIgnoreCase);
+
+                    Border? FindNamedBorder(DependencyObject root, string name)
+                    {
+                        if (root is FrameworkElement element &&
+                            string.Equals(element.Name, name, StringComparison.Ordinal))
+                            return element as Border;
+
+                        for (var childIndex = 0;
+                             childIndex < VisualTreeHelper.GetChildrenCount(root);
+                             childIndex++)
+                        {
+                            var match = FindNamedBorder(
+                                VisualTreeHelper.GetChild(root, childIndex), name);
+                            if (match is not null)
+                                return match;
+                        }
+
+                        return null;
+                    }
+
+                    if (FindNamedBorder(button, "ServerCard") is Border card)
+                    {
+                        card.Background = isSelected
+                            ? new SolidColorBrush(Color.FromRgb(23, 14, 32))
+                            : new SolidColorBrush(Color.FromRgb(9, 6, 15));
+                        card.BorderBrush = isSelected
+                            ? new SolidColorBrush(Color.FromRgb(112, 78, 137))
+                            : new SolidColorBrush(Color.FromRgb(40, 27, 53));
+                        card.BorderThickness = isSelected
+                            ? new Thickness(1.25)
+                            : new Thickness(1);
+                    }
+
+                    if (FindNamedBorder(button, "ServerSelectedOverlay") is Border overlay)
+                    {
+                        overlay.BeginAnimation(UIElement.OpacityProperty, null);
+                        overlay.Opacity = isSelected ? 0.07 : 0;
+                    }
+
+                    if (FindNamedBorder(button, "ServerSelectedMarker") is Border marker)
+                    {
+                        marker.BeginAnimation(UIElement.OpacityProperty, null);
+                        marker.Opacity = isSelected ? 1 : 0;
+                    }
+                }
+
+                Visit(child);
+            }
+        }
+
+        Visit(SubscriptionsList);
     }
 
     private async void ConnectVpn_Click(object sender, RoutedEventArgs e)    {
@@ -831,6 +1449,18 @@ public partial class VpnPanel : UserControl
 
         try
         {
+            if (_engine is IVpnReconnectFailover failover)
+            {
+                // A manual connection request takes precedence over an automatic retry.
+                // Cancel its delay or in-flight preparation before acquiring the engine gate.
+                failover.CancelPendingReconnect();
+                var fallbackServers = Guid.TryParse(server.SourceSubscriptionId, out var subscriptionId)
+                    ? _subscriptions.FirstOrDefault(item => item.Id == subscriptionId)?.Servers
+                        ?.ToArray() ?? Array.Empty<VpnServer>()
+                    : Array.Empty<VpnServer>();
+                failover.SetReconnectFallbackServers(server, fallbackServers);
+            }
+
             await _engine.ConnectAsync(server);
 
             // The broker monitor can observe an immediate process exit just before
@@ -987,18 +1617,18 @@ public partial class VpnPanel : UserControl
     {
         var connected = _engine.IsConnected;
         var hasSelectedServer = ServersList.SelectedItem is VpnServer;
-        SessionMetricPanel.Visibility = connected
+        SetAnimatedVisibility(SessionMetricPanel, connected
             ? Visibility.Visible
-            : Visibility.Collapsed;
-        ProtocolMetricPanel.Visibility = hasSelectedServer
+            : Visibility.Collapsed);
+        SetAnimatedVisibility(ProtocolMetricPanel, hasSelectedServer
             ? Visibility.Visible
-            : Visibility.Collapsed;
-        SelectedNodeCard.Visibility = hasSelectedServer
+            : Visibility.Collapsed);
+        SetAnimatedVisibility(SelectedNodeCard, hasSelectedServer
             ? Visibility.Visible
-            : Visibility.Collapsed;
-        RouteVpnNodePanel.Visibility = hasSelectedServer
+            : Visibility.Collapsed);
+        SetAnimatedVisibility(RouteVpnNodePanel, hasSelectedServer
             ? Visibility.Visible
-            : Visibility.Collapsed;
+            : Visibility.Collapsed);
         UpdateCockpitVisualState(connected);
         ConnectButtonStateText.Text = _isDisconnecting
             ? "Отключение…"
@@ -1032,82 +1662,6 @@ public partial class VpnPanel : UserControl
              (!_isRefreshing && ServersList.SelectedItem is VpnServer));
         DisconnectVpnButton.IsEnabled = connected && !_isConnecting && !_isDisconnecting;
         KillSwitchCheckBox.IsEnabled = !_isConnecting && !_isDisconnecting;
-    }
-
-    private void UpdateFluxOrbitAnimation(object? sender, EventArgs e)
-    {
-        if (_shutdownStarted)
-            return;
-
-        var now = _fluxOrbitClock.Elapsed;
-        var deltaSeconds = (now - _lastFluxOrbitFrame).TotalSeconds;
-        _lastFluxOrbitFrame = now;
-        if (deltaSeconds <= 0 || deltaSeconds > 0.1)
-            return;
-
-        // Accelerate while the tunnel is being established, then ease down to a
-        // calm continuous orbit once the engine confirms the connection.
-        var targetSpeed = _isDisconnecting
-            ? 150d
-            : _isConnecting && !_engine.IsConnected
-                ? 240d
-                : _engine.IsConnected
-                    ? 16d
-                    : 24d;
-
-        var easing = 1d - Math.Exp(-deltaSeconds * 2.8d);
-        _fluxOrbitDegreesPerSecond +=
-            (targetSpeed - _fluxOrbitDegreesPerSecond) * easing;
-
-        _fluxOrbitPhaseDegrees =
-            (_fluxOrbitPhaseDegrees + _fluxOrbitDegreesPerSecond * deltaSeconds) % 360d;
-
-        // The orbital paths remain fixed and horizontal. Individual satellites
-        // travel around the elliptical paths, creating actual orbital motion.
-        PositionFluxSatellite(FluxSatellite1, 260, 125, _fluxOrbitPhaseDegrees);
-        PositionFluxSatellite(FluxSatellite2, 252, 119, _fluxOrbitPhaseDegrees + 45);
-        PositionFluxSatellite(FluxSatellite3, 244, 111, _fluxOrbitPhaseDegrees + 112);
-        PositionFluxSatellite(FluxSatellite4, 235, 102, _fluxOrbitPhaseDegrees + 188);
-        PositionFluxSatellite(FluxSatellite5, 224, 92, _fluxOrbitPhaseDegrees + 236);
-        PositionFluxSatellite(FluxSatellite6, 252, 119, _fluxOrbitPhaseDegrees + 284);
-        PositionFluxSatellite(FluxSatellite7, 235, 102, _fluxOrbitPhaseDegrees + 326);
-        PositionFluxSatellite(FluxSatellite8, 244, 111, _fluxOrbitPhaseDegrees + 68);
-
-        // Slow moving specular sweeps make the faceted prism feel like lit glass.
-        // The core itself never pulses or scales.
-        var t = now.TotalSeconds;
-        var motion = _isConnecting ? 1.7d : _engine.IsConnected ? 0.72d : 1d;
-        CoreSweepRotationA.Angle = Math.Sin(t * 0.34d) * 13d * motion;
-        CoreSweepRotationB.Angle = Math.Cos(t * 0.27d + 0.8d) * 9d * motion;
-
-        var driftA = t * (_isConnecting ? 1.25d : 0.38d);
-        var driftB = -t * (_isConnecting ? 0.86d : 0.27d) + 2.1d;
-        PositionCoreLight(CoreDriftLightA, 165d + 72d * Math.Cos(driftA),
-            165d + 55d * Math.Sin(driftA * 0.83d));
-        PositionCoreLight(CoreDriftLightB, 165d + 48d * Math.Cos(driftB),
-            165d + 83d * Math.Sin(driftB * 0.72d));
-    }
-
-    private static void PositionCoreLight(
-        System.Windows.Shapes.Ellipse light,
-        double centerX,
-        double centerY)
-    {
-        System.Windows.Controls.Canvas.SetLeft(light, centerX - light.Width / 2d);
-        System.Windows.Controls.Canvas.SetTop(light, centerY - light.Height / 2d);
-    }
-
-    private static void PositionFluxSatellite(
-        System.Windows.Shapes.Ellipse satellite,
-        double radiusX,
-        double radiusY,
-        double phaseDegrees)
-    {
-        var radians = phaseDegrees * Math.PI / 180d;
-        var left = 270d + radiusX * Math.Cos(radians) - satellite.Width / 2d;
-        var top = 170d + radiusY * Math.Sin(radians) - satellite.Height / 2d;
-        System.Windows.Controls.Canvas.SetLeft(satellite, left);
-        System.Windows.Controls.Canvas.SetTop(satellite, top);
     }
 
     private void UpdateCockpitVisualState(bool connected)
@@ -1161,6 +1715,7 @@ public partial class VpnPanel : UserControl
             return;
         }
 
+        var allowInsecureConnection = AllowInsecureSubscriptionCheckBox.IsChecked == true;
         var isInlineConfig = LooksLikeConfigContent(value);
         Uri? uri = null;
         var hasUri = !isInlineConfig && Uri.TryCreate(value, UriKind.Absolute, out uri);
@@ -1168,12 +1723,13 @@ public partial class VpnPanel : UserControl
         var isBase64Feed = !hasUri && !isInlineConfig && IsBase64Feed(value);
 
         if (!isInlineConfig && !isBase64Feed &&
-            (!hasUri || !VpnSubscriptionLoader.IsSupportedInputScheme(scheme) ||
+            (!hasUri || !(VpnSubscriptionLoader.IsSupportedInputScheme(scheme) ||
+                           (scheme == "http" && allowInsecureConnection)) ||
              (scheme == "https" && string.IsNullOrWhiteSpace(uri!.Host)) ||
              (scheme is "happ" or "v2raytun" && string.IsNullOrWhiteSpace(uri!.Host))))
         {
             SubscriptionStatusText.Text =
-                "Поддерживаются HTTPS-подписки, HAPP crypt, v2rayTun crypt/import, VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC, sing-box JSON и Clash YAML.";
+                "Поддерживаются HTTPS-подписки, HAPP crypt, v2rayTun crypt/import, VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC, sing-box JSON и Clash YAML. HTTP доступен только при явном разрешении.";
             return;
         }
 
@@ -1191,7 +1747,9 @@ public partial class VpnPanel : UserControl
                 : "Clash YAML"
             : isBase64Feed
                 ? "Base64 · подписка"
-                : scheme switch
+                : scheme == "http"
+                    ? "HTTP · небезопасная подписка"
+                    : scheme switch
                 {
                     "vless" => "VLESS · отдельный сервер",
                     "vmess" => "VMess · отдельный сервер",
@@ -1211,7 +1769,10 @@ public partial class VpnPanel : UserControl
                 : scheme.ToUpperInvariant() + " · " + uri!.Host;
 
         var subscription = new VpnSubscription(
-            Guid.NewGuid(), name, value, format, DateTimeOffset.UtcNow);
+            Guid.NewGuid(), name, value, format, DateTimeOffset.UtcNow)
+        {
+            AllowInsecureConnection = allowInsecureConnection
+        };
 
         _subscriptions.Add(subscription);
         try
@@ -1226,6 +1787,7 @@ public partial class VpnPanel : UserControl
         }
 
         SubscriptionInput.Clear();
+        AllowInsecureSubscriptionCheckBox.IsChecked = false;
         RefreshList();
         SubscriptionsList.SelectedItem = subscription;
 
@@ -1235,15 +1797,17 @@ public partial class VpnPanel : UserControl
             : "Проверяю сервер…");
         try
         {
-            var servers = await _loader.LoadAsync(subscription);
-            var updated = subscription with
+            var loadResult = await _loader.LoadWithRoutingAsync(subscription);
+            var updated = ApplySubscriptionMetadata(subscription with
             {
-                Servers = servers,                LastUpdatedAt = DateTimeOffset.UtcNow
-            };
+                Servers = loadResult.Servers,
+                ImportedRoutingRules = loadResult.RoutingRules,
+                LastUpdatedAt = DateTimeOffset.UtcNow
+            }, loadResult.Metadata);
             ReplaceSubscription(updated);
             _store.Save(_subscriptions);
             RefreshList();
-            SubscriptionStatusText.Text = $"Подписка добавлена. Найдено серверов: {servers.Count}.";
+            SubscriptionStatusText.Text = $"Подписка добавлена. Найдено серверов: {loadResult.Servers.Count}; правил маршрутизации: {loadResult.RoutingRules.Count}.";
         }
         catch (OperationCanceledException)
         {
@@ -1341,13 +1905,14 @@ public partial class VpnPanel : UserControl
                 var current = refreshedSubscriptions[index];
                 try
                 {
-                    var servers = await _loader.LoadAsync(current);
-                    refreshedSubscriptions[index] = current with
+                    var loadResult = await _loader.LoadWithRoutingAsync(current);
+                    refreshedSubscriptions[index] = ApplySubscriptionMetadata(current with
                     {
-                        Servers = servers,
+                        Servers = loadResult.Servers,
+                        ImportedRoutingRules = loadResult.RoutingRules,
                         LastUpdatedAt = DateTimeOffset.UtcNow
-                    };
-                    refreshedServerSets.Add((current.Id, servers));
+                    }, loadResult.Metadata);
+                    refreshedServerSets.Add((current.Id, loadResult.Servers));
                     updatedCount++;
                 }
                 catch
@@ -1413,9 +1978,9 @@ public partial class VpnPanel : UserControl
             return;
 
         editor.Text = subscription.Name;
-        nameText.Visibility = Visibility.Collapsed;
-        editor.Visibility = Visibility.Visible;
-        ((Button)sender).Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(nameText, Visibility.Collapsed);
+        SetAnimatedVisibility(editor, Visibility.Visible);
+        SetAnimatedVisibility((Button)sender, Visibility.Collapsed);
         editor.Focus();
         editor.SelectAll();
     }
@@ -1495,10 +2060,663 @@ public partial class VpnPanel : UserControl
         var nameText = row.Children.OfType<TextBlock>().FirstOrDefault();
         var editButton = row.Children.OfType<Button>().FirstOrDefault();
         if (nameText is not null)
-            nameText.Visibility = Visibility.Visible;
+            SetAnimatedVisibility(nameText, Visibility.Visible);
         if (editButton is not null)
-            editButton.Visibility = Visibility.Visible;
-        editor.Visibility = Visibility.Collapsed;
+            SetAnimatedVisibility(editButton, Visibility.Visible);
+        SetAnimatedVisibility(editor, Visibility.Collapsed);
+    }
+
+    private void VpnPanel_PreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject source)
+            return;
+
+        DependencyObject? current = source;
+        while (current is not null && current != this)
+        {
+            if (current is Button or TextBox or ComboBox or ComboBoxItem or
+                CheckBox or System.Windows.Controls.Primitives.ScrollBar or Slider or PasswordBox)
+                return;
+
+            current = current is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(current)
+                : current is FrameworkContentElement contentElement
+                    ? contentElement.Parent
+                    : null;
+        }
+
+        // Empty panel space clears transient selection and keyboard focus.
+        SubscriptionsList.SelectedItem = null;
+        ServersList.SelectedItem = null;
+        System.Windows.Input.Keyboard.ClearFocus();
+    }
+
+    private void SubscriptionMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && button.ContextMenu is ContextMenu menu)
+        {
+            if (button.DataContext is VpnSubscription subscription &&
+                menu.Items.OfType<MenuItem>().FirstOrDefault(item =>
+                    string.Equals(item.Tag as string, "pin", StringComparison.Ordinal)) is { } pinItem)
+                pinItem.Header = subscription.IsPinned ? "Открепить" : "Закрепить";
+
+            menu.PlacementTarget = button;
+            menu.IsOpen = true;
+        }
+    }
+
+    private VpnSubscription? GetSubscriptionFromMenu(object sender)
+    {
+        if (sender is not MenuItem { Parent: ContextMenu menu } ||
+            menu.PlacementTarget is not Button { Tag: Guid id })
+            return null;
+
+        return _subscriptions.FirstOrDefault(item => item.Id == id);
+    }
+
+    private void SubscriptionMenuSettings_Click(object sender, RoutedEventArgs e) =>
+        OpenVpnSettings_Click(sender, e);
+
+    private void SubscriptionMenuRouting_Click(object sender, RoutedEventArgs e)
+    {
+        var subscription = GetSubscriptionFromMenu(sender);
+        if (subscription is null)
+            return;
+
+        var importedRuleCount = subscription.ImportedRoutingRules?.Count ?? 0;
+
+        var enabled = new CheckBox
+        {
+            IsChecked = subscription.RoutingEnabled,
+            Style = (Style)FindResource("VpnSettingsToggle"),
+            Margin = new Thickness(0)
+        };
+        var ignoreImported = new CheckBox
+        {
+            IsChecked = subscription.IgnoreImportedRouting,
+            IsEnabled = importedRuleCount > 0,
+            ToolTip = importedRuleCount > 0
+                ? $"Игнорировать импортированные правила ({importedRuleCount})."
+                : "В этой подписке нет импортированных правил.",
+            Style = (Style)FindResource("VpnSettingsToggle"),
+            Margin = new Thickness(0)
+        };
+        var processNames = new TextBox
+        {
+            Text = subscription.RoutingProcessNames,
+            Style = (Style)FindResource("VpnInput"),
+            MinHeight = 112,
+            Height = 112,
+            Padding = new Thickness(12, 10, 12, 10),
+            VerticalContentAlignment = VerticalAlignment.Top,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            FontSize = 12,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+        };
+        var note = new TextBlock
+        {
+            Text = "Профиль: RU apps direct. Укажите имена .exe через точку с запятой, например telegram.exe; vk.exe. Эти приложения пойдут напрямую, остальной трафик — через VPN. Требуются sing-box и штатный TUN backend; сейчас профиль применяется к Hysteria2 и TUIC.",
+            Foreground = new SolidColorBrush(Color.FromRgb(169, 158, 175)),
+            FontSize = 10,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 8, 0, 12)
+        };
+        var importNote = new TextBlock
+        {
+            Text = $"Импортировано правил: {importedRuleCount}. Поддерживаются ограниченные правила sing-box и Clash с одним proxy и завершающим MATCH; неподдерживаемые конструкции отклоняются при загрузке.",
+            Foreground = new SolidColorBrush(Color.FromRgb(169, 158, 175)),
+            FontSize = 10,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 14)
+        };
+        var save = new Button
+        {
+            Content = "Сохранить", Width = 112, Height = 40, IsDefault = true,
+            Style = (Style)FindResource("VpnActionButton")
+        };
+        var cancel = new Button
+        {
+            Content = "Отмена", Width = 92, Height = 40, IsCancel = true,
+            Style = (Style)FindResource("VpnSecondaryButton")
+        };
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+        actions.Children.Add(cancel);
+        actions.Children.Add(save);
+        var editorError = new TextBlock
+        {
+            Foreground = new SolidColorBrush(Color.FromRgb(248, 113, 113)),
+            FontSize = 10,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 12),
+            Visibility = Visibility.Collapsed
+        };
+        var content = new StackPanel { Margin = new Thickness(2) };
+        content.Children.Add(new TextBlock
+        {
+            Text = subscription.Name,
+            Foreground = Brushes.White,
+            FontSize = 16,
+            FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(0, 0, 0, 16)
+        });
+        content.Children.Add(CreateSubscriptionToggleRow(enabled,
+            "Включить маршрутизацию приложений напрямую", new Thickness(0, 0, 0, 14)));
+        content.Children.Add(new TextBlock
+        {
+            Text = "Имена процессов (.exe)",
+            Foreground = new SolidColorBrush(Color.FromRgb(196, 160, 232)),
+            FontSize = 11,
+            Margin = new Thickness(0, 0, 0, 7)
+        });
+        content.Children.Add(processNames);
+        content.Children.Add(note);
+        content.Children.Add(CreateSubscriptionToggleRow(ignoreImported,
+            "Игнорировать импорт роутинга", new Thickness(0, 0, 0, 8)));
+        content.Children.Add(importNote);
+        content.Children.Add(editorError);
+        content.Children.Add(actions);
+        VpnModalContent.Content = content;
+        ShowVpnModal();
+        cancel.Click += (_, _) => CloseSubscriptionEditor();
+        save.Click += (_, _) =>
+        {
+            var names = processNames.Text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (enabled.IsChecked == true && names.Length == 0 &&
+                (importedRuleCount == 0 || ignoreImported.IsChecked == true))
+            {
+                editorError.Text = "Укажите хотя бы один .exe-процесс или добавьте подписку с поддерживаемыми правилами маршрутизации.";
+                SetAnimatedVisibility(editorError, Visibility.Visible);
+                return;
+            }
+            var index = _subscriptions.FindIndex(item => item.Id == subscription.Id);
+            if (index < 0)
+                return;
+            var previous = _subscriptions[index];
+            var updated = previous with
+            {
+                RoutingEnabled = enabled.IsChecked == true,
+                IgnoreImportedRouting = ignoreImported.IsChecked == true,
+                RoutingRuleProfileId = "ru-apps-direct",
+                RoutingProcessNames = string.Join(';', names)
+            };
+            _subscriptions[index] = updated;
+            try
+            {
+                _store.Save(_subscriptions);
+                RefreshList();
+                SubscriptionsList.SelectedItem = updated;
+                SubscriptionStatusText.Text = updated.RoutingEnabled
+                    ? $"Маршрутизация для «{updated.Name}» сохранена. Правила применятся при следующем подключении через sing-box."
+                    : $"Маршрутизация для «{updated.Name}» отключена.";
+                CloseSubscriptionEditor();
+            }
+            catch
+            {
+                _subscriptions[index] = previous;
+                editorError.Text = "Не удалось сохранить настройки маршрутизации. Предыдущие значения восстановлены.";
+                SetAnimatedVisibility(editorError, Visibility.Visible);
+            }
+        };
+    }
+
+    private async void SubscriptionMenuConnectFastest_Click(object sender, RoutedEventArgs e)
+    {
+        var subscription = GetSubscriptionFromMenu(sender);
+        if (subscription is null)
+            return;
+
+        if (_isConnecting || _isDisconnecting || _engine.IsConnected)
+        {
+            SubscriptionStatusText.Text = "Отключите текущее соединение перед выбором другого сервера.";
+            return;
+        }
+
+        var fastest = (subscription.Servers ?? Array.Empty<VpnServer>())
+            .Where(server => server.LatencyMs is > 0)
+            .OrderBy(server => server.LatencyMs)
+            .FirstOrDefault();
+        if (fastest is null)
+        {
+            SubscriptionStatusText.Text = "Сначала проверьте задержку серверов этой подписки.";
+            return;
+        }
+
+        SubscriptionsList.SelectedItem = subscription;
+        ServersList.SelectedItem = fastest;
+        await ConnectToServerAsync(fastest);
+    }
+    private void SubscriptionMenuPin_Click(object sender, RoutedEventArgs e)
+    {
+        if (GetSubscriptionFromMenu(sender) is not { } subscription)
+            return;
+
+        var index = _subscriptions.FindIndex(item => item.Id == subscription.Id);
+        if (index < 0)
+            return;
+
+        var previous = _subscriptions[index];
+        _subscriptions[index] = previous with { IsPinned = !previous.IsPinned };
+        try
+        {
+            _store.Save(_subscriptions);
+            RefreshList();
+            SubscriptionsList.SelectedItem = _subscriptions.FirstOrDefault(item => item.Id == subscription.Id);
+            SubscriptionStatusText.Text = _subscriptions[index].IsPinned
+                ? $"«{subscription.Name}» закреплена в начале списка."
+                : $"«{subscription.Name}» откреплена.";
+        }
+        catch
+        {
+            _subscriptions[index] = previous;
+            RefreshList();
+            SubscriptionsList.SelectedItem = previous;
+            SubscriptionStatusText.Text = "Не удалось сохранить порядок подписок.";
+        }
+    }
+
+
+    private async void SubscriptionMenuRefresh_Click(object sender, RoutedEventArgs e)
+    {
+        if (GetSubscriptionFromMenu(sender) is not { } subscription ||
+            _isRefreshing || _isPinging || _isConnecting || _isDisconnecting)
+            return;
+
+        var index = _subscriptions.FindIndex(item => item.Id == subscription.Id);
+        if (index < 0)
+            return;
+
+        var previous = _subscriptions[index];
+        _isRefreshing = true;
+        SetBusy(true, $"Обновляю «{subscription.Name}»…");
+        try
+        {
+            var loadResult = await _loader.LoadWithRoutingAsync(previous);
+            var updated = ApplySubscriptionMetadata(previous with
+            {
+                Servers = loadResult.Servers,
+                ImportedRoutingRules = loadResult.RoutingRules,
+                LastUpdatedAt = DateTimeOffset.UtcNow
+            }, loadResult.Metadata);
+            _subscriptions[index] = updated;
+            _store.Save(_subscriptions);
+            _engine.ReconcileSubscriptionServers(updated.Id, loadResult.Servers);
+            RefreshList();
+            SubscriptionsList.SelectedItem = updated;
+            SubscriptionStatusText.Text = $"«{updated.Name}»: серверов — {loadResult.Servers.Count}; правил — {loadResult.RoutingRules.Count}.";
+        }
+        catch (Exception exception)
+        {
+            _subscriptions[index] = previous;
+            RefreshList();
+            SubscriptionsList.SelectedItem = previous;
+            SubscriptionStatusText.Text =
+                $"Не удалось обновить «{subscription.Name}». Предыдущие данные сохранены. {exception.Message}";
+        }
+        finally
+        {
+            _isRefreshing = false;
+            SetBusy(false, string.Empty);
+        }
+    }
+    private void SubscriptionMenuPing_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isRefreshing || _isPinging ||
+            GetSubscriptionFromMenu(sender) is not { } subscription)
+            return;
+
+        _pingSubscriptionId = subscription.Id;
+        PingServers_Click(sender, e);
+    }
+
+    private void SubscriptionMenuEdit_Click(object sender, RoutedEventArgs e)
+    {
+        var subscription = GetSubscriptionFromMenu(sender);
+        if (subscription is null)
+            return;
+
+        var nameInput = new TextBox
+        {
+            Text = subscription.Name,
+            Style = (Style)FindResource("VpnInput"),
+            Height = 42,
+            Padding = new Thickness(12, 0, 12, 0),
+            VerticalContentAlignment = VerticalAlignment.Center,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Background = new SolidColorBrush(Color.FromRgb(8, 6, 13)),
+            Foreground = new SolidColorBrush(Color.FromRgb(248, 244, 250)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(57, 38, 75)),
+            BorderThickness = new Thickness(1),
+            CaretBrush = new SolidColorBrush(Color.FromRgb(192, 132, 252)),
+            FontSize = 13
+        };
+        var addressInput = new TextBox
+        {
+            Text = subscription.Address,
+            Style = (Style)FindResource("VpnInput"),
+            Height = 112,
+            MinHeight = 112,
+            Padding = new Thickness(12, 10, 12, 10),
+            VerticalContentAlignment = VerticalAlignment.Top,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Background = new SolidColorBrush(Color.FromRgb(8, 6, 13)),
+            Foreground = new SolidColorBrush(Color.FromRgb(248, 244, 250)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(57, 38, 75)),
+            BorderThickness = new Thickness(1),
+            CaretBrush = new SolidColorBrush(Color.FromRgb(192, 132, 252)),
+            FontSize = 11,
+            TextWrapping = TextWrapping.Wrap,
+            AcceptsReturn = true,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+        };
+        var encryptionInfo = new TextBlock
+        {
+            Text = subscription.IsEncrypted
+                ? "Формат источника: зашифрованная ссылка. Обработка выполняется поддерживаемым парсером."
+                : "Формат источника: обычная ссылка или конфигурация. Поддержка зависит от формата.",
+            Foreground = new SolidColorBrush(Color.FromRgb(196, 160, 232)),
+            FontSize = 10,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+        var encryptedSubscriptionStatus = new CheckBox
+        {
+            Content = "Зашифрованная подписка",
+            IsChecked = subscription.IsEncrypted,
+            IsEnabled = false,
+            Style = (Style)FindResource("VpnSettingsToggle"),
+            Margin = new Thickness(0)
+        };
+        var hideServerSettingsInput = new CheckBox
+        {
+            Content = "Скрыть настройки сервера",
+            IsChecked = subscription.HideServerSettings,
+            Style = (Style)FindResource("VpnSettingsToggle"),
+            Margin = new Thickness(0),
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+        var allowInsecureInput = new CheckBox
+        {
+            Content = "Разрешить небезопасное подключение (HTTP)",
+            IsChecked = subscription.AllowInsecureConnection,
+            Style = (Style)FindResource("VpnSettingsToggle"),
+            Margin = new Thickness(0),
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+        var securityInfo = new TextBlock
+        {
+            Text = subscription.AllowInsecureConnection
+                ? "HTTP включён для этой подписки. Адрес и содержимое могут быть перехвачены или изменены в сети."
+                : "HTTP заблокирован. Включайте разрешение только для источника, которому доверяете.",
+            Foreground = new SolidColorBrush(Color.FromRgb(169, 158, 175)),
+            FontSize = 10,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 8, 0, 18)
+        };
+        allowInsecureInput.Checked += (_, _) =>
+            securityInfo.Text = "Внимание: HTTP не шифрует запросы и ответы. Содержимое подписки может быть подменено.";
+        allowInsecureInput.Unchecked += (_, _) =>
+            securityInfo.Text = "HTTP заблокирован. Включайте разрешение только для источника, которому доверяете.";
+        var saveButton = new Button
+        {
+            Content = "Сохранить",
+            Style = (Style)FindResource("VpnActionButton"),
+            Width = 112,
+            Height = 36,
+            IsDefault = true,
+            Background = new SolidColorBrush(Color.FromRgb(124, 58, 237)),
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(12, 0, 12, 0),
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+        var cancelButton = new Button
+        {
+            Content = "Отмена",
+            Style = (Style)FindResource("VpnSecondaryButton"),
+            Width = 92,
+            Height = 36,
+            IsCancel = true,
+            Background = new SolidColorBrush(Color.FromRgb(19, 13, 28)),
+            Foreground = new SolidColorBrush(Color.FromRgb(216, 180, 254)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(57, 38, 75)),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(12, 0, 12, 0),
+            Cursor = System.Windows.Input.Cursors.Hand,
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+
+        var dialogContent = new StackPanel();
+        dialogContent.Children.Add(new TextBlock
+        {
+            Text = "Параметры подписки",
+            FontSize = 18,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = Brushes.White,
+            Margin = new Thickness(0, 0, 0, 16)
+        });
+        dialogContent.Children.Add(new TextBlock
+        {
+            Text = "Название профиля",
+            FontSize = 11,
+            Foreground = new SolidColorBrush(Color.FromRgb(169, 158, 175)),
+            Margin = new Thickness(0, 0, 0, 7)
+        });
+        dialogContent.Children.Add(nameInput);
+        dialogContent.Children.Add(new TextBlock
+        {
+            Text = "Ссылка или конфигурация подписки",
+            FontSize = 11,
+            Foreground = new SolidColorBrush(Color.FromRgb(169, 158, 175)),
+            Margin = new Thickness(0, 14, 0, 7)
+        });
+        dialogContent.Children.Add(addressInput);
+        dialogContent.Children.Add(CreateSubscriptionToggleRow(encryptedSubscriptionStatus, "Зашифрованная подписка", new Thickness(0, 10, 0, 0)));
+        dialogContent.Children.Add(CreateSubscriptionToggleRow(hideServerSettingsInput, "Скрыть настройки сервера", new Thickness(0, 12, 0, 0)));
+        dialogContent.Children.Add(CreateSubscriptionToggleRow(allowInsecureInput, "Разрешить небезопасное подключение (HTTP)", new Thickness(0, 10, 0, 0)));
+        dialogContent.Children.Add(encryptionInfo);
+        dialogContent.Children.Add(securityInfo);
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+        actions.Children.Add(cancelButton);
+        actions.Children.Add(saveButton);
+        dialogContent.Children.Add(actions);
+
+        var editorError = new TextBlock
+        {
+            Foreground = new SolidColorBrush(Color.FromRgb(248, 113, 113)),
+            FontSize = 10,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 12),
+            Visibility = Visibility.Collapsed
+        };
+        dialogContent.Children.Insert(dialogContent.Children.Count - 1, editorError);
+
+        VpnModalContent.Content = dialogContent;
+        ShowVpnModal();
+        cancelButton.Click += (_, _) => CloseSubscriptionEditor();
+        nameInput.Focus();
+
+        saveButton.Click += async (_, _) =>
+        {
+            var name = nameInput.Text.Trim();
+            var address = addressInput.Text.Trim();
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(address))
+            {
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    nameInput.BorderBrush = Brushes.OrangeRed;
+                    nameInput.Focus();
+                }
+                else
+                {
+                    addressInput.BorderBrush = Brushes.OrangeRed;
+                    addressInput.Focus();
+                }
+                return;
+            }
+
+            var index = _subscriptions.FindIndex(item => item.Id == subscription.Id);
+            if (index < 0)
+            {
+                CloseSubscriptionEditor();
+                return;
+            }
+
+            var previous = _subscriptions[index];
+            saveButton.IsEnabled = false;
+            cancelButton.IsEnabled = false;
+            saveButton.Content = "Проверка…";
+            try
+            {
+                var allowInsecureConnection = allowInsecureInput.IsChecked == true;
+                var updated = previous with
+                {
+                    Name = name,
+                    Address = address,
+                    HideServerSettings = hideServerSettingsInput.IsChecked == true,
+                    AllowInsecureConnection = allowInsecureConnection
+                };
+                if (!string.Equals(previous.Address, address, StringComparison.Ordinal) ||
+                    previous.AllowInsecureConnection != allowInsecureConnection)
+                {
+                    var loadResult = await _loader.LoadWithRoutingAsync(updated);
+                    updated = ApplySubscriptionMetadata(updated with
+                    {
+                        Servers = loadResult.Servers,
+                        ImportedRoutingRules = loadResult.RoutingRules,
+                        LastUpdatedAt = DateTimeOffset.UtcNow
+                    }, loadResult.Metadata,
+                        clearWhenMissing: !string.Equals(previous.Address, address, StringComparison.Ordinal));
+                }
+
+                _subscriptions[index] = updated;
+                try
+                {
+                    _store.Save(_subscriptions);
+                }
+                catch
+                {
+                    _subscriptions[index] = previous;
+                    throw;
+                }
+
+                if (!string.Equals(previous.Address, updated.Address, StringComparison.Ordinal))
+                    _engine.ReconcileSubscriptionServers(updated.Id, updated.Servers ?? Array.Empty<VpnServer>());
+
+                RefreshList();
+                SubscriptionsList.SelectedItem = _subscriptions.FirstOrDefault(item => item.Id == subscription.Id);
+                SubscriptionStatusText.Text = "Параметры подписки сохранены.";
+                CloseSubscriptionEditor();
+            }
+            catch (Exception exception)
+            {
+                saveButton.IsEnabled = true;
+                cancelButton.IsEnabled = true;
+                saveButton.Content = "Сохранить";
+                SubscriptionStatusText.Text = "Не удалось сохранить параметры подписки.";
+                editorError.Text = $"Изменения не сохранены. Проверьте ссылку и доступ к источнику. {exception.Message}";
+                SetAnimatedVisibility(editorError, Visibility.Visible);
+            }
+        };
+
+    }
+
+    private async void CloseSubscriptionEditor()
+    {
+        _vpnModalTransition?.Cancel();
+        _vpnModalTransition?.Dispose();
+        var transition = new CancellationTokenSource();
+        _vpnModalTransition = transition;
+        var token = transition.Token;
+
+        if (VpnModalOverlay.Visibility != Visibility.Visible)
+            return;
+
+        VpnModalOverlay.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(VpnModalOverlay.Opacity, 0, TimeSpan.FromMilliseconds(145))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            });
+        VpnModalSurface.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(VpnModalSurface.Opacity, 0, TimeSpan.FromMilliseconds(125))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            });
+        if (VpnModalSurface.RenderTransform is ScaleTransform scale)
+        {
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty,
+                new DoubleAnimation(scale.ScaleX, 0.97, TimeSpan.FromMilliseconds(145)));
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty,
+                new DoubleAnimation(scale.ScaleY, 0.97, TimeSpan.FromMilliseconds(145)));
+        }
+
+        try { await Task.Delay(150, token); }
+        catch (OperationCanceledException) { return; }
+
+        VpnModalOverlay.Visibility = Visibility.Collapsed;
+        VpnModalOverlay.BeginAnimation(UIElement.OpacityProperty, null);
+        VpnModalSurface.BeginAnimation(UIElement.OpacityProperty, null);
+        VpnModalOverlay.Opacity = 1;
+        VpnModalSurface.Opacity = 1;
+        VpnModalSurface.RenderTransform = Transform.Identity;
+        VpnModalContent.Content = null;
+    }
+
+    private void VpnModalOverlay_MouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, VpnModalOverlay))
+            CloseSubscriptionEditor();
+    }
+
+    private void VpnModalOverlay_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Escape)
+        {
+            CloseSubscriptionEditor();
+            e.Handled = true;
+        }
+    }
+
+    private void SubscriptionServer_Click(object sender, RoutedEventArgs e)
+    {
+        // Clicking a server inside a subscription only selects it.
+        // Establishing a VPN tunnel is an explicit action via the main Connect button.
+        if (sender is not Button { Tag: VpnServer server } || _isRefreshing)
+            return;
+
+        var subscription = _subscriptions.FirstOrDefault(item =>
+            string.Equals(item.Id.ToString("D"), server.SourceSubscriptionId, StringComparison.OrdinalIgnoreCase));
+        if (subscription is not null)
+            SubscriptionsList.SelectedItem = subscription;
+
+        ServersList.SelectedItem = server;
+        e.Handled = true;
+    }
+
+    private void SubscriptionMenuRemove_Click(object sender, RoutedEventArgs e)
+    {
+        if (GetSubscriptionFromMenu(sender) is not { } subscription)
+            return;
+
+        var answer = MessageBox.Show(
+            Window.GetWindow(this),
+            $"Удалить подписку «{subscription.Name}» и её сохранённые серверы?",
+            "Удаление подписки",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes)
+            return;
+
+        RemoveSubscription_Click(new Button { Tag = subscription.Id }, e);
     }
 
     private void RemoveSubscription_Click(object sender, RoutedEventArgs e)
@@ -1565,8 +2783,13 @@ public partial class VpnPanel : UserControl
         RefreshSubscriptionsButton.IsEnabled = !busy;
         PingServersButton.IsEnabled = !busy && !_isPinging;
         SubscriptionInput.IsEnabled = !busy;
-        SubscriptionsList.IsEnabled = !busy;
-        ServersList.IsEnabled = !busy;
+        // Keep list visuals fully styled while refreshing. Disabling a WPF ListBox
+        // activates its system disabled-state rendering and washes out the custom cards.
+        // Block interaction without changing IsEnabled so item templates retain AMOLED colors.
+        SubscriptionsList.IsEnabled = true;
+        SubscriptionsList.IsHitTestVisible = !busy;
+        ServersList.IsEnabled = true;
+        ServersList.IsHitTestVisible = !busy;
         UpdateConnectionControls();
         if (!string.IsNullOrEmpty(message))
             SubscriptionStatusText.Text = message;

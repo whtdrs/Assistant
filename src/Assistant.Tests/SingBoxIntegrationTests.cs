@@ -79,7 +79,14 @@ public sealed class SingBoxIntegrationTests
     public async Task GeneratedTunnelConfigPassesPinnedSingBoxValidatorWhenAvailable(
         string protocol, string link)
     {
-        var config = _builder.BuildTunnelConfig(protocol, link);
+        var config = _builder.BuildTunnelConfig(
+            protocol, link, "cloudflare", systemDnsAddresses: null, customDnsAddresses: null,
+            routingEnabled: true, routingProcessNames: "telegram.exe",
+            importedRoutingRules: new[]
+            {
+                VpnRoutingRule.Create(VpnRoutingMatchType.DomainSuffix, "example.com", VpnRoutingAction.Direct),
+                VpnRoutingRule.Create(VpnRoutingMatchType.DomainKeyword, "ads", VpnRoutingAction.Block)
+            });
 
         using (var document = JsonDocument.Parse(config))
         {
@@ -91,6 +98,9 @@ public sealed class SingBoxIntegrationTests
             Assert.Equal("proxy", root.GetProperty("route").GetProperty("final").GetString());
             Assert.Equal("dns-remote", root.GetProperty("route").GetProperty("default_domain_resolver").GetString());
             Assert.True(root.GetProperty("route").GetProperty("auto_detect_interface").GetBoolean());
+            var routingRules = root.GetProperty("route").GetProperty("rules").EnumerateArray().ToArray();
+            Assert.Equal(3, routingRules.Length);
+            Assert.Equal("reject", routingRules[2].GetProperty("action").GetString());
         }
 
         var executable = Environment.GetEnvironmentVariable("ASSISTANT_SINGBOX_EXE");
@@ -219,4 +229,89 @@ public sealed class SingBoxIntegrationTests
 
         Assert.Equal("HYSTERIA2", Assert.Single(servers).Protocol);
     }
+    [Fact]
+    public void ProcessRoutingSendsConfiguredWindowsApplicationsDirectAndKeepsOtherTrafficOnProxy()
+    {
+        const string link = "hysteria2://secret@example.com:443?sni=example.com";
+        var config = _builder.BuildTunnelConfig(
+            "hysteria2", link, "cloudflare", systemDnsAddresses: null,
+            customDnsAddresses: null, routingEnabled: true,
+            routingProcessNames: "telegram.exe;vk.exe");
+        using var document = JsonDocument.Parse(config);
+        var root = document.RootElement;
+        Assert.Equal("proxy", root.GetProperty("route").GetProperty("final").GetString());
+        var rule = Assert.Single(root.GetProperty("route").GetProperty("rules").EnumerateArray());
+        Assert.Equal(new[] { "telegram.exe", "vk.exe" },
+            rule.GetProperty("process_name").EnumerateArray().Select(value => value.GetString()).ToArray());
+        Assert.Equal("route", rule.GetProperty("action").GetString());
+        Assert.Equal("direct", rule.GetProperty("outbound").GetString());
+    }
+
+    [Fact]
+    public void ProcessRoutingRejectsUnknownProfile()
+    {
+        const string link = "hysteria2://secret@example.com:443?sni=example.com";
+        Assert.Throws<NotSupportedException>(() => _builder.BuildTunnelConfig(
+            "hysteria2", link, "cloudflare", systemDnsAddresses: null,
+            customDnsAddresses: null, routingEnabled: true,
+            routingProcessNames: "telegram.exe",
+            routingRuleProfileId: "unknown-profile"));
+    }
+
+    [Fact]
+    public void ProcessRoutingRejectsEmptyOrUnsafeProcessNames()
+    {
+        const string link = "hysteria2://secret@example.com:443?sni=example.com";
+        Assert.Throws<InvalidOperationException>(() => _builder.BuildTunnelConfig(
+            "hysteria2", link, "cloudflare", systemDnsAddresses: null,
+            customDnsAddresses: null, routingEnabled: true, routingProcessNames: ""));
+        Assert.Throws<InvalidOperationException>(() => _builder.BuildTunnelConfig(
+            "hysteria2", link, "cloudflare", systemDnsAddresses: null,
+            customDnsAddresses: null, routingEnabled: true, routingProcessNames: "../app.exe"));
+    }
+    [Fact]
+    public void ImportedRoutingRulesAreMergedWithProcessRoutingAndPreserveActions()
+    {
+        const string link = "hysteria2://secret@example.com:443?sni=example.com";
+        var imported = new[]
+        {
+            VpnRoutingRule.Create(VpnRoutingMatchType.DomainSuffix, "example.com", VpnRoutingAction.Direct),
+            VpnRoutingRule.Create(VpnRoutingMatchType.Domain, "media.example", VpnRoutingAction.Proxy),
+            VpnRoutingRule.Create(VpnRoutingMatchType.DomainKeyword, "ads", VpnRoutingAction.Block)
+        };
+
+        using var document = JsonDocument.Parse(_builder.BuildTunnelConfig(
+            "hysteria2", link, "cloudflare", systemDnsAddresses: null,
+            customDnsAddresses: null, routingEnabled: true,
+            routingProcessNames: "telegram.exe",
+            importedRoutingRules: imported));
+        var rules = document.RootElement.GetProperty("route").GetProperty("rules")
+            .EnumerateArray().ToArray();
+
+        Assert.Equal(4, rules.Length);
+        Assert.Equal("telegram.exe", rules[0].GetProperty("process_name")[0].GetString());
+        Assert.Equal("direct", rules[1].GetProperty("outbound").GetString());
+        Assert.Equal("proxy", rules[2].GetProperty("outbound").GetString());
+        Assert.Equal("reject", rules[3].GetProperty("action").GetString());
+        Assert.False(rules[3].TryGetProperty("outbound", out _));
+    }
+
+    [Fact]
+    public void ImportedRoutingCanRunWithoutProcessRules()
+    {
+        const string link = "hysteria2://secret@example.com:443?sni=example.com";
+        var imported = new[]
+        {
+            VpnRoutingRule.Create(VpnRoutingMatchType.Domain, "example.com", VpnRoutingAction.Direct)
+        };
+
+        using var document = JsonDocument.Parse(_builder.BuildTunnelConfig(
+            "hysteria2", link, "cloudflare", systemDnsAddresses: null,
+            customDnsAddresses: null, routingEnabled: true,
+            routingProcessNames: string.Empty,
+            importedRoutingRules: imported));
+
+        Assert.Single(document.RootElement.GetProperty("route").GetProperty("rules").EnumerateArray());
+    }
+
 }

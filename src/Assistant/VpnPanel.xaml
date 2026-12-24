@@ -23,27 +23,131 @@
             <Setter Property="Padding" Value="20,18"/>
         </Style>
         <Style x:Key="VpnSettingsToggle" TargetType="{x:Type CheckBox}">
-            <Setter Property="Width" Value="42"/><Setter Property="Height" Value="24"/>
-            <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template"><Setter.Value>
-                <ControlTemplate TargetType="{x:Type CheckBox}">
-                    <Grid Width="42" Height="24">
-                        <Border x:Name="Track" Background="#17111F" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="12"/>
-                        <Ellipse x:Name="Thumb" Width="16" Height="16" Fill="#8B7B98" HorizontalAlignment="Left" Margin="4,0,0,0"/>
-                    </Grid>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Track" Property="Background" Value="{StaticResource AccentGradientBrush}"/>
-                            <Setter TargetName="Track" Property="BorderBrush" Value="#B56CFF"/>
-                            <Setter TargetName="Thumb" Property="Fill" Value="#FFFFFF"/>
-                            <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
-                            <Setter TargetName="Thumb" Property="Margin" Value="0,0,4,0"/>
-                        </Trigger>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="#A855F7"/></Trigger>
-                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value></Setter>
+            <Setter Property="Width" Value="42"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type CheckBox}">
+                        <Grid Width="42" Height="24">
+                            <Border x:Name="Track"
+                                    Background="#17111F"
+                                    BorderBrush="{StaticResource BorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="12"/>
+                            <Border x:Name="ActiveTrack"
+                                    Background="{StaticResource AccentGradientBrush}"
+                                    BorderBrush="#B56CFF"
+                                    BorderThickness="1"
+                                    CornerRadius="12"
+                                    Opacity="0"
+                                    IsHitTestVisible="False"/>
+                            <Border x:Name="HoverTrack"
+                                    Background="#FFFFFF"
+                                    CornerRadius="12"
+                                    Opacity="0"
+                                    IsHitTestVisible="False"/>
+                            <Ellipse x:Name="Thumb"
+                                     Width="16"
+                                     Height="16"
+                                     Fill="#8B7B98"
+                                     HorizontalAlignment="Left"
+                                     Margin="4,0,0,0">
+                                <Ellipse.RenderTransform>
+                                    <TranslateTransform X="0"/>
+                                </Ellipse.RenderTransform>
+                            </Ellipse>
+                            <Border x:Name="FocusRing"
+                                    BorderBrush="#C084FC"
+                                    BorderThickness="1"
+                                    CornerRadius="12"
+                                    Opacity="0"
+                                    IsHitTestVisible="False"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Thumb"
+                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                                                             To="18" Duration="0:0:0.18"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                            <DoubleAnimation Storyboard.TargetName="ActiveTrack"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="1" Duration="0:0:0.16"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Thumb"
+                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                                                             To="0" Duration="0:0:0.16"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                            <DoubleAnimation Storyboard.TargetName="ActiveTrack"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="0:0:0.14"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverTrack"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="0.07" Duration="0:0:0.14"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverTrack"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="0:0:0.12"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="FocusRing"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="1" Duration="0:0:0.16"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="FocusRing"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="0:0:0.14"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style x:Key="VpnSettingsComboBox" TargetType="{x:Type ComboBox}">
             <Setter Property="Height" Value="44"/><Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
@@ -53,56 +157,238 @@
             <Setter Property="ItemContainerStyle"><Setter.Value>
                 <Style TargetType="{x:Type ComboBoxItem}">
                     <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
-                    <Setter Property="Background" Value="#100B18"/><Setter Property="Padding" Value="12,9"/>
-                    <Setter Property="Template"><Setter.Value>
-                        <ControlTemplate TargetType="{x:Type ComboBoxItem}">
-                            <Border x:Name="ItemSurface" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-                                <ContentPresenter/>
-                            </Border>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="ItemSurface" Property="Background" Value="#24152F"/></Trigger>
-                                <Trigger Property="IsSelected" Value="True"><Setter TargetName="ItemSurface" Property="Background" Value="#2A1838"/></Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Setter.Value></Setter>
+                    <Setter Property="Background" Value="#100B18"/>
+                    <Setter Property="Padding" Value="12,9"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="{x:Type ComboBoxItem}">
+                                <Grid>
+                                    <Border Background="{TemplateBinding Background}"/>
+                                    <Border x:Name="HoverSurface" Background="#24152F" Opacity="0" IsHitTestVisible="False"/>
+                                    <Border x:Name="SelectedSurface" Background="#2A1838" Opacity="0" IsHitTestVisible="False"/>
+                                    <Border x:Name="ItemFocusSurface" BorderBrush="#A855F7" BorderThickness="1"
+                                            CornerRadius="5" Opacity="0" IsHitTestVisible="False"/>
+                                    <ContentPresenter Margin="{TemplateBinding Padding}"
+                                                      VerticalAlignment="Center"
+                                                      HorizontalAlignment="Stretch"/>
+                                </Grid>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                        <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="ItemFocusSurface"
+                                                             Storyboard.TargetProperty="Opacity" To="1"
+                                                             Duration="0:0:0.13"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                        </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                        <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="ItemFocusSurface"
+                                                             Storyboard.TargetProperty="Opacity" To="0"
+                                                             Duration="0:0:0.11"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                        </Storyboard></BeginStoryboard></Trigger.ExitActions>
+                                    </Trigger>
+                                    <Trigger Property="IsHighlighted" Value="True">
+                                        <Trigger.EnterActions>
+                                            <BeginStoryboard><Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="HoverSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.13" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                            </Storyboard></BeginStoryboard>
+                                        </Trigger.EnterActions>
+                                        <Trigger.ExitActions>
+                                            <BeginStoryboard><Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="HoverSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.11" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                            </Storyboard></BeginStoryboard>
+                                        </Trigger.ExitActions>
+                                    </Trigger>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Trigger.EnterActions>
+                                            <BeginStoryboard><Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="SelectedSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                            </Storyboard></BeginStoryboard>
+                                        </Trigger.EnterActions>
+                                        <Trigger.ExitActions>
+                                            <BeginStoryboard><Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="SelectedSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.13" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                            </Storyboard></BeginStoryboard>
+                                        </Trigger.ExitActions>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
                 </Style>
             </Setter.Value></Setter>
             <Setter Property="Template"><Setter.Value>
                 <ControlTemplate TargetType="{x:Type ComboBox}">
                     <Grid>
                         <Border x:Name="ComboSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12"/>
+                        <Border x:Name="ComboHoverSurface" Background="#A855F7" CornerRadius="12" Opacity="0" IsHitTestVisible="False"/>
+                        <Border x:Name="ComboFocusSurface" BorderBrush="#A855F7" BorderThickness="1" CornerRadius="12" Opacity="0" IsHitTestVisible="False"/>
                         <ContentPresenter Margin="12,0,38,0" VerticalAlignment="Center" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"/>
                         <ToggleButton Width="32" HorizontalAlignment="Right" Focusable="False" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" ClickMode="Press" Background="Transparent" BorderThickness="0">
-                            <Path Data="M 0 0 L 4 4 L 8 0" Stroke="#CDB8E8" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Path x:Name="ComboArrow" Data="M 0 0 L 4 4 L 8 0" Stroke="#CDB8E8" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                <Path.RenderTransform><RotateTransform Angle="0"/></Path.RenderTransform>
+                            </Path>
                         </ToggleButton>
                         <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False" IsOpen="{TemplateBinding IsDropDownOpen}" PopupAnimation="Fade">
                             <Border Background="#100B18" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="12" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
-                                <ScrollViewer MaxHeight="220" CanContentScroll="True"><ItemsPresenter/></ScrollViewer>
+                                <ScrollViewer local:SmoothScrollBehavior.IsEnabled="True" MaxHeight="220" CanContentScroll="True"><ItemsPresenter/></ScrollViewer>
                             </Border>
                         </Popup>
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="ComboSurface" Property="BorderBrush" Value="#A855F7"/></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="ComboHoverSurface" Storyboard.TargetProperty="Opacity" To="0.055" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                            </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="ComboHoverSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                            </Storyboard></BeginStoryboard></Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                            <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="ComboFocusSurface" Storyboard.TargetProperty="Opacity" To="0.9" Duration="0:0:0.15" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                            </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="ComboFocusSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.13" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                            </Storyboard></BeginStoryboard></Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsDropDownOpen" Value="True">
+                            <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="ComboArrow" Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" To="180" Duration="0:0:0.19" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                            </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="ComboArrow" Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" To="0" Duration="0:0:0.16" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                            </Storyboard></BeginStoryboard></Trigger.ExitActions>
+                        </Trigger>
                         <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value></Setter>
         </Style>
-        <Style x:Key="VpnSettingsBackButton" TargetType="{x:Type Button}">
+        <Style x:Key="VpnSettingsBackButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Width" Value="42"/><Setter Property="Height" Value="42"/>
             <Setter Property="Foreground" Value="#D8B4FE"/><Setter Property="Background" Value="#100B18"/>
             <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/><Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template"><Setter.Value>
                 <ControlTemplate TargetType="{x:Type Button}">
-                    <Border x:Name="BackSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12">
+                    <Grid>
+                        <Border x:Name="BackSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12"/>
+                        <Border x:Name="BackHover" Background="#A855F7" Opacity="0" CornerRadius="12" IsHitTestVisible="False"/>
+                        <Border x:Name="BackPressedSurface" Background="#3B1762" Opacity="0" CornerRadius="12" IsHitTestVisible="False"/>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="BackSurface" Property="BorderBrush" Value="#A855F7"/><Setter TargetName="BackSurface" Property="Background" Value="#1B1026"/></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="BackHover" Storyboard.TargetProperty="Opacity" To="0.10" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                            </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="BackHover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                            </Storyboard></BeginStoryboard></Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="BackPressedSurface" Storyboard.TargetProperty="Opacity" To="0.19" Duration="0:0:0.07"/>
+                            </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="BackPressedSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                            </Storyboard></BeginStoryboard></Trigger.ExitActions>
+                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value></Setter>
+        </Style>
+
+        <Style x:Key="VpnServersExpander" TargetType="{x:Type Expander}">
+            <EventSetter Event="Expanded" Handler="VpnExpander_Expanded"/>
+            <EventSetter Event="Collapsed" Handler="VpnExpander_Collapsed"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Expander}">
+                        <StackPanel>
+                            <ToggleButton x:Name="HeaderToggle"
+                                          Click="VpnExpanderHeader_Click"
+                                          Background="Transparent" BorderThickness="0" Padding="0"
+                                          HorizontalContentAlignment="Left" FocusVisualStyle="{x:Null}"
+                                          ClickMode="Press"
+                                          Cursor="Hand">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="{x:Type ToggleButton}">
+                                        <Grid>
+                                            <Border Background="Transparent" CornerRadius="9" Padding="2">
+                                                <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <Border x:Name="HeaderFocusSurface"
+                                                    Style="{StaticResource AssistantExpanderHeaderFocusSurfaceStyle}"/>
+                                        </Grid>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                                <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetName="HeaderFocusSurface"
+                                                                     Storyboard.TargetProperty="Opacity"
+                                                                     To="1" Duration="0:0:0.14"/>
+                                                </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                                <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetName="HeaderFocusSurface"
+                                                                     Storyboard.TargetProperty="Opacity"
+                                                                     To="0" Duration="0:0:0.12"/>
+                                                </Storyboard></BeginStoryboard></Trigger.ExitActions>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Viewbox Width="12" Height="12">
+                                        <Path x:Name="ChevronGlyph" Data="M 2,3 L 6,7 L 10,3"
+                                              Stroke="#D8B4FE" StrokeThickness="1.8"
+                                              Fill="Transparent" StrokeStartLineCap="Round"
+                                              StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                              RenderTransformOrigin="0.5,0.5">
+                                            <Path.RenderTransform><RotateTransform Angle="0"/></Path.RenderTransform>
+                                        </Path>
+                                    </Viewbox>
+                                    <ContentPresenter ContentSource="Header" Margin="8,0,0,0"
+                                                      VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="ExpandSite" ContentSource="Content"
+                                              Visibility="Collapsed" Opacity="1" Margin="0,5,0,0">
+                                <ContentPresenter.RenderTransform>
+                                    <TranslateTransform Y="-6"/>
+                                </ContentPresenter.RenderTransform>
+                            </ContentPresenter>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="HeaderToggle" Property="IsChecked" Value="True"/>
+                                <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard><Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="ChevronGlyph"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                         To="180" Duration="0:0:0.18"
+                                                         EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                    </Storyboard></BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard><Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="ChevronGlyph"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                         To="0" Duration="0:0:0.16"
+                                                         EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                    </Storyboard></BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HideServerSettings}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
 
         <Style x:Key="VpnSectionTitle" TargetType="TextBlock">
@@ -112,7 +398,7 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
 
-        <Style x:Key="VpnActionButton" TargetType="Button">
+        <Style x:Key="VpnActionButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Height" Value="40"/>
             <Setter Property="Padding" Value="18,0"/>
             <Setter Property="Background" Value="#7C3AED"/>
@@ -124,16 +410,29 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="10">
+                        <Grid>
+                            <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="10"/>
+                            <Border x:Name="HoverSurface" Background="#C084FC" Opacity="0" CornerRadius="10" IsHitTestVisible="False"/>
+                            <Border x:Name="PressedSurface" Background="#170A25" Opacity="0" CornerRadius="10" IsHitTestVisible="False"/>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                               Margin="{TemplateBinding Padding}"/>
-                        </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Surface" Property="Background" Value="#914CF5"/>
+                                <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="HoverSurface" Storyboard.TargetProperty="Opacity" To="0.10" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="HoverSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                </Storyboard></BeginStoryboard></Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Surface" Property="Opacity" Value="0.82"/>
+                                <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="PressedSurface" Storyboard.TargetProperty="Opacity" To="0.18" Duration="0:0:0.07"/>
+                                </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="PressedSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                </Storyboard></BeginStoryboard></Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Surface" Property="Opacity" Value="0.38"/>
@@ -151,7 +450,136 @@
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
 
-        <Style x:Key="VpnInput" TargetType="TextBox">
+        <Style TargetType="{x:Type ContextMenu}">
+            <Setter Property="Background" Value="#100B18"/>
+            <Setter Property="Foreground" Value="#F5EFFA"/>
+            <Setter Property="BorderBrush" Value="#573875"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="5"/>
+            <Setter Property="HasDropShadow" Value="True"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ContextMenu}">
+                        <Border Background="#100B18" BorderBrush="#573875"
+                                BorderThickness="1" CornerRadius="11" Padding="5"
+                                SnapsToDevicePixels="True">
+                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="{x:Type MenuItem}">
+            <Setter Property="Foreground" Value="#E9D5FF"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="13,10"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="MinWidth" Value="194"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type MenuItem}">
+                        <Grid>
+                            <Border x:Name="MenuItemSurface" Background="{TemplateBinding Background}"
+                                    CornerRadius="7" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter x:Name="MenuItemNormalContent"
+                                                  ContentSource="Header" RecognizesAccessKey="True"
+                                                  VerticalAlignment="Center"/>
+                            </Border>
+                            <Border x:Name="MenuItemHoverSurface" Background="#28163A"
+                                    CornerRadius="7" Opacity="0" IsHitTestVisible="False"/>
+                            <ContentPresenter x:Name="MenuItemHoverContent"
+                                              ContentSource="Header" RecognizesAccessKey="False"
+                                              TextElement.Foreground="#FFFFFF" VerticalAlignment="Center"
+                                              Margin="{TemplateBinding Padding}" Opacity="0"
+                                              IsHitTestVisible="False"/>
+                            <Border x:Name="MenuItemFocusSurface" BorderBrush="#A855F7"
+                                    BorderThickness="1" CornerRadius="7" Opacity="0"
+                                    IsHitTestVisible="False"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="MenuItemFocusSurface"
+                                                     Storyboard.TargetProperty="Opacity"
+                                                     To="1" Duration="0:0:0.14"
+                                                     EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="MenuItemFocusSurface"
+                                                     Storyboard.TargetProperty="Opacity"
+                                                     To="0" Duration="0:0:0.12"
+                                                     EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                </Storyboard></BeginStoryboard></Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="MenuItemHoverSurface"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="1" Duration="0:0:0.14"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                            <DoubleAnimation Storyboard.TargetName="MenuItemNormalContent"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="0:0:0.14"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                            <DoubleAnimation Storyboard.TargetName="MenuItemHoverContent"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="1" Duration="0:0:0.14"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="MenuItemHoverSurface"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="0:0:0.12"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                            <DoubleAnimation Storyboard.TargetName="MenuItemNormalContent"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="1" Duration="0:0:0.12"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                            <DoubleAnimation Storyboard.TargetName="MenuItemHoverContent"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="0:0:0.12"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.42"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="{x:Type Separator}">
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Margin" Value="7,5"/>
+            <Setter Property="Background" Value="#49305F"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Separator}">
+                        <Border Height="1" Background="#49305F"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <BlurEffect x:Key="VpnMapBackgroundBlur"
+                 Radius="6"
+                 KernelType="Gaussian"
+                 RenderingBias="Performance"/>
+
+    <Style x:Key="VpnInput" TargetType="TextBox">
             <Setter Property="Height" Value="64"/>
             <Setter Property="Padding" Value="13,10"/>
             <Setter Property="VerticalContentAlignment" Value="Top"/>
@@ -168,7 +596,8 @@
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="9">
                             <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
-                                          VerticalAlignment="Stretch"/>
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsKeyboardFocused" Value="True">
@@ -202,15 +631,33 @@
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="ListBoxItem">
-                                    <Border x:Name="ItemSurface" Background="Transparent" CornerRadius="11">
-                                        <ContentPresenter/>
-                                    </Border>
+                                    <Grid>
+                                        <Border x:Name="ItemSurface" Background="Transparent" CornerRadius="11">
+                                            <ContentPresenter/>
+                                        </Border>
+                                        <Border x:Name="ItemFocusSurface" BorderBrush="#A855F7"
+                                                BorderThickness="1" CornerRadius="11" Opacity="0"
+                                                IsHitTestVisible="False"/>
+                                    </Grid>
                                     <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="ItemSurface" Property="Background" Value="#0D0913"/>
+                                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                            <Trigger.EnterActions>
+                                                <BeginStoryboard><Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetName="ItemFocusSurface"
+                                                                     Storyboard.TargetProperty="Opacity"
+                                                                     To="1" Duration="0:0:0.14"/>
+                                                </Storyboard></BeginStoryboard>
+                                            </Trigger.EnterActions>
+                                            <Trigger.ExitActions>
+                                                <BeginStoryboard><Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetName="ItemFocusSurface"
+                                                                     Storyboard.TargetProperty="Opacity"
+                                                                     To="0" Duration="0:0:0.12"/>
+                                                </Storyboard></BeginStoryboard>
+                                            </Trigger.ExitActions>
                                         </Trigger>
                                         <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="ItemSurface" Property="Background" Value="#160D22"/>
+                                            <Setter TargetName="ItemSurface" Property="Background" Value="Transparent"/>
                                         </Trigger>
                                         <Trigger Property="IsEnabled" Value="False">
                                             <Setter TargetName="ItemSurface" Property="Opacity" Value="0.45"/>
@@ -226,7 +673,7 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <Grid>
+    <Grid PreviewMouseDown="VpnPanel_PreviewMouseDown">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="18"/>
@@ -250,18 +697,30 @@
                     BorderBrush="#39264B" BorderThickness="1" Cursor="Hand">
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="GearSurface" Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12">
+                        <Grid>
+                            <Border x:Name="GearSurface" Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12"/>
+                            <Border x:Name="GearHover" Background="#A855F7" Opacity="0" CornerRadius="12" IsHitTestVisible="False"/>
+                            <Border x:Name="GearPressed" Background="#170A25" Opacity="0" CornerRadius="12" IsHitTestVisible="False"/>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="GearSurface" Property="Background" Value="#241333"/>
-                                <Setter TargetName="GearSurface" Property="BorderBrush" Value="#8B5CF6"/>
+                                <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="GearHover" Storyboard.TargetProperty="Opacity" To="0.12" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="GearHover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                </Storyboard></BeginStoryboard></Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="GearSurface" Property="Opacity" Value="0.7"/>
+                                <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="GearPressed" Storyboard.TargetProperty="Opacity" To="0.18" Duration="0:0:0.07"/>
+                                </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="GearPressed" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                </Storyboard></BeginStoryboard></Trigger.ExitActions>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -270,7 +729,7 @@
             </Button>
         </Grid>
 
-        <ScrollViewer x:Name="VpnMainContent" Grid.Row="2" VerticalScrollBarVisibility="Auto"
+        <ScrollViewer local:SmoothScrollBehavior.IsEnabled="True" x:Name="VpnMainContent" Grid.Row="2" VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
             <Grid>
                 <Grid.RowDefinitions>
@@ -309,6 +768,7 @@
                                        VerticalAlignment="Center"
                                        IsHitTestVisible="False"
                                        Opacity="1"
+                                       Effect="{DynamicResource VpnMapBackgroundBlur}"
                                        RenderOptions.BitmapScalingMode="HighQuality"/>
 
                                 <StackPanel VerticalAlignment="Center"
@@ -332,6 +792,12 @@
                                                                  Fill="{TemplateBinding Background}"
                                                                  Stroke="{TemplateBinding BorderBrush}"
                                                                  StrokeThickness="{TemplateBinding BorderThickness}"/>
+                                                        <Ellipse x:Name="PowerHoverSurface" Margin="1"
+                                                                 Fill="#FFFFFF" Opacity="0"
+                                                                 IsHitTestVisible="False"/>
+                                                        <Ellipse x:Name="PowerPressedSurface" Margin="1"
+                                                                 Fill="#170A25" Opacity="0"
+                                                                 IsHitTestVisible="False"/>
                                                         <Ellipse x:Name="PowerInnerRing" Margin="8"
                                                                  Stroke="#49345F" StrokeThickness="1"
                                                                  Fill="Transparent"/>
@@ -340,13 +806,22 @@
                                                     </Grid>
                                                     <ControlTemplate.Triggers>
                                                         <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="PowerHalo" Property="Stroke" Value="#9A7BB8"/>
-                                                            <Setter TargetName="PowerHalo" Property="Opacity" Value="1"/>
-                                                            <Setter TargetName="PowerSurface" Property="Stroke" Value="#E9D5FF"/>
-                                                            <Setter TargetName="PowerInnerRing" Property="Stroke" Value="#A879D7"/>
+                                                            <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="PowerHoverSurface" Storyboard.TargetProperty="Opacity" To="0.075" Duration="0:0:0.16" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                                                <DoubleAnimation Storyboard.TargetName="PowerHalo" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.16" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                                            </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                                            <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="PowerHoverSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                                                <DoubleAnimation Storyboard.TargetName="PowerHalo" Storyboard.TargetProperty="Opacity" To="0.82" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                                            </Storyboard></BeginStoryboard></Trigger.ExitActions>
                                                         </Trigger>
                                                         <Trigger Property="IsPressed" Value="True">
-                                                            <Setter TargetName="PowerSurface" Property="Opacity" Value="0.78"/>
+                                                            <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="PowerPressedSurface" Storyboard.TargetProperty="Opacity" To="0.20" Duration="0:0:0.07"/>
+                                                            </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                                            <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="PowerPressedSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.13" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                                            </Storyboard></BeginStoryboard></Trigger.ExitActions>
                                                         </Trigger>
                                                         <Trigger Property="IsEnabled" Value="False">
                                                             <Setter TargetName="PowerSurface" Property="Opacity" Value="0.88"/>
@@ -404,78 +879,14 @@
                                 <!-- Retained code-behind targets; the visual no longer uses side cards. -->
                                 <Border x:Name="SelectedNodeCard" Visibility="Collapsed"/>
                                 <Grid x:Name="RouteVpnNodePanel" Visibility="Collapsed"/>
-                                <Grid Width="1" Height="1" Opacity="0" IsHitTestVisible="False">
-                                    <Grid x:Name="FluxOrbitLayer" Width="540" Height="340">
-                                        <Canvas x:Name="FluxOrbitParticles" Width="540" Height="340">
-                                            <Ellipse x:Name="FluxSatellite1" Width="12" Height="12"/>
-                                            <Ellipse x:Name="FluxSatellite2" Width="8" Height="8"/>
-                                            <Ellipse x:Name="FluxSatellite3" Width="6" Height="6"/>
-                                            <Ellipse x:Name="FluxSatellite4" Width="10" Height="10"/>
-                                            <Ellipse x:Name="FluxSatellite5" Width="5" Height="5"/>
-                                            <Ellipse x:Name="FluxSatellite6" Width="7" Height="7"/>
-                                            <Ellipse x:Name="FluxSatellite7" Width="4" Height="4"/>
-                                            <Ellipse x:Name="FluxSatellite8" Width="5" Height="5"/>
-                                        </Canvas>
-                                    </Grid>
-                                    <Ellipse x:Name="CoreDriftLightA" Width="7" Height="7">
-                                        <Ellipse.RenderTransform>
-                                            <RotateTransform x:Name="CoreSweepRotationA"/>
-                                        </Ellipse.RenderTransform>
-                                    </Ellipse>
-                                    <Ellipse x:Name="CoreDriftLightB" Width="5" Height="5">
-                                        <Ellipse.RenderTransform>
-                                            <RotateTransform x:Name="CoreSweepRotationB"/>
-                                        </Ellipse.RenderTransform>
-                                    </Ellipse>
-                                </Grid>
                             </Grid>
                         </Grid>
 
-                        <!-- Four independent live metric cards -->
-                        <Grid Grid.Row="1" Margin="18,12,18,14">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="10"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="10"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="10"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Border x:Name="ProtocolMetricPanel" Background="#100B18"
-                                    BorderBrush="#39264D" BorderThickness="1"
-                                    CornerRadius="12" Padding="12,11">
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="ПРОТОКОЛ" Foreground="#9B8AA8"
-                                               FontSize="9" FontWeight="Bold"/>
-                                    <TextBlock Text="{Binding ElementName=ServersList, Path=SelectedItem.Protocol, TargetNullValue=—}"
-                                               Foreground="#F1E8FA" FontSize="13"
-                                               FontWeight="SemiBold" Margin="0,7,0,0"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Grid.Column="2" Background="#100B18"
-                                    BorderBrush="#39264D" BorderThickness="1"
-                                    CornerRadius="12" Padding="12,11">
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="ДОСТУПНЫЕ УЗЛЫ" Foreground="#9B8AA8"
-                                               FontSize="9" FontWeight="Bold"/>
-                                    <TextBlock Text="{Binding ElementName=ServersList, Path=Items.Count}"
-                                               Foreground="#F1E8FA" FontSize="13"
-                                               FontWeight="SemiBold" Margin="0,7,0,0"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Grid.Column="4" Background="#100B18"
-                                    BorderBrush="#39264D" BorderThickness="1"
-                                    CornerRadius="12" Padding="12,11">
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="ПОДПИСКИ" Foreground="#9B8AA8"
-                                               FontSize="9" FontWeight="Bold"/>
-                                    <TextBlock Text="{Binding ElementName=SubscriptionsList, Path=Items.Count}"
-                                               Foreground="#F1E8FA" FontSize="13"
-                                               FontWeight="SemiBold" Margin="0,7,0,0"/>
-                                </StackPanel>
-                            </Border>
-                            <Border x:Name="SessionMetricPanel" Grid.Column="6"
+                        <!-- Responsive metric row: newly visible cards smoothly reflow from the left. -->
+                        <local:AnimatedWrapPanel Grid.Row="1" Margin="18,12,18,14"
+                                                  HorizontalAlignment="Left"
+                                                  ItemSpacing="10" LineSpacing="10">
+                            <Border x:Name="SessionMetricPanel" Width="154"
                                     Background="#100B18" BorderBrush="#69418A"
                                     BorderThickness="1" CornerRadius="12" Padding="12,11"
                                     Visibility="Collapsed">
@@ -487,7 +898,40 @@
                                                FontWeight="SemiBold" Margin="0,7,0,0"/>
                                 </StackPanel>
                             </Border>
-                        </Grid>
+                            <Border x:Name="ProtocolMetricPanel" Width="154" Background="#100B18"
+                                    BorderBrush="#39264D" BorderThickness="1"
+                                    CornerRadius="12" Padding="12,11">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="ПРОТОКОЛ" Foreground="#9B8AA8"
+                                               FontSize="9" FontWeight="Bold"/>
+                                    <TextBlock Text="{Binding ElementName=ServersList, Path=SelectedItem.Protocol, TargetNullValue=—}"
+                                               Foreground="#F1E8FA" FontSize="13"
+                                               FontWeight="SemiBold" Margin="0,7,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Width="154" Background="#100B18"
+                                    BorderBrush="#39264D" BorderThickness="1"
+                                    CornerRadius="12" Padding="12,11">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="ДОСТУПНЫЕ УЗЛЫ" Foreground="#9B8AA8"
+                                               FontSize="9" FontWeight="Bold"/>
+                                    <TextBlock Text="{Binding ElementName=ServersList, Path=Items.Count}"
+                                               Foreground="#F1E8FA" FontSize="13"
+                                               FontWeight="SemiBold" Margin="0,7,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Width="154" Background="#100B18"
+                                    BorderBrush="#39264D" BorderThickness="1"
+                                    CornerRadius="12" Padding="12,11">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="ПОДПИСКИ" Foreground="#9B8AA8"
+                                               FontSize="9" FontWeight="Bold"/>
+                                    <TextBlock Text="{Binding ElementName=SubscriptionsList, Path=Items.Count}"
+                                               Foreground="#F1E8FA" FontSize="13"
+                                               FontWeight="SemiBold" Margin="0,7,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </local:AnimatedWrapPanel>
                         <Grid Grid.Row="0">
                             <TextBlock x:Name="ConnectionStatusText" Visibility="Collapsed"/>
                             <Button x:Name="DisconnectVpnButton" Visibility="Collapsed"
@@ -510,202 +954,218 @@
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <TabControl x:Name="VpnRightTabs" Grid.Row="0"
-                                    Background="Transparent" BorderThickness="0"
-                                    SelectedIndex="0">
-                            <TabControl.Resources>
-                            <Style TargetType="TabItem">
-                                <Setter Property="Foreground" Value="#A99AB5"/>
-                                <Setter Property="FontSize" Value="12"/>
-                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                <Setter Property="Padding" Value="20,15"/>
-                                <Setter Property="Template">
-                                    <Setter.Value>
-                                        <ControlTemplate TargetType="TabItem">
-                                            <Grid>
-                                                <Border x:Name="TabSurface" Background="Transparent"
-                                                        CornerRadius="16,0,0,0"
-                                                        BorderThickness="0,0,0,2" BorderBrush="Transparent"
-                                                        Padding="{TemplateBinding Padding}">
-                                                    <ContentPresenter ContentSource="Header"
-                                                        HorizontalAlignment="Center"
-                                                        VerticalAlignment="Center"/>
-                                                </Border>
-                                            </Grid>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsSelected" Value="True">
-                                                    <Setter Property="Foreground" Value="#F3E8FF"/>
-                                                    <Setter TargetName="TabSurface" Property="BorderBrush" Value="#A855F7"/>
-                                                    <Setter TargetName="TabSurface" Property="Background" Value="#12091D"/>
-                                                </Trigger>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="TabSurface" Property="Background" Value="#160D22"/>
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
-                                        </ControlTemplate>
-                                    </Setter.Value>
-                                </Setter>
-                            </Style>
-                        </TabControl.Resources>
-                        <TabItem Header="СЕРВЕРЫ">
-                            <Grid Margin="14,12,14,14">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="*"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-                                <Grid>
+                        <ScrollViewer local:SmoothScrollBehavior.IsEnabled="True" Grid.Row="0" VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="14,14,14,16">
+                                <Grid Margin="0,0,0,12">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Выберите узел для подключения"
-                                               Foreground="#9C8BA9" FontSize="10"
-                                               VerticalAlignment="Center"/>
+                                    <StackPanel>
+                                        <TextBlock Text="ПОДКЛЮЧЕНИЯ" Foreground="#E9D5FF"
+                                                   FontSize="11" FontWeight="Bold"/>
+                                        <TextBlock Text="Профили и серверы в одном списке"
+                                                   Foreground="#A18EAF" FontSize="10" Margin="0,5,0,0"/>
+                                    </StackPanel>
                                     <Border Grid.Column="1" Background="#1B1028"
-                                            CornerRadius="8" Padding="9,5">
+                                            CornerRadius="8" Padding="9,5" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding ElementName=ServersList, Path=Items.Count}"
-                                                   Foreground="#D8B4FE" FontSize="11"
-                                                   FontWeight="SemiBold"/>
+                                                   Foreground="#D8B4FE" FontSize="11" FontWeight="SemiBold"/>
                                     </Border>
                                 </Grid>
-                                <Grid Grid.Row="1" Margin="0,12,0,10">
+                                <Grid Margin="0,0,0,12">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="8"/>
-                                        <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="8"/>
                                         <ColumnDefinition Width="42"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBox x:Name="VpnServerSearchInput" Height="38"
                                              Style="{StaticResource VpnInput}" Padding="11,7"
-                                             VerticalContentAlignment="Center"
-                                             FontSize="11" ToolTip="Поиск сервера"
+                                             VerticalContentAlignment="Center" FontSize="11"
+                                             ToolTip="Поиск сервера или профиля"
                                              TextChanged="VpnServerSearchInput_TextChanged"/>
                                     <Button x:Name="PingServersButton" Grid.Column="2"
-                                            Content="Проверить пинг"
-                                            Style="{StaticResource VpnSecondaryButton}"
-                                            Height="38" Padding="12,0"
-                                            FontSize="10" ToolTip="Измерить TCP-задержку серверов"
-                                            Click="PingServers_Click"/>
-                                    <Button Grid.Column="4" Content="×"
                                             Style="{StaticResource VpnSecondaryButton}"
                                             Height="38" Width="42" Padding="0"
-                                            FontSize="17" ToolTip="Очистить поиск"
-                                            Click="ClearVpnServerSearch_Click"/>
+                                            ToolTip="Проверить задержку серверов"
+                                            AutomationProperties.Name="Проверить задержку серверов"
+                                            Click="PingServers_Click">
+                                        <Viewbox Width="17" Height="17">
+                                            <Path Data="M 2,12 L 6,12 L 9,4 L 13,19 L 16,9 L 18,12 L 22,12"
+                                                  Stroke="#D8B4FE" StrokeThickness="1.7"
+                                                  Fill="Transparent" StrokeStartLineCap="Round"
+                                                  StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                        </Viewbox>
+                                    </Button>
                                 </Grid>
-                                <ListBox x:Name="ServersList" Grid.Row="2"
+                                <ListBox x:Name="SubscriptionsList" Style="{StaticResource VpnListBox}"
+                                         Margin="0" AllowDrop="True"
+                                         PreviewMouseLeftButtonDown="SubscriptionsList_PreviewMouseLeftButtonDown"
+                                         PreviewMouseMove="SubscriptionsList_PreviewMouseMove"
+                                         Drop="SubscriptionsList_Drop"
+                                         SelectionChanged="SubscriptionsList_SelectionChanged">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border x:Name="SubscriptionCard" Loaded="VpnListItem_Loaded" Background="#0C0812"
+                                                    BorderBrush="#3A284C" BorderThickness="1"
+                                                    CornerRadius="14" Padding="12">
+                                                <StackPanel>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="10"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Border Width="34" Height="34" CornerRadius="11"
+                                                                Background="#1B1028" BorderBrush="#573875"
+                                                                BorderThickness="1" VerticalAlignment="Center">
+                                                            <Viewbox Margin="8">
+                                                                <Path Data="M 3,6 L 17,6 L 17,17 L 3,17 Z M 6,3 L 14,3 M 6,10 L 14,10 M 6,13 L 11,13"
+                                                                      Stroke="#D8B4FE" StrokeThickness="1.4"
+                                                                      Fill="Transparent" StrokeLineJoin="Round"/>
+                                                            </Viewbox>
+                                                        </Border>
+                                                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Name}" Foreground="#F5EFFA"
+                                                                       FontSize="14" FontWeight="SemiBold"/>
+                                                            <TextBlock Text="{Binding Format}" Foreground="#C4B5D0"
+                                                                       FontSize="11" Margin="0,3,0,0"/>
+                                                            <TextBlock Text="{Binding ServerCountLabel}" Foreground="#C4A0E8"
+                                                                       FontSize="11" Margin="0,4,0,0"/>
+                                                            <TextBlock Text="{Binding LastUpdatedLabel}" Foreground="#A99AB5"
+                                                                       FontSize="10" Margin="0,3,0,0"/>
+                                                            <Grid Margin="0,8,0,0">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <Border Height="20" CornerRadius="6"
+                                                                        Background="#17111F" BorderBrush="#3A284C"
+                                                                        BorderThickness="1" Padding="7,0"
+                                                                        VerticalAlignment="Center">
+                                                                    <Border.Style>
+                                                                        <Style TargetType="{x:Type Border}">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding TrafficUsedBytes}" Value="{x:Null}">
+                                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Border.Style>
+                                                                    <Grid ClipToBounds="True">
+                                                                        <ProgressBar Minimum="0" Maximum="100"
+                                                                                     Value="{Binding TrafficUsagePercent, Mode=OneWay}"
+                                                                                     Height="3" VerticalAlignment="Bottom"
+                                                                                     Margin="0,0,0,1"
+                                                                                     Background="Transparent"
+                                                                                     Foreground="#9B55F5"
+                                                                                     BorderThickness="0"/>
+                                                                        <TextBlock Text="{Binding TrafficUsageCompactLabel}"
+                                                                                   Foreground="#E9D5FF" FontSize="10"
+                                                                                   FontWeight="SemiBold"
+                                                                                   VerticalAlignment="Center"
+                                                                                   HorizontalAlignment="Center"/>
+                                                                    </Grid>
+                                                                </Border>
+                                                                <TextBlock Grid.Column="1"
+                                                                           Text="{Binding ExpiresCompactLabel}"
+                                                                           Foreground="#C4B5D0" FontSize="10"
+                                                                           VerticalAlignment="Center"
+                                                                           Margin="9,0,0,0">
+                                                                    <TextBlock.Style>
+                                                                        <Style TargetType="{x:Type TextBlock}">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding ExpiresAt}" Value="{x:Null}">
+                                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                                </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                        </Style>
+                                                                    </TextBlock.Style>
+                                                                </TextBlock>
+                                                            </Grid>
+                                                            <TextBlock Text="{Binding ImportedRoutingRulesLabel}" Foreground="#A78BFA"
+                                                                       FontSize="8" Margin="0,3,0,0">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="{x:Type TextBlock}">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding HasImportedRoutingRules}" Value="True">
+                                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                        </StackPanel>
+                                                        <Button Grid.Column="3" Content="⋯" Tag="{Binding Id}"
+                                                                Width="34" Height="34" Padding="0"
+                                                                Style="{StaticResource VpnSecondaryButton}"
+                                                                FontSize="19" ToolTip="Действия с подпиской"
+                                                                Click="SubscriptionMenu_Click">
+                                                            <Button.ContextMenu>
+                                                                <ContextMenu>
+                                                                    <MenuItem Header="Настройки VPN" Click="SubscriptionMenuSettings_Click"/>
+                                                                    <MenuItem Header="Маршрутизация" Click="SubscriptionMenuRouting_Click"/>
+                                                                     <MenuItem Header="Закрепить" Tag="pin" Click="SubscriptionMenuPin_Click"/>
+                                                                    <MenuItem Header="Обновить подписку" Click="SubscriptionMenuRefresh_Click"/>
+                                                                    <MenuItem Header="Проверить задержку" Click="SubscriptionMenuPing_Click"/>
+                                                                    <MenuItem Header="Подключить самый быстрый" Click="SubscriptionMenuConnectFastest_Click"/>
+                                                                    <Separator/>
+                                                                    <MenuItem Header="Редактировать" Click="SubscriptionMenuEdit_Click"/>
+                                                                    <MenuItem Header="Удалить подписку" Click="SubscriptionMenuRemove_Click"/>
+                                                                </ContextMenu>
+                                                            </Button.ContextMenu>
+                                                        </Button>
+                                                    </Grid>
+                                                    <Expander Margin="0,10,0,0" Style="{StaticResource VpnServersExpander}"
+                                                               IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
+
+                                                        <Expander.Header>
+                                                            <TextBlock Text="СЕРВЕРЫ ПОДПИСКИ"
+                                                                       Foreground="#D8B4FE" FontSize="11"
+                                                                       FontWeight="SemiBold"/>
+                                                        </Expander.Header>
+                                                        <ItemsControl ItemsSource="{Binding Servers}">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Button Tag="{Binding}" Loaded="VpnListItem_Loaded" Click="SubscriptionServer_Click"
+                                                                            Style="{StaticResource VpnServerRowButton}"
+                                                                            Margin="0,4,0,0"
+                                                                            HorizontalContentAlignment="Stretch"
+                                                                            Cursor="Hand">
+                                                                        <ContentControl Content="{Binding}"
+                                                                                        ContentTemplate="{StaticResource VpnServerItemTemplate}"/>
+                                                                    </Button>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </Expander>
+                                                </StackPanel>
+                                            </Border>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}, Path=IsSelected}" Value="True">
+                                                    <Setter TargetName="SubscriptionCard" Property="BorderBrush" Value="#8B5CF6"/>
+                                                    <Setter TargetName="SubscriptionCard" Property="Background" Value="#160D22"/>
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock x:Name="EmptySubscriptionsText" Text="Подписок пока нет."
+                                           Foreground="#A18EAF" FontSize="10" TextWrapping="Wrap"
+                                           Margin="2,10,2,0"/>
+                                <ListBox x:Name="ServersList" Visibility="Collapsed"
                                          Style="{StaticResource VpnListBox}"
                                          ItemTemplate="{StaticResource VpnServerItemTemplate}"
                                          SelectionChanged="ServersList_SelectionChanged"/>
-                                <StackPanel Grid.Row="3" Margin="0,8,0,0">
-                                    <TextBlock x:Name="EmptyServersText"
-                                               Text="Добавьте подписку или отдельный сервер."
-                                               Foreground="#81758D" FontSize="10"
-                                               TextWrapping="Wrap" Margin="2,2,2,2"/>
-                                    <TextBlock x:Name="SelectedServerText"
-                                               Foreground="#C4A0E8" FontSize="10"
-                                               Margin="2,5,0,0" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </Grid>
-                        </TabItem>
-                        <TabItem Header="ПОДПИСКИ">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                          HorizontalScrollBarVisibility="Disabled">
-                                <StackPanel Margin="14,14,14,14">
-                                    <TextBlock Text="ИСТОЧНИКИ ПОДКЛЮЧЕНИЙ"
-                                               Foreground="#E9D5FF" FontSize="11"
-                                               FontWeight="Bold"/>
-                                    <TextBlock Text="Профили, сохранённые на этом устройстве"
-                                               Foreground="#A18EAF" FontSize="10"
-                                               Margin="0,5,0,14"/>
-                        <ListBox x:Name="SubscriptionsList" Style="{StaticResource VpnListBox}"
-                                 Margin="0,0,0,0"
-                                 SelectionChanged="SubscriptionsList_SelectionChanged">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <Border x:Name="SubscriptionCard" Background="#0C0812" BorderBrush="#3A284C"
-                                            BorderThickness="1" CornerRadius="14" Padding="13">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="38"/>
-                                                <ColumnDefinition Width="12"/>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <Border Width="38" Height="38" CornerRadius="12"
-                                                    Background="#1B1028" BorderBrush="#573875"
-                                                    BorderThickness="1" VerticalAlignment="Top">
-                                                <Viewbox Margin="9">
-                                                    <Path Data="M 3,6 L 17,6 L 17,17 L 3,17 Z M 6,3 L 14,3 M 6,10 L 14,10 M 6,13 L 11,13"
-                                                          Stroke="#D8B4FE" StrokeThickness="1.4"
-                                                          Fill="Transparent" StrokeLineJoin="Round"
-                                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                                                </Viewbox>
-                                            </Border>
-                                            <StackPanel Grid.Column="2">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="{Binding Name}" Foreground="#F5EFFA"
-                                                               FontSize="12" FontWeight="SemiBold"
-                                                               VerticalAlignment="Center"/>
-                                                    <TextBox Text="{Binding Name}" Tag="{Binding Id}"
-                                                             Visibility="Collapsed" MinWidth="100"
-                                                             Background="#100B18" Foreground="#F5EFFA"
-                                                             BorderBrush="#8B5CF6" BorderThickness="1"
-                                                             Padding="5,2" FontSize="11"
-                                                             KeyDown="SubscriptionNameEditor_KeyDown"
-                                                             LostKeyboardFocus="SubscriptionNameEditor_LostKeyboardFocus"/>
-                                                    <Button Tag="{Binding Id}" ToolTip="Изменить название"
-                                                            Width="24" Height="24" Padding="0"
-                                                            Background="Transparent" BorderThickness="0"
-                                                            Foreground="{StaticResource AccentVioletBrush}" Click="EditSubscriptionName_Click">
-                                                        <Viewbox Width="12" Height="12">
-                                                            <Path Data="M 3,15 L 4,11 L 13,2 L 17,6 L 8,15 Z M 3,15 L 8,15"
-                                                                  Stroke="#D8B4FE" StrokeThickness="1.5"
-                                                                  Fill="Transparent" StrokeLineJoin="Round"/>
-                                                        </Viewbox>
-                                                    </Button>
-                                                </StackPanel>
-                                                <TextBlock Text="{Binding Format}" Foreground="#BDA9CE"
-                                                           FontSize="10" Margin="0,5,0,0"/>
-                                                <Border Background="#1A1025" CornerRadius="6"
-                                                        Padding="7,4" HorizontalAlignment="Left"
-                                                        Margin="0,8,0,0">
-                                                    <TextBlock Text="{Binding ServerCountLabel}"
-                                                               Foreground="#D8B4FE" FontSize="9"
-                                                               FontWeight="SemiBold"/>
-                                                </Border>
-                                            </StackPanel>
-                                            <Button Grid.Column="3" Content="Удалить" Tag="{Binding Id}"
-                                                    Padding="9,6" Style="{StaticResource VpnSecondaryButton}"
-                                                    Height="30" FontSize="10" VerticalAlignment="Center"
-                                                    Click="RemoveSubscription_Click"/>
-                                        </Grid>
-                                    </Border>
-                                    <DataTemplate.Triggers>
-                                        <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}, Path=IsSelected}" Value="True">
-                                            <Setter TargetName="SubscriptionCard" Property="Background" Value="#160D22"/>
-                                            <Setter TargetName="SubscriptionCard" Property="BorderBrush" Value="#8B5CF6"/>
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}, Path=IsMouseOver}" Value="True">
-                                            <Setter TargetName="SubscriptionCard" Property="BorderBrush" Value="#76509A"/>
-                                        </DataTrigger>
-                                    </DataTemplate.Triggers>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-
-                                    <TextBlock x:Name="EmptySubscriptionsText"
-                                               Text="Подписок пока нет."
-                                               Foreground="#A18EAF" FontSize="10"
-                                               TextWrapping="Wrap" Margin="2,10,2,0"/>
-                                </StackPanel>
-                            </ScrollViewer>
-                        </TabItem>
-                 
-                        
-                        </TabControl>
+                                <TextBlock x:Name="EmptyServersText" Visibility="Collapsed"/>
+                                <TextBlock x:Name="SelectedServerText" Visibility="Collapsed"/>
+                            </StackPanel>
+                        </ScrollViewer>
                         <Border Grid.Row="1" Background="#100A18" BorderBrush="#4B2B66"
                                 BorderThickness="0,1,0,0" CornerRadius="0,0,19,19"
                                 Padding="14,14,14,16">
@@ -715,8 +1175,9 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
-                                <TextBlock Text="ДОБАВИТЬ ПОДКЛЮЧЕНИЕ"
+                                <TextBlock Text="ДОБАВИТЬ ПОДПИСКУ"
                                            Foreground="#E9D5FF" FontSize="10"
                                            FontWeight="Bold"/>
                                 <TextBox x:Name="SubscriptionInput" Grid.Row="1"
@@ -725,7 +1186,16 @@
                                          VerticalContentAlignment="Center"
                                          AcceptsReturn="True" TextWrapping="Wrap"
                                          ToolTip="Вставьте ссылку, ключ или конфигурацию"/>
-                                <Grid Grid.Row="2" Margin="0,8,0,0">
+                                 <StackPanel Grid.Row="2" Orientation="Horizontal"
+                                             VerticalAlignment="Center" Margin="2,8,0,0">
+                                     <CheckBox x:Name="AllowInsecureSubscriptionCheckBox"
+                                               Style="{StaticResource VpnSettingsToggle}"
+                                               ToolTip="HTTP не шифрует трафик. Включайте только для источника, которому доверяете."/>
+                                     <TextBlock Text="Разрешить HTTP для этого источника"
+                                                Foreground="#D8B4FE" FontSize="12"
+                                                VerticalAlignment="Center" Margin="9,0,0,0"/>
+                                 </StackPanel>
+                                <Grid Grid.Row="3" Margin="0,8,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="8"/>
@@ -740,7 +1210,7 @@
                                                       Stroke="#FFFFFF" StrokeThickness="2"
                                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                                             </Viewbox>
-                                            <TextBlock Text="Добавить источник" VerticalAlignment="Center"/>
+                                            <TextBlock Text="Добавить подписку" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
                                     <Button x:Name="RefreshSubscriptionsButton"
@@ -757,7 +1227,7 @@
                                         </Viewbox>
                                     </Button>
                                 </Grid>
-                                <TextBlock x:Name="SubscriptionStatusText" Grid.Row="3"
+                                <TextBlock x:Name="SubscriptionStatusText" Grid.Row="4"
                                            Foreground="#C4A0E8" FontSize="9"
                                            TextWrapping="Wrap" Margin="0,7,0,0"/>
                             </Grid>
@@ -771,7 +1241,7 @@
         </ScrollViewer>
         <Grid x:Name="VpnSettingsView" Grid.RowSpan="3" Visibility="Collapsed"
               Panel.ZIndex="10" Background="{StaticResource BackgroundBrush}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,18,24,20">
+            <ScrollViewer local:SmoothScrollBehavior.IsEnabled="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,18,24,20">
                 <StackPanel>
                     <Grid Margin="0,0,0,24">
                         <Grid.ColumnDefinitions>
@@ -992,6 +1462,23 @@
                                Margin="3,0,3,12"/>
                 </StackPanel>
             </ScrollViewer>
+        </Grid>
+        <Grid x:Name="VpnModalOverlay" Grid.RowSpan="3" Panel.ZIndex="80"
+              Visibility="Collapsed" Background="#B8000000" Focusable="True"
+              PreviewKeyDown="VpnModalOverlay_PreviewKeyDown"
+              MouseDown="VpnModalOverlay_MouseDown">
+            <Border x:Name="VpnModalSurface" Width="520" MaxWidth="620" MaxHeight="680"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="#09070E" BorderBrush="#563477" BorderThickness="1"
+                    CornerRadius="18" Padding="22">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="30" ShadowDepth="8" Opacity="0.48" Color="#000000"/>
+                </Border.Effect>
+                <ScrollViewer local:SmoothScrollBehavior.IsEnabled="True" VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <ContentControl x:Name="VpnModalContent"/>
+                </ScrollViewer>
+            </Border>
         </Grid>
     </Grid>
 </UserControl>

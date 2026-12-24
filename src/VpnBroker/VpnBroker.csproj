@@ -13,6 +13,7 @@
     <Compile Include="..\Assistant\Services\SingBoxConfigBuilder.cs" Link="SingBoxConfigBuilder.cs" />
     <Compile Include="..\Assistant\Services\VpnDnsResolver.cs" Link="VpnDnsResolver.cs" />
     <Compile Include="..\Assistant\Services\VpnSubscription.cs" Link="VpnSubscription.cs" />
+    <Compile Include="..\Assistant\Services\VpnRoutingRule.cs" Link="VpnRoutingRule.cs" />
     <Compile Include="..\Assistant\Services\VpnServerCountry.cs" Link="VpnServerCountry.cs" />
     <Compile Include="..\Assistant\Services\VpnRouteMonitor.cs" Link="VpnRouteMonitor.cs" />
     <Compile Include="..\Assistant\Services\VpnProxyInboundConfigBuilder.cs" Link="VpnProxyInboundConfigBuilder.cs" />

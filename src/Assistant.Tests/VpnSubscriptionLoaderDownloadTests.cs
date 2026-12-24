@@ -95,6 +95,84 @@ public sealed class VpnSubscriptionLoaderDownloadTests
         Assert.Equal("Node", Assert.Single(servers).Name);
         Assert.Equal(2, handler.RequestCount);
     }
+
+    [Fact]
+    public async Task AllowsHttpsDowngradeRedirectOnlyWithExplicitHttpOptIn()
+    {
+        var handler = new StubHandler(request =>
+        {
+            if (request.RequestUri!.Scheme == Uri.UriSchemeHttps)
+                return new HttpResponseMessage(HttpStatusCode.Redirect)
+                {
+                    Headers = { Location = new Uri("http://subscriptions.example/final") }
+                };
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    "vless://d4c3b2a1-1111-2222-3333-0123456789ab@node.example:443#Node")
+            };
+        });
+        using var client = new HttpClient(handler);
+        var loader = new VpnSubscriptionLoader(client);
+        var subscription = new VpnSubscription(
+            Guid.NewGuid(), "http-redirect-opt-in", "https://subscriptions.example/start",
+            "url", DateTimeOffset.UtcNow)
+        {
+            AllowInsecureConnection = true
+        };
+
+        var servers = await loader.LoadAsync(subscription);
+
+        Assert.Equal("Node", Assert.Single(servers).Name);
+        Assert.Equal(2, handler.RequestCount);
+    }
+
+
+    [Fact]
+    public async Task RejectsHttpSubscriptionWithoutExplicitOptIn()
+    {
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                "vless://d4c3b2a1-1111-2222-3333-0123456789ab@node.example:443#Node")
+        });
+        using var client = new HttpClient(handler);
+        var loader = new VpnSubscriptionLoader(client);
+        var subscription = new VpnSubscription(
+            Guid.NewGuid(), "http-denied", "http://subscriptions.example/list",
+            "url", DateTimeOffset.UtcNow);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => loader.LoadAsync(subscription));
+
+        Assert.Contains("HTTP", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(0, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task LoadsHttpSubscriptionWhenExplicitlyAllowed()
+    {
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                "vless://d4c3b2a1-1111-2222-3333-0123456789ab@node.example:443#Node")
+        });
+        using var client = new HttpClient(handler);
+        var loader = new VpnSubscriptionLoader(client);
+        var subscription = new VpnSubscription(
+            Guid.NewGuid(), "http-allowed", "http://subscriptions.example/list",
+            "url", DateTimeOffset.UtcNow)
+        {
+            AllowInsecureConnection = true
+        };
+
+        var servers = await loader.LoadAsync(subscription);
+
+        Assert.Equal("Node", Assert.Single(servers).Name);
+        Assert.Equal(1, handler.RequestCount);
+    }
+
     private sealed class UnknownLengthContent(byte[] body) : HttpContent
     {
         protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>

@@ -57,6 +57,10 @@ public static class VpnServerCountry
         @"(?<![A-Za-z])([A-Za-z]{2})(?![A-Za-z])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
+    private static readonly Regex AttachedCountryCodeToken = new(
+        @"[0-9](?<code>[A-Za-z]{2})(?=$|[\s._-])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
     public static string GetFlag(string? serverName)
     {
         var code = GetCountryCode(serverName);
@@ -91,6 +95,14 @@ public static class VpnServerCountry
         {
             if (serverName.Contains(name, StringComparison.OrdinalIgnoreCase))
                 return code;
+        }
+
+        var attachedMatch = AttachedCountryCodeToken.Match(serverName);
+        if (attachedMatch.Success)
+        {
+            var attachedCode = attachedMatch.Groups["code"].Value;
+            if (SupportedCountryCodes.Contains(attachedCode))
+                return attachedCode.ToUpperInvariant();
         }
 
         var attachedIndex = FindAttachedCountryCodeIndex(serverName);

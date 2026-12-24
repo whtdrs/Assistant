@@ -27,7 +27,11 @@ public sealed class SingBoxConfigBuilder
         string address,
         string dnsProfile,
         IReadOnlyList<System.Net.IPAddress>? systemDnsAddresses,
-        string? customDnsAddresses = null)
+        string? customDnsAddresses = null,
+        bool routingEnabled = false,
+        string? routingProcessNames = null,
+        string? routingRuleProfileId = "ru-apps-direct",
+        IReadOnlyList<VpnRoutingRule>? importedRoutingRules = null)
     {
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri))
             throw new InvalidOperationException("Некорректная VPN-ссылка.");
@@ -57,6 +61,93 @@ public sealed class SingBoxConfigBuilder
                 "Этот протокол пока не подключён к sing-box. Поддерживаются Hysteria2 и TUIC.")
         };
 
+        var route = new JsonObject
+        {
+            ["default_domain_resolver"] = "dns-remote",
+            ["auto_detect_interface"] = true,
+            ["final"] = "proxy"
+        };
+
+        if (routingEnabled)
+        {
+            if (!string.Equals(routingRuleProfileId, "ru-apps-direct", StringComparison.Ordinal))
+                throw new NotSupportedException("Выбранный профиль маршрутизации не поддерживается этой версией Assistant.");
+
+            var rules = new JsonArray();
+            var processNames = (routingProcessNames ?? string.Empty)
+                .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(name =>
+                {
+                    try
+                    {
+                        return VpnRoutingRule.Create(
+                            VpnRoutingMatchType.ProcessName, name, VpnRoutingAction.Direct).Value;
+                    }
+                    catch (ArgumentException exception)
+                    {
+                        throw new InvalidOperationException(
+                            "Список процессов маршрутизации содержит недопустимое имя.", exception);
+                    }
+                })
+                .ToArray();
+
+            if (processNames.Length > 128)
+                throw new InvalidOperationException("Список процессов маршрутизации не может превышать 128 процессов.");
+            if (processNames.Length > 0)
+            {
+                rules.Add(new JsonObject
+                {
+                    ["process_name"] = new JsonArray(processNames.Select(name => (JsonNode?)JsonValue.Create(name)).ToArray()),
+                    ["action"] = "route",
+                    ["outbound"] = "direct"
+                });
+            }
+
+            var imported = importedRoutingRules ?? Array.Empty<VpnRoutingRule>();
+            if (imported.Count > 512)
+                throw new InvalidOperationException("Количество импортированных правил маршрутизации превышает лимит 512.");
+
+            foreach (var sourceRule in imported)
+            {
+                if (sourceRule is null)
+                    throw new InvalidOperationException("Импортированное правило маршрутизации не может быть пустым.");
+
+                VpnRoutingRule rule;
+                try
+                {
+                    rule = VpnRoutingRule.Create(sourceRule.MatchType, sourceRule.Value, sourceRule.Action);
+                }
+                catch (ArgumentException exception)
+                {
+                    throw new InvalidOperationException("Импортированное правило маршрутизации содержит недопустимое значение.", exception);
+                }
+
+                var matchName = rule.MatchType switch
+                {
+                    VpnRoutingMatchType.Domain => "domain",
+                    VpnRoutingMatchType.DomainSuffix => "domain_suffix",
+                    VpnRoutingMatchType.DomainKeyword => "domain_keyword",
+                    VpnRoutingMatchType.IpCidr => "ip_cidr",
+                    VpnRoutingMatchType.ProcessName => "process_name",
+                    _ => throw new NotSupportedException("Тип условия импортированного правила не поддерживается.")
+                };
+
+                var jsonRule = new JsonObject
+                {
+                    [matchName] = new JsonArray(rule.Value),
+                    ["action"] = rule.Action == VpnRoutingAction.Block ? "reject" : "route"
+                };
+                if (rule.Action != VpnRoutingAction.Block)
+                    jsonRule["outbound"] = rule.Action == VpnRoutingAction.Direct ? "direct" : "proxy";
+                rules.Add(jsonRule);
+            }
+
+            if (rules.Count == 0)
+                throw new InvalidOperationException("Для маршрутизации не задано ни одного правила.");
+            route["rules"] = rules;
+        }
+
         var root = new JsonObject
         {
             ["log"] = new JsonObject { ["level"] = "warn" },
@@ -85,13 +176,7 @@ public sealed class SingBoxConfigBuilder
                 outbound,
                 new JsonObject { ["type"] = "direct", ["tag"] = "direct" }
             },
-            ["route"] = new JsonObject
-            {
-                // sing-box 1.14 requires an explicit resolver for domain-based proxy endpoints.
-                ["default_domain_resolver"] = "dns-remote",
-                ["auto_detect_interface"] = true,
-                ["final"] = "proxy"
-            }
+            ["route"] = route
         };
 
         return root.ToJsonString(JsonOptions);

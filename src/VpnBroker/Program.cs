@@ -194,7 +194,7 @@ internal static class Program
 
         try
         {
-            var commandLine = await ReadBoundedLineAsync(reader, 128 * 1024);
+            var commandLine = await ReadBoundedLineAsync(reader, 256 * 1024);
             if (string.IsNullOrWhiteSpace(commandLine))
                 return;
 
@@ -243,6 +243,12 @@ internal static class Program
                 await SendAsync(writer, "error", "Unsupported VPN tunnel backend.");
                 return;
             }
+            if (command.RoutingEnabled && tunnelBackend != "native")
+            {
+                await SendAsync(writer, "error",
+                    "Маршрутизация по приложениям требует штатный TUN backend. Отключите tun2proxy в настройках VPN.");
+                return;
+            }
 
             string enginePath;
             string configJson;
@@ -253,7 +259,14 @@ internal static class Program
                 {
                     configJson = new SingBoxConfigBuilder().BuildTunnelConfig(
                         command.Protocol, command.Address, command.DnsProfile ?? "cloudflare",
-                        command.CustomDnsAddresses);
+                        systemDnsAddresses: null,
+                        customDnsAddresses: command.CustomDnsAddresses,
+                        routingEnabled: command.RoutingEnabled,
+                        routingProcessNames: command.RoutingProcessNames,
+                        routingRuleProfileId: command.RoutingRuleProfileId,
+                        importedRoutingRules: command.RoutingEnabled && !command.IgnoreImportedRouting
+                            ? command.ImportedRoutingRules
+                            : Array.Empty<VpnRoutingRule>());
                 }
                 catch (Exception exception) when (
                     exception is InvalidOperationException or NotSupportedException)
@@ -264,6 +277,12 @@ internal static class Program
             }
             else
             {
+                if (command.RoutingEnabled)
+                {
+                    await SendAsync(writer, "error",
+                        "Маршрутизация по приложениям сейчас поддерживается только движком sing-box. Выберите sing-box в настройках VPN.");
+                    return;
+                }
                 enginePath = await EnsureTrustedXrayAsync(command.ArchivePath, userLocalAppData);
                 try
                 {
@@ -2235,7 +2254,12 @@ internal static class Program
         string? CustomDnsAddresses = null,
         string? Tun2ProxyArchivePath = null,
         string? WintunArchivePath = null,
-        string? TunnelBackend = "native");
+        string? TunnelBackend = "native",
+        bool RoutingEnabled = false,
+        bool IgnoreImportedRouting = false,
+        string? RoutingRuleProfileId = null,
+        string? RoutingProcessNames = null,
+        IReadOnlyList<VpnRoutingRule>? ImportedRoutingRules = null);
 
     private sealed record BrokerResponse(string Status, string? Message);
 

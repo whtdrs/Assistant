@@ -57,6 +57,31 @@ public sealed class SingBoxJsonImportTests
     }
 
     [Fact]
+    public async Task RejectsUnsupportedSingBoxRouteInsteadOfSilentlyDroppingRules()
+    {
+        const string json = """
+        {
+          "outbounds": [
+            { "type": "direct", "tag": "direct" },
+            { "type": "vless", "tag": "proxy", "server": "vless.example", "server_port": 443,
+              "uuid": "d4c3b2a1-1111-2222-3333-0123456789ab" }
+          ],
+          "route": {
+            "final": "proxy",
+            "rules": [
+              { "action": "route", "domain_suffix": ["example.com"], "outbound": "direct",
+                "rule_set": ["geosite-ads"] }
+            ]
+          }
+        }
+        """;
+        var subscription = new VpnSubscription(Guid.NewGuid(), "singbox-routing", json, "json", DateTimeOffset.UtcNow);
+
+        var exception = await Assert.ThrowsAsync<NotSupportedException>(() => _loader.LoadAsync(subscription));
+        Assert.Contains("rule_set", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task ImportsBase64EncodedSingBoxJson()
     {
         const string json = """

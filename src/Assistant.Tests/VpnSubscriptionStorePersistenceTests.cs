@@ -23,8 +23,30 @@ public sealed class VpnSubscriptionStorePersistenceTests
                 DateTimeOffset.UtcNow,
                 new[]
                 {
-                    new VpnServer("Example", secretLink, "VLESS", "subscription-id")
-                });
+                    new VpnServer("Example", secretLink, "VLESS", "subscription-id") { LatencyMs = 42, LatencyHistoryMs = new[] { 38, 42, -1 } }
+                })
+            {
+                IsPinned = false,
+                SortOrder = 7,
+                IsExpanded = true,
+                TrafficUploadBytes = 1200,
+                TrafficDownloadBytes = 3400,
+                TrafficTotalBytes = 10000,
+                ExpiresAt = DateTimeOffset.FromUnixTimeSeconds(1_900_000_000),
+                HideServerSettings = true,
+                AllowInsecureConnection = true,
+                RoutingEnabled = true,
+                IgnoreImportedRouting = true,
+                RoutingRuleProfileId = "ru-apps-direct",
+                RoutingProcessNames = "telegram.exe;vk.exe",
+                ImportedRoutingRules = new[]
+                {
+                    VpnRoutingRule.Create(
+                        VpnRoutingMatchType.DomainSuffix,
+                        "Ads.Example.",
+                        VpnRoutingAction.Block)
+                }
+            };
 
             var store = new VpnSubscriptionStore(path);
             store.Save(new[] { expected });
@@ -43,10 +65,29 @@ public sealed class VpnSubscriptionStorePersistenceTests
             Assert.Equal(expected.Format, restored.Format);
             Assert.Equal(expected.AddedAt, restored.AddedAt);
             Assert.Equal(expected.LastUpdatedAt, restored.LastUpdatedAt);
+            Assert.Equal(expected.IsPinned, restored.IsPinned);
+            Assert.Equal(expected.SortOrder, restored.SortOrder);
+            Assert.Equal(expected.IsExpanded, restored.IsExpanded);
+            Assert.Equal(expected.TrafficUploadBytes, restored.TrafficUploadBytes);
+            Assert.Equal(expected.TrafficDownloadBytes, restored.TrafficDownloadBytes);
+            Assert.Equal(expected.TrafficTotalBytes, restored.TrafficTotalBytes);
+            Assert.Equal(expected.ExpiresAt, restored.ExpiresAt);
+            Assert.Equal(expected.HideServerSettings, restored.HideServerSettings);
+            Assert.Equal(expected.AllowInsecureConnection, restored.AllowInsecureConnection);
+            Assert.Equal(expected.RoutingEnabled, restored.RoutingEnabled);
+            Assert.Equal(expected.IgnoreImportedRouting, restored.IgnoreImportedRouting);
+            Assert.Equal(expected.RoutingRuleProfileId, restored.RoutingRuleProfileId);
+            Assert.Equal(expected.RoutingProcessNames, restored.RoutingProcessNames);
+            var restoredRule = Assert.Single(restored.ImportedRoutingRules);
+            Assert.Equal(VpnRoutingMatchType.DomainSuffix, restoredRule.MatchType);
+            Assert.Equal("ads.example", restoredRule.Value);
+            Assert.Equal(VpnRoutingAction.Block, restoredRule.Action);
             var restoredServer = Assert.Single(restored.Servers!);
             Assert.Equal("Example", restoredServer.Name);
             Assert.Equal(secretLink, restoredServer.Address);
             Assert.Equal("VLESS", restoredServer.Protocol);
+            Assert.Equal(42, restoredServer.LatencyMs);
+            Assert.Equal(new[] { 38, 42, -1 }, restoredServer.LatencyHistoryMs);
         }
         finally
         {

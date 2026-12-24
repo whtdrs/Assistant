@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Linq;
 using System.IO;
 using System.Diagnostics;
@@ -10,6 +11,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using Polyline = System.Windows.Shapes.Polyline;
 using Assistant.Services;
 
@@ -18,7 +21,153 @@ namespace Assistant;
 public sealed record TaskManagerProcessView(int ProcessId, string Name, string DisplayName, string CpuText, string MemoryText, long MemoryBytes, bool CanTerminate, bool? IsResponding, bool IsHiddenByDefault);
 
 public partial class WindowsSettingsPanel : UserControl
-{ 
+{
+    private sealed class ExpanderAnimationState
+    {
+        public long Generation { get; set; }
+    }
+
+    private static readonly ConditionalWeakTable<Expander, ExpanderAnimationState> ExpanderAnimationStates = new();
+
+    private void WindowsExpander_Expanded(object sender, RoutedEventArgs e)
+    {
+        if (sender is Expander expander)
+            AnimateExpanderContent(expander, expanded: true);
+    }
+
+    private void WindowsExpander_Collapsed(object sender, RoutedEventArgs e)
+    {
+        if (sender is Expander expander)
+            AnimateExpanderContent(expander, expanded: false);
+    }
+
+    private static void AnimateExpanderContent(Expander expander, bool expanded)
+    {
+        var animationState = ExpanderAnimationStates.GetValue(expander, static _ => new ExpanderAnimationState());
+        var generation = ++animationState.Generation;
+
+        expander.ApplyTemplate();
+        if (expander.Template?.FindName("ExpandSite", expander) is not ContentPresenter presenter)
+            return;
+
+        if (presenter.RenderTransform is not TranslateTransform transform)
+        {
+            transform = new TranslateTransform(0, -6);
+            presenter.RenderTransform = transform;
+        }
+
+        var currentOpacity = presenter.Opacity;
+        var currentY = transform.Y;
+        presenter.BeginAnimation(UIElement.OpacityProperty, null);
+        transform.BeginAnimation(TranslateTransform.YProperty, null);
+        presenter.Opacity = currentOpacity;
+        transform.Y = currentY;
+        presenter.Visibility = Visibility.Visible;
+
+        var duration = TimeSpan.FromMilliseconds(expanded ? 245 : 185);
+        var easing = new CubicEase
+        {
+            EasingMode = expanded ? EasingMode.EaseOut : EasingMode.EaseIn
+        };
+        var opacityAnimation = new DoubleAnimation(currentOpacity, expanded ? 1 : 0, duration)
+        {
+            EasingFunction = easing,
+            FillBehavior = FillBehavior.HoldEnd
+        };
+        var offsetAnimation = new DoubleAnimation(currentY, expanded ? 0 : -6, duration)
+        {
+            EasingFunction = easing,
+            FillBehavior = FillBehavior.HoldEnd
+        };
+
+        opacityAnimation.Completed += (_, _) =>
+        {
+            if (animationState.Generation != generation || expander.IsExpanded != expanded)
+                return;
+
+            presenter.BeginAnimation(UIElement.OpacityProperty, null);
+            transform.BeginAnimation(TranslateTransform.YProperty, null);
+            presenter.Opacity = expanded ? 1 : 0;
+            transform.Y = expanded ? 0 : -6;
+            if (!expanded)
+                presenter.Visibility = Visibility.Collapsed;
+        };
+
+        presenter.BeginAnimation(UIElement.OpacityProperty, opacityAnimation);
+        transform.BeginAnimation(TranslateTransform.YProperty, offsetAnimation);
+    }
+
+    private sealed class AnimatedVisibilityState
+    {
+        public long Generation { get; set; }
+    }
+
+    private static readonly ConditionalWeakTable<FrameworkElement, AnimatedVisibilityState> AnimatedVisibilityStates = new();
+
+    private static void SetAnimatedVisibility(FrameworkElement element, Visibility visibility)
+    {
+        var state = AnimatedVisibilityStates.GetValue(element, static _ => new AnimatedVisibilityState());
+        var generation = ++state.Generation;
+        var shouldShow = visibility == Visibility.Visible;
+        var isVisible = element.Visibility == Visibility.Visible;
+        var currentOpacity = element.Opacity;
+
+        // Read the animated value before removing the clock, then always cancel the previous
+        // transition before any early return. This prevents a stale fade-out hiding a reopened panel.
+        element.BeginAnimation(UIElement.OpacityProperty, null);
+
+        if (shouldShow && isVisible && currentOpacity >= 0.999)
+        {
+            element.Opacity = 1;
+            return;
+        }
+
+        if (!shouldShow && !isVisible)
+        {
+            element.Opacity = 1;
+            return;
+        }
+
+        if (shouldShow)
+        {
+            if (!isVisible)
+                currentOpacity = 0;
+
+            element.Visibility = Visibility.Visible;
+            element.Opacity = currentOpacity;
+            var fadeIn = new DoubleAnimation(currentOpacity, 1, TimeSpan.FromMilliseconds(165))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            fadeIn.Completed += (_, _) =>
+            {
+                if (state.Generation != generation || element.Visibility != Visibility.Visible)
+                    return;
+
+                element.BeginAnimation(UIElement.OpacityProperty, null);
+                element.Opacity = 1;
+            };
+            element.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+            return;
+        }
+
+        element.Opacity = currentOpacity;
+        var fadeOut = new DoubleAnimation(currentOpacity, 0, TimeSpan.FromMilliseconds(125))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+        fadeOut.Completed += (_, _) =>
+        {
+            if (state.Generation != generation || element.Visibility != Visibility.Visible)
+                return;
+
+            element.BeginAnimation(UIElement.OpacityProperty, null);
+            element.Visibility = Visibility.Collapsed;
+            element.Opacity = 1;
+        };
+        element.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+    }
+ 
     private static readonly HashSet<string> UwpBloatwarePackageNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "Microsoft.MixedReality.Portal", "Microsoft.MicrosoftSolitaireCollection", "Microsoft.Messaging",
@@ -60,6 +209,7 @@ public partial class WindowsSettingsPanel : UserControl
     private System.Windows.Threading.DispatcherTimer? _resourceMonitorTimer;
     private bool _resourceMonitorRefreshInProgress;
     private bool _resourceMonitorPaused;
+    private CancellationTokenSource? _resourceSectionTransition;
     private bool? _pendingHideNonRemovableFoldersState;
     private bool _pendingWindowsUpdateDisableConfirmation;
     private bool _resourceSelectorsUpdating;
@@ -70,10 +220,12 @@ public partial class WindowsSettingsPanel : UserControl
     private bool _resourceExternalIpRequestInProgress;
     private static readonly HttpClient ExternalIpHttpClient = new() { Timeout = TimeSpan.FromSeconds(3) };
     private string _resourceMonitorSection = "Cpu";
+    private string _activeCategory = "System";
     private string _resourceGpuIds = string.Empty;
     private string _resourceNetworkIds = string.Empty;
     private string _resourceDiskIds = string.Empty;
     private readonly Dictionary<string, ResourceGraphState> _resourceGraphs = new(StringComparer.Ordinal);
+    private System.Windows.Threading.DispatcherTimer? _resourceGraphAnimationTimer;
     private readonly Dictionary<string, (long Received, long Sent, DateTimeOffset SampledAt)> _resourceNetworkSamples = new(StringComparer.Ordinal);
 
     private bool _operationInProgress;
@@ -97,6 +249,7 @@ public partial class WindowsSettingsPanel : UserControl
     private DateTimeOffset _shutdownDeadline;
     private bool _shutdownIsRestart;
     private bool _shutdownOperationBusy;
+    private CancellationTokenSource? _categoryTransition;
     private readonly Dictionary<string, FrameworkElement> _categoryPages = new(StringComparer.Ordinal)
     {
         ["Explorer"] = null!, ["Update"] = null!, ["System"] = null!, ["Personalization"] = null!,
@@ -113,13 +266,24 @@ public partial class WindowsSettingsPanel : UserControl
         InitializeComponent();
         LoadTaskManagerSettings();
         InitializeResourceGraphs();
+        _resourceGraphAnimationTimer = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(16)
+        };
+        _resourceGraphAnimationTimer.Tick += (_, _) => AnimateResourceGraphs();
         SetResourceMonitorSection("Cpu");
         _resourceMonitorTimer = new System.Windows.Threading.DispatcherTimer
         {
             Interval = TimeSpan.FromMilliseconds(_resourceMonitorIntervalMs)
         };
         _resourceMonitorTimer.Tick += async (_, _) => await RefreshResourceMonitorAsync();
-        Unloaded += (_, _) => _resourceMonitorTimer?.Stop();
+        Unloaded += (_, _) =>
+        {
+            _resourceMonitorTimer?.Stop();
+            _resourceGraphAnimationTimer?.Stop();
+            _taskManagerRefreshTimer?.Stop();
+        };
+        Loaded += (_, _) => ResumeActiveCategoryTimers();
         _taskManagerRefreshTimer = new System.Windows.Threading.DispatcherTimer
         {
             Interval = TimeSpan.FromSeconds(2)
@@ -314,7 +478,7 @@ public partial class WindowsSettingsPanel : UserControl
                 {
                     toggle.IsChecked = state.UpdateDisabled;
                     _pendingWindowsUpdateDisableConfirmation = true;
-                    WindowsUpdateDisableConfirmationPanel.Visibility = Visibility.Visible;
+                    SetAnimatedVisibility(WindowsUpdateDisableConfirmationPanel, Visibility.Visible);
                     return;
                 }
             }
@@ -332,7 +496,7 @@ public partial class WindowsSettingsPanel : UserControl
     private void CancelWindowsUpdateDisable_Click(object sender, RoutedEventArgs e)
     {
         _pendingWindowsUpdateDisableConfirmation = false;
-        WindowsUpdateDisableConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(WindowsUpdateDisableConfirmationPanel, Visibility.Collapsed);
         _ = RefreshWindowsUpdateStateAsync();
     }
 
@@ -341,7 +505,7 @@ public partial class WindowsSettingsPanel : UserControl
         if (!_pendingWindowsUpdateDisableConfirmation || _operationInProgress)
             return;
         _pendingWindowsUpdateDisableConfirmation = false;
-        WindowsUpdateDisableConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(WindowsUpdateDisableConfirmationPanel, Visibility.Collapsed);
         await ApplyWindowsUpdateToggleAsync("UpdateDisabled", desired: true);
     }
 
@@ -695,19 +859,19 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void ShowRecycleBinConfirm_Click(object sender, RoutedEventArgs e)
     {
-        RecycleBinConfirmPanel.Visibility = Visibility.Visible;
+        SetAnimatedVisibility(RecycleBinConfirmPanel, Visibility.Visible);
         ShowRecycleBinConfirmButton.IsEnabled = false;
     }
 
     private void CancelEmptyRecycleBin_Click(object sender, RoutedEventArgs e)
     {
-        RecycleBinConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(RecycleBinConfirmPanel, Visibility.Collapsed);
         ShowRecycleBinConfirmButton.IsEnabled = true;
     }
 
     private async void ConfirmEmptyRecycleBin_Click(object sender, RoutedEventArgs e)
     {
-        RecycleBinConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(RecycleBinConfirmPanel, Visibility.Collapsed);
         ShowRecycleBinConfirmButton.IsEnabled = false;
         var completed = await RunOperationAsync("Очищаем корзину Windows...", _service.EmptyRecycleBinAsync, false);
         MaintenanceStatusText.Text = completed ? "Корзина Windows очищена." : "Очистка корзины не подтверждена.";
@@ -964,7 +1128,7 @@ public partial class WindowsSettingsPanel : UserControl
                 return;
             _pendingHideNonRemovableFoldersState = desired;
             button.IsChecked = current;
-            HideNonRemovableFoldersConfirmationPanel.Visibility = Visibility.Visible;
+            SetAnimatedVisibility(HideNonRemovableFoldersConfirmationPanel, Visibility.Visible);
         }
         catch (Exception exception)
         {
@@ -976,7 +1140,7 @@ public partial class WindowsSettingsPanel : UserControl
     private void CancelHideNonRemovableFolders_Click(object sender, RoutedEventArgs e)
     {
         _pendingHideNonRemovableFoldersState = null;
-        HideNonRemovableFoldersConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(HideNonRemovableFoldersConfirmationPanel, Visibility.Collapsed);
         RefreshExplorerTweakState();
     }
 
@@ -985,7 +1149,7 @@ public partial class WindowsSettingsPanel : UserControl
         if (_pendingHideNonRemovableFoldersState is not bool expected || _operationInProgress)
             return;
         _pendingHideNonRemovableFoldersState = null;
-        HideNonRemovableFoldersConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(HideNonRemovableFoldersConfirmationPanel, Visibility.Collapsed);
         _operationInProgress = true;
         RefreshExplorerTweakState();
         try
@@ -1066,10 +1230,114 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
+    private void ResumeActiveCategoryTimers()
+    {
+        if (_activeCategory == "Performance" && !_resourceMonitorPaused)
+        {
+            _resourceMonitorTimer?.Start();
+            _ = RefreshResourceMonitorAsync();
+        }
+
+        if (_activeCategory == "TaskManager" && !_taskManagerPaused)
+        {
+            _taskManagerRefreshTimer?.Start();
+            _ = RefreshTaskManagerProcessesAsync();
+        }
+
+        if (_resourceGraphs.Values.Any(graph => graph.IsAnimating))
+            _resourceGraphAnimationTimer?.Start();
+    }
+
     private void CategoryButton_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button button && button.Tag is string category)
             ShowCategory(category);
+    }
+
+    private async Task TransitionCategoryAsync(FrameworkElement incoming)
+    {
+        var states = _categoryPages.Values.ToDictionary(p => p, p => new
+        {
+            Visible = p.Visibility == Visibility.Visible,
+            Opacity = p.Opacity,
+            X = (p.RenderTransform as TranslateTransform)?.X ?? 0
+        });
+        var outgoing = _categoryPages.Values.Where(p => states[p].Visible && !ReferenceEquals(p, incoming)).ToArray();
+
+        _categoryTransition?.Cancel();
+        _categoryTransition?.Dispose();
+        var transition = new CancellationTokenSource();
+        _categoryTransition = transition;
+        var token = transition.Token;
+
+        foreach (var page in _categoryPages.Values)
+        {
+            page.BeginAnimation(UIElement.OpacityProperty, null);
+            page.Opacity = states[page].Opacity;
+            page.RenderTransform = new TranslateTransform(states[page].X, 0);
+            if (!outgoing.Contains(page) && !ReferenceEquals(page, incoming))
+            {
+                page.Visibility = Visibility.Collapsed;
+                page.Opacity = 1;
+                page.RenderTransform = Transform.Identity;
+            }
+        }
+
+        if (outgoing.Length == 0)
+        {
+            foreach (var page in _categoryPages.Values)
+                page.Visibility = ReferenceEquals(page, incoming) ? Visibility.Visible : Visibility.Collapsed;
+            incoming.Opacity = 1;
+            incoming.RenderTransform = Transform.Identity;
+            return;
+        }
+
+        var exitEase = new CubicEase { EasingMode = EasingMode.EaseIn };
+        foreach (var page in outgoing)
+        {
+            page.BeginAnimation(UIElement.OpacityProperty,
+                new DoubleAnimation(states[page].Opacity, 0, TimeSpan.FromMilliseconds(185)) { EasingFunction = exitEase });
+            page.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(states[page].X, -7, TimeSpan.FromMilliseconds(205)) { EasingFunction = exitEase });
+        }
+
+        var targetState = states[incoming];
+        var startOpacity = targetState.Visible ? targetState.Opacity : 0;
+        var startX = targetState.Visible ? targetState.X : 10;
+        incoming.Visibility = Visibility.Visible;
+        incoming.Opacity = startOpacity;
+        incoming.RenderTransform = new TranslateTransform(startX, 0);
+        incoming.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(startOpacity, 1, TimeSpan.FromMilliseconds(270))
+            {
+                BeginTime = targetState.Visible ? TimeSpan.Zero : TimeSpan.FromMilliseconds(15),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+        incoming.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
+            new DoubleAnimation(startX, 0, TimeSpan.FromMilliseconds(310))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+
+        try
+        {
+            await Task.Delay(210, token);
+            foreach (var page in outgoing)
+            {
+                page.Visibility = Visibility.Collapsed;
+                page.BeginAnimation(UIElement.OpacityProperty, null);
+                page.RenderTransform = Transform.Identity;
+                page.Opacity = 1;
+            }
+            await Task.Delay(110, token);
+            incoming.BeginAnimation(UIElement.OpacityProperty, null);
+            incoming.RenderTransform = Transform.Identity;
+            incoming.Opacity = 1;
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer category selection continues from the current visual state.
+        }
     }
 
     private void ShowCategory(string category)
@@ -1077,12 +1345,8 @@ public partial class WindowsSettingsPanel : UserControl
         if (!_categoryPages.TryGetValue(category, out var selectedPage))
             return;
 
-        // Exactly one category page is visible at a time. Scroll only after
-        // WPF has measured the newly visible page; otherwise the previous
-        // page can retain the old vertical offset.
-        foreach (var page in _categoryPages.Values)
-            page.Visibility = Visibility.Collapsed;
-        selectedPage.Visibility = Visibility.Visible;
+        _activeCategory = category;
+        _ = TransitionCategoryAsync(selectedPage);
         CategoryContentScrollViewer?.Dispatcher.BeginInvoke(
             System.Windows.Threading.DispatcherPriority.Loaded,
             new Action(() => CategoryContentScrollViewer?.ScrollToTop()));
@@ -1096,12 +1360,10 @@ public partial class WindowsSettingsPanel : UserControl
         foreach (var button in navigationButtons)
         {
             var isSelected = string.Equals(button.Tag as string, category, StringComparison.Ordinal);
-            button.Background = isSelected
-                ? new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#241632"))
-                : System.Windows.Media.Brushes.Transparent;
-            button.Foreground = isSelected
-                ? new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#E9D5FF"))
-                : new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#BFB4C9"));
+            AnimateResourceSectionBrush(button, Control.BackgroundProperty,
+                isSelected ? Color.FromRgb(36, 22, 50) : Colors.Transparent);
+            AnimateResourceSectionBrush(button, Control.ForegroundProperty,
+                isSelected ? Color.FromRgb(233, 213, 255) : Color.FromRgb(191, 180, 201));
         }
 
         // Re-read the actual Windows values whenever a category is opened.
@@ -1209,6 +1471,11 @@ public partial class WindowsSettingsPanel : UserControl
         public required Polyline Line { get; init; }
         public Queue<double> Values { get; } = new();
         public double FixedMaximum { get; init; }
+        public double[] DisplayedValues { get; set; } = Array.Empty<double>();
+        public double[] StartValues { get; set; } = Array.Empty<double>();
+        public double[] TargetValues { get; set; } = Array.Empty<double>();
+        public DateTime AnimationStartedAt { get; set; }
+        public bool IsAnimating { get; set; }
     }
 
     private void InitializeResourceGraphs()
@@ -1241,20 +1508,96 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void SetResourceMonitorSection(string section)
     {
+        var panels = new Dictionary<string, FrameworkElement>(StringComparer.Ordinal)
+        {
+            ["Cpu"] = ResourceCpuPanel,
+            ["Gpu"] = ResourceGpuPanel,
+            ["Ram"] = ResourceRamPanel,
+            ["Network"] = ResourceNetworkPanel,
+            ["Disk"] = ResourceDiskPanel
+        };
+        if (!panels.TryGetValue(section, out var incoming))
+            return;
+
+        var states = panels.Values.ToDictionary(p => p, p => new
+        {
+            Visible = p.Visibility == Visibility.Visible,
+            Opacity = p.Opacity,
+            X = (p.RenderTransform as TranslateTransform)?.X ?? 0
+        });
+        var outgoing = panels.Values.Where(p => states[p].Visible && !ReferenceEquals(p, incoming)).ToArray();
+
+        _resourceSectionTransition?.Cancel();
+        _resourceSectionTransition?.Dispose();
+        _resourceSectionTransition = new CancellationTokenSource();
+        var token = _resourceSectionTransition.Token;
         _resourceMonitorSection = section;
-        ResourceCpuPanel.Visibility = section == "Cpu" ? Visibility.Visible : Visibility.Collapsed;
-        ResourceGpuPanel.Visibility = section == "Gpu" ? Visibility.Visible : Visibility.Collapsed;
-        ResourceRamPanel.Visibility = section == "Ram" ? Visibility.Visible : Visibility.Collapsed;
-        ResourceNetworkPanel.Visibility = section == "Network" ? Visibility.Visible : Visibility.Collapsed;
-        ResourceDiskPanel.Visibility = section == "Disk" ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!IsLoaded)
+        {
+            foreach (var panel in panels.Values)
+            {
+                panel.BeginAnimation(OpacityProperty, null);
+                panel.RenderTransform = Transform.Identity;
+                panel.Opacity = 1;
+                panel.Visibility = ReferenceEquals(panel, incoming) ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+        else
+        {
+            foreach (var panel in panels.Values)
+            {
+                panel.BeginAnimation(OpacityProperty, null);
+                panel.Opacity = states[panel].Opacity;
+                panel.RenderTransform = new TranslateTransform(states[panel].X, 0);
+                if (!outgoing.Contains(panel) && !ReferenceEquals(panel, incoming))
+                {
+                    panel.Visibility = Visibility.Collapsed;
+                    panel.Opacity = 1;
+                    panel.RenderTransform = Transform.Identity;
+                }
+            }
+
+            foreach (var panel in outgoing)
+            {
+                panel.BeginAnimation(OpacityProperty,
+                    new DoubleAnimation(states[panel].Opacity, 0, TimeSpan.FromMilliseconds(115))
+                    {
+                        EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+                    });
+                panel.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
+                    new DoubleAnimation(states[panel].X, -7, TimeSpan.FromMilliseconds(135))
+                    {
+                        EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+                    });
+            }
+
+            var targetState = states[incoming];
+            var startOpacity = targetState.Visible ? targetState.Opacity : 0;
+            var startX = targetState.Visible ? targetState.X : 9;
+            incoming.Visibility = Visibility.Visible;
+            incoming.Opacity = startOpacity;
+            incoming.RenderTransform = new TranslateTransform(startX, 0);
+            incoming.BeginAnimation(OpacityProperty,
+                new DoubleAnimation(startOpacity, 1, TimeSpan.FromMilliseconds(230))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+            incoming.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(startX, 0, TimeSpan.FromMilliseconds(280))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+            _ = CompleteResourceSectionTransitionAsync(outgoing, incoming, token);
+        }
 
         foreach (var button in ResourceMonitorSectionButtons.Children.OfType<Button>())
         {
             var selected = string.Equals(button.Tag as string, section, StringComparison.Ordinal);
-            button.Background = new System.Windows.Media.SolidColorBrush(
-                (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(selected ? "#352044" : "#171020"));
-            button.Foreground = new System.Windows.Media.SolidColorBrush(
-                (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(selected ? "#E9D5FF" : "#BFB4C9"));
+            AnimateResourceSectionBrush(button, Control.BackgroundProperty,
+                selected ? Color.FromRgb(53, 32, 68) : Color.FromRgb(23, 16, 32));
+            AnimateResourceSectionBrush(button, Control.ForegroundProperty,
+                selected ? Color.FromRgb(233, 213, 255) : Color.FromRgb(191, 180, 201));
         }
 
         Dispatcher.BeginInvoke(new Action(() =>
@@ -1262,6 +1605,43 @@ public partial class WindowsSettingsPanel : UserControl
             foreach (var graph in _resourceGraphs.Values)
                 RenderResourceGraph(graph);
         }), System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    private static void AnimateResourceSectionBrush(Control control, DependencyProperty property, Color target)
+    {
+        var current = control.GetValue(property) as SolidColorBrush;
+        var from = current?.Color ?? target;
+        var brush = new SolidColorBrush(from);
+        control.SetValue(property, brush);
+        brush.BeginAnimation(SolidColorBrush.ColorProperty,
+            new ColorAnimation(from, target, TimeSpan.FromMilliseconds(170))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.Stop
+            });
+        brush.Color = target;
+    }
+
+    private async Task CompleteResourceSectionTransitionAsync(
+        IReadOnlyList<FrameworkElement> outgoing, FrameworkElement incoming, CancellationToken token)
+    {
+        try
+        {
+            // Let the incoming opacity (230 ms) and slide (280 ms) finish before
+            // removing their animation clocks; otherwise the panel snaps to its final state.
+            await Task.Delay(285, token);
+            foreach (var panel in outgoing)
+            {
+                panel.Visibility = Visibility.Collapsed;
+                panel.BeginAnimation(OpacityProperty, null);
+                panel.Opacity = 1;
+                panel.RenderTransform = Transform.Identity;
+            }
+            incoming.BeginAnimation(OpacityProperty, null);
+            incoming.Opacity = 1;
+            incoming.RenderTransform = Transform.Identity;
+        }
+        catch (OperationCanceledException) { }
     }
 
     private void ResourceCpuViewCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1272,11 +1652,11 @@ public partial class WindowsSettingsPanel : UserControl
 
         var viewTag = (ResourceCpuViewCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString();
         var showCpuDetails = viewTag is "Threads" or "PhysicalCores";
-        ResourceCpuLoadCanvas.Visibility = showCpuDetails ? Visibility.Collapsed : Visibility.Visible;
-        ResourceCpuThreadsList.Visibility = showCpuDetails ? Visibility.Visible : Visibility.Collapsed;
-        ResourceCpuThreadsUnavailableText.Visibility = showCpuDetails && ResourceCpuThreadsList.Items.Count == 0
+        SetAnimatedVisibility(ResourceCpuLoadCanvas, showCpuDetails ? Visibility.Collapsed : Visibility.Visible);
+        SetAnimatedVisibility(ResourceCpuThreadsList, showCpuDetails ? Visibility.Visible : Visibility.Collapsed);
+        SetAnimatedVisibility(ResourceCpuThreadsUnavailableText, showCpuDetails && ResourceCpuThreadsList.Items.Count == 0
             ? Visibility.Visible
-            : Visibility.Collapsed;
+            : Visibility.Collapsed);
     }
 
     private void ResourceMonitorPause_Click(object sender, RoutedEventArgs e)
@@ -1335,9 +1715,9 @@ public partial class WindowsSettingsPanel : UserControl
             ResourceCpuThreadsUnavailableText.Text = cpuViewTag == "PhysicalCores"
                 ? "Датчики не предоставляют достоверную загрузку физических ядер на этом процессоре."
                 : "Данные о логических потоках CPU недоступны.";
-            ResourceCpuThreadsUnavailableText.Visibility = showCpuDetails && cpuDetailItems.Count == 0
+            SetAnimatedVisibility(ResourceCpuThreadsUnavailableText, showCpuDetails && cpuDetailItems.Count == 0
                 ? Visibility.Visible
-                : Visibility.Collapsed;
+                : Visibility.Collapsed);
             ResourceCpuClockValue.Text = snapshot.CpuClockMhz is double clock ? FormatResourceClock(clock) : "н/д";
             ResourceCpuTemperatureValue.Text = snapshot.CpuTemperatureC is double cpuTemp ? $"{cpuTemp:0} °C" : "н/д";
             ResourceCpuPowerValue.Text = snapshot.CpuPowerWatts is double cpuPower ? $"{cpuPower:0.0} Вт" : "н/д";
@@ -1663,6 +2043,10 @@ public partial class WindowsSettingsPanel : UserControl
         if (!value.HasValue || !double.IsFinite(value.Value))
         {
             graph.Values.Clear();
+            graph.DisplayedValues = Array.Empty<double>();
+            graph.StartValues = Array.Empty<double>();
+            graph.TargetValues = Array.Empty<double>();
+            graph.IsAnimating = false;
             graph.Line.Points = new System.Windows.Media.PointCollection();
             return;
         }
@@ -1670,7 +2054,77 @@ public partial class WindowsSettingsPanel : UserControl
         graph.Values.Enqueue(Math.Max(0, value.Value));
         while (graph.Values.Count > 60)
             graph.Values.Dequeue();
-        RenderResourceGraph(graph);
+
+        var target = graph.Values.ToArray();
+        if (graph.DisplayedValues.Length == 0)
+        {
+            graph.DisplayedValues = (double[])target.Clone();
+            graph.StartValues = (double[])target.Clone();
+            graph.TargetValues = (double[])target.Clone();
+            graph.IsAnimating = false;
+            RenderResourceGraph(graph, graph.DisplayedValues);
+            return;
+        }
+
+        // Preserve the currently displayed curve when a new sensor sample arrives.
+        // When the history grows, extend its left edge using the oldest visible value.
+        var start = new double[target.Length];
+        if (graph.DisplayedValues.Length < start.Length)
+        {
+            Array.Fill(start, graph.DisplayedValues[0]);
+            Array.Copy(graph.DisplayedValues, 0, start,
+                start.Length - graph.DisplayedValues.Length, graph.DisplayedValues.Length);
+        }
+        else
+        {
+            Array.Copy(graph.DisplayedValues,
+                graph.DisplayedValues.Length - start.Length, start, 0, start.Length);
+        }
+
+        graph.StartValues = start;
+        graph.TargetValues = target;
+        graph.AnimationStartedAt = DateTime.UtcNow;
+        graph.IsAnimating = true;
+        _resourceGraphAnimationTimer?.Start();
+    }
+
+    private void AnimateResourceGraphs()
+    {
+        const double durationMs = 320;
+        var anyAnimating = false;
+
+        foreach (var graph in _resourceGraphs.Values)
+        {
+            if (!graph.IsAnimating)
+                continue;
+
+            var progress = Math.Clamp(
+                (DateTime.UtcNow - graph.AnimationStartedAt).TotalMilliseconds / durationMs,
+                0, 1);
+            // Cubic ease-out gives sensor changes a quick response and a soft landing.
+            var eased = 1 - Math.Pow(1 - progress, 3);
+            var frame = new double[graph.TargetValues.Length];
+            for (var index = 0; index < frame.Length; index++)
+                frame[index] = graph.StartValues[index] +
+                    (graph.TargetValues[index] - graph.StartValues[index]) * eased;
+
+            graph.DisplayedValues = frame;
+            RenderResourceGraph(graph, frame);
+
+            if (progress >= 1)
+            {
+                graph.DisplayedValues = (double[])graph.TargetValues.Clone();
+                graph.IsAnimating = false;
+                RenderResourceGraph(graph, graph.DisplayedValues);
+            }
+            else
+            {
+                anyAnimating = true;
+            }
+        }
+
+        if (!anyAnimating)
+            _resourceGraphAnimationTimer?.Stop();
     }
 
     private void ClearResourceGraphs(params string[] keys)
@@ -1680,28 +2134,32 @@ public partial class WindowsSettingsPanel : UserControl
             if (!_resourceGraphs.TryGetValue(key, out var graph))
                 continue;
             graph.Values.Clear();
+            graph.DisplayedValues = Array.Empty<double>();
+            graph.StartValues = Array.Empty<double>();
+            graph.TargetValues = Array.Empty<double>();
+            graph.IsAnimating = false;
             graph.Line.Points = new System.Windows.Media.PointCollection();
         }
     }
 
-    private static void RenderResourceGraph(ResourceGraphState graph)
+    private static void RenderResourceGraph(ResourceGraphState graph, IReadOnlyList<double>? displayedValues = null)
     {
         var width = graph.Canvas.ActualWidth;
         var height = graph.Canvas.ActualHeight;
-        if (width <= 1 || height <= 1 || graph.Values.Count == 0)
+        var values = displayedValues ?? graph.DisplayedValues;
+        if (width <= 1 || height <= 1 || values.Count == 0)
         {
             graph.Line.Points = new System.Windows.Media.PointCollection();
             return;
         }
 
-        var values = graph.Values.ToArray();
         var maximum = graph.FixedMaximum > 0
             ? graph.FixedMaximum
             : Math.Max(1, values.Max() * 1.15);
-        var points = new System.Windows.Media.PointCollection(values.Length);
-        for (var index = 0; index < values.Length; index++)
+        var points = new System.Windows.Media.PointCollection(values.Count);
+        for (var index = 0; index < values.Count; index++)
         {
-            var x = values.Length == 1 ? width : index * width / (values.Length - 1);
+            var x = values.Count == 1 ? width : index * width / (values.Count - 1);
             var y = height - Math.Clamp(values[index] / maximum, 0, 1) * (height - 4) - 2;
             points.Add(new System.Windows.Point(x, y));
         }
@@ -2180,7 +2638,7 @@ public partial class WindowsSettingsPanel : UserControl
             return;
         if (HyperVToggleButton.Content?.ToString() == "Выключить")
         {
-            HyperVConfirmationPanel.Visibility = Visibility.Visible;
+            SetAnimatedVisibility(HyperVConfirmationPanel, Visibility.Visible);
             return;
         }
         await ApplyHyperVToggleAsync();
@@ -2188,7 +2646,7 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async Task ApplyHyperVToggleAsync()
     {
-        HyperVConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(HyperVConfirmationPanel, Visibility.Collapsed);
         await RunVerifiedSnapshotToggleAsync(
             "Изменяем состояние компонента Hyper-V...",
             _service.ReadHyperVEnabledAsync,
@@ -2200,7 +2658,7 @@ public partial class WindowsSettingsPanel : UserControl
         await ApplyHyperVToggleAsync();
 
     private void CancelHyperVDisable_Click(object sender, RoutedEventArgs e) =>
-        HyperVConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(HyperVConfirmationPanel, Visibility.Collapsed);
 
     private async void ToggleVbs_Click(object sender, RoutedEventArgs e)
     {
@@ -2208,7 +2666,7 @@ public partial class WindowsSettingsPanel : UserControl
             return;
         if (VbsToggleButton.Content?.ToString() == "Выключить")
         {
-            VbsConfirmationPanel.Visibility = Visibility.Visible;
+            SetAnimatedVisibility(VbsConfirmationPanel, Visibility.Visible);
             return;
         }
         await ApplyVbsToggleAsync();
@@ -2216,7 +2674,7 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async Task ApplyVbsToggleAsync()
     {
-        VbsConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(VbsConfirmationPanel, Visibility.Collapsed);
         await RunVerifiedSnapshotToggleAsync(
             "Изменяем VBS, связанные функции защиты и запуск гипервизора...",
             async () => (await _service.ReadVbsConfigurationStateAsync()).Enabled,
@@ -2228,7 +2686,7 @@ public partial class WindowsSettingsPanel : UserControl
         await ApplyVbsToggleAsync();
 
     private void CancelVbsDisable_Click(object sender, RoutedEventArgs e) =>
-        VbsConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(VbsConfirmationPanel, Visibility.Collapsed);
 
     private async void RestoreVbsConfiguration_Click(object sender, RoutedEventArgs e)
     {
@@ -2332,14 +2790,14 @@ public partial class WindowsSettingsPanel : UserControl
     }
 
     private void ShowGroupPolicyInstallConfirm_Click(object sender, RoutedEventArgs e) =>
-        GroupPolicyInstallConfirmPanel.Visibility = Visibility.Visible;
+        SetAnimatedVisibility(GroupPolicyInstallConfirmPanel, Visibility.Visible);
 
     private void CancelGroupPolicyInstall_Click(object sender, RoutedEventArgs e) =>
-        GroupPolicyInstallConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(GroupPolicyInstallConfirmPanel, Visibility.Collapsed);
 
     private async void ConfirmGroupPolicyInstall_Click(object sender, RoutedEventArgs e)
     {
-        GroupPolicyInstallConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(GroupPolicyInstallConfirmPanel, Visibility.Collapsed);
         await RunComponentActionAsync(
             "Устанавливаем локальные пакеты редактора групповой политики через DISM...",
             _service.InstallLocalGroupPolicyEditorAsync,
@@ -2400,19 +2858,19 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void CleanupComponents_Click(object sender, RoutedEventArgs e)
     {
-        ComponentCleanupConfirmPanel.Visibility = Visibility.Visible;
+        SetAnimatedVisibility(ComponentCleanupConfirmPanel, Visibility.Visible);
         CleanupComponentsButton.IsEnabled = false;
     }
 
     private void CancelCleanupComponents_Click(object sender, RoutedEventArgs e)
     {
-        ComponentCleanupConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(ComponentCleanupConfirmPanel, Visibility.Collapsed);
         CleanupComponentsButton.IsEnabled = !_operationInProgress;
     }
 
     private async void ConfirmCleanupComponents_Click(object sender, RoutedEventArgs e)
     {
-        ComponentCleanupConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(ComponentCleanupConfirmPanel, Visibility.Collapsed);
         await RunComponentActionAsync(
             "Выполняем необратимую очистку WinSxS через DISM /ResetBase...",
             _service.CleanupWinSxsResetBaseAsync,
@@ -2485,7 +2943,7 @@ public partial class WindowsSettingsPanel : UserControl
         if (hasBackup)
             _ = RestoreHyperVStartupFromUiAsync();
         else
-            ForceHyperVConfirmationPanel.Visibility = Visibility.Visible;
+            SetAnimatedVisibility(ForceHyperVConfirmationPanel, Visibility.Visible);
     }
 
     private async Task RestoreHyperVStartupFromUiAsync()
@@ -2499,13 +2957,13 @@ public partial class WindowsSettingsPanel : UserControl
     }
 
     private void CancelForceDisableHyperV_Click(object sender, RoutedEventArgs e) =>
-        ForceHyperVConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(ForceHyperVConfirmationPanel, Visibility.Collapsed);
 
     private async void ConfirmForceDisableHyperV_Click(object sender, RoutedEventArgs e)
     {
         if (_operationInProgress || !TryReadHyperVForceDisableBackup(out var hasBackup) || hasBackup)
             return;
-        ForceHyperVConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(ForceHyperVConfirmationPanel, Visibility.Collapsed);
         await RunComponentActionAsync(
             "Отключаем запуск гипервизора через BCD...",
             _service.ForceDisableHyperVAsync,
@@ -2633,17 +3091,17 @@ public partial class WindowsSettingsPanel : UserControl
     private void RestartExplorer_Click(object sender, RoutedEventArgs e)
     {
         if (!_operationInProgress)
-            RestartExplorerConfirmationPanel.Visibility = Visibility.Visible;
+            SetAnimatedVisibility(RestartExplorerConfirmationPanel, Visibility.Visible);
     }
 
     private void CancelRestartExplorer_Click(object sender, RoutedEventArgs e) =>
-        RestartExplorerConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(RestartExplorerConfirmationPanel, Visibility.Collapsed);
 
     private async void ConfirmRestartExplorer_Click(object sender, RoutedEventArgs e)
     {
         if (_operationInProgress)
             return;
-        RestartExplorerConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(RestartExplorerConfirmationPanel, Visibility.Collapsed);
         await RunComponentActionAsync(
             "Перезапускаем Проводник Windows...",
             _service.RestartExplorerAsync,
@@ -4078,7 +4536,7 @@ public partial class WindowsSettingsPanel : UserControl
         if (!_taskManagerSelectionUpdating && _pendingTaskManagerTerminations is not null)
         {
             _pendingTaskManagerTerminations = null;
-            TaskManagerConfirmPanel.Visibility = Visibility.Collapsed;
+            SetAnimatedVisibility(TaskManagerConfirmPanel, Visibility.Collapsed);
         }
 
         UpdateTaskManagerSelectionButtons();
@@ -4105,14 +4563,14 @@ public partial class WindowsSettingsPanel : UserControl
         TaskManagerConfirmText.Text = selected.Length == 1
             ? $"Завершить «{selected[0].Name}» (PID {selected[0].ProcessId})? Несохранённые данные могут быть потеряны."
             : $"Завершить выбранные процессы: {selected.Length}? Несохранённые данные этих приложений могут быть потеряны.";
-        TaskManagerConfirmPanel.Visibility = Visibility.Visible;
+        SetAnimatedVisibility(TaskManagerConfirmPanel, Visibility.Visible);
     }
 
     private async void ConfirmEndTaskManagerProcess_Click(object sender, RoutedEventArgs e)
     {
         var selected = _pendingTaskManagerTerminations;
         _pendingTaskManagerTerminations = null;
-        TaskManagerConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(TaskManagerConfirmPanel, Visibility.Collapsed);
         if (selected is null || selected.Count == 0 || selected.Any(item => !item.CanTerminate))
             return;
 
@@ -4155,7 +4613,7 @@ public partial class WindowsSettingsPanel : UserControl
     private void CancelEndTaskManagerProcess_Click(object sender, RoutedEventArgs e)
     {
         _pendingTaskManagerTerminations = null;
-        TaskManagerConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(TaskManagerConfirmPanel, Visibility.Collapsed);
     }
 
     private void TaskManagerOpenLocation_Click(object sender, RoutedEventArgs e)
@@ -4589,15 +5047,15 @@ public partial class WindowsSettingsPanel : UserControl
         UwpRemovalConfirmText.Text =
             $"Будет удалено приложений: {selected.Length}. Удаление затронет только текущую учётную запись Windows. " +
             "Некоторые встроенные приложения могут зависеть от системных компонентов. Продолжить?";
-        UwpRemovalConfirmPanel.Visibility = Visibility.Visible;
+        SetAnimatedVisibility(UwpRemovalConfirmPanel, Visibility.Visible);
     }
 
     private void CancelUwpRemoval_Click(object sender, RoutedEventArgs e) =>
-        UwpRemovalConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(UwpRemovalConfirmPanel, Visibility.Collapsed);
 
     private async void ConfirmRemoveSelectedUwpApp_Click(object sender, RoutedEventArgs e)
     {
-        UwpRemovalConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(UwpRemovalConfirmPanel, Visibility.Collapsed);
         var selected = GetSelectedInstalledUwpApps();
         if (selected.Length == 0)
             return;
@@ -4661,14 +5119,14 @@ public partial class WindowsSettingsPanel : UserControl
     }
 
     private void RemoveOneDrive_Click(object sender, RoutedEventArgs e) =>
-        OneDriveConfirmationPanel.Visibility = Visibility.Visible;
+        SetAnimatedVisibility(OneDriveConfirmationPanel, Visibility.Visible);
 
     private void CancelOneDriveRemoval_Click(object sender, RoutedEventArgs e) =>
-        OneDriveConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(OneDriveConfirmationPanel, Visibility.Collapsed);
 
     private async void ConfirmRemoveOneDrive_Click(object sender, RoutedEventArgs e)
     {
-        OneDriveConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(OneDriveConfirmationPanel, Visibility.Collapsed);
         var removed = await RunOperationAsync(
             "Удаляем клиент синхронизации OneDrive, сохраняя пользовательскую папку...",
             _service.UninstallOneDriveAsync,
@@ -4680,7 +5138,7 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void UwpAppsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        UwpRemovalConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(UwpRemovalConfirmPanel, Visibility.Collapsed);
         RemoveSelectedUwpAppButton.IsEnabled = GetSelectedInstalledUwpApps().Length > 0 && !_operationInProgress;
     }
 

@@ -2,6 +2,7 @@ extern alias VpnBrokerAssembly;
 using System.Net;
 using System.Text.Json.Nodes;
 using BrokerProgram = VpnBrokerAssembly::VpnBroker.Program;
+using Xunit;
 
 namespace Assistant.Tests;
 

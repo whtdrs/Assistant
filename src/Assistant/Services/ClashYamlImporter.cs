@@ -8,15 +8,16 @@ using YamlDotNet.RepresentationModel;
 namespace Assistant.Services;
 
 /// <summary>
-/// Imports a constrained Clash YAML proxy list. Clash routing rules and groups are
-/// intentionally not imported; each proxy is converted to a validated share link.
+/// Imports a constrained Clash YAML proxy list and a safe subset of direct/reject routing rules.
+/// Proxy groups, rule providers, and proxy targets are rejected because their semantics
+/// cannot be represented by the current normalized routing model.
 /// </summary>
 public static class ClashYamlImporter
 {
     private const int MaximumConfigBytes = 2 * 1024 * 1024;
     private const int MaximumProxies = 64;
 
-    public static IReadOnlyList<VpnServer> Parse(string yaml, string sourceId)
+    public static IReadOnlyList<VpnServer> Parse(string yaml, string sourceId, bool allowRouting = false)
     {
         if (string.IsNullOrWhiteSpace(yaml))
             throw new InvalidOperationException("Clash YAML пуст.");
@@ -42,6 +43,14 @@ public static class ClashYamlImporter
 
         var nodeCount = 0;
         EnsureSafeYamlStructure(root, depth: 0, ref nodeCount, new HashSet<YamlNode>(ReferenceEqualityComparer.Instance));
+
+        // Do not flatten a Clash profile while silently discarding its routing semantics.
+        // Proxy groups and rule providers affect which outbound is selected at runtime.
+        if (GetNode(root, "rule-providers") is not null ||
+            GetNode(root, "proxy-groups") is not null ||
+            (!allowRouting && GetNode(root, "rules") is not null))
+            throw new NotSupportedException(
+                "Clash rule-providers и proxy-groups не поддерживаются: их семантику маршрутизации нельзя безопасно сохранить.");
 
         if (GetNode(root, "proxies") is not YamlSequenceNode proxies)
             throw new InvalidOperationException("В Clash YAML отсутствует массив proxies.");
@@ -75,6 +84,117 @@ public static class ClashYamlImporter
         }
 
         return result;
+    }
+
+    public static IReadOnlyList<VpnRoutingRule> ParseRoutingRules(string yaml)
+    {
+        if (string.IsNullOrWhiteSpace(yaml))
+            throw new InvalidOperationException("Clash YAML пуст.");
+        if (Encoding.UTF8.GetByteCount(yaml) > MaximumConfigBytes)
+            throw new InvalidOperationException("Clash YAML превышает 2 МБ.");
+
+        var stream = new YamlStream();
+        try
+        {
+            using var reader = new StringReader(yaml);
+            stream.Load(reader);
+        }
+        catch (YamlException exception)
+        {
+            throw new InvalidOperationException(
+                "Clash YAML содержит некорректную структуру или повторяющиеся ключи.", exception);
+        }
+
+        if (stream.Documents.Count != 1 || stream.Documents[0].RootNode is not YamlMappingNode root)
+            throw new InvalidOperationException("Clash YAML должен содержать один корневой объект.");
+
+        var nodeCount = 0;
+        EnsureSafeYamlStructure(root, depth: 0, ref nodeCount,
+            new HashSet<YamlNode>(ReferenceEqualityComparer.Instance));
+
+        if (GetNode(root, "rule-providers") is not null || GetNode(root, "proxy-groups") is not null)
+            throw new NotSupportedException("Clash rule-providers и proxy-groups пока не поддерживаются.");
+
+        var mode = GetString(root, "mode");
+        if (mode is not null && !mode.Equals("rule", StringComparison.OrdinalIgnoreCase))
+            throw new NotSupportedException("Импорт правил Clash поддерживает только mode: rule.");
+
+        var rulesNode = GetNode(root, "rules");
+        if (rulesNode is null)
+            return Array.Empty<VpnRoutingRule>();
+        if (rulesNode is not YamlSequenceNode rules)
+            throw new InvalidOperationException("Clash rules должен быть YAML-массивом.");
+        if (rules.Children.Count > 256)
+            throw new InvalidOperationException("Clash содержит более 256 правил маршрутизации.");
+        if (rules.Children.Count == 0)
+            return Array.Empty<VpnRoutingRule>();
+
+        // The current runtime maps Proxy to the selected tunnel. Preserve Clash's
+        // fallback only when the profile has one proxy and an explicit terminal MATCH
+        // that targets that same proxy. Groups and multi-proxy selection are rejected.
+        if (GetNode(root, "proxies") is not YamlSequenceNode proxies ||
+            proxies.Children.Count != 1 ||
+            proxies.Children[0] is not YamlMappingNode onlyProxy ||
+            string.IsNullOrWhiteSpace(GetString(onlyProxy, "name")))
+            throw new NotSupportedException(
+                "Clash routing import requires exactly one named proxy so proxy targets can map to the selected VPN server.");
+
+        var proxyName = GetString(onlyProxy, "name")!;
+        var result = new List<VpnRoutingRule>();
+        var hasTerminalMatch = false;
+
+        for (var index = 0; index < rules.Children.Count; index++)
+        {
+            if (rules.Children[index] is not YamlScalarNode scalar || string.IsNullOrWhiteSpace(scalar.Value))
+                throw new NotSupportedException("Поддерживаются только простые строковые Clash rules.");
+
+            var parts = scalar.Value.Split(',');
+            var ruleType = parts[0].Trim().ToUpperInvariant();
+            if (ruleType == "MATCH")
+            {
+                if (index != rules.Children.Count - 1 ||
+                    parts.Length != 2 ||
+                    !parts[1].Trim().Equals(proxyName, StringComparison.OrdinalIgnoreCase))
+                    throw new NotSupportedException(
+                        "Последнее Clash rule должно быть MATCH с единственным proxy из подписки.");
+                hasTerminalMatch = true;
+                continue;
+            }
+
+            if (parts.Length != 3)
+                throw new NotSupportedException("Clash rule должен иметь ровно три поля: тип, значение и цель.");
+
+            var matchType = ruleType switch
+            {
+                "DOMAIN" => VpnRoutingMatchType.Domain,
+                "DOMAIN-SUFFIX" => VpnRoutingMatchType.DomainSuffix,
+                "DOMAIN-KEYWORD" => VpnRoutingMatchType.DomainKeyword,
+                "IP-CIDR" or "IP-CIDR6" => VpnRoutingMatchType.IpCidr,
+                "PROCESS-NAME" => VpnRoutingMatchType.ProcessName,
+                _ => throw new NotSupportedException(
+                    $"Clash rule type «{parts[0].Trim()}» пока не поддерживается.")
+            };
+
+            var target = parts[2].Trim();
+            var action = target.ToUpperInvariant() switch
+            {
+                "DIRECT" => VpnRoutingAction.Direct,
+                "REJECT" => VpnRoutingAction.Block,
+                _ when target.Equals(proxyName, StringComparison.OrdinalIgnoreCase) => VpnRoutingAction.Proxy,
+                _ => throw new NotSupportedException(
+                    "Clash proxy target должен ссылаться на единственный proxy из подписки; группы и другие цели не поддерживаются.")
+            };
+
+            result.Add(VpnRoutingRule.Create(matchType, parts[1], action));
+            if (result.Count > 512)
+                throw new InvalidOperationException("Количество импортированных правил маршрутизации превышает лимит 512.");
+        }
+
+        if (!hasTerminalMatch)
+            throw new NotSupportedException(
+                "Clash routing import requires a terminal MATCH rule targeting the single imported proxy.");
+
+        return result.AsReadOnly();
     }
 
     private static string BuildVless(YamlMappingNode proxy)
