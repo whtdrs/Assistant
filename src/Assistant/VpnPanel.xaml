@@ -571,10 +571,31 @@
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="ListBoxItem">
-                                    <Border x:Name="ItemSurface" Background="Transparent" CornerRadius="11">
-                                        <ContentPresenter/>
-                                    </Border>
+                                    <Grid>
+                                        <Border x:Name="ItemSurface" Background="Transparent" CornerRadius="11">
+                                            <ContentPresenter/>
+                                        </Border>
+                                        <Border x:Name="ItemFocusSurface" BorderBrush="#A855F7"
+                                                BorderThickness="1" CornerRadius="11" Opacity="0"
+                                                IsHitTestVisible="False"/>
+                                    </Grid>
                                     <ControlTemplate.Triggers>
+                                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                            <Trigger.EnterActions>
+                                                <BeginStoryboard><Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetName="ItemFocusSurface"
+                                                                     Storyboard.TargetProperty="Opacity"
+                                                                     To="1" Duration="0:0:0.14"/>
+                                                </Storyboard></BeginStoryboard>
+                                            </Trigger.EnterActions>
+                                            <Trigger.ExitActions>
+                                                <BeginStoryboard><Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetName="ItemFocusSurface"
+                                                                     Storyboard.TargetProperty="Opacity"
+                                                                     To="0" Duration="0:0:0.12"/>
+                                                </Storyboard></BeginStoryboard>
+                                            </Trigger.ExitActions>
+                                        </Trigger>
                                         <Trigger Property="IsSelected" Value="True">
                                             <Setter TargetName="ItemSurface" Property="Background" Value="Transparent"/>
                                         </Trigger>
