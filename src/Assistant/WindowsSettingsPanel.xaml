@@ -170,16 +170,40 @@
      <ControlTemplate TargetType="{x:Type ToggleButton}">
       <Grid Width="50" Height="28" SnapsToDevicePixels="True">
        <Border x:Name="Track" Background="{TemplateBinding Background}" CornerRadius="14"/>
+       <Border x:Name="ActiveTrack" Background="#7C3AED" CornerRadius="14" Opacity="0"/>
        <Ellipse x:Name="Thumb" Width="20" Height="20" Fill="#E8E0EF"
-                HorizontalAlignment="Left" Margin="4,0,0,0"/>
+                HorizontalAlignment="Left" Margin="4,0,0,0">
+        <Ellipse.RenderTransform><TranslateTransform X="0"/></Ellipse.RenderTransform>
+       </Ellipse>
        <Border x:Name="FocusRing" CornerRadius="14" BorderBrush="#A78BFA"
                BorderThickness="1" Opacity="0"/>
       </Grid>
       <ControlTemplate.Triggers>
        <Trigger Property="IsChecked" Value="True">
-        <Setter TargetName="Track" Property="Background" Value="#7C3AED"/>
-        <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
-        <Setter TargetName="Thumb" Property="Margin" Value="0,0,4,0"/>
+        <Trigger.EnterActions>
+         <BeginStoryboard>
+          <Storyboard>
+           <DoubleAnimation Storyboard.TargetName="Thumb" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" To="22" Duration="0:0:0.18">
+            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+           </DoubleAnimation>
+           <DoubleAnimation Storyboard.TargetName="ActiveTrack" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18">
+            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+           </DoubleAnimation>
+          </Storyboard>
+         </BeginStoryboard>
+        </Trigger.EnterActions>
+        <Trigger.ExitActions>
+         <BeginStoryboard>
+          <Storyboard>
+           <DoubleAnimation Storyboard.TargetName="Thumb" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" To="0" Duration="0:0:0.16">
+            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+           </DoubleAnimation>
+           <DoubleAnimation Storyboard.TargetName="ActiveTrack" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16">
+            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+           </DoubleAnimation>
+          </Storyboard>
+         </BeginStoryboard>
+        </Trigger.ExitActions>
        </Trigger>
        <Trigger Property="IsMouseOver" Value="True">
         <Setter TargetName="Track" Property="Background" Value="#49345D"/>
@@ -209,13 +233,37 @@
     <ControlTemplate TargetType="{x:Type ToggleButton}">
      <Grid Width="40" Height="22" SnapsToDevicePixels="True">
       <Border x:Name="Track" Background="{TemplateBinding Background}" CornerRadius="11"/>
-      <Ellipse x:Name="Thumb" Width="16" Height="16" Fill="#E8E0EF" HorizontalAlignment="Left" Margin="3,0,0,0"/>
+      <Border x:Name="ActiveTrack" Background="#7C3AED" CornerRadius="11" Opacity="0"/>
+      <Ellipse x:Name="Thumb" Width="16" Height="16" Fill="#E8E0EF" HorizontalAlignment="Left" Margin="3,0,0,0">
+       <Ellipse.RenderTransform><TranslateTransform X="0"/></Ellipse.RenderTransform>
+      </Ellipse>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsChecked" Value="True">
-       <Setter TargetName="Track" Property="Background" Value="#7C3AED"/>
-       <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
-       <Setter TargetName="Thumb" Property="Margin" Value="0,0,3,0"/>
+       <Trigger.EnterActions>
+        <BeginStoryboard>
+         <Storyboard>
+          <DoubleAnimation Storyboard.TargetName="Thumb" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" To="18" Duration="0:0:0.18">
+           <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+          </DoubleAnimation>
+          <DoubleAnimation Storyboard.TargetName="ActiveTrack" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18">
+           <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+          </DoubleAnimation>
+         </Storyboard>
+        </BeginStoryboard>
+       </Trigger.EnterActions>
+       <Trigger.ExitActions>
+        <BeginStoryboard>
+         <Storyboard>
+          <DoubleAnimation Storyboard.TargetName="Thumb" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" To="0" Duration="0:0:0.16">
+           <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+          </DoubleAnimation>
+          <DoubleAnimation Storyboard.TargetName="ActiveTrack" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16">
+           <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+          </DoubleAnimation>
+         </Storyboard>
+        </BeginStoryboard>
+       </Trigger.ExitActions>
       </Trigger>
       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="Background" Value="#49345D"/></Trigger>
       <MultiTrigger><MultiTrigger.Conditions><Condition Property="IsChecked" Value="True"/><Condition Property="IsMouseOver" Value="True"/></MultiTrigger.Conditions><Setter TargetName="Track" Property="Background" Value="#9461F5"/></MultiTrigger>
