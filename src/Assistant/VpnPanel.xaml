@@ -128,16 +128,12 @@
                                     </ControlTemplate>
                                 </ToggleButton.Template>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Border x:Name="ChevronSurface" Width="18" Height="18"
-                                            CornerRadius="9" Background="#171020"
-                                            BorderBrush="#51346D" BorderThickness="1">
-                                        <Viewbox Width="8" Height="8">
-                                            <Path x:Name="ChevronGlyph" Data="M 2,3 L 6,7 L 10,3"
-                                                  Stroke="#D8B4FE" StrokeThickness="1.8"
-                                                  Fill="Transparent" StrokeStartLineCap="Round"
-                                                  StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                                        </Viewbox>
-                                    </Border>
+                                    <Viewbox Width="12" Height="12">
+                                        <Path x:Name="ChevronGlyph" Data="M 2,3 L 6,7 L 10,3"
+                                              Stroke="#D8B4FE" StrokeThickness="1.8"
+                                              Fill="Transparent" StrokeStartLineCap="Round"
+                                              StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                    </Viewbox>
                                     <ContentPresenter ContentSource="Header" Margin="8,0,0,0"
                                                       VerticalAlignment="Center"/>
                                 </StackPanel>
@@ -146,14 +142,9 @@
                                               Visibility="Collapsed" Margin="0,5,0,0"/>
                         </StackPanel>
                         <ControlTemplate.Triggers>
-                            <Trigger SourceName="HeaderToggle" Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ChevronSurface" Property="BorderBrush" Value="#9B63D8"/>
-                                <Setter TargetName="ChevronSurface" Property="Background" Value="#21132F"/>
-                            </Trigger>
                             <Trigger Property="IsExpanded" Value="True">
                                 <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/>
                                 <Setter TargetName="ChevronGlyph" Property="Data" Value="M 2,7 L 6,3 L 10,7"/>
-                                <Setter TargetName="ChevronSurface" Property="Background" Value="#29183A"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
