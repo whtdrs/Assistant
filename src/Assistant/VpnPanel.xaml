@@ -668,7 +668,7 @@
                                          SelectionChanged="SubscriptionsList_SelectionChanged">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
-                                            <Border x:Name="SubscriptionCard" Background="#0C0812"
+                                            <Border x:Name="SubscriptionCard" Loaded="VpnListItem_Loaded" Background="#0C0812"
                                                     BorderBrush="#3A284C" BorderThickness="1"
                                                     CornerRadius="14" Padding="12">
                                                 <StackPanel>
@@ -793,7 +793,7 @@
                                                         <ItemsControl ItemsSource="{Binding Servers}">
                                                             <ItemsControl.ItemTemplate>
                                                                 <DataTemplate>
-                                                                    <Button Tag="{Binding}" Click="SubscriptionServer_Click"
+                                                                    <Button Tag="{Binding}" Loaded="VpnListItem_Loaded" Click="SubscriptionServer_Click"
                                                                             Style="{StaticResource VpnServerRowButton}"
                                                                             Margin="0,4,0,0"
                                                                             HorizontalContentAlignment="Stretch"
