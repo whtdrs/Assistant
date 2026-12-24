@@ -987,7 +987,8 @@ public sealed class VpnEngineService : IVpnEngine
         bool RoutingEnabled = false,
         bool IgnoreImportedRouting = false,
         string? RoutingRuleProfileId = null,
-        string? RoutingProcessNames = null);
+        string? RoutingProcessNames = null,
+        IReadOnlyList<VpnRoutingRule>? ImportedRoutingRules = null);
 
     private sealed record BrokerResponse(string Status, string? Message);
 }
