@@ -61,6 +61,13 @@ public sealed record VpnServer(
     public string DisplayName => VpnServerCountry.GetDisplayName(Name);
 
     public int? LatencyMs { get; init; }
+    public IReadOnlyList<int> LatencyHistoryMs { get; init; } = Array.Empty<int>();
+
+    [JsonIgnore]
+    public string LatencyHistoryLabel => LatencyHistoryMs.Count == 0
+        ? "История задержки пока отсутствует"
+        : "Последние измерения: " + string.Join(" · ", LatencyHistoryMs.TakeLast(10)
+            .Select(value => value >= 0 ? $"{value} мс" : "нет ответа"));
 
     [JsonIgnore]
     public string LatencyLabel => LatencyMs is { } latency
