@@ -60,7 +60,10 @@ public sealed record WfpPolicyPlan(
     ulong TunnelLuid,
     string EngineExecutablePath,
     VpnBootstrapEndpoint BootstrapEndpoint,
-    IReadOnlyList<WfpPolicyRule> Rules);
+    IReadOnlyList<WfpPolicyRule> Rules)
+{
+    public IReadOnlyList<IPAddress> TunnelAddresses { get; init; } = Array.Empty<IPAddress>();
+}
 
 /// <summary>
 /// Produces a deterministic, reviewable WFP policy matching Xray's allexceptlan
@@ -102,8 +105,10 @@ public static class WfpPolicyPlanBuilder
     public static WfpPolicyPlan Create(
         ulong tunnelLuid,
         string engineExecutablePath,
-        VpnBootstrapEndpoint bootstrapEndpoint) =>
-        CreateCore(tunnelLuid, engineExecutablePath, bootstrapEndpoint, includeTunnelPermits: true);
+        VpnBootstrapEndpoint bootstrapEndpoint,
+        IEnumerable<IPAddress>? tunnelAddresses = null) =>
+        CreateCore(tunnelLuid, engineExecutablePath, bootstrapEndpoint, includeTunnelPermits: true,
+            tunnelAddresses?.ToArray());
 
     /// <summary>
     /// Creates the persistent base policy before the VPN engine starts.
@@ -113,13 +118,14 @@ public static class WfpPolicyPlanBuilder
     public static WfpPolicyPlan CreateBase(
         string engineExecutablePath,
         VpnBootstrapEndpoint bootstrapEndpoint) =>
-        CreateCore(0, engineExecutablePath, bootstrapEndpoint, includeTunnelPermits: false);
+        CreateCore(0, engineExecutablePath, bootstrapEndpoint, includeTunnelPermits: false, null);
 
     private static WfpPolicyPlan CreateCore(
         ulong tunnelLuid,
         string engineExecutablePath,
         VpnBootstrapEndpoint bootstrapEndpoint,
-        bool includeTunnelPermits)
+        bool includeTunnelPermits,
+        IReadOnlyList<IPAddress>? requestedTunnelAddresses)
     {
         if (includeTunnelPermits && tunnelLuid == 0)
             throw new ArgumentOutOfRangeException(nameof(tunnelLuid));
@@ -134,13 +140,43 @@ public static class WfpPolicyPlanBuilder
 
         ArgumentNullException.ThrowIfNull(bootstrapEndpoint);
 
+        var tunnelAddresses = includeTunnelPermits
+            ? (requestedTunnelAddresses ?? new[] { TunnelIpv4Address, TunnelIpv6Address })
+                .Distinct()
+                .OrderBy(address => address.AddressFamily)
+                .ThenBy(address => address.ToString(), StringComparer.Ordinal)
+                .ToArray()
+            : Array.Empty<IPAddress>();
+        if (includeTunnelPermits &&
+            (tunnelAddresses.Length is < 1 or > 16 ||
+             tunnelAddresses.Count(address => address.AddressFamily == AddressFamily.InterNetwork) > 8 ||
+             tunnelAddresses.Count(address => address.AddressFamily == AddressFamily.InterNetworkV6) > 8 ||
+             !tunnelAddresses.Any(address => address.AddressFamily == AddressFamily.InterNetwork) ||
+             tunnelAddresses.Any(address =>
+                 IPAddress.IsLoopback(address) ||
+                 address.Equals(IPAddress.Any) ||
+                 address.Equals(IPAddress.IPv6Any) ||
+                 address.IsIPv6Multicast ||
+                 address.IsIPv6LinkLocal ||
+                 address.IsIPv6SiteLocal ||
+                 address.IsIPv4MappedToIPv6 ||
+                 (address.AddressFamily == AddressFamily.InterNetworkV6 && address.ScopeId != 0) ||
+                 (address.AddressFamily == AddressFamily.InterNetwork &&
+                  (address.GetAddressBytes()[0] is 0 or >= 224 ||
+                   (address.GetAddressBytes()[0] == 169 && address.GetAddressBytes()[1] == 254))))))
+            throw new ArgumentException("The verified tunnel must have one to sixteen usable unicast addresses.", nameof(requestedTunnelAddresses));
+
+        var useLegacyTunnelKeys = tunnelAddresses.SequenceEqual(
+            new[] { TunnelIpv4Address, TunnelIpv6Address });
         var rules = new List<WfpPolicyRule>(96);
         foreach (var layer in Enum.GetValues<WfpAleLayer>())
         {
             var isIpv6 = layer is WfpAleLayer.AuthConnectV6 or WfpAleLayer.AuthRecvAcceptV6;
             var isConnect = layer is WfpAleLayer.AuthConnectV4 or WfpAleLayer.AuthConnectV6;
             var family = isIpv6 ? AddressFamily.InterNetworkV6 : AddressFamily.InterNetwork;
-            var tunnelAddress = isIpv6 ? TunnelIpv6Address : TunnelIpv4Address;
+            var familyTunnelAddresses = tunnelAddresses
+                .Where(address => address.AddressFamily == family)
+                .ToArray();
 
             Add(layer, "loopback", "Permit loopback", WfpFilterAction.Permit,
                 SystemPermitWeight,
@@ -149,36 +185,44 @@ public static class WfpPolicyPlanBuilder
 
             if (includeTunnelPermits)
             {
-                Add(layer, "tunnel", "Permit traffic through the verified VPN interface", WfpFilterAction.Permit,
-                    TunnelPermitWeight,
-                    [
-                        new(WfpConditionField.LocalInterface, NumericValue: tunnelLuid),
-                        new(WfpConditionField.LocalAddress, Address: tunnelAddress,
-                            PrefixLength: tunnelAddress.GetAddressBytes().Length * 8),
-                        new(isConnect ? WfpConditionField.NextHopInterface : WfpConditionField.ArrivalInterface,
-                            NumericValue: tunnelLuid)
-                    ],
-                    clearActionRight: false,
-                    persistent: false);
-    
-                // ALE interface metadata is direction-asymmetric during flow reauthorization:
-                // outbound flows have ArrivalInterface (not NextHopInterface) on response packets,
-                // while inbound flows have NextHopInterface (not ArrivalInterface). Match only
-                // reauthorization traffic on the opposite interface field.
-                Add(layer, "tunnel-reauth", "Permit reauthorized traffic through the verified VPN interface",
-                    WfpFilterAction.Permit, TunnelPermitWeight,
-                    [
-                        new(WfpConditionField.LocalInterface, NumericValue: tunnelLuid),
-                        new(WfpConditionField.LocalAddress, Address: tunnelAddress,
-                            PrefixLength: tunnelAddress.GetAddressBytes().Length * 8),
-                        new(isConnect ? WfpConditionField.ArrivalInterface : WfpConditionField.NextHopInterface,
-                            NumericValue: tunnelLuid),
-                        new(WfpConditionField.Flags, WfpConditionMatch.AllSet, IsReauthorizeFlag)
-                    ],
-                    clearActionRight: false,
-                    persistent: false);
-    
-    
+                for (var addressIndex = 0; addressIndex < familyTunnelAddresses.Length; addressIndex++)
+                {
+                    var tunnelAddress = familyTunnelAddresses[addressIndex];
+                    var addressPurpose = useLegacyTunnelKeys
+                        ? string.Empty
+                        : $"-{(isIpv6 ? "v6" : "v4")}-{addressIndex}";
+                    var tunnelPurpose = useLegacyTunnelKeys ? "tunnel" : "tunnel" + addressPurpose;
+                    var reauthPurpose = useLegacyTunnelKeys ? "tunnel-reauth" : "tunnel-reauth" + addressPurpose;
+
+                    Add(layer, tunnelPurpose, "Permit traffic through the verified VPN interface", WfpFilterAction.Permit,
+                        TunnelPermitWeight,
+                        [
+                            new(WfpConditionField.LocalInterface, NumericValue: tunnelLuid),
+                            new(WfpConditionField.LocalAddress, Address: tunnelAddress,
+                                PrefixLength: tunnelAddress.GetAddressBytes().Length * 8),
+                            new(isConnect ? WfpConditionField.NextHopInterface : WfpConditionField.ArrivalInterface,
+                                NumericValue: tunnelLuid)
+                        ],
+                        clearActionRight: false,
+                        persistent: false);
+
+                    // ALE interface metadata is direction-asymmetric during flow reauthorization:
+                    // outbound flows have ArrivalInterface (not NextHopInterface) on response packets,
+                    // while inbound flows have NextHopInterface (not ArrivalInterface). Match only
+                    // reauthorization traffic on the opposite interface field.
+                    Add(layer, reauthPurpose, "Permit reauthorized traffic through the verified VPN interface",
+                        WfpFilterAction.Permit, TunnelPermitWeight,
+                        [
+                            new(WfpConditionField.LocalInterface, NumericValue: tunnelLuid),
+                            new(WfpConditionField.LocalAddress, Address: tunnelAddress,
+                                PrefixLength: tunnelAddress.GetAddressBytes().Length * 8),
+                            new(isConnect ? WfpConditionField.ArrivalInterface : WfpConditionField.NextHopInterface,
+                                NumericValue: tunnelLuid),
+                            new(WfpConditionField.Flags, WfpConditionMatch.AllSet, IsReauthorizeFlag)
+                        ],
+                        clearActionRight: false,
+                        persistent: false);
+                }
             }
 
             var lanPrefixes = isIpv6 ? Ipv6Lan : Ipv4Lan;
@@ -293,6 +337,9 @@ public static class WfpPolicyPlanBuilder
             tunnelLuid,
             Path.GetFullPath(engineExecutablePath),
             bootstrapEndpoint,
-            rules.AsReadOnly());
+            rules.AsReadOnly())
+        {
+            TunnelAddresses = Array.AsReadOnly(tunnelAddresses)
+        };
     }
 }

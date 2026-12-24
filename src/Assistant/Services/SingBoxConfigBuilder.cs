@@ -14,14 +14,20 @@ public sealed class SingBoxConfigBuilder
         WriteIndented = false
     };
 
-    public string BuildTunnelConfig(string protocol, string address, string dnsProfile = "cloudflare") =>
-        BuildTunnelConfig(protocol, address, dnsProfile, systemDnsAddresses: null);
+    public string BuildTunnelConfig(
+        string protocol,
+        string address,
+        string dnsProfile = "cloudflare",
+        string? customDnsAddresses = null) =>
+        BuildTunnelConfig(protocol, address, dnsProfile,
+            systemDnsAddresses: null, customDnsAddresses: customDnsAddresses);
 
     internal string BuildTunnelConfig(
         string protocol,
         string address,
         string dnsProfile,
-        IReadOnlyList<System.Net.IPAddress>? systemDnsAddresses)
+        IReadOnlyList<System.Net.IPAddress>? systemDnsAddresses,
+        string? customDnsAddresses = null)
     {
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri))
             throw new InvalidOperationException("Некорректная VPN-ссылка.");
@@ -30,7 +36,8 @@ public sealed class SingBoxConfigBuilder
         if (!uri.Scheme.Equals(normalizedProtocol, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Протокол сервера не совпадает со ссылкой.");
 
-        var dnsAddresses = VpnDnsResolver.ResolveDnsAddresses(dnsProfile, systemDnsAddresses);
+        var dnsAddresses = VpnDnsResolver.ResolveDnsAddresses(
+            dnsProfile, systemDnsAddresses, customDnsAddresses);
         var dnsServers = new JsonArray();
         for (var index = 0; index < dnsAddresses.Length; index++)
         {

@@ -13,6 +13,20 @@ public sealed class SingBoxIntegrationTests
     private readonly VpnSubscriptionLoader _loader = new();
 
     [Fact]
+    public void CustomDnsProfileIsAppliedToSingBoxConfig()
+    {
+        const string link = "hysteria2://secret@example.com:443?sni=example.com";
+        using var document = JsonDocument.Parse(
+            _builder.BuildTunnelConfig("hysteria2", link, "custom", "192.168.1.1, fd00::53"));
+        var servers = document.RootElement.GetProperty("dns").GetProperty("servers")
+            .EnumerateArray().ToArray();
+
+        Assert.Equal(new[] { "192.168.1.1", "fd00::53" },
+            servers.Select(server => server.GetProperty("server").GetString()).ToArray());
+        Assert.All(servers, server => Assert.Equal(53, server.GetProperty("server_port").GetInt32()));
+    }
+
+    [Fact]
     public void SystemDnsProfileUsesNumericPublicResolversFromWindowsConfiguration()
     {
         const string link = "hysteria2://secret@example.com:443?sni=example.com";
@@ -140,7 +154,7 @@ public sealed class SingBoxIntegrationTests
     public void UnknownDnsProfileIsRejectedBySingBoxBuilder()
     {
         const string link = "hysteria2://secret@example.com:443?sni=example.com";
-        Assert.Throws<InvalidOperationException>(() => _builder.BuildTunnelConfig("hysteria2", link, "custom"));
+        Assert.Throws<InvalidOperationException>(() => _builder.BuildTunnelConfig("hysteria2", link, "unknown"));
     }
 
     [Fact]

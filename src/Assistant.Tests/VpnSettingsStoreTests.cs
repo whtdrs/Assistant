@@ -53,6 +53,139 @@ public sealed class VpnSettingsStoreTests
     }
 
     [Fact]
+    public void ExistingSettingsWithoutTunnelBackendDefaultToNative()
+    {
+        var path = CreateSettingsPath();
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, """{"dnsProfile":"cloudflare","engineMode":"automatic"}""");
+
+            Assert.Equal("native", VpnSettingsStore.Load(path).TunnelBackend);
+        }
+        finally
+        {
+            DeleteSettingsDirectory(path);
+        }
+    }
+
+    [Theory]
+    [InlineData("native")]
+    [InlineData("tun2proxy")]
+    public void SavesSupportedTunnelBackends(string backend)
+    {
+        var path = CreateSettingsPath();
+        try
+        {
+            var settings = new VpnSettings(TunnelBackend: backend);
+            VpnSettingsStore.Save(path, settings);
+
+            Assert.Equal(backend, VpnSettingsStore.Load(path).TunnelBackend);
+        }
+        finally
+        {
+            DeleteSettingsDirectory(path);
+        }
+    }
+
+    [Theory]
+    [InlineData("unknown")]
+    [InlineData("")]
+    public void RejectsUnsupportedTunnelBackends(string backend)
+    {
+        var path = CreateSettingsPath();
+        try
+        {
+            Assert.Throws<ArgumentException>(() =>
+                VpnSettingsStore.Save(path, new VpnSettings(TunnelBackend: backend)));
+            Assert.False(File.Exists(path));
+        }
+        finally
+        {
+            DeleteSettingsDirectory(path);
+        }
+    }
+
+    [Fact]
+    public void ExistingSettingsWithoutEngineModeDefaultToAutomatic()
+    {
+        var path = CreateSettingsPath();
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, """{"dnsProfile":"cloudflare","autoReconnect":true}""");
+
+            Assert.Equal("automatic", VpnSettingsStore.Load(path).EngineMode);
+        }
+        finally
+        {
+            DeleteSettingsDirectory(path);
+        }
+    }
+
+    [Theory]
+    [InlineData("automatic")]
+    [InlineData("xray")]
+    [InlineData("sing-box")]
+    public void SavesSupportedEngineModes(string mode)
+    {
+        var path = CreateSettingsPath();
+        try
+        {
+            var settings = new VpnSettings(EngineMode: mode);
+            VpnSettingsStore.Save(path, settings);
+
+            Assert.Equal(mode, VpnSettingsStore.Load(path).EngineMode);
+        }
+        finally
+        {
+            DeleteSettingsDirectory(path);
+        }
+    }
+
+    [Theory]
+    [InlineData("happ")]
+    [InlineData("unknown")]
+    [InlineData("")]
+    public void RejectsUnsupportedEngineModes(string mode)
+    {
+        var path = CreateSettingsPath();
+        try
+        {
+            Assert.Throws<ArgumentException>(() =>
+                VpnSettingsStore.Save(path, new VpnSettings(EngineMode: mode)));
+            Assert.False(File.Exists(path));
+        }
+        finally
+        {
+            DeleteSettingsDirectory(path);
+        }
+    }
+
+    [Fact]
+    public void CustomDnsPreferenceIsPersistedAndValidated()
+    {
+        var path = CreateSettingsPath();
+        try
+        {
+            var settings = new VpnSettings(
+                DnsProfile: "custom",
+                CustomDnsAddresses: "192.168.1.1, fd00::53");
+            VpnSettingsStore.Save(path, settings);
+
+            Assert.Equal(settings, VpnSettingsStore.Load(path));
+            Assert.Throws<ArgumentException>(() =>
+                VpnSettingsStore.Save(path, new VpnSettings(
+                    DnsProfile: "custom",
+                    CustomDnsAddresses: "127.0.0.1")));
+        }
+        finally
+        {
+            DeleteSettingsDirectory(path);
+        }
+    }
+
+    [Fact]
     public void InvalidDnsProfileFallsBackToSafeDefaults()
     {
         var path = CreateSettingsPath();
@@ -184,4 +317,5 @@ public sealed class VpnSettingsStoreTests
         if (directory is not null && Directory.Exists(directory))
             Directory.Delete(directory, recursive: true);
     }
+
 }

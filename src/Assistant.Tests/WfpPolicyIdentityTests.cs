@@ -54,7 +54,7 @@ public sealed class WfpPolicyIdentityTests
     {
         var keys = WfpPolicyIdentity.GetAllOwnedFilterKeys();
 
-        Assert.Equal(112, keys.Count);
+        Assert.Equal(240, keys.Count);
         Assert.Equal(keys.Count, keys.Distinct().Count());
         Assert.All(keys, key => Assert.True(WfpPolicyIdentity.OwnsFilter(key)));
         Assert.DoesNotContain(WfpPolicyIdentity.ProviderKey, keys);
@@ -83,10 +83,10 @@ public sealed class WfpPolicyIdentityTests
         var dynamicKeys = WfpPolicyIdentity.GetDynamicFilterKeys();
         var persistentKeys = WfpPolicyIdentity.GetPersistentFilterKeys();
 
-        Assert.Equal(8, dynamicKeys.Count);
+        Assert.Equal(136, dynamicKeys.Count);
         Assert.Equal(104, persistentKeys.Count);
         Assert.Empty(dynamicKeys.Intersect(persistentKeys));
-        Assert.Equal(112, dynamicKeys.Concat(persistentKeys).Distinct().Count());
+        Assert.Equal(240, dynamicKeys.Concat(persistentKeys).Distinct().Count());
         Assert.All(dynamicKeys, key => Assert.True(WfpPolicyIdentity.IsDynamicFilterKey(key)));
         Assert.All(persistentKeys, key => Assert.False(WfpPolicyIdentity.IsDynamicFilterKey(key)));
     }

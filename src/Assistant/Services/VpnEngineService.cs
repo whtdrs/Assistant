@@ -17,6 +17,7 @@ public sealed class VpnEngineService : IVpnEngine
 
     private readonly XrayCoreInstaller _installer = new();
     private readonly SingBoxCoreInstaller _singBoxInstaller = new();
+    private readonly Tun2ProxyPackageInstaller _tun2ProxyInstaller = new();
     private readonly SemaphoreSlim _operationGate = new(1, 1);
     private readonly object _connectionStateGate = new();
     private readonly SemaphoreSlim _cleanupGate = new(1, 1);
@@ -101,10 +102,24 @@ public sealed class VpnEngineService : IVpnEngine
             }
             cancellationToken = preparationCancellation.Token;
 
-            var useSingBox = server.Protocol.Equals("hysteria2", StringComparison.OrdinalIgnoreCase) ||
-                             server.Protocol.Equals("hy2", StringComparison.OrdinalIgnoreCase) ||
-                             server.Protocol.Equals("tuic", StringComparison.OrdinalIgnoreCase);
-            var engine = useSingBox ? "sing-box" : "xray";
+            var protocolUsesSingBox = server.Protocol.Equals("hysteria2", StringComparison.OrdinalIgnoreCase) ||
+                                      server.Protocol.Equals("hy2", StringComparison.OrdinalIgnoreCase) ||
+                                      server.Protocol.Equals("tuic", StringComparison.OrdinalIgnoreCase);
+            var enginePreference = VpnSettingsStore.Load().EngineMode;
+            var engine = enginePreference switch
+            {
+                "xray" => "xray",
+                "sing-box" => "sing-box",
+                _ => protocolUsesSingBox ? "sing-box" : "xray"
+            };
+
+            if (engine == "xray" && protocolUsesSingBox)
+                throw new NotSupportedException(
+                    "Выбранный Xray Core не поддерживает этот тип сервера. Выберите sing-box или автоматический режим.");
+            if (engine == "sing-box" && !protocolUsesSingBox)
+                throw new NotSupportedException(
+                    "Текущая конфигурация этого сервера пока не поддерживается sing-box. Выберите Xray или автоматический режим.");
+            var useSingBox = engine == "sing-box";
 
             StatusChanged?.Invoke("Подготавливаю VPN-движок…");
             string archivePath;
@@ -118,6 +133,10 @@ public sealed class VpnEngineService : IVpnEngine
                 await _installer.EnsurePackageAvailableAsync(cancellationToken);
                 archivePath = _installer.GetPackageDescriptor().ArchivePath;
             }
+
+            var tun2ProxyPackages = VpnSettingsStore.Load().TunnelBackend == "tun2proxy"
+                ? await _tun2ProxyInstaller.EnsurePackagesAvailableAsync(cancellationToken)
+                : ((string Tun2ProxyArchivePath, string WintunArchivePath)?)null;
 
             var programFilesRoots = new[]
             {
@@ -226,7 +245,11 @@ public sealed class VpnEngineService : IVpnEngine
                 server.Address,
                 engine,
                 vpnSettings.DnsProfile,
-                vpnSettings.KillSwitchEnabled);
+                vpnSettings.KillSwitchEnabled,
+                vpnSettings.CustomDnsAddresses,
+                tun2ProxyPackages?.Tun2ProxyArchivePath,
+                tun2ProxyPackages?.WintunArchivePath,
+                vpnSettings.TunnelBackend);
 
             await _writer.WriteLineAsync(JsonSerializer.Serialize(command, JsonOptions));
 
@@ -953,7 +976,11 @@ public sealed class VpnEngineService : IVpnEngine
         string? Address = null,
         string? Engine = null,
         string? DnsProfile = null,
-        bool KillSwitchEnabled = false);
+        bool KillSwitchEnabled = false,
+        string? CustomDnsAddresses = null,
+        string? Tun2ProxyArchivePath = null,
+        string? WintunArchivePath = null,
+        string TunnelBackend = "native");
 
     private sealed record BrokerResponse(string Status, string? Message);
 }

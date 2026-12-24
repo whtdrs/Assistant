@@ -3,12 +3,14 @@ using System.Diagnostics;
 using System.IO.Compression;
 using System.Net;
 using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using Microsoft.Win32;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Win32.SafeHandles;
 using Assistant.Services;
 using Assistant.Vpn.KillSwitch;
@@ -20,6 +22,10 @@ internal static class Program
     private const int MaximumArchiveBytes = 50 * 1024 * 1024;
     private const string XrayVersion = "26.11.9";
     private const string SingBoxVersion = "1.14.10";
+    private const string Tun2ProxyVersion = "0.8.10";
+    private const string WintunVersion = "0.14.1";
+    private const string Tun2ProxySha256 = "552e2057f1d7af6970fce0ffe83009ae691eae2bea80e6fca48bb45d07a6386e";
+    private const string WintunSha256 = "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51";
     private const uint JobObjectLimitKillOnJobClose = 0x00002000;
     private const int JobObjectInfoClassExtendedLimitInformation = 9;
 
@@ -179,6 +185,7 @@ internal static class Program
 
         string? configPath = null;
         Process? engineProcess = null;
+        Process? tunnelProcess = null;
         SafeFileHandle? jobHandle = null;
         FileStream? vpnLock = null;
         var killSwitchEnabled = false;
@@ -230,6 +237,13 @@ internal static class Program
                 return;
             }
 
+            var tunnelBackend = command.TunnelBackend?.Trim().ToLowerInvariant() ?? "native";
+            if (tunnelBackend is not ("native" or "tun2proxy"))
+            {
+                await SendAsync(writer, "error", "Unsupported VPN tunnel backend.");
+                return;
+            }
+
             string enginePath;
             string configJson;
             if (engine == "sing-box")
@@ -237,7 +251,9 @@ internal static class Program
                 enginePath = await EnsureTrustedSingBoxAsync(command.ArchivePath, userLocalAppData);
                 try
                 {
-                    configJson = new SingBoxConfigBuilder().BuildTunnelConfig(command.Protocol, command.Address, command.DnsProfile ?? "cloudflare");
+                    configJson = new SingBoxConfigBuilder().BuildTunnelConfig(
+                        command.Protocol, command.Address, command.DnsProfile ?? "cloudflare",
+                        command.CustomDnsAddresses);
                 }
                 catch (Exception exception) when (
                     exception is InvalidOperationException or NotSupportedException)
@@ -251,7 +267,9 @@ internal static class Program
                 enginePath = await EnsureTrustedXrayAsync(command.ArchivePath, userLocalAppData);
                 try
                 {
-                    configJson = new XrayConfigBuilder().BuildTunnelConfig(command.Protocol, command.Address, command.DnsProfile ?? "cloudflare");
+                    configJson = new XrayConfigBuilder().BuildTunnelConfig(
+                        command.Protocol, command.Address, command.DnsProfile ?? "cloudflare",
+                        command.CustomDnsAddresses);
                 }
                 catch (Exception exception) when (
                     exception is InvalidOperationException or NotSupportedException)
@@ -261,19 +279,52 @@ internal static class Program
                 }
             }
 
+            string? tun2ProxyPath = null;
+            int? socksPort = null;
+            IPAddress? tun2ProxyDns = null;
+            IPAddress[]? endpointBypassAddresses = null;
+            PreparedVpnConfig? preparedVpnConfig = null;
+
+            if (tunnelBackend == "tun2proxy")
+            {
+                tun2ProxyPath = await EnsureTrustedTun2ProxyAsync(
+                    command.Tun2ProxyArchivePath, command.WintunArchivePath, userLocalAppData);
+                socksPort = GetAvailableLoopbackPort();
+                var dnsAddresses = VpnDnsResolver.ResolveDnsAddresses(
+                    command.DnsProfile ?? "cloudflare", customDnsAddresses: command.CustomDnsAddresses);
+                tun2ProxyDns = IPAddress.Parse(dnsAddresses[0]);
+                var endpointHost = ExtractCoreServerHost(configJson, engine);
+                endpointBypassAddresses = await ResolveEndpointAddressesAsync(endpointHost);
+                if (killSwitchEnabled)
+                {
+                    preparedVpnConfig = await VpnBootstrapConfigRewriter.PrepareAsync(
+                        engine, configJson,
+                        (_, _) => Task.FromResult(endpointBypassAddresses!));
+                    configJson = preparedVpnConfig.ConfigJson;
+                }
+                else
+                {
+                    configJson = PinCoreServerHost(configJson, engine, endpointBypassAddresses[0]);
+                }
+
+                configJson = engine == "sing-box"
+                    ? VpnProxyInboundConfigBuilder.BuildSingBoxSocksConfig(configJson, socksPort.Value)
+                    : VpnProxyInboundConfigBuilder.BuildXraySocksConfig(configJson, socksPort.Value);
+            }
+
             if (!killSwitchEnabled)
                 await ReconcileDisabledKillSwitchPolicyAsync();
 
             if (killSwitchEnabled)
             {
-                var prepared = await VpnBootstrapConfigRewriter.PrepareAsync(engine, configJson);
-                configJson = prepared.ConfigJson;
+                preparedVpnConfig ??= await VpnBootstrapConfigRewriter.PrepareAsync(engine, configJson);
+                configJson = preparedVpnConfig.ConfigJson;
                 killSwitchArmAttempted = true;
 
                 var armResponse = await SendKillSwitchServiceCommandAsync(
                     "arm-base",
                     enginePath,
-                    prepared.BootstrapEndpoint);
+                    preparedVpnConfig.BootstrapEndpoint);
                 if (!armResponse.BaseArmed || armResponse.NeedsRecovery)
                     throw new InvalidOperationException(
                         armResponse.Message ?? "Kill Switch base policy could not be verified.");
@@ -293,13 +344,28 @@ internal static class Program
             // before its primary thread resumes.
             engineProcess = StartEngineInKillOnCloseJob(enginePath, new[] { "run", "-c", configPath }, jobHandle);
 
+            if (tunnelBackend == "tun2proxy")
+            {
+                await WaitForLoopbackSocksAsync(engineProcess, socksPort!.Value, TimeSpan.FromSeconds(20));
+                var arguments = Tun2ProxyCommandBuilder.BuildArguments(
+                    socksPort.Value, endpointBypassAddresses!, tun2ProxyDns!);
+                tunnelProcess = StartEngineInKillOnCloseJob(
+                    tun2ProxyPath!, arguments, jobHandle, createHiddenConsole: true);
+            }
+
+            ulong? readyTunnelLuid = null;
+            if (killSwitchEnabled || tunnelBackend == "tun2proxy")
+            {
+                readyTunnelLuid = await WaitForAssistantTunnelLuidAsync(
+                    engineProcess, TimeSpan.FromSeconds(35), tunnelProcess,
+                    requireKnownTunnelAddresses: tunnelBackend == "native");
+            }
+
             if (killSwitchEnabled)
             {
-                var tunnelLuid = await WaitForAssistantTunnelLuidAsync(
-                    engineProcess, TimeSpan.FromSeconds(25));
                 var openResponse = await SendKillSwitchServiceCommandAsync(
                     "open-tunnel",
-                    tunnelLuid: tunnelLuid);
+                    tunnelLuid: readyTunnelLuid!.Value);
                 if (!openResponse.BaseArmed || !openResponse.TunnelPermitsActive ||
                     openResponse.NeedsRecovery)
                     throw new InvalidOperationException(
@@ -309,7 +375,7 @@ internal static class Program
 
             await SendAsync(writer, "started", null);
 
-            await RunEngineCommandLoopAsync(reader, writer, engineProcess, killSwitchEnabled);
+            await RunEngineCommandLoopAsync(reader, writer, engineProcess, killSwitchEnabled, tunnelProcess);
         }
         catch (Exception exception)
         {
@@ -330,6 +396,18 @@ internal static class Program
         }
         finally
         {
+            if (tunnelProcess is not null)
+            {
+                try
+                {
+                    await StopTun2ProxyAsync(tunnelProcess);
+                }
+                catch
+                {
+                }
+                tunnelProcess.Dispose();
+            }
+
             if (engineProcess is not null)
             {
                 try
@@ -386,6 +464,270 @@ internal static class Program
     }
 
 
+    private static int GetAvailableLoopbackPort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+
+    private static async Task WaitForLoopbackSocksAsync(
+        Process engineProcess, int port, TimeSpan timeout)
+    {
+        var deadline = DateTimeOffset.UtcNow + timeout;
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            if (engineProcess.HasExited)
+                throw new InvalidOperationException("VPN core exited before its local SOCKS endpoint became ready.");
+
+            try
+            {
+                using var client = new TcpClient();
+                await client.ConnectAsync(IPAddress.Loopback, port);
+                return;
+            }
+            catch (SocketException)
+            {
+                await Task.Delay(100);
+            }
+        }
+
+        throw new TimeoutException("VPN core did not open its local SOCKS endpoint in time.");
+    }
+
+    internal static string ExtractCoreServerHost(string configJson, string engine)
+    {
+        var root = JsonNode.Parse(configJson) as JsonObject
+            ?? throw new InvalidOperationException("VPN core configuration is not a JSON object.");
+        var outbound = (root["outbounds"] as JsonArray)?.FirstOrDefault() as JsonObject
+            ?? throw new InvalidOperationException("VPN core configuration has no proxy outbound.");
+
+        string? host = null;
+        if (engine == "sing-box")
+        {
+            host = outbound["server"]?.GetValue<string>();
+        }
+        else
+        {
+            var settings = outbound["settings"] as JsonObject;
+            host = settings?["address"]?.GetValue<string>()
+                ?? (settings?["vnext"] as JsonArray)?.FirstOrDefault()?["address"]?.GetValue<string>()
+                ?? (settings?["servers"] as JsonArray)?.FirstOrDefault()?["address"]?.GetValue<string>();
+        }
+
+        if (string.IsNullOrWhiteSpace(host) || host.Length > 253 ||
+            host.Any(char.IsWhiteSpace) || host.Contains('/') || host.Contains('@'))
+            throw new InvalidOperationException("Could not safely determine the VPN server endpoint for route bypass.");
+        return host;
+    }
+
+    internal static string PinCoreServerHost(string configJson, string engine, IPAddress address)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        var root = JsonNode.Parse(configJson) as JsonObject
+            ?? throw new InvalidOperationException("VPN core configuration is not a JSON object.");
+        var outbounds = root["outbounds"] as JsonArray
+            ?? throw new InvalidOperationException("VPN core configuration has no outbound list.");
+        var proxy = outbounds.OfType<JsonObject>().SingleOrDefault(outbound =>
+            string.Equals(outbound["tag"]?.GetValue<string>(), "proxy", StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException("VPN core proxy outbound is missing.");
+
+        if (engine == "sing-box")
+        {
+            proxy["server"] = address.ToString();
+        }
+        else
+        {
+            var settings = proxy["settings"] as JsonObject
+                ?? throw new InvalidOperationException("Xray proxy settings are missing.");
+            settings["address"] = address.ToString();
+        }
+
+        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+    }
+    private static async Task<IPAddress[]> ResolveEndpointAddressesAsync(string host)
+    {
+        IPAddress[] addresses;
+        if (IPAddress.TryParse(host, out var literal))
+            addresses = new[] { literal };
+        else
+            addresses = await Dns.GetHostAddressesAsync(host);
+
+        var usable = addresses
+            .Select(address => address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address)
+            .Distinct()
+            .Where(address =>
+                !address.Equals(IPAddress.Any) &&
+                !address.Equals(IPAddress.IPv6Any) &&
+                !IPAddress.IsLoopback(address) &&
+                !address.IsIPv6LinkLocal &&
+                !address.IsIPv6SiteLocal &&
+                !address.IsIPv6Multicast &&
+                !(address.AddressFamily == AddressFamily.InterNetworkV6 && address.ScopeId != 0) &&
+                !(address.AddressFamily == AddressFamily.InterNetwork &&
+                  (address.GetAddressBytes()[0] is 0 or >= 224 ||
+                   (address.GetAddressBytes()[0] == 169 && address.GetAddressBytes()[1] == 254))))
+            .Take(17)
+            .ToArray();
+
+        if (usable.Length is < 1 or > 16)
+            throw new InvalidOperationException("VPN server hostname did not resolve to one to sixteen safe bypass addresses.");
+        return usable;
+    }
+
+    private static async Task<string> EnsureTrustedTun2ProxyAsync(
+        string? tun2ProxyArchivePath,
+        string? wintunArchivePath,
+        string localAppData)
+    {
+        if (RuntimeInformation.ProcessArchitecture != Architecture.X64)
+            throw new PlatformNotSupportedException("The tun2proxy backend is currently supported on Windows x64 only.");
+        if (string.IsNullOrWhiteSpace(tun2ProxyArchivePath) ||
+            string.IsNullOrWhiteSpace(wintunArchivePath))
+            throw new InvalidOperationException("The TUN proxy package paths are missing.");
+
+        var packageRoot = Path.GetFullPath(Path.Combine(
+            localAppData, "Assistant", "Vpn", "Tun2Proxy", "Packages"))
+            .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var tunArchive = Path.GetFullPath(tun2ProxyArchivePath);
+        var wintunArchive = Path.GetFullPath(wintunArchivePath);
+        if (!tunArchive.StartsWith(packageRoot, StringComparison.OrdinalIgnoreCase) ||
+            !wintunArchive.StartsWith(packageRoot, StringComparison.OrdinalIgnoreCase) ||
+            !Path.GetFileName(tunArchive).Equals("tun2proxy-0.8.10-windows-x64.zip", StringComparison.OrdinalIgnoreCase) ||
+            !Path.GetFileName(wintunArchive).Equals("wintun-0.14.1.zip", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("TUN proxy package path is not allowed.");
+
+        EnsureNoReparsePointInPath(packageRoot, Path.Combine(localAppData, "Assistant"));
+        var tunBytes = await ReadPinnedArchiveAsync(tunArchive, Tun2ProxySha256);
+        var wintunBytes = await ReadPinnedArchiveAsync(wintunArchive, WintunSha256);
+        try
+        {
+            var tunFileBytes = ReadUniqueArchiveEntry(tunBytes, "tun2proxy-bin.exe");
+            var wintunFileBytes = ReadUniqueArchiveEntry(wintunBytes, "wintun/bin/amd64/wintun.dll");
+            var expectedTunHash = Convert.ToHexString(SHA256.HashData(tunFileBytes)).ToLowerInvariant();
+            var expectedWintunHash = Convert.ToHexString(SHA256.HashData(wintunFileBytes)).ToLowerInvariant();
+
+            var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            var assistantRoot = Path.Combine(programFiles, "Assistant");
+            var vpnRoot = Path.Combine(assistantRoot, "Vpn");
+            var installRoot = Path.Combine(vpnRoot, "Tun2Proxy");
+            var installPath = Path.Combine(installRoot, Tun2ProxyVersion, "x64");
+            var executablePath = Path.Combine(installPath, "tun2proxy-bin.exe");
+            var wintunPath = Path.Combine(installPath, "wintun.dll");
+            var markerPath = Path.Combine(installPath, ".assistant-tun2proxy-install");
+
+            EnsureNoReparsePointInPath(installRoot, assistantRoot);
+            EnsureNoReparsePointInPath(installPath, assistantRoot);
+            EnsureNoReparsePointInPath(markerPath, assistantRoot);
+            EnsureNoReparsePointInPath(executablePath, assistantRoot);
+            EnsureNoReparsePointInPath(wintunPath, assistantRoot);
+
+            if (HasOnlyExpectedFiles(installPath, ".assistant-tun2proxy-install", "tun2proxy-bin.exe", "wintun.dll") &&
+                File.Exists(markerPath) &&
+                (await File.ReadAllLinesAsync(markerPath)).SequenceEqual(new[]
+                {
+                    Tun2ProxyVersion, Tun2ProxySha256, WintunVersion, WintunSha256,
+                    expectedTunHash, expectedWintunHash
+                }, StringComparer.OrdinalIgnoreCase) &&
+                FixedTimeHexEquals(ComputeFileSha256(executablePath), expectedTunHash) &&
+                FixedTimeHexEquals(ComputeFileSha256(wintunPath), expectedWintunHash))
+                return executablePath;
+
+            Directory.CreateDirectory(installRoot);
+            var stagingPath = Path.Combine(installRoot, ".install-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(stagingPath);
+            try
+            {
+                await File.WriteAllBytesAsync(Path.Combine(stagingPath, "tun2proxy-bin.exe"), tunFileBytes);
+                await File.WriteAllBytesAsync(Path.Combine(stagingPath, "wintun.dll"), wintunFileBytes);
+                var stagedTun = Path.Combine(stagingPath, "tun2proxy-bin.exe");
+                var stagedWintun = Path.Combine(stagingPath, "wintun.dll");
+                if (!FixedTimeHexEquals(ComputeFileSha256(stagedTun), expectedTunHash) ||
+                    !FixedTimeHexEquals(ComputeFileSha256(stagedWintun), expectedWintunHash))
+                    throw new CryptographicException("TUN proxy extracted files failed integrity validation.");
+
+                await File.WriteAllLinesAsync(Path.Combine(stagingPath, ".assistant-tun2proxy-install"),
+                    new[]
+                    {
+                        Tun2ProxyVersion, Tun2ProxySha256, WintunVersion, WintunSha256,
+                        expectedTunHash, expectedWintunHash
+                    }, new UTF8Encoding(false));
+
+                await SecureVpnSubtreeAsync(stagingPath, vpnRoot);
+                if (!HasOnlyExpectedFiles(stagingPath, ".assistant-tun2proxy-install", "tun2proxy-bin.exe", "wintun.dll"))
+                    throw new InvalidOperationException("TUN proxy staging directory contains unexpected files.");
+
+                var backupPath = installPath + ".old-" + Guid.NewGuid().ToString("N");
+                Directory.CreateDirectory(Path.GetDirectoryName(installPath)!);
+                if (Directory.Exists(installPath))
+                    Directory.Move(installPath, backupPath);
+                try
+                {
+                    Directory.Move(stagingPath, installPath);
+                    await SecureVpnSubtreeAsync(installPath, vpnRoot);
+                    if (!HasOnlyExpectedFiles(installPath, ".assistant-tun2proxy-install", "tun2proxy-bin.exe", "wintun.dll") ||
+                        !FixedTimeHexEquals(ComputeFileSha256(executablePath), expectedTunHash) ||
+                        !FixedTimeHexEquals(ComputeFileSha256(wintunPath), expectedWintunHash))
+                        throw new CryptographicException("TUN proxy post-install integrity validation failed.");
+                }
+                catch
+                {
+                    if (Directory.Exists(installPath))
+                        Directory.Delete(installPath, recursive: true);
+                    if (Directory.Exists(backupPath) && !Directory.Exists(installPath))
+                        Directory.Move(backupPath, installPath);
+                    throw;
+                }
+                TryDeleteBackupDirectory(backupPath);
+            }
+            finally
+            {
+                if (Directory.Exists(stagingPath))
+                    Directory.Delete(stagingPath, recursive: true);
+            }
+
+            return executablePath;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(tunBytes);
+            CryptographicOperations.ZeroMemory(wintunBytes);
+        }
+    }
+
+    private static async Task<byte[]> ReadPinnedArchiveAsync(string path, string expectedHash)
+    {
+        var info = new FileInfo(path);
+        if (!info.Exists || info.Length is <= 0 or > MaximumArchiveBytes)
+            throw new InvalidOperationException("TUN proxy archive size is invalid.");
+        var bytes = await File.ReadAllBytesAsync(path);
+        if (!HasExpectedHash(bytes, expectedHash))
+        {
+            CryptographicOperations.ZeroMemory(bytes);
+            throw new CryptographicException("TUN proxy archive checksum validation failed.");
+        }
+        return bytes;
+    }
+
+    private static byte[] ReadUniqueArchiveEntry(byte[] archiveBytes, string expectedPath)
+    {
+        using var stream = new MemoryStream(archiveBytes, writable: false);
+        using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+        var matches = archive.Entries.Where(entry =>
+            entry.FullName.Replace('\\', '/').Equals(expectedPath, StringComparison.OrdinalIgnoreCase) ||
+            entry.FullName.Replace('\\', '/').EndsWith("/" + expectedPath, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (matches.Length != 1 || matches[0].Length is <= 0 or > MaximumArchiveBytes)
+            throw new InvalidOperationException($"Required TUN proxy archive entry '{expectedPath}' is missing or ambiguous.");
+
+        using var input = matches[0].Open();
+        using var output = new MemoryStream();
+        input.CopyTo(output);
+        if (output.Length != matches[0].Length)
+            throw new InvalidDataException($"TUN proxy archive entry '{expectedPath}' was truncated.");
+        return output.ToArray();
+    }
+
     internal static async Task ReconcileDisabledKillSwitchPolicyAsync()
     {
         WfpKillSwitchServiceResponse status;
@@ -441,13 +783,21 @@ internal static class Program
 
     private static async Task<ulong> WaitForAssistantTunnelLuidAsync(
         Process engineProcess,
-        TimeSpan timeout)
+        TimeSpan timeout,
+        Process? tunnelProcess = null,
+        bool requireKnownTunnelAddresses = true)
     {
+        ArgumentNullException.ThrowIfNull(engineProcess);
+        if (timeout <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(timeout));
+
         var deadline = DateTimeOffset.UtcNow + timeout;
         while (DateTimeOffset.UtcNow < deadline)
         {
             if (engineProcess.HasExited)
                 throw new InvalidOperationException("VPN engine exited before its tunnel was ready.");
+            if (tunnelProcess is { HasExited: true })
+                throw new InvalidOperationException("TUN proxy exited before its network interface became ready.");
 
             var candidates = NetworkInterface.GetAllNetworkInterfaces()
                 .Where(network =>
@@ -464,10 +814,13 @@ internal static class Program
                 if (tunnel.OperationalStatus == OperationalStatus.Up)
                 {
                     var requireIpv6 = VpnRouteMonitor.IsIpv6RequiredForTunnel();
-                    var expectedAddresses = VpnRouteMonitor.GetRequiredTunnelAddresses(requireIpv6);
                     var properties = tunnel.GetIPProperties();
-                    var hasAddresses = expectedAddresses.All(expected =>
-                        properties.UnicastAddresses.Any(unicast => expected.Equals(unicast.Address)));
+                    var hasAddresses = !requireKnownTunnelAddresses ||
+                        VpnRouteMonitor.GetRequiredTunnelAddresses(requireIpv6).All(expected =>
+                            properties.UnicastAddresses.Any(unicast => expected.Equals(unicast.Address)));
+                    // The native core TUN uses fixed point-to-point addresses. An external
+                    // TUN adapter owns its own address assignment, so its readiness is
+                    // established by interface state plus verified system route selection.
                     if (hasAddresses && VpnRouteMonitor.IsTrafficRoutedThrough(tunnel))
                     {
                         var ipv4 = properties.GetIPv4Properties()
@@ -523,43 +876,78 @@ internal static class Program
         StreamReader reader,
         StreamWriter writer,
         Process engineProcess,
-        bool killSwitchEnabled = false)
+        bool killSwitchEnabled = false,
+        Process? tunnelProcess = null)
     {
         ArgumentNullException.ThrowIfNull(reader);
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(engineProcess);
 
-        var processExit = engineProcess.WaitForExitAsync();
+        // A proxy-backed TUN session is healthy only while both the core and
+        // tun2proxy are alive. Treat an exit of either process as a session failure
+        // and stop its sibling before reporting the disconnect to the UI.
+        var engineExit = engineProcess.WaitForExitAsync();
+        var tunnelExit = tunnelProcess?.WaitForExitAsync();
+
+        async Task StopProcessAsync(Process? process)
+        {
+            if (process is null)
+                return;
+
+            if (tunnelProcess is not null && ReferenceEquals(process, tunnelProcess))
+            {
+                await StopTun2ProxyAsync(process);
+                return;
+            }
+
+            try
+            {
+                if (!process.HasExited)
+                    process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync();
+            }
+            catch (InvalidOperationException)
+            {
+                // The process may have exited between HasExited and Kill.
+            }
+        }
+
         while (true)
         {
             using var readCancellation = new CancellationTokenSource();
             var readCommand = ReadBoundedLineAsync(
                 reader, 128 * 1024, readCancellation.Token);
-            var completed = await Task.WhenAny(processExit, readCommand);
+            var completed = tunnelExit is null
+                ? await Task.WhenAny(engineExit, readCommand)
+                : await Task.WhenAny(engineExit, tunnelExit, readCommand);
 
-            if (completed == processExit)
+            if (completed == engineExit || (tunnelExit is not null && completed == tunnelExit))
             {
                 readCancellation.Cancel();
                 try { await readCommand; }
                 catch (OperationCanceledException) { }
 
-                await processExit;
+                await StopProcessAsync(tunnelProcess);
+                await StopProcessAsync(engineProcess);
                 await SendAsync(writer, "exited", null);
                 break;
             }
 
             var nextLine = await readCommand;
             if (nextLine is null)
+            {
+                await StopProcessAsync(tunnelProcess);
+                await StopProcessAsync(engineProcess);
                 break;
+            }
 
             var nextCommand = JsonSerializer.Deserialize<BrokerCommand>(nextLine, JsonOptions);
             var command = nextCommand?.Command;
             if (command is not ("stop" or "disarm"))
                 continue;
 
-            if (!engineProcess.HasExited)
-                engineProcess.Kill(entireProcessTree: true);
-            await engineProcess.WaitForExitAsync();
+            await StopProcessAsync(tunnelProcess);
+            await StopProcessAsync(engineProcess);
 
             if (killSwitchEnabled || command == "disarm")
             {
@@ -1606,10 +1994,60 @@ internal static class Program
         }
     }
 
+    private static async Task StopTun2ProxyAsync(Process process)
+    {
+        ArgumentNullException.ThrowIfNull(process);
+        if (process.HasExited)
+            return;
+
+        // tun2proxy owns Windows routes. Send CTRL+BREAK to its private hidden console
+        // first so its shutdown handlers can remove those routes and close Wintun.
+        var attached = false;
+        try
+        {
+            attached = AttachConsole(checked((uint)process.Id));
+            if (attached)
+                _ = GenerateConsoleCtrlEvent(1, checked((uint)process.Id));
+        }
+        catch (Win32Exception)
+        {
+            // Fall back to forced termination if the child console is unavailable.
+        }
+        finally
+        {
+            if (attached)
+                _ = FreeConsole();
+        }
+
+        try
+        {
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(6));
+            return;
+        }
+        catch (TimeoutException)
+        {
+            // A hung adapter must not keep the VPN session alive indefinitely.
+        }
+        catch (InvalidOperationException)
+        {
+            return;
+        }
+
+        try
+        {
+            if (!process.HasExited)
+                process.Kill(entireProcessTree: true);
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch (InvalidOperationException) when (process.HasExited)
+        {
+        }
+    }
     internal static Process StartEngineInKillOnCloseJob(
         string enginePath,
         IReadOnlyList<string> arguments,
-        SafeFileHandle jobHandle)
+        SafeFileHandle jobHandle,
+        bool createHiddenConsole = false)
     {
         var commandLine = new StringBuilder(QuoteWindowsArgument(enginePath));
         foreach (var argument in arguments)
@@ -1620,6 +2058,8 @@ internal static class Program
 
         const uint createSuspended = 0x00000004;
         const uint createNoWindow = 0x08000000;
+        const uint createNewConsole = 0x00000010;
+        const uint createNewProcessGroup = 0x00000200;
         const uint extendedStartupInfoPresent = 0x00080000;
         const int procThreadAttributeJobList = 0x0002000D;
 
@@ -1662,7 +2102,9 @@ internal static class Program
             {
                 StartupInfo = new StartupInfo
                 {
-                    Size = Marshal.SizeOf<StartupInfoEx>()
+                    Size = Marshal.SizeOf<StartupInfoEx>(),
+                    Flags = createHiddenConsole ? 0x00000001u : 0,
+                    ShowWindow = 0
                 },
                 AttributeList = attributeList
             };
@@ -1673,7 +2115,8 @@ internal static class Program
                     IntPtr.Zero,
                     IntPtr.Zero,
                     false,
-                    createSuspended | createNoWindow | extendedStartupInfoPresent,
+                    createSuspended | extendedStartupInfoPresent |
+                    (createHiddenConsole ? createNewConsole | createNewProcessGroup : createNoWindow),
                     IntPtr.Zero,
                     Path.GetDirectoryName(enginePath),
                     ref startupInfo,
@@ -1788,7 +2231,11 @@ internal static class Program
         string? Address = null,
         string? Engine = null,
         string? DnsProfile = null,
-        bool KillSwitchEnabled = false);
+        bool KillSwitchEnabled = false,
+        string? CustomDnsAddresses = null,
+        string? Tun2ProxyArchivePath = null,
+        string? WintunArchivePath = null,
+        string? TunnelBackend = "native");
 
     private sealed record BrokerResponse(string Status, string? Message);
 
@@ -2000,6 +2447,18 @@ internal static class Program
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern uint ResumeThread(IntPtr thread);
+    
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AttachConsole(uint processId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GenerateConsoleCtrlEvent(uint controlEvent, uint processGroupId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool FreeConsole();
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

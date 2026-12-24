@@ -176,6 +176,53 @@ public sealed class WfpPolicyPlanBuilderTests
 
 
     [Fact]
+    public void RejectsLinkLocalIpv4AddressForExternalTunnelPermits()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            WfpPolicyPlanBuilder.Create(
+                TunnelLuid,
+                EnginePath,
+                Endpoint("1.1.1.1"),
+                new[]
+                {
+                    IPAddress.Parse("169.254.10.20"),
+                    IPAddress.Parse("fd77:77::2")
+                }));
+    }
+
+    [Fact]
+    public void BindsTun2ProxyPermitsToItsVerifiedRuntimeAddresses()
+    {
+        var addresses = new[]
+        {
+            IPAddress.Parse("10.77.0.2"),
+            IPAddress.Parse("fd77:77::2")
+        };
+        var plan = WfpPolicyPlanBuilder.Create(
+            TunnelLuid, EnginePath, Endpoint("1.1.1.1"), addresses);
+
+        WfpFilterInstaller.ValidatePlan(plan);
+        var dynamicRules = plan.Rules.Where(rule => !rule.Persistent).ToArray();
+        Assert.Equal(8, dynamicRules.Length);
+        Assert.All(dynamicRules, rule =>
+        {
+            Assert.True(WfpPolicyIdentity.OwnsFilter(rule.Key));
+            Assert.Contains(rule.Conditions, condition =>
+                condition.Field == WfpConditionField.LocalAddress &&
+                condition.Address is not null &&
+                addresses.Contains(condition.Address));
+        });
+        Assert.DoesNotContain(dynamicRules, rule =>
+            rule.Conditions.Any(condition =>
+                condition.Field == WfpConditionField.LocalAddress &&
+                (condition.Address!.Equals(IPAddress.Parse("172.19.0.1")) ||
+                 condition.Address.Equals(IPAddress.Parse("fdfe:dcba:9876::1")))));
+        Assert.Equal(8, dynamicRules.Select(rule => rule.Key).Distinct().Count());
+        Assert.All(dynamicRules, rule =>
+            Assert.Contains(rule.Key, WfpPolicyIdentity.GetDynamicFilterKeys()));
+    }
+
+    [Fact]
     public void TunnelReauthorizationUsesOppositeDirectionInterfaceAndExplicitFlag()
     {
         var plan = CreatePlan("1.1.1.1", VpnTransportProtocol.Tcp, 443);

@@ -884,10 +884,30 @@
 
                     <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
                         <StackPanel>
+                            <TextBlock Text="СЕТЕВОЙ ДВИЖОК" Foreground="#C084FC"
+                                       FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
+                            <TextBlock Text="Движок подключения" Style="{StaticResource VpnSectionTitle}"/>
+                            <TextBlock Text="Выберите сетевое ядро. Автоматический режим подбирает совместимое ядро по типу сервера."
+                                       Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                       TextWrapping="Wrap" Margin="0,4,0,10"/>
+                            <ComboBox x:Name="VpnEngineModeCombo" Style="{StaticResource VpnSettingsComboBox}"
+                                      SelectedValuePath="Tag" SelectionChanged="VpnEngineModeCombo_SelectionChanged">
+                                <ComboBoxItem Content="Автоматически · рекомендуется" Tag="automatic"/>
+                                <ComboBoxItem Content="Xray Core" Tag="xray"/>
+                                <ComboBoxItem Content="sing-box Core" Tag="sing-box"/>
+                            </ComboBox>
+                            <TextBlock x:Name="VpnEngineModeStatusText"
+                                       Text="Движок будет применён при следующем подключении."
+                                       Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
+                        <StackPanel>
                             <TextBlock Text="СЕТЬ И DNS" Foreground="#C084FC"
                                        FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
                             <TextBlock Text="DNS-сервер" Style="{StaticResource VpnSectionTitle}"/>
-                            <TextBlock Text="Используются публичные DNS-адреса из активных настроек Windows. Локальные адреса роутера исключаются, чтобы DNS не обходил удалённый туннель."
+                            <TextBlock Text="Выберите DNS-профиль или задайте собственные IP-адреса. DNS-запросы направляются через выбранный сервер в соответствии с маршрутом VPN."
                                        Foreground="{StaticResource VpnMuted}" FontSize="11"
                                        TextWrapping="Wrap" Margin="0,4,0,10"/>
                             <ComboBox x:Name="DnsProfileCombo" Style="{StaticResource VpnSettingsComboBox}" SelectedValuePath="Tag" SelectedIndex="1" SelectionChanged="DnsProfileCombo_SelectionChanged">
@@ -895,7 +915,23 @@
                                 <ComboBoxItem Content="Cloudflare · 1.1.1.1" Tag="cloudflare"/>
                                 <ComboBoxItem Content="Google · 8.8.8.8" Tag="google"/>
                                 <ComboBoxItem Content="Quad9 · 9.9.9.9" Tag="quad9"/>
+                                <ComboBoxItem Content="Свой DNS · локальный сервер" Tag="custom"/>
                             </ComboBox>
+                            <StackPanel x:Name="CustomDnsEditorPanel" Visibility="Collapsed" Margin="0,10,0,0">
+                                <TextBlock Text="Адреса DNS-серверов" Foreground="{StaticResource VpnMuted}"
+                                           FontSize="11" Margin="0,0,0,6"/>
+                                <TextBox x:Name="CustomDnsAddressesTextBox" Height="42"
+                                         Padding="12,9" FontSize="13"
+                                         Background="#08060D" Foreground="{StaticResource VpnText}"
+                                         BorderBrush="{StaticResource VpnStroke}" BorderThickness="1"
+                                         CaretBrush="#C084FC" SelectionBrush="#6D28D9"
+                                         ToolTip="Например: 192.168.1.1 или 10.0.0.53"/>
+                                <TextBlock Text="Укажите 1–4 IP-адреса через запятую. Поддерживаются IPv4 и IPv6, включая приватные адреса локальной сети. DNS должен быть доступен через VPN-маршрут."
+                                           Foreground="{StaticResource VpnMuted}" FontSize="10"
+                                           TextWrapping="Wrap" Margin="0,6,0,8"/>
+                                <Button Content="Сохранить DNS" Style="{StaticResource VpnSecondaryButton}"
+                                        HorizontalAlignment="Left" Click="ApplyCustomDns_Click"/>
+                            </StackPanel>
                             <TextBlock x:Name="DnsSettingsStatusText"
                                        Text="Профиль применяется при следующем подключении VPN."
                                        Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,8,0,0"/>
