@@ -84,9 +84,6 @@
                                 <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
                                                  To="1.004" Duration="0:0:0.18"
                                                  EasingFunction="{StaticResource AssistantMotionEase}"/>
-                                <ColorAnimation Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)"
-                                                To="#70428D" Duration="0:0:0.18"
-                                                EasingFunction="{StaticResource AssistantMotionEase}"/>
                             </Storyboard>
                         </BeginStoryboard>
                     </Trigger.EnterActions>
@@ -99,9 +96,6 @@
                                 <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
                                                  To="1" Duration="0:0:0.16"
                                                  EasingFunction="{StaticResource AssistantMotionEase}"/>
-                                <ColorAnimation Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)"
-                                                To="#352044" Duration="0:0:0.16"
-                                                EasingFunction="{StaticResource AssistantMotionEase}"/>
                             </Storyboard>
                         </BeginStoryboard>
                     </Trigger.ExitActions>
