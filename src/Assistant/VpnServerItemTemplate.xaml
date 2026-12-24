@@ -119,10 +119,10 @@
                     </Border>
                 </Grid>
             </Border>
-            <Border x:Name="ServerSelectedOverlay" Background="#A855F7" BorderBrush="#D8B4FE"
+            <Border x:Name="ServerSelectedOverlay" Background="#8B5CB8" BorderBrush="#76528F"
                     BorderThickness="1.5" CornerRadius="12" Opacity="0" IsHitTestVisible="False"/>
             <Border x:Name="ServerSelectedMarker" Width="3" Margin="1,8,0,8"
-                    HorizontalAlignment="Left" Background="#E9D5FF"
+                    HorizontalAlignment="Left" Background="#B98AE5"
                     CornerRadius="2" Opacity="0" IsHitTestVisible="False"/>
         </Grid>
     </DataTemplate>
