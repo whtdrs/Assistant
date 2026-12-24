@@ -37,8 +37,23 @@ public sealed record VpnRoutingRule
         string value,
         VpnRoutingAction action)
     {
+        if (!Enum.IsDefined(matchType))
+            throw new ArgumentOutOfRangeException(nameof(matchType));
+        if (!Enum.IsDefined(action))
+            throw new ArgumentOutOfRangeException(nameof(action));
+        if (string.IsNullOrWhiteSpace(value))
+            throw new ArgumentException("Значение правила маршрутизации не может быть пустым.", nameof(value));
+
+        var trimmed = value.Trim();
+        Value = matchType switch
+        {
+            VpnRoutingMatchType.Domain or VpnRoutingMatchType.DomainSuffix => NormalizeDomain(trimmed),
+            VpnRoutingMatchType.DomainKeyword => NormalizeKeyword(trimmed),
+            VpnRoutingMatchType.IpCidr => NormalizeCidr(trimmed),
+            VpnRoutingMatchType.ProcessName => NormalizeProcessName(trimmed),
+            _ => throw new ArgumentOutOfRangeException(nameof(matchType))
+        };
         MatchType = matchType;
-        Value = value;
         Action = action;
     }
 
@@ -49,31 +64,7 @@ public sealed record VpnRoutingRule
     public static VpnRoutingRule Create(
         VpnRoutingMatchType matchType,
         string value,
-        VpnRoutingAction action)
-    {
-        if (!Enum.IsDefined(matchType))
-            throw new ArgumentOutOfRangeException(nameof(matchType));
-        if (!Enum.IsDefined(action))
-            throw new ArgumentOutOfRangeException(nameof(action));
-        if (string.IsNullOrWhiteSpace(value))
-            throw new ArgumentException("Значение правила маршрутизации не может быть пустым.", nameof(value));
-
-        var trimmed = value.Trim();
-        var normalized = matchType switch
-        {
-            VpnRoutingMatchType.Domain or VpnRoutingMatchType.DomainSuffix =>
-                NormalizeDomain(trimmed),
-            VpnRoutingMatchType.DomainKeyword =>
-                NormalizeKeyword(trimmed),
-            VpnRoutingMatchType.IpCidr =>
-                NormalizeCidr(trimmed),
-            VpnRoutingMatchType.ProcessName =>
-                NormalizeProcessName(trimmed),
-            _ => throw new ArgumentOutOfRangeException(nameof(matchType))
-        };
-
-        return new VpnRoutingRule(matchType, normalized, action);
-    }
+        VpnRoutingAction action) => new(matchType, value, action);
 
     private static string NormalizeDomain(string value)
     {
