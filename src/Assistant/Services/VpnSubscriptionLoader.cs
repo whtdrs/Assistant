@@ -29,26 +29,23 @@ public sealed class VpnSubscriptionLoader
         VpnSubscription subscription,
         CancellationToken cancellationToken = default)
     {
+        if (subscription.Address.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("VPN-подписки можно загружать только по HTTPS.");
+
         string text;
-        if (Uri.TryCreate(subscription.Address, UriKind.Absolute, out var source))
+        if (Uri.TryCreate(subscription.Address, UriKind.Absolute, out var source) &&
+            source.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
         {
-            if (source.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase))
-            {
-                text = await DownloadAsync(source, cancellationToken);
-            }
-            else if (SupportedSchemes.Contains(source.Scheme))
-            {
-                text = subscription.Address;
-            }
-            else
-            {
-                throw new InvalidOperationException("Этот формат VPN-ссылки пока не поддерживается.");
-            }
+            text = await DownloadAsync(source, cancellationToken);
+        }
+        else if (Uri.TryCreate(subscription.Address, UriKind.Absolute, out source) &&
+                 SupportedSchemes.Contains(source.Scheme))
+        {
+            text = subscription.Address;
         }
         else
         {
-            // Some providers expose the subscription body itself as a Base64 string,
-            // rather than providing an HTTPS URL. ParseContent validates its contents.
+            // Inline JSON, YAML and Base64 subscription bodies are content, not URLs.
             text = subscription.Address;
         }
 
@@ -106,6 +103,11 @@ public sealed class VpnSubscriptionLoader
         if (candidate.Length == 0)
             throw new InvalidOperationException("Подписка пуста.");
 
+        if (candidate.StartsWith("{", StringComparison.Ordinal))
+            return SingBoxJsonImporter.Parse(candidate, sourceId);
+        if (LooksLikeClashYaml(candidate))
+            return ClashYamlImporter.Parse(candidate, sourceId);
+
         var lines = candidate.Split(new[] { '\r', '\n' },
             StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
@@ -116,7 +118,13 @@ public sealed class VpnSubscriptionLoader
         var decoded = TryDecodeBase64(candidate);
         if (decoded is not null)
         {
-            lines = decoded.Split(new[] { '\r', '\n' },
+            var decodedContent = decoded.Trim().Trim('\uFEFF');
+            if (decodedContent.StartsWith("{", StringComparison.Ordinal))
+                return SingBoxJsonImporter.Parse(decodedContent, sourceId);
+            if (LooksLikeClashYaml(decodedContent))
+                return ClashYamlImporter.Parse(decodedContent, sourceId);
+
+            lines = decodedContent.Split(new[] { '\r', '\n' },
                 StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             parsed = ParseLines(lines, sourceId);
             if (parsed.Count > 0)
@@ -124,8 +132,13 @@ public sealed class VpnSubscriptionLoader
         }
 
         throw new InvalidOperationException(
-            "В подписке не найдено поддерживаемых серверов (VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC).");
+            "В подписке не найдено поддерживаемых серверов или конфигураций (VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC, sing-box JSON, Clash YAML).");
     }
+
+    private static bool LooksLikeClashYaml(string content) =>
+        content.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+            .Any(line => !char.IsWhiteSpace(line[0]) &&
+                         line.StartsWith("proxies:", StringComparison.Ordinal));
 
     private static List<VpnServer> ParseLines(IEnumerable<string> lines, string sourceId)
     {

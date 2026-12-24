@@ -17,14 +17,22 @@ public sealed class VpnEngineService : IVpnEngine
     private readonly XrayCoreInstaller _installer = new();
     private readonly SingBoxCoreInstaller _singBoxInstaller = new();
     private readonly SemaphoreSlim _operationGate = new(1, 1);
+    private readonly SemaphoreSlim _cleanupGate = new(1, 1);
+    private readonly SemaphoreSlim _reconnectGate = new(1, 1);
 
     private Process? _brokerProcess;
     private NamedPipeClientStream? _pipe;
     private StreamReader? _reader;
     private StreamWriter? _writer;
     private Task? _monitorTask;
+    private Task? _tunnelMonitorTask;
+    private CancellationTokenSource? _tunnelMonitorCancellation;
     private TaskCompletionSource<string>? _brokerExit;
-    private bool _disposed;
+    private int _sessionGeneration;
+    private volatile bool _disposed;
+    private volatile bool _intentionalDisconnect;
+    private VpnServer? _lastServer;
+    private CancellationTokenSource? _reconnectCancellation;
 
     public bool IsConnected { get; private set; }
 
@@ -35,11 +43,16 @@ public sealed class VpnEngineService : IVpnEngine
         CancellationToken cancellationToken = default)
     {
         await _operationGate.WaitAsync(cancellationToken);
+        var sessionId = 0;
         try
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (IsConnected || _pipe is not null)
                 throw new InvalidOperationException("VPN уже подключается или подключён.");
+
+            sessionId = Interlocked.Increment(ref _sessionGeneration);
+            _intentionalDisconnect = false;
+            _lastServer = server;
 
             var useSingBox = server.Protocol.Equals("hysteria2", StringComparison.OrdinalIgnoreCase) ||
                              server.Protocol.Equals("hy2", StringComparison.OrdinalIgnoreCase) ||
@@ -106,7 +119,8 @@ public sealed class VpnEngineService : IVpnEngine
                 archivePath,
                 server.Protocol,
                 server.Address,
-                engine);
+                engine,
+                VpnSettingsStore.Load().DnsProfile);
 
             await _writer.WriteLineAsync(JsonSerializer.Serialize(command, JsonOptions));
 
@@ -128,14 +142,20 @@ public sealed class VpnEngineService : IVpnEngine
                     "VPN-движок запустился, но сетевой адаптер не появился. Проверьте настройки Windows и сервер.");
 
             IsConnected = true;
-            _brokerExit = new TaskCompletionSource<string>(
+            var brokerExit = new TaskCompletionSource<string>(
                 TaskCreationOptions.RunContinuationsAsynchronously);
-            _monitorTask = MonitorBrokerAsync();
+            _brokerExit = brokerExit;
+            var activeReader = _reader
+                ?? throw new InvalidOperationException("Не удалось открыть канал состояния VPN.");
+            _monitorTask = MonitorBrokerAsync(sessionId, activeReader, brokerExit);
+            _tunnelMonitorCancellation = new CancellationTokenSource();
+            _tunnelMonitorTask = MonitorTunnelAsync(sessionId, _tunnelMonitorCancellation.Token);
             StatusChanged?.Invoke("VPN подключён.");
         }
         catch
         {
-            await CloseBrokerPipeAsync();
+            if (sessionId != 0)
+                await CloseBrokerPipeAsync(sessionId);
             throw;
         }
         finally
@@ -146,9 +166,13 @@ public sealed class VpnEngineService : IVpnEngine
 
     public async Task DisconnectAsync()
     {
+        _intentionalDisconnect = true;
+        try { _reconnectCancellation?.Cancel(); } catch { }
         await _operationGate.WaitAsync();
+        var sessionId = Volatile.Read(ref _sessionGeneration);
         try
         {
+            _intentionalDisconnect = true;
             if (_writer is null || _pipe is null)
             {
                 IsConnected = false;
@@ -173,7 +197,7 @@ public sealed class VpnEngineService : IVpnEngine
             }
             finally
             {
-                await CloseBrokerPipeAsync();
+                await CloseBrokerPipeAsync(sessionId);
                 IsConnected = false;
                 StatusChanged?.Invoke("VPN отключён.");
             }
@@ -196,12 +220,7 @@ public sealed class VpnEngineService : IVpnEngine
 
             try
             {
-                var tunnelFound = NetworkInterface.GetAllNetworkInterfaces().Any(network =>
-                    network.OperationalStatus == OperationalStatus.Up &&
-                    (network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
-                     network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase)));
-
-                if (tunnelFound)
+                if (IsAssistantTunnelUp())
                     return true;
             }
             catch
@@ -214,28 +233,28 @@ public sealed class VpnEngineService : IVpnEngine
         return false;
     }
 
-    private async Task MonitorBrokerAsync()
+    private async Task MonitorBrokerAsync(int sessionId, StreamReader reader, TaskCompletionSource<string> brokerExit)
     {
         var unexpectedEnd = true;
         try
         {
-            while (_reader is not null)
+            while (sessionId == Volatile.Read(ref _sessionGeneration))
             {
-                var line = await _reader.ReadLineAsync();
-                if (line is null)
+                var line = await reader.ReadLineAsync();
+                if (line is null || sessionId != Volatile.Read(ref _sessionGeneration))
                     break;
 
                 var response = JsonSerializer.Deserialize<BrokerResponse>(line, JsonOptions);
                 if (response?.Status == "stopped")
                 {
-                    _brokerExit?.TrySetResult("stopped");
+                    brokerExit.TrySetResult("stopped");
                     unexpectedEnd = false;
                     break;
                 }
 
                 if (response?.Status == "exited" || response?.Status == "error")
                 {
-                    _brokerExit?.TrySetResult(response.Status);
+                    brokerExit.TrySetResult(response.Status);
                     IsConnected = false;
                     StatusChanged?.Invoke("VPN-соединение прервано.");
                     break;
@@ -247,47 +266,166 @@ public sealed class VpnEngineService : IVpnEngine
         }
         finally
         {
-            if (unexpectedEnd)
+            if (unexpectedEnd && sessionId == Volatile.Read(ref _sessionGeneration))
             {
                 IsConnected = false;
-                await CloseBrokerPipeAsync();
+                await CloseBrokerPipeAsync(sessionId);
                 StatusChanged?.Invoke("VPN-соединение завершено.");
+                if (!_intentionalDisconnect && VpnSettingsStore.Load().AutoReconnect &&
+                    _lastServer is not null && !_disposed)
+                {
+                    await AttemptReconnectAsync(_lastServer);
+                }
             }
         }
     }
 
-    private async Task CloseBrokerPipeAsync()
+    private async Task MonitorTunnelAsync(int sessionId, CancellationToken cancellationToken)
+    {
+        var consecutiveMisses = 0;
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested &&
+                   sessionId == Volatile.Read(ref _sessionGeneration))
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+                if (sessionId != Volatile.Read(ref _sessionGeneration) || !IsConnected)
+                    return;
+
+                if (IsAssistantTunnelUp())
+                {
+                    consecutiveMisses = 0;
+                    continue;
+                }
+
+                consecutiveMisses++;
+                if (consecutiveMisses < 3)
+                    continue;
+
+                IsConnected = false;
+                StatusChanged?.Invoke("VPN-туннель потерян: сетевой адаптер исчез или отключён.");
+                await CloseBrokerPipeAsync(sessionId);
+                return;
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    private static bool IsAssistantTunnelUp()
     {
         try
         {
-            _writer?.Dispose();
-            _reader?.Dispose();
-            _pipe?.Dispose();
+            return NetworkInterface.GetAllNetworkInterfaces().Any(network =>
+                network.OperationalStatus == OperationalStatus.Up &&
+                (network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
+                 network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase)));
         }
-        catch
+        catch (NetworkInformationException)
         {
+            return false;
         }
+    }
 
-        _writer = null;
-        _reader = null;
-        _pipe = null;
+    private async Task AttemptReconnectAsync(VpnServer server)
+    {
+        if (!await _reconnectGate.WaitAsync(0))
+            return;
 
-        if (_brokerProcess is not null)
+        using var cancellation = new CancellationTokenSource();
+        _reconnectCancellation = cancellation;
+        var delays = new[] { 2, 4, 8, 16, 30 };
+
+        try
         {
-            try
+            for (var attempt = 0; attempt < delays.Length; attempt++)
             {
-                await _brokerProcess.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
-            }
-            catch
-            {
+                if (_intentionalDisconnect || cancellation.IsCancellationRequested || _disposed)
+                    return;
+
+                StatusChanged?.Invoke($"Связь потеряна. Повторное подключение через {delays[attempt]} с…");
+                await Task.Delay(TimeSpan.FromSeconds(delays[attempt]), cancellation.Token);
+
+                if (_intentionalDisconnect || _disposed)
+                    return;
+
+                try
+                {
+                    StatusChanged?.Invoke($"Восстанавливаю VPN · попытка {attempt + 1}/{delays.Length}…");
+                    await ConnectAsync(server, cancellation.Token);
+                    return;
+                }
+                catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (InvalidOperationException) when (IsConnected || _pipe is not null)
+                {
+                    return;
+                }
+                catch (Exception exception)
+                {
+                    StatusChanged?.Invoke($"Не удалось восстановить VPN: {exception.Message}");
+                }
             }
 
-            _brokerProcess.Dispose();
+            StatusChanged?.Invoke("Автовосстановление остановлено после 5 неудачных попыток.");
+        }
+        finally
+        {
+            if (ReferenceEquals(_reconnectCancellation, cancellation))
+                _reconnectCancellation = null;
+            _reconnectGate.Release();
+        }
+    }
+
+    private async Task CloseBrokerPipeAsync(int sessionId)
+    {
+        await _cleanupGate.WaitAsync();
+        try
+        {
+            if (sessionId != Volatile.Read(ref _sessionGeneration))
+                return;
+
+            var tunnelMonitorCancellation = _tunnelMonitorCancellation;
+            _tunnelMonitorCancellation = null;
+            _tunnelMonitorTask = null;
+            tunnelMonitorCancellation?.Cancel();
+            tunnelMonitorCancellation?.Dispose();
+
+            var writer = _writer;
+            var reader = _reader;
+            var pipe = _pipe;
+            var brokerProcess = _brokerProcess;
+            _writer = null;
+            _reader = null;
+            _pipe = null;
             _brokerProcess = null;
-        }
+            _monitorTask = null;
+            _brokerExit = null;
 
-        _monitorTask = null;
-        _brokerExit = null;
+            try { writer?.Dispose(); } catch { }
+            try { reader?.Dispose(); } catch { }
+            try { pipe?.Dispose(); } catch { }
+
+            if (brokerProcess is not null)
+            {
+                try
+                {
+                    await brokerProcess.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+                }
+                catch
+                {
+                }
+
+                brokerProcess.Dispose();
+            }
+        }
+        finally
+        {
+            _cleanupGate.Release();
+        }
     }
 
     public async ValueTask DisposeAsync()
@@ -297,7 +435,8 @@ public sealed class VpnEngineService : IVpnEngine
 
         await DisconnectAsync();
         _disposed = true;
-        _operationGate.Dispose();
+        // These gates may still be observed by completion continuations from monitor tasks.
+        // Keep them alive for the lifetime of this service instance.
     }
 
     private sealed record BrokerCommand(
@@ -305,7 +444,8 @@ public sealed class VpnEngineService : IVpnEngine
         string? ArchivePath = null,
         string? Protocol = null,
         string? Address = null,
-        string? Engine = null);
+        string? Engine = null,
+        string? DnsProfile = null);
 
     private sealed record BrokerResponse(string Status, string? Message);
 }

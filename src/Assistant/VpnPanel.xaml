@@ -64,9 +64,9 @@
         </Style>
 
         <Style x:Key="VpnInput" TargetType="TextBox">
-            <Setter Property="Height" Value="42"/>
-            <Setter Property="Padding" Value="13,0"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Height" Value="88"/>
+            <Setter Property="Padding" Value="13,10"/>
+            <Setter Property="VerticalContentAlignment" Value="Top"/>
             <Setter Property="Background" Value="#050407"/>
             <Setter Property="Foreground" Value="#F5EFFA"/>
             <Setter Property="CaretBrush" Value="#C084FC"/>
@@ -80,7 +80,7 @@
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="9">
                             <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
-                                          VerticalAlignment="Center"/>
+                                          VerticalAlignment="Stretch"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsKeyboardFocused" Value="True">
@@ -145,15 +145,43 @@
         </Grid.RowDefinitions>
 
         <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
             <StackPanel>
                 <TextBlock Text="VPN" Foreground="#F8F4FA"
                            FontFamily="Segoe UI Semibold" FontSize="27"/>
                 <TextBlock Text="Защищённое подключение и управление серверами"
                            Foreground="{StaticResource VpnMuted}" FontSize="13" Margin="0,5,0,0"/>
             </StackPanel>
+            <Button Grid.Column="1" Width="42" Height="42" Margin="0,2,2,0"
+                    Click="OpenVpnSettings_Click" ToolTip="Настройки VPN"
+                    Background="#130D1C" Foreground="#D8B4FE"
+                    BorderBrush="#39264B" BorderThickness="1" Cursor="Hand">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="GearSurface" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="GearSurface" Property="Background" Value="#241333"/>
+                                <Setter TargetName="GearSurface" Property="BorderBrush" Value="#8B5CF6"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="GearSurface" Property="Opacity" Value="0.7"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+                <TextBlock Text="⚙" FontFamily="Segoe UI Symbol" FontSize="20"/>
+            </Button>
         </Grid>
 
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"
+        <ScrollViewer x:Name="VpnMainContent" Grid.Row="2" VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
                 <!-- Main VPN power control -->
@@ -245,7 +273,7 @@
                         </Grid.RowDefinitions>
                         <StackPanel>
                             <TextBlock Text="Добавить подключение" Style="{StaticResource VpnSectionTitle}"/>
-                            <TextBlock Text="Вставьте ссылку подписки или ссылку на отдельный сервер."
+                            <TextBlock Text="Вставьте ссылку, Base64-подписку, sing-box JSON или Clash YAML."
                                        Foreground="{StaticResource VpnMuted}" FontSize="12" Margin="0,4,0,0"/>
                         </StackPanel>
                         <Grid Grid.Row="2">
@@ -257,7 +285,8 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <TextBox x:Name="SubscriptionInput" Grid.Column="0" Style="{StaticResource VpnInput}"
-                                     ToolTip="https://… или vless://, vmess://, trojan://, ss://"/>
+                                     AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                     ToolTip="HTTPS, VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC, sing-box JSON или Clash YAML"/>
                             <Button x:Name="AddSubscriptionButton" Grid.Column="2" Content="Добавить"
                                     Style="{StaticResource VpnActionButton}"
                                     Click="AddSubscription_Click"/>
@@ -382,5 +411,124 @@
                            Foreground="#6F6479" FontSize="10" Margin="3,12,0,4"/>
             </StackPanel>
         </ScrollViewer>
+        <Grid x:Name="VpnSettingsView" Grid.RowSpan="3" Visibility="Collapsed"
+              Panel.ZIndex="10" Background="#F507060A">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <Grid Margin="0,0,0,20">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Width="42" Height="42" Click="CloseVpnSettings_Click"
+                                Background="#130D1C" Foreground="#D8B4FE"
+                                BorderBrush="#39264B" BorderThickness="1" Cursor="Hand"
+                                ToolTip="Вернуться к VPN">
+                            <TextBlock Text="‹" FontSize="28" Margin="0,-5,0,0"/>
+                        </Button>
+                        <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="Настройки VPN" Foreground="#F8F4FA"
+                                       FontFamily="Segoe UI Semibold" FontSize="25"/>
+                            <TextBlock Text="Управление подключением, безопасностью и поведением VPN"
+                                       Foreground="{StaticResource VpnMuted}" FontSize="12" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="ПОДКЛЮЧЕНИЕ" Foreground="#C084FC"
+                                       FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
+                            <Grid Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Автоматическое подключение"
+                                               Style="{StaticResource VpnSectionTitle}"/>
+                                    <TextBlock Text="Подключение при запуске Assistant пока не включено: сначала нужно безопасно сохранять и восстанавливать выбранный профиль."
+                                               Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <TextBlock Text="Позже" Grid.Column="1" Foreground="#8B7B98"
+                                           FontSize="10" VerticalAlignment="Center"/>
+                            </Grid>
+                            <Border Height="1" Background="#2B1D38" Margin="0,0,0,14"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Повторное подключение"
+                                               Style="{StaticResource VpnSectionTitle}"/>
+                                    <TextBlock Text="Повторять подключение к последнему серверу, если VPN-движок аварийно завершится. Ручное отключение отменяет восстановление."
+                                               Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                               TextWrapping="Wrap" Margin="0,4,12,0"/>
+                                </StackPanel>
+                                <CheckBox x:Name="AutoReconnectCheckBox" Grid.Column="1"
+                                          VerticalAlignment="Center" IsChecked="False"
+                                          Checked="AutoReconnect_Changed" Unchecked="AutoReconnect_Changed"
+                                          Foreground="#D8B4FE" ToolTip="Автоматически восстанавливать VPN после неожиданного обрыва"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="СЕТЬ И DNS" Foreground="#C084FC"
+                                       FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
+                            <TextBlock Text="DNS-сервер" Style="{StaticResource VpnSectionTitle}"/>
+                            <TextBlock Text="Выбор DNS будет применяться непосредственно к конфигурации туннеля."
+                                       Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                       TextWrapping="Wrap" Margin="0,4,0,10"/>
+                            <ComboBox x:Name="DnsProfileCombo" Height="38" SelectedValuePath="Tag" SelectedIndex="1"
+                                      SelectionChanged="DnsProfileCombo_SelectionChanged"
+                                      Background="#100B18" Foreground="#D8B4FE"
+                                      BorderBrush="#39264B">
+                                <ComboBoxItem Content="Системный DNS" Tag="system"/>
+                                <ComboBoxItem Content="Cloudflare · 1.1.1.1" Tag="cloudflare"/>
+                                <ComboBoxItem Content="Google · 8.8.8.8" Tag="google"/>
+                                <ComboBoxItem Content="Quad9 · 9.9.9.9" Tag="quad9"/>
+                            </ComboBox>
+                            <TextBlock x:Name="DnsSettingsStatusText"
+                                       Text="Профиль применяется при следующем подключении VPN."
+                                       Foreground="#8B7B98" FontSize="10" Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="ЗАЩИТА СОЕДИНЕНИЯ" Foreground="#C084FC"
+                                       FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
+                            <TextBlock Text="Kill Switch" Style="{StaticResource VpnSectionTitle}"/>
+                            <TextBlock Text="Блокирует сетевой трафик при потере VPN-туннеля."
+                                       Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                       TextWrapping="Wrap" Margin="0,4,0,8"/>
+                            <TextBlock Text="Не активирован — функция не включена. Сначала требуется отдельная проверенная реализация защиты от утечек и аварийного восстановления сети."
+                                       Foreground="#D6A7F7" FontSize="11" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="ПОДПИСКИ И ПРОФИЛИ" Foreground="#C084FC"
+                                       FontSize="10" FontWeight="Bold" Margin="0,0,0,8"/>
+                            <TextBlock Text="Управление подписками"
+                                       Style="{StaticResource VpnSectionTitle}"/>
+                            <TextBlock Text="Добавление, обновление и удаление профилей доступно на главном экране VPN."
+                                       Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                       TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            <Button Content="Перейти к подпискам" Style="{StaticResource VpnSecondaryButton}"
+                                    HorizontalAlignment="Left" Margin="0,14,0,0"
+                                    Click="CloseVpnSettings_Click"/>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="Настройки, которые ещё не подключены к VPN-движку, намеренно отключены — они не имитируют работу."
+                               Foreground="#756A80" FontSize="10" TextWrapping="Wrap"
+                               Margin="3,0,3,12"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
     </Grid>
 </UserControl>

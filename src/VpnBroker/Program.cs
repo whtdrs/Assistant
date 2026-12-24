@@ -87,7 +87,7 @@ internal static class Program
 
         try
         {
-            var commandLine = await Task.Run(reader.ReadLine);
+            var commandLine = await ReadBoundedLineAsync(reader, 128 * 1024);
             if (string.IsNullOrWhiteSpace(commandLine))
                 return;
 
@@ -135,7 +135,7 @@ internal static class Program
                 enginePath = await EnsureTrustedSingBoxAsync(command.ArchivePath, userLocalAppData);
                 try
                 {
-                    configJson = new SingBoxConfigBuilder().BuildTunnelConfig(command.Protocol, command.Address);
+                    configJson = new SingBoxConfigBuilder().BuildTunnelConfig(command.Protocol, command.Address, command.DnsProfile ?? "cloudflare");
                 }
                 catch (Exception exception) when (
                     exception is InvalidOperationException or NotSupportedException)
@@ -149,7 +149,7 @@ internal static class Program
                 enginePath = await EnsureTrustedXrayAsync(command.ArchivePath, userLocalAppData);
                 try
                 {
-                    configJson = new XrayConfigBuilder().BuildTunnelConfig(command.Protocol, command.Address);
+                    configJson = new XrayConfigBuilder().BuildTunnelConfig(command.Protocol, command.Address, command.DnsProfile ?? "cloudflare");
                 }
                 catch (Exception exception) when (
                     exception is InvalidOperationException or NotSupportedException)
@@ -195,7 +195,7 @@ internal static class Program
             var processExit = engineProcess.WaitForExitAsync();
             while (true)
             {
-                var readCommand = Task.Run(reader.ReadLine);
+                var readCommand = ReadBoundedLineAsync(reader, 128 * 1024);
                 var completed = await Task.WhenAny(processExit, readCommand);
 
                 if (completed == processExit)
@@ -265,6 +265,28 @@ internal static class Program
         }
     }
 
+    private static async Task<string?> ReadBoundedLineAsync(StreamReader reader, int maximumCharacters)
+    {
+        var line = new StringBuilder(Math.Min(maximumCharacters, 4096));
+        var characterBuffer = new char[1];
+
+        while (true)
+        {
+            var count = await reader.ReadAsync(characterBuffer.AsMemory(0, 1));
+            if (count == 0)
+                return line.Length == 0 ? null : line.ToString();
+
+            var character = characterBuffer[0];
+            if (character == '\n')
+                return line.ToString().TrimEnd('\r');
+
+            if (line.Length >= maximumCharacters)
+                throw new InvalidDataException("VPN broker request exceeds the allowed size.");
+
+            line.Append(character);
+        }
+    }
+
     private static FileStream CreateConnectedPipe(string pipeName, SecurityIdentifier userSid)
     {
         var securityDescriptorText =
@@ -297,27 +319,45 @@ internal static class Program
             if (pipeHandle.IsInvalid)
                 throw new Win32Exception(Marshal.GetLastWin32Error());
 
-            var connected = false;
-            var deadline = DateTime.UtcNow.AddSeconds(30);
-            while (DateTime.UtcNow < deadline)
+            using var connectEvent = CreateEvent(IntPtr.Zero, true, false, null);
+            if (connectEvent.IsInvalid)
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            var overlapped = new NativeOverlapped
             {
-                if (ConnectNamedPipe(pipeHandle, IntPtr.Zero))
-                {
-                    connected = true;
-                    break;
-                }
+                EventHandle = connectEvent.DangerousGetHandle()
+            };
 
+            var connected = ConnectNamedPipe(pipeHandle, ref overlapped);
+            if (!connected)
+            {
                 var error = Marshal.GetLastWin32Error();
-                if (error == 535)
+                if (error == 535) // ERROR_PIPE_CONNECTED: client connected before the call.
                 {
                     connected = true;
-                    break;
                 }
+                else if (error == 997) // ERROR_IO_PENDING: wait for the overlapped connection.
+                {
+                    var waitResult = WaitForSingleObject(connectEvent, 30_000);
+                    if (waitResult == 258) // WAIT_TIMEOUT
+                    {
+                        _ = CancelIoEx(pipeHandle, ref overlapped);
+                        _ = WaitForSingleObject(connectEvent, 0xFFFFFFFF);
+                        throw new TimeoutException("VPN broker pipe connection timed out.");
+                    }
 
-                if (error != 536)
+                    if (waitResult != 0) // WAIT_OBJECT_0
+                        throw new Win32Exception(Marshal.GetLastWin32Error());
+
+                    if (!GetOverlappedResult(pipeHandle, ref overlapped, out _, false))
+                        throw new Win32Exception(Marshal.GetLastWin32Error());
+
+                    connected = true;
+                }
+                else
+                {
                     throw new Win32Exception(error);
-
-                Thread.Sleep(100);
+                }
             }
 
             if (!connected)
@@ -327,7 +367,7 @@ internal static class Program
             if (!SetNamedPipeHandleState(pipeHandle, ref waitMode, IntPtr.Zero, IntPtr.Zero))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
 
-            var connectedPipe = new FileStream(pipeHandle, FileAccess.ReadWrite, 4096, isAsync: false);
+            var connectedPipe = new FileStream(pipeHandle, FileAccess.ReadWrite, 4096, isAsync: true);
             pipeHandle = null;
             return connectedPipe;
         }
@@ -768,7 +808,8 @@ internal static class Program
         }
         catch
         {
-            return true;
+            // An unreadable or malformed install marker must never be treated as trusted.
+            return false;
         }
     }
 
@@ -859,7 +900,8 @@ internal static class Program
         string? ArchivePath = null,
         string? Protocol = null,
         string? Address = null,
-        string? Engine = null);
+        string? Engine = null,
+        string? DnsProfile = null);
 
     private sealed record BrokerResponse(string Status, string? Message);
 
@@ -901,9 +943,43 @@ internal static class Program
         uint defaultTimeout,
         ref SecurityAttributes securityAttributes);
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeOverlapped
+    {
+        public IntPtr Internal;
+        public IntPtr InternalHigh;
+        public uint Offset;
+        public uint OffsetHigh;
+        public IntPtr EventHandle;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern Microsoft.Win32.SafeHandles.SafeWaitHandle CreateEvent(
+        IntPtr eventAttributes,
+        [MarshalAs(UnmanagedType.Bool)] bool manualReset,
+        [MarshalAs(UnmanagedType.Bool)] bool initialState,
+        string? name);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint WaitForSingleObject(
+        Microsoft.Win32.SafeHandles.SafeWaitHandle handle,
+        uint milliseconds);
+
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool ConnectNamedPipe(SafeFileHandle pipe, IntPtr overlapped);
+    private static extern bool ConnectNamedPipe(SafeFileHandle pipe, ref NativeOverlapped overlapped);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetOverlappedResult(
+        SafeFileHandle pipe,
+        ref NativeOverlapped overlapped,
+        out uint bytesTransferred,
+        [MarshalAs(UnmanagedType.Bool)] bool wait);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CancelIoEx(SafeFileHandle pipe, ref NativeOverlapped overlapped);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

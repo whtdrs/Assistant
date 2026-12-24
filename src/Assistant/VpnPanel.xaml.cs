@@ -14,16 +14,84 @@ public partial class VpnPanel : UserControl
     private readonly List<VpnSubscription> _subscriptions = new();
     private bool _isRefreshing;
     private bool _isConnecting;
+    private bool _isInitializingSettings = true;
     private DateTimeOffset? _connectedAt;
     private readonly DispatcherTimer _connectionTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
     public VpnPanel()
     {
         InitializeComponent();
+        var vpnSettings = VpnSettingsStore.Load();
+        DnsProfileCombo.SelectedValue = vpnSettings.DnsProfile;
+        AutoReconnectCheckBox.IsChecked = vpnSettings.AutoReconnect;
+        if (DnsProfileCombo.SelectedValue is null)
+            DnsProfileCombo.SelectedIndex = 1;
+        _isInitializingSettings = false;
         _engine.StatusChanged += Engine_StatusChanged;
         _connectionTimer.Tick += (_, _) => UpdateConnectionTimer();
-        Unloaded += VpnPanel_Unloaded;
         LoadSubscriptions();
+    }
+
+    private bool _shutdownStarted;
+
+    public async Task ShutdownAsync()
+    {
+        if (_shutdownStarted)
+            return;
+
+        _shutdownStarted = true;
+        _connectionTimer.Stop();
+        _engine.StatusChanged -= Engine_StatusChanged;
+        await _engine.DisposeAsync();
+    }
+
+    private void OpenVpnSettings_Click(object sender, RoutedEventArgs e)
+    {
+        VpnSettingsView.Visibility = Visibility.Visible;
+    }
+
+    private void CloseVpnSettings_Click(object sender, RoutedEventArgs e)
+    {
+        VpnSettingsView.Visibility = Visibility.Collapsed;
+    }
+
+    private void AutoReconnect_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isInitializingSettings)
+            return;
+
+        try
+        {
+            var current = VpnSettingsStore.Load();
+            VpnSettingsStore.Save(current with { AutoReconnect = AutoReconnectCheckBox.IsChecked == true });
+        }
+        catch
+        {
+            AutoReconnectCheckBox.IsChecked = VpnSettingsStore.Load().AutoReconnect;
+            DnsSettingsStatusText.Text = "Не удалось сохранить настройку автоподключения.";
+        }
+    }
+
+    private void DnsProfileCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitializingSettings)
+            return;
+
+        if (DnsProfileCombo.SelectedItem is not ComboBoxItem { Tag: string profile })
+            return;
+
+        try
+        {
+            var current = VpnSettingsStore.Load();
+            VpnSettingsStore.Save(current with { DnsProfile = profile });
+            DnsSettingsStatusText.Text = _engine.IsConnected
+                ? "DNS сохранён. Новая настройка применится после переподключения."
+                : "Настройка DNS сохранена и будет применена при подключении.";
+        }
+        catch
+        {
+            DnsSettingsStatusText.Text = "Не удалось сохранить DNS-настройку.";
+        }
     }
 
     private void LoadSubscriptions()
@@ -172,18 +240,23 @@ public partial class VpnPanel : UserControl
         }
 
         ConnectionStatusText.Text = status;
-        if (!_engine.IsConnected && status.Contains("прервано", StringComparison.OrdinalIgnoreCase))
+        if (!_engine.IsConnected &&
+            (status.Contains("прервано", StringComparison.OrdinalIgnoreCase) ||
+             status.Contains("завершено", StringComparison.OrdinalIgnoreCase)))
         {
             _connectionTimer.Stop();
             _connectedAt = null;
             ConnectionElapsedText.Text = string.Empty;
         }
+        else if (_engine.IsConnected &&
+                 status.Contains("VPN подключён", StringComparison.OrdinalIgnoreCase) &&
+                 _connectedAt is null)
+        {
+            _connectedAt = DateTimeOffset.UtcNow;
+            _connectionTimer.Start();
+            UpdateConnectionTimer();
+        }
         UpdateConnectionControls();
-    }
-
-    private async void VpnPanel_Unloaded(object sender, RoutedEventArgs e)
-    {
-        await _engine.DisposeAsync();
     }
 
     private void UpdateConnectionControls()
@@ -205,19 +278,31 @@ public partial class VpnPanel : UserControl
         if (_isRefreshing)
             return;
 
-        var value = SubscriptionInput.Text.Trim();
-        var hasUri = Uri.TryCreate(value, UriKind.Absolute, out var uri);
-        var scheme = hasUri ? uri!.Scheme.ToLowerInvariant() : string.Empty;
-        var isBase64Feed = !hasUri && IsBase64Feed(value);
+        var value = SubscriptionInput.Text.Trim().Trim('\uFEFF');
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            SubscriptionStatusText.Text = "Вставьте ссылку или конфигурацию VPN.";
+            return;
+        }
 
-        var supportedSchemes = new[] { "https", "vless", "vmess", "trojan", "ss" };
-        if ((!isBase64Feed && (!hasUri ||
-             !supportedSchemes.Contains(scheme, StringComparer.Ordinal) ||
-             string.IsNullOrWhiteSpace(uri!.Host))) ||
-            (hasUri && scheme == "http"))
+        var isInlineConfig = LooksLikeConfigContent(value);
+        Uri? uri = null;
+        var hasUri = !isInlineConfig && Uri.TryCreate(value, UriKind.Absolute, out uri);
+        var scheme = hasUri ? uri!.Scheme.ToLowerInvariant() : string.Empty;
+        var isBase64Feed = !hasUri && !isInlineConfig && IsBase64Feed(value);
+
+        var supportedSchemes = new[]
+        {
+            "https", "vless", "vmess", "trojan", "ss",
+            "hysteria2", "hy2", "tuic"
+        };
+
+        if (!isInlineConfig && !isBase64Feed &&
+            (!hasUri || !supportedSchemes.Contains(scheme, StringComparer.Ordinal) ||
+             (scheme == "https" && string.IsNullOrWhiteSpace(uri!.Host)) || scheme == "http"))
         {
             SubscriptionStatusText.Text =
-                "Вставьте HTTPS-ссылку, VLESS/VMess/Trojan/Shadowsocks URI или содержимое подписки в Base64.";
+                "Поддерживаются HTTPS-подписки, VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC, sing-box JSON и Clash YAML.";
             return;
         }
 
@@ -229,17 +314,26 @@ public partial class VpnPanel : UserControl
         }
 
         var isUrl = scheme == "https";
-        var format = isBase64Feed ? "Base64 · подписка" : scheme switch
-        {
-            "vless" => "VLESS · отдельный сервер",
-            "vmess" => "VMess · отдельный сервер",
-            "trojan" => "Trojan · отдельный сервер",
-            "ss" => "Shadowsocks · отдельный сервер",
-            _ => "HTTPS · подписка"
-        };
-        var name = isUrl || isBase64Feed
+        var format = isInlineConfig
+            ? value.TrimStart().StartsWith("{", StringComparison.Ordinal)
+                ? "sing-box JSON"
+                : "Clash YAML"
+            : isBase64Feed
+                ? "Base64 · подписка"
+                : scheme switch
+                {
+                    "vless" => "VLESS · отдельный сервер",
+                    "vmess" => "VMess · отдельный сервер",
+                    "trojan" => "Trojan · отдельный сервер",
+                    "ss" => "Shadowsocks · отдельный сервер",
+                    "hysteria2" or "hy2" => "Hysteria2 · отдельный сервер",
+                    "tuic" => "TUIC · отдельный сервер",
+                    _ => "HTTPS · подписка"
+                };
+
+        var name = isUrl || isBase64Feed || isInlineConfig
             ? "VPN-подписка " + (_subscriptions.Count + 1)
-            : scheme is "vmess" or "ss"
+            : scheme is "vmess" or "ss" || string.IsNullOrWhiteSpace(uri?.Host)
                 ? scheme.ToUpperInvariant() + " сервер"
                 : scheme.ToUpperInvariant() + " · " + uri!.Host;
 
@@ -263,7 +357,9 @@ public partial class VpnPanel : UserControl
         SubscriptionsList.SelectedItem = subscription;
 
         _isRefreshing = true;
-        SetBusy(true, isUrl || isBase64Feed ? "Обрабатываю подписку…" : "Проверяю сервер…");
+        SetBusy(true, isUrl || isBase64Feed || isInlineConfig
+            ? "Обрабатываю конфигурацию…"
+            : "Проверяю сервер…");
         try
         {
             var servers = await _loader.LoadAsync(subscription);
@@ -290,6 +386,10 @@ public partial class VpnPanel : UserControl
         {
             SubscriptionStatusText.Text = "Подписка сохранена. " + exception.Message;
         }
+        catch (NotSupportedException exception)
+        {
+            SubscriptionStatusText.Text = "Подписка сохранена. " + exception.Message;
+        }
         catch
         {
             SubscriptionStatusText.Text =
@@ -301,6 +401,18 @@ public partial class VpnPanel : UserControl
             SetBusy(false, string.Empty);
             RefreshList();
         }
+    }
+
+    private static bool LooksLikeConfigContent(string value)
+    {
+        var candidate = value.Trim().Trim('\uFEFF');
+        if (candidate.StartsWith("{", StringComparison.Ordinal))
+            return true;
+
+        return candidate.Split(new[] { '\r', '\n' },
+                StringSplitOptions.RemoveEmptyEntries)
+            .Any(line => !char.IsWhiteSpace(line[0]) &&
+                         line.StartsWith("proxies:", StringComparison.Ordinal));
     }
 
     private static bool IsBase64Feed(string value)
@@ -315,10 +427,12 @@ public partial class VpnPanel : UserControl
             normalized = normalized.PadRight(
                 normalized.Length + ((4 - normalized.Length % 4) % 4), '=');
             var decoded = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(normalized));
-            return decoded.Contains("vless://", StringComparison.OrdinalIgnoreCase) ||
-                   decoded.Contains("vmess://", StringComparison.OrdinalIgnoreCase) ||
-                   decoded.Contains("trojan://", StringComparison.OrdinalIgnoreCase) ||
-                   decoded.Contains("ss://", StringComparison.OrdinalIgnoreCase);
+            return LooksLikeConfigContent(decoded) ||
+                   new[]
+                   {
+                       "vless://", "vmess://", "trojan://", "ss://",
+                       "hysteria2://", "hy2://", "tuic://"
+                   }.Any(prefix => decoded.Contains(prefix, StringComparison.OrdinalIgnoreCase));
         }
         catch (FormatException)
         {

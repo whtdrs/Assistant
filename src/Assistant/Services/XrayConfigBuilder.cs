@@ -14,8 +14,9 @@ public sealed class XrayConfigBuilder
     public string BuildTunnelConfig(VpnServer server) =>
         BuildTunnelConfig(server.Protocol, server.Address);
 
-    public string BuildTunnelConfig(string serverProtocol, string serverAddress)
+    public string BuildTunnelConfig(string serverProtocol, string serverAddress, string dnsProfile = "cloudflare")
     {
+        var dnsAddresses = ResolveDnsAddresses(dnsProfile);
         var protocol = serverProtocol.ToUpperInvariant();
         var outbound = protocol switch
         {
@@ -40,7 +41,7 @@ public sealed class XrayConfigBuilder
                         ["name"] = "AssistantVPN",
                         ["desc"] = "Assistant VPN",
                         ["mtu"] = 1500,
-                        ["dns"] = new JsonArray(JsonValue.Create("1.1.1.1"), JsonValue.Create("1.0.0.1")),
+                        ["dns"] = new JsonArray(dnsAddresses.Select(value => (JsonNode?)JsonValue.Create(value)).ToArray()),
                         ["autoSystemRoutingTable"] = new JsonArray(JsonValue.Create("0.0.0.0/0"), JsonValue.Create("::/0")),
                         ["autoOutboundsInterface"] = "auto",
                         ["autoSystemWfpBlockLeak"] = new JsonArray(JsonValue.Create("dns"), JsonValue.Create("misconfigtun"))
@@ -58,6 +59,15 @@ public sealed class XrayConfigBuilder
 
         return config.ToJsonString(JsonOptions);
     }
+
+    private static string[] ResolveDnsAddresses(string profile) => profile switch
+    {
+        "system" => new[] { "localhost" },
+        "cloudflare" => new[] { "1.1.1.1", "1.0.0.1" },
+        "google" => new[] { "8.8.8.8", "8.8.4.4" },
+        "quad9" => new[] { "9.9.9.9", "149.112.112.112" },
+        _ => throw new InvalidOperationException("Неизвестный DNS-профиль VPN.")
+    };
 
     private static JsonObject BuildVless(string link)
     {

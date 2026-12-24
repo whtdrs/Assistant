@@ -14,7 +14,7 @@ public sealed class SingBoxConfigBuilder
         WriteIndented = false
     };
 
-    public string BuildTunnelConfig(string protocol, string address)
+    public string BuildTunnelConfig(string protocol, string address, string dnsProfile = "cloudflare")
     {
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri))
             throw new InvalidOperationException("Некорректная VPN-ссылка.");
@@ -23,6 +23,14 @@ public sealed class SingBoxConfigBuilder
         if (!uri.Scheme.Equals(normalizedProtocol, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Протокол сервера не совпадает со ссылкой.");
 
+        var dnsServer = dnsProfile switch
+        {
+            "system" => new JsonObject { ["type"] = "local", ["tag"] = "dns-remote" },
+            "cloudflare" => new JsonObject { ["type"] = "udp", ["tag"] = "dns-remote", ["server"] = "1.1.1.1" },
+            "google" => new JsonObject { ["type"] = "udp", ["tag"] = "dns-remote", ["server"] = "8.8.8.8" },
+            "quad9" => new JsonObject { ["type"] = "udp", ["tag"] = "dns-remote", ["server"] = "9.9.9.9" },
+            _ => throw new InvalidOperationException("Неизвестный DNS-профиль VPN.")
+        };
         var outbound = normalizedProtocol switch
         {
             "hysteria2" or "hy2" => BuildHysteria2(uri),
@@ -38,12 +46,7 @@ public sealed class SingBoxConfigBuilder
             {
                 ["servers"] = new JsonArray
                 {
-                    new JsonObject
-                    {
-                        ["type"] = "udp",
-                        ["tag"] = "dns-remote",
-                        ["server"] = "1.1.1.1"
-                    }
+                    dnsServer
                 },
                 ["final"] = "dns-remote"
             },
@@ -96,6 +99,9 @@ public sealed class SingBoxConfigBuilder
             ["password"] = password,
             ["tls"] = tls
         };
+
+        if (!query.ContainsKey("obfs") && query.ContainsKey("obfs-password"))
+            throw new InvalidOperationException("Для obfs-password необходимо указать obfs.");
 
         if (query.TryGetValue("obfs", out var obfsType) &&
             !string.IsNullOrWhiteSpace(obfsType))
