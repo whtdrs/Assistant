@@ -4,9 +4,8 @@ using System.Text.Json;
 namespace Assistant.Services;
 
 /// <summary>
-/// Parses a deliberately narrow sing-box route subset into normalized rules.
-/// This parser is not yet enabled by the subscription loader; callers must not
-/// treat a successful parse as proof that the rules are applied by the VPN engine.
+/// Parses a deliberately narrow sing-box route subset into normalized, validated rules.
+/// Unsupported routing semantics are rejected rather than silently discarded.
 /// </summary>
 public static class SingBoxRoutingImporter
 {
@@ -70,23 +69,35 @@ public static class SingBoxRoutingImporter
                 "action", "outbound", "domain", "domain_suffix",
                 "domain_keyword", "ip_cidr", "process_name");
 
-            if (!rule.TryGetProperty("action", out var action) ||
-                action.ValueKind != JsonValueKind.String ||
-                !string.Equals(action.GetString(), "route", StringComparison.Ordinal))
-                throw new NotSupportedException("Поддерживаются только sing-box route rules с action=route.");
+            if (!rule.TryGetProperty("action", out var action) || action.ValueKind != JsonValueKind.String)
+                throw new InvalidOperationException("В sing-box route rule отсутствует строковое поле action.");
 
-            if (!rule.TryGetProperty("outbound", out var outbound) ||
-                outbound.ValueKind != JsonValueKind.String ||
-                !outboundKinds.TryGetValue(outbound.GetString()!, out var kind))
-                throw new NotSupportedException("Маршрут ссылается на неизвестный или неподдерживаемый outbound.");
-
-            var destination = kind switch
+            VpnRoutingAction destination;
+            if (string.Equals(action.GetString(), "reject", StringComparison.Ordinal))
             {
-                OutboundKind.Direct => VpnRoutingAction.Direct,
-                OutboundKind.Proxy => VpnRoutingAction.Proxy,
-                OutboundKind.Block => VpnRoutingAction.Block,
-                _ => throw new NotSupportedException("Целевой outbound маршрута не поддерживается.")
-            };
+                if (rule.TryGetProperty("outbound", out _))
+                    throw new NotSupportedException("Для sing-box action=reject поле outbound не поддерживается.");
+                destination = VpnRoutingAction.Block;
+            }
+            else if (string.Equals(action.GetString(), "route", StringComparison.Ordinal))
+            {
+                if (!rule.TryGetProperty("outbound", out var outbound) ||
+                    outbound.ValueKind != JsonValueKind.String ||
+                    !outboundKinds.TryGetValue(outbound.GetString()!, out var kind))
+                    throw new NotSupportedException("Маршрут ссылается на неизвестный или неподдерживаемый outbound.");
+
+                destination = kind switch
+                {
+                    OutboundKind.Direct => VpnRoutingAction.Direct,
+                    OutboundKind.Proxy => VpnRoutingAction.Proxy,
+                    OutboundKind.Block => VpnRoutingAction.Block,
+                    _ => throw new NotSupportedException("Целевой outbound маршрута не поддерживается.")
+                };
+            }
+            else
+            {
+                throw new NotSupportedException("Поддерживаются только sing-box route rules с action=route или action=reject.");
+            }
 
             var matchFields = new[]
             {
