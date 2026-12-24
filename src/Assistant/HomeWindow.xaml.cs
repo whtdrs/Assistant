@@ -191,15 +191,41 @@ public partial class HomeWindow : Window
 
     private void UpdateNavigationSelection(Button? selectedButton)
     {
-        var activeBackground = new SolidColorBrush(Color.FromRgb(27, 16, 40));
-        var activeForeground = new SolidColorBrush(Color.FromRgb(233, 213, 255));
-        var inactiveForeground = new SolidColorBrush(Color.FromRgb(191, 180, 201));
+        var activeBackground = Color.FromRgb(27, 16, 40);
+        var activeForeground = Color.FromRgb(233, 213, 255);
+        var inactiveForeground = Color.FromRgb(191, 180, 201);
 
         foreach (var button in new[] { DashboardNavigationButton, WindowsSettingsNavigationButton, VpnNavigationButton })
         {
-            button.Background = ReferenceEquals(button, selectedButton) ? activeBackground : Brushes.Transparent;
-            button.Foreground = ReferenceEquals(button, selectedButton) ? activeForeground : inactiveForeground;
+            var isSelected = ReferenceEquals(button, selectedButton);
+            AnimateNavigationBrush(button, Panel.BackgroundProperty,
+                isSelected ? activeBackground : Colors.Transparent);
+            AnimateNavigationBrush(button, Control.ForegroundProperty,
+                isSelected ? activeForeground : inactiveForeground);
         }
+    }
+
+    private static void AnimateNavigationBrush(Control control, DependencyProperty property, Color targetColor)
+    {
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            control.SetValue(property, property == Panel.BackgroundProperty
+                ? new SolidColorBrush(targetColor)
+                : new SolidColorBrush(targetColor));
+            return;
+        }
+
+        var current = control.GetValue(property) as SolidColorBrush;
+        var startColor = current?.Color ?? targetColor;
+        var animatedBrush = new SolidColorBrush(startColor);
+        control.SetValue(property, animatedBrush);
+        animatedBrush.BeginAnimation(SolidColorBrush.ColorProperty,
+            new ColorAnimation(startColor, targetColor, TimeSpan.FromMilliseconds(190))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.Stop
+            });
+        animatedBrush.Color = targetColor;
     }
 
     private async Task NavigateToPanelAsync(UIElement target)
