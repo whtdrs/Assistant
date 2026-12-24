@@ -1500,9 +1500,9 @@ public partial class WindowsSettingsPanel : UserControl
         var showCpuDetails = viewTag is "Threads" or "PhysicalCores";
         SetAnimatedVisibility(ResourceCpuLoadCanvas, showCpuDetails ? Visibility.Collapsed : Visibility.Visible);
         SetAnimatedVisibility(ResourceCpuThreadsList, showCpuDetails ? Visibility.Visible : Visibility.Collapsed);
-        ResourceCpuThreadsUnavailableText.Visibility = showCpuDetails && ResourceCpuThreadsList.Items.Count == 0
+        SetAnimatedVisibility(ResourceCpuThreadsUnavailableText, showCpuDetails && ResourceCpuThreadsList.Items.Count == 0
             ? Visibility.Visible
-            : Visibility.Collapsed;
+            : Visibility.Collapsed);
     }
 
     private void ResourceMonitorPause_Click(object sender, RoutedEventArgs e)
@@ -1561,9 +1561,9 @@ public partial class WindowsSettingsPanel : UserControl
             ResourceCpuThreadsUnavailableText.Text = cpuViewTag == "PhysicalCores"
                 ? "Датчики не предоставляют достоверную загрузку физических ядер на этом процессоре."
                 : "Данные о логических потоках CPU недоступны.";
-            ResourceCpuThreadsUnavailableText.Visibility = showCpuDetails && cpuDetailItems.Count == 0
+            SetAnimatedVisibility(ResourceCpuThreadsUnavailableText, showCpuDetails && cpuDetailItems.Count == 0
                 ? Visibility.Visible
-                : Visibility.Collapsed;
+                : Visibility.Collapsed);
             ResourceCpuClockValue.Text = snapshot.CpuClockMhz is double clock ? FormatResourceClock(clock) : "н/д";
             ResourceCpuTemperatureValue.Text = snapshot.CpuTemperatureC is double cpuTemp ? $"{cpuTemp:0} °C" : "н/д";
             ResourceCpuPowerValue.Text = snapshot.CpuPowerWatts is double cpuPower ? $"{cpuPower:0.0} Вт" : "н/д";
