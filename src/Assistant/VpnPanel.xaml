@@ -618,7 +618,11 @@
                                     </Button>
                                 </Grid>
                                 <ListBox x:Name="SubscriptionsList" Style="{StaticResource VpnListBox}"
-                                         Margin="0" SelectionChanged="SubscriptionsList_SelectionChanged">
+                                         Margin="0" AllowDrop="True"
+                                         PreviewMouseLeftButtonDown="SubscriptionsList_PreviewMouseLeftButtonDown"
+                                         PreviewMouseMove="SubscriptionsList_PreviewMouseMove"
+                                         Drop="SubscriptionsList_Drop"
+                                         SelectionChanged="SubscriptionsList_SelectionChanged">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
                                             <Border x:Name="SubscriptionCard" Background="#0C0812"
