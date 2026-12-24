@@ -105,6 +105,33 @@ public partial class MainWindow : Window
         var easingIn = new CubicEase { EasingMode = EasingMode.EaseOut };
         var fadeOutDuration = TimeSpan.FromMilliseconds(170);
         var fadeInDuration = TimeSpan.FromMilliseconds(300);
+        var startingCardHeight = MainCard.ActualHeight;
+
+        void AnimateCardHeight()
+        {
+            MainCard.Height = double.NaN;
+            MainCard.Measure(new Size(MainCard.ActualWidth, double.PositiveInfinity));
+            var targetHeight = MainCard.DesiredSize.Height;
+            if (Math.Abs(targetHeight - startingCardHeight) < 1)
+            {
+                MainCard.Height = double.NaN;
+                return;
+            }
+
+            MainCard.Height = startingCardHeight;
+            var heightAnimation = new DoubleAnimation(
+                startingCardHeight, targetHeight, TimeSpan.FromMilliseconds(280))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
+                FillBehavior = FillBehavior.HoldEnd
+            };
+            heightAnimation.Completed += (_, _) =>
+            {
+                MainCard.BeginAnimation(FrameworkElement.HeightProperty, null);
+                MainCard.Height = double.NaN;
+            };
+            MainCard.BeginAnimation(FrameworkElement.HeightProperty, heightAnimation);
+        }
 
         void Fade(UIElement element, double from, double to, TimeSpan duration,
                   IEasingFunction easing, EventHandler? completed = null)
@@ -172,6 +199,8 @@ public partial class MainWindow : Window
 
             incomingSwitch.Visibility = Visibility.Visible;
             incomingSwitch.Opacity = 0;
+
+            AnimateCardHeight();
 
             HeadingText.Opacity = 0;
             DescriptionText.Opacity = 0;
