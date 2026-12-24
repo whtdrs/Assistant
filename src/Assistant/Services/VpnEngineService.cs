@@ -249,7 +249,10 @@ public sealed class VpnEngineService : IVpnEngine
                 subscription?.RoutingEnabled ?? false,
                 subscription?.IgnoreImportedRouting ?? false,
                 subscription?.RoutingRuleProfileId,
-                subscription?.RoutingProcessNames);
+                subscription?.RoutingProcessNames,
+                subscription is { RoutingEnabled: true, IgnoreImportedRouting: false }
+                    ? subscription.ImportedRoutingRules
+                    : Array.Empty<VpnRoutingRule>());
 
             await _writer.WriteLineAsync(JsonSerializer.Serialize(command, JsonOptions));
 
