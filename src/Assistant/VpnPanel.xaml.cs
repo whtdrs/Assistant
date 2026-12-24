@@ -220,7 +220,7 @@ public partial class VpnPanel : UserControl
         catch (OperationCanceledException) { }
     }
 
-    private static void VpnListItem_Loaded(object sender, RoutedEventArgs e)
+    private void VpnListItem_Loaded(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement element ||
             AnimatedVpnListItems.TryGetValue(element, out _))
