@@ -23,10 +23,11 @@ public sealed class VpnSubscriptionStorePersistenceTests
                 DateTimeOffset.UtcNow,
                 new[]
                 {
-                    new VpnServer("Example", secretLink, "VLESS", "subscription-id")
+                    new VpnServer("Example", secretLink, "VLESS", "subscription-id") { LatencyMs = 42 }
                 })
             {
                 IsPinned = false,
+                SortOrder = 7,
                 HideServerSettings = true,
                 AllowInsecureConnection = true,
                 RoutingEnabled = true,
@@ -60,6 +61,7 @@ public sealed class VpnSubscriptionStorePersistenceTests
             Assert.Equal(expected.AddedAt, restored.AddedAt);
             Assert.Equal(expected.LastUpdatedAt, restored.LastUpdatedAt);
             Assert.Equal(expected.IsPinned, restored.IsPinned);
+            Assert.Equal(expected.SortOrder, restored.SortOrder);
             Assert.Equal(expected.HideServerSettings, restored.HideServerSettings);
             Assert.Equal(expected.AllowInsecureConnection, restored.AllowInsecureConnection);
             Assert.Equal(expected.RoutingEnabled, restored.RoutingEnabled);
@@ -74,6 +76,7 @@ public sealed class VpnSubscriptionStorePersistenceTests
             Assert.Equal("Example", restoredServer.Name);
             Assert.Equal(secretLink, restoredServer.Address);
             Assert.Equal("VLESS", restoredServer.Protocol);
+            Assert.Equal(42, restoredServer.LatencyMs);
         }
         finally
         {
