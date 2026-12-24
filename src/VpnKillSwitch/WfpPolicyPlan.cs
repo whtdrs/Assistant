@@ -163,7 +163,7 @@ public static class WfpPolicyPlanBuilder
                  (address.AddressFamily == AddressFamily.InterNetworkV6 && address.ScopeId != 0) ||
                  (address.AddressFamily == AddressFamily.InterNetwork &&
                   (address.GetAddressBytes()[0] is 0 or >= 224 ||
-                   (address.GetAddressBytes()[0] == 169 && address.GetAddressBytes()[1] == 254)))))
+                   (address.GetAddressBytes()[0] == 169 && address.GetAddressBytes()[1] == 254))))))
             throw new ArgumentException("The verified tunnel must have one to sixteen usable unicast addresses.", nameof(requestedTunnelAddresses));
 
         var useLegacyTunnelKeys = tunnelAddresses.SequenceEqual(
