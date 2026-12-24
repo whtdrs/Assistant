@@ -20,7 +20,10 @@ public sealed class VpnSubscriptionLoader
     };
 
     private static readonly HashSet<string> SupportedSchemes =
-        new(StringComparer.OrdinalIgnoreCase) { "vless", "vmess", "trojan", "ss" };
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            "vless", "vmess", "trojan", "ss", "hysteria2", "hy2", "tuic"
+        };
 
     public async Task<IReadOnlyList<VpnServer>> LoadAsync(
         VpnSubscription subscription,
@@ -121,7 +124,7 @@ public sealed class VpnSubscriptionLoader
         }
 
         throw new InvalidOperationException(
-            "В подписке не найдено поддерживаемых серверов (VLESS, VMess, Trojan, Shadowsocks).");
+            "В подписке не найдено поддерживаемых серверов (VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC).");
     }
 
     private static List<VpnServer> ParseLines(IEnumerable<string> lines, string sourceId)

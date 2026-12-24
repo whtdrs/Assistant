@@ -46,3 +46,6 @@ jobs:
 
       - name: Build Release
         run: dotnet build .\src\Assistant\Assistant.csproj --configuration Release --no-restore
+
+      - name: Test VPN integration
+        run: dotnet test .\src\Assistant.Tests\Assistant.Tests.csproj --configuration Release
