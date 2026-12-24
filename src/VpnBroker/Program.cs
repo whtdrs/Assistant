@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Net;
+using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using Microsoft.Win32;
@@ -9,6 +11,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Win32.SafeHandles;
 using Assistant.Services;
+using Assistant.Vpn.KillSwitch;
 
 namespace VpnBroker;
 
@@ -42,8 +45,13 @@ internal static class Program
     [STAThread]
     private static async Task<int> Main(string[] args)
     {
-        if (!OperatingSystem.IsWindows() ||
-            args.Length != 3 ||
+        if (!OperatingSystem.IsWindows())
+            return 2;
+
+        if (args.Length == 1 && args[0] == "--disarm-killswitch")
+            return await DisarmKillSwitchAsync();
+
+        if (args.Length != 3 ||
             args[0] != "--vpn-broker" ||
             !args[1].StartsWith("AssistantVpn_", StringComparison.Ordinal) ||
             !Guid.TryParseExact(args[1]["AssistantVpn_".Length..], "N", out _))
@@ -64,9 +72,98 @@ internal static class Program
             await RunBrokerAsync(args[1], userSid);
             return 0;
         }
+        catch (Exception exception)
+        {
+            WriteBrokerFailureLog(exception);
+            return 1;
+        }
+    }
+
+    private static void WriteBrokerFailureLog(Exception exception)
+    {
+        try
+        {
+            var logDirectory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+                "Assistant", "Logs");
+            Directory.CreateDirectory(logDirectory);
+            var logPath = Path.Combine(logDirectory, "VpnBroker-startup.log");
+            var entry = $"[{DateTimeOffset.UtcNow:O}] Broker failure{Environment.NewLine}" +
+                        exception + Environment.NewLine + Environment.NewLine;
+            File.AppendAllText(logPath, entry, new UTF8Encoding(false));
+        }
         catch
         {
-            return 1;
+            // Diagnostics must never prevent broker startup or alter VPN protection state.
+        }
+    }
+
+    internal static async Task<int> DisarmKillSwitchAsync()
+    {
+        if (!IsAdministrator())
+            return 5;
+
+        try
+        {
+            var response = await WfpKillSwitchServiceClient.SendAsync(
+                new WfpKillSwitchServiceCommand(Guid.Empty, "disarm-base", default));
+
+            if (response.Success &&
+                !response.BaseArmed &&
+                !response.TunnelPermitsActive &&
+                !response.NeedsRecovery)
+                return 0;
+
+            return response.NeedsRecovery ? 3 : 2;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return 6;
+        }
+        catch (Win32Exception exception) when (exception.NativeErrorCode == 1060)
+        {
+            return 6;
+        }
+        catch
+        {
+            return 4;
+        }
+    }
+
+    private static bool IsAdministrator()
+    {
+        try
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            return new WindowsPrincipal(identity).IsInRole(
+                WindowsBuiltInRole.Administrator);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    internal static bool IsPipeClientSid(FileStream pipe, SecurityIdentifier expectedSid)
+    {
+        ArgumentNullException.ThrowIfNull(pipe);
+        ArgumentNullException.ThrowIfNull(expectedSid);
+
+        if (!ImpersonateNamedPipeClient(pipe.SafeFileHandle))
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+
+        try
+        {
+            using var identity = WindowsIdentity.GetCurrent(true);
+            return identity?.User is { } clientSid && clientSid.Equals(expectedSid);
+        }
+        finally
+        {
+            // Reverting is mandatory before the broker continues privileged work.
+            // If Windows cannot restore the broker token, terminate the broker so its
+            // kill-on-close job tears down every VPN engine process.
+            if (!RevertToSelf())
+                Environment.FailFast("VPN broker could not revert named-pipe client impersonation.");
         }
     }
 
@@ -84,12 +181,20 @@ internal static class Program
         Process? engineProcess = null;
         SafeFileHandle? jobHandle = null;
         FileStream? vpnLock = null;
+        var killSwitchEnabled = false;
+        var killSwitchArmAttempted = false;
+        var tunnelPermitsActivated = false;
 
         try
         {
             var commandLine = await ReadBoundedLineAsync(reader, 128 * 1024);
             if (string.IsNullOrWhiteSpace(commandLine))
                 return;
+
+            // Windows can impersonate a named-pipe client only after a message is read.
+            // Authenticate the sender before parsing or acting on the privileged request.
+            if (!IsPipeClientSid(pipe, userSid))
+                throw new UnauthorizedAccessException("VPN broker pipe client identity mismatch.");
 
             var command = JsonSerializer.Deserialize<BrokerCommand>(commandLine, JsonOptions);
             if (command is null || command.Command != "start" ||
@@ -101,25 +206,22 @@ internal static class Program
                 return;
             }
 
+            killSwitchEnabled = command.KillSwitchEnabled;
             var userLocalAppData = ResolveUserLocalAppData(userSid);
-            var engineRoot = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-                "Assistant", "Vpn", "Engine");
-            Directory.CreateDirectory(engineRoot);
+            var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            var assistantRoot = Path.Combine(programFiles, "Assistant");
+            var vpnRoot = Path.Combine(assistantRoot, "Vpn");
 
-            try
-            {
-                vpnLock = new FileStream(
-                    Path.Combine(engineRoot, "vpn.lock"),
-                    FileMode.OpenOrCreate,
-                    FileAccess.ReadWrite,
-                    FileShare.None);
-            }
-            catch (IOException)
+            EnsureNoReparsePointInPath(assistantRoot, programFiles);
+            vpnLock = await SecureVpnInstallTreeAsync(vpnRoot, assistantRoot);
+            if (vpnLock is null)
             {
                 await SendAsync(writer, "error", "Another VPN tunnel is already active on this computer.");
                 return;
             }
+
+            var engineRoot = Path.Combine(vpnRoot, "Engine");
+            Directory.CreateDirectory(engineRoot);
 
             var engine = command.Engine?.Trim().ToLowerInvariant();
             if (engine is not ("xray" or "sing-box"))
@@ -159,73 +261,68 @@ internal static class Program
                 }
             }
 
-            configPath = WriteProtectedConfig(Path.GetDirectoryName(enginePath)!, userSid, configJson);
-            if (engine == "sing-box")
-                await ValidateSingBoxConfigAsync(enginePath, configPath);
-            else
-                await ValidateXrayConfigAsync(enginePath, configPath);
+            if (!killSwitchEnabled)
+                await ReconcileDisabledKillSwitchPolicyAsync();
 
-            var startInfo = new ProcessStartInfo
+            if (killSwitchEnabled)
             {
-                FileName = enginePath,
-                WorkingDirectory = Path.GetDirectoryName(enginePath)!,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            startInfo.ArgumentList.Add("run");
-            startInfo.ArgumentList.Add("-c");
-            startInfo.ArgumentList.Add(configPath);
+                var prepared = await VpnBootstrapConfigRewriter.PrepareAsync(engine, configJson);
+                configJson = prepared.ConfigJson;
+                killSwitchArmAttempted = true;
 
-            engineProcess = Process.Start(startInfo)
-                ?? throw new InvalidOperationException("VPN engine process could not be started.");
+                var armResponse = await SendKillSwitchServiceCommandAsync(
+                    "arm-base",
+                    enginePath,
+                    prepared.BootstrapEndpoint);
+                if (!armResponse.BaseArmed || armResponse.NeedsRecovery)
+                    throw new InvalidOperationException(
+                        armResponse.Message ?? "Kill Switch base policy could not be verified.");
+            }
 
-            engineProcess.OutputDataReceived += static (_, _) => { };
-            engineProcess.ErrorDataReceived += static (_, _) => { };
-            engineProcess.BeginOutputReadLine();
-            engineProcess.BeginErrorReadLine();
+            configPath = WriteProtectedConfig(Path.GetDirectoryName(enginePath)!, userSid, configJson);
 
+            // Put every engine process, including short-lived config validators, in the
+            // same kill-on-close job. A broker crash must not leave a validator behind.
             jobHandle = CreateKillOnCloseJob();
-            if (!AssignProcessToJobObject(jobHandle, engineProcess.Handle))
-                throw new Win32Exception(Marshal.GetLastWin32Error());
+            if (engine == "sing-box")
+                await ValidateSingBoxConfigAsync(enginePath, configPath, jobHandle);
+            else
+                await ValidateXrayConfigAsync(enginePath, configPath, jobHandle);
+
+            // The tunnel process is created suspended and assigned to the job atomically
+            // before its primary thread resumes.
+            engineProcess = StartEngineInKillOnCloseJob(enginePath, new[] { "run", "-c", configPath }, jobHandle);
+
+            if (killSwitchEnabled)
+            {
+                var tunnelLuid = await WaitForAssistantTunnelLuidAsync(
+                    engineProcess, TimeSpan.FromSeconds(25));
+                var openResponse = await SendKillSwitchServiceCommandAsync(
+                    "open-tunnel",
+                    tunnelLuid: tunnelLuid);
+                if (!openResponse.BaseArmed || !openResponse.TunnelPermitsActive ||
+                    openResponse.NeedsRecovery)
+                    throw new InvalidOperationException(
+                        openResponse.Message ?? "Kill Switch tunnel permits could not be verified.");
+                tunnelPermitsActivated = true;
+            }
 
             await SendAsync(writer, "started", null);
 
-            var processExit = engineProcess.WaitForExitAsync();
-            while (true)
-            {
-                var readCommand = ReadBoundedLineAsync(reader, 128 * 1024);
-                var completed = await Task.WhenAny(processExit, readCommand);
-
-                if (completed == processExit)
-                {
-                    await processExit;
-                    await SendAsync(writer, "exited", null);
-                    break;
-                }
-
-                var nextLine = await readCommand;
-                if (nextLine is null)
-                    break;
-
-                var nextCommand = JsonSerializer.Deserialize<BrokerCommand>(nextLine, JsonOptions);
-                if (nextCommand?.Command != "stop")
-                    continue;
-
-                if (!engineProcess.HasExited)
-                    engineProcess.Kill(entireProcessTree: true);
-
-                await engineProcess.WaitForExitAsync();
-                await SendAsync(writer, "stopped", null);
-                break;
-            }
+            await RunEngineCommandLoopAsync(reader, writer, engineProcess, killSwitchEnabled);
         }
-        catch
+        catch (Exception exception)
         {
+            // Keep the full exception and stack trace on the elevated side. The UI
+            // receives a concise type + message, while the log captures the actual
+            // failing operation for diagnosis without exposing the server config.
+            WriteBrokerFailureLog(exception);
             try
             {
-                await SendAsync(writer, "error", "VPN engine could not be started or stopped safely.");
+                var message = killSwitchEnabled
+                    ? $"VPN with Kill Switch could not be started safely: {exception.GetType().Name}: {exception.Message}"
+                    : $"{exception.GetType().Name}: {exception.Message}";
+                await SendAsync(writer, "error", message);
             }
             catch
             {
@@ -248,8 +345,27 @@ internal static class Program
                 engineProcess.Dispose();
             }
 
+            if (killSwitchArmAttempted)
+            {
+                try
+                {
+                    await SendKillSwitchServiceCommandAsync("close-tunnel");
+                    if (!tunnelPermitsActivated)
+                    {
+                        await WaitForAssistantTunnelRouteRemovalAsync(TimeSpan.FromSeconds(5));
+                        await SendKillSwitchServiceCommandAsync("disarm-base");
+                    }
+                }
+                catch
+                {
+                    // Keep the persistent policy fail-closed if service cleanup cannot be confirmed.
+                }
+            }
+
+            // Close the job first so no engine process can still hold the config open.
+            // Keep the exclusive install lock until cleanup has been attempted; otherwise a
+            // second broker could enter stale-file cleanup while this broker is deleting it.
             jobHandle?.Dispose();
-            vpnLock?.Dispose();
 
             if (!string.IsNullOrWhiteSpace(configPath))
             {
@@ -260,19 +376,217 @@ internal static class Program
                 }
                 catch
                 {
+                    // A later broker startup retries stale-config cleanup after acquiring
+                    // the same exclusive lock. Never release the lock before this attempt.
                 }
             }
+
+            vpnLock?.Dispose();
         }
     }
 
-    private static async Task<string?> ReadBoundedLineAsync(StreamReader reader, int maximumCharacters)
+
+    internal static async Task ReconcileDisabledKillSwitchPolicyAsync()
+    {
+        WfpKillSwitchServiceResponse status;
+        try
+        {
+            status = await SendKillSwitchServiceCommandAsync("status");
+        }
+        catch (DirectoryNotFoundException)
+        {
+            if (WfpPolicyDiagnostics.HasAnyOwnedFilters())
+                throw new InvalidOperationException(
+                    "Assistant WFP filters remain, but the protection service is not installed. Reinstall the protected VPN broker and service before connecting.");
+            return;
+        }
+        catch (Win32Exception exception) when (exception.NativeErrorCode == 1060)
+        {
+            if (WfpPolicyDiagnostics.HasAnyOwnedFilters())
+                throw new InvalidOperationException(
+                    "Assistant WFP filters remain, but the protection service is not registered. Reinstall the protected VPN broker and service before connecting.");
+            return;
+        }
+
+        if (!status.BaseArmed && !status.TunnelPermitsActive && !status.NeedsRecovery)
+            return;
+
+        var disarm = await SendKillSwitchServiceCommandAsync("disarm-base");
+        if (disarm.BaseArmed || disarm.TunnelPermitsActive || disarm.NeedsRecovery)
+            throw new InvalidOperationException(
+                disarm.Message ?? "A previous Kill Switch policy could not be safely disarmed.");
+    }
+
+    private static async Task<WfpKillSwitchServiceResponse> SendKillSwitchServiceCommandAsync(
+        string command,
+        string? enginePath = null,
+        VpnBootstrapEndpoint? bootstrapEndpoint = null,
+        ulong? tunnelLuid = null)
+    {
+        var response = await WfpKillSwitchServiceClient.SendAsync(
+            new WfpKillSwitchServiceCommand(
+                Guid.Empty,
+                command,
+                default,
+                enginePath,
+                bootstrapEndpoint?.Address.ToString(),
+                bootstrapEndpoint?.Port,
+                bootstrapEndpoint?.Protocol,
+                tunnelLuid));
+        if (!response.Success)
+            throw new InvalidOperationException(
+                response.Message ?? $"Kill Switch service command '{command}' failed.");
+        return response;
+    }
+
+    private static async Task<ulong> WaitForAssistantTunnelLuidAsync(
+        Process engineProcess,
+        TimeSpan timeout)
+    {
+        var deadline = DateTimeOffset.UtcNow + timeout;
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            if (engineProcess.HasExited)
+                throw new InvalidOperationException("VPN engine exited before its tunnel was ready.");
+
+            var candidates = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(network =>
+                    network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
+                    network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+
+            if (candidates.Length > 1)
+                throw new InvalidOperationException("Multiple Assistant VPN tunnel interfaces were found.");
+
+            if (candidates.Length == 1)
+            {
+                var tunnel = candidates[0];
+                if (tunnel.OperationalStatus == OperationalStatus.Up)
+                {
+                    var requireIpv6 = VpnRouteMonitor.IsIpv6RequiredForTunnel();
+                    var expectedAddresses = VpnRouteMonitor.GetRequiredTunnelAddresses(requireIpv6);
+                    var properties = tunnel.GetIPProperties();
+                    var hasAddresses = expectedAddresses.All(expected =>
+                        properties.UnicastAddresses.Any(unicast => expected.Equals(unicast.Address)));
+                    if (hasAddresses && VpnRouteMonitor.IsTrafficRoutedThrough(tunnel))
+                    {
+                        var ipv4 = properties.GetIPv4Properties()
+                            ?? throw new InvalidOperationException("VPN tunnel has no IPv4 interface index.");
+                        var ipv4Status = ConvertInterfaceIndexToLuid(
+                            checked((uint)ipv4.Index), out var ipv4Luid);
+                        if (ipv4Status == 0 && ipv4Luid != 0)
+                        {
+                            if (!requireIpv6)
+                                return ipv4Luid;
+
+                            var ipv6 = properties.GetIPv6Properties();
+                            if (ipv6 is not null)
+                            {
+                                var ipv6Status = ConvertInterfaceIndexToLuid(
+                                    checked((uint)ipv6.Index), out var ipv6Luid);
+                                if (ipv6Status == 0 && ipv6Luid == ipv4Luid)
+                                    return ipv4Luid;
+                            }
+                        }
+                    }
+                }
+            }
+
+            await Task.Delay(250);
+        }
+
+        throw new TimeoutException(
+            "VPN tunnel interface and verified Windows routes did not become ready in time.");
+    }
+
+    private static async Task WaitForAssistantTunnelRouteRemovalAsync(TimeSpan timeout)
+    {
+        var deadline = DateTimeOffset.UtcNow + timeout;
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            var tunnel = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(network =>
+                network.Name.Contains("AssistantVPN", StringComparison.OrdinalIgnoreCase) ||
+                network.Description.Contains("Assistant VPN", StringComparison.OrdinalIgnoreCase));
+            if (tunnel is null || tunnel.OperationalStatus != OperationalStatus.Up ||
+                !VpnRouteMonitor.IsTrafficRoutedThrough(tunnel))
+                return;
+
+            await Task.Delay(200);
+        }
+    }
+
+    [DllImport("iphlpapi.dll", ExactSpelling = true)]
+    private static extern uint ConvertInterfaceIndexToLuid(
+        uint interfaceIndex, out ulong interfaceLuid);
+
+    internal static async Task RunEngineCommandLoopAsync(
+        StreamReader reader,
+        StreamWriter writer,
+        Process engineProcess,
+        bool killSwitchEnabled = false)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(engineProcess);
+
+        var processExit = engineProcess.WaitForExitAsync();
+        while (true)
+        {
+            using var readCancellation = new CancellationTokenSource();
+            var readCommand = ReadBoundedLineAsync(
+                reader, 128 * 1024, readCancellation.Token);
+            var completed = await Task.WhenAny(processExit, readCommand);
+
+            if (completed == processExit)
+            {
+                readCancellation.Cancel();
+                try { await readCommand; }
+                catch (OperationCanceledException) { }
+
+                await processExit;
+                await SendAsync(writer, "exited", null);
+                break;
+            }
+
+            var nextLine = await readCommand;
+            if (nextLine is null)
+                break;
+
+            var nextCommand = JsonSerializer.Deserialize<BrokerCommand>(nextLine, JsonOptions);
+            var command = nextCommand?.Command;
+            if (command is not ("stop" or "disarm"))
+                continue;
+
+            if (!engineProcess.HasExited)
+                engineProcess.Kill(entireProcessTree: true);
+            await engineProcess.WaitForExitAsync();
+
+            if (killSwitchEnabled || command == "disarm")
+            {
+                await SendKillSwitchServiceCommandAsync("close-tunnel");
+                if (command == "disarm")
+                {
+                    await WaitForAssistantTunnelRouteRemovalAsync(TimeSpan.FromSeconds(5));
+                    await SendKillSwitchServiceCommandAsync("disarm-base");
+                }
+            }
+
+            await SendAsync(writer, "stopped", null);
+            break;
+        }
+    }
+
+    internal static async Task<string?> ReadBoundedLineAsync(
+        StreamReader reader,
+        int maximumCharacters,
+        CancellationToken cancellationToken = default)
     {
         var line = new StringBuilder(Math.Min(maximumCharacters, 4096));
         var characterBuffer = new char[1];
 
         while (true)
         {
-            var count = await reader.ReadAsync(characterBuffer.AsMemory(0, 1));
+            var count = await reader.ReadAsync(characterBuffer.AsMemory(0, 1), cancellationToken);
             if (count == 0)
                 return line.Length == 0 ? null : line.ToString();
 
@@ -287,7 +601,7 @@ internal static class Program
         }
     }
 
-    private static FileStream CreateConnectedPipe(string pipeName, SecurityIdentifier userSid)
+    internal static FileStream CreateConnectedPipe(string pipeName, SecurityIdentifier userSid)
     {
         var securityDescriptorText =
             $"D:P(A;;GRGW;;;{userSid.Value})(A;;GA;;;SY)(A;;GA;;;BA)";
@@ -308,8 +622,8 @@ internal static class Program
 
             pipeHandle = CreateNamedPipe(
                 @"\\.\pipe\" + pipeName,
-                0x00080003,
-                0x00000009,
+                0x40080003, // FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE | PIPE_ACCESS_DUPLEX
+                0x00000008, // PIPE_REJECT_REMOTE_CLIENTS; PIPE_WAIT is the default.
                 1,
                 4096,
                 4096,
@@ -431,22 +745,39 @@ internal static class Program
         var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
         var engineRoot = Path.Combine(programFiles, "Assistant", "Vpn", "Engine");
         var installPath = Path.Combine(engineRoot, XrayVersion, architecture);
+        EnsureNoReparsePointInPath(engineRoot, Path.Combine(programFiles, "Assistant"));
+        EnsureNoReparsePointInPath(installPath, Path.Combine(programFiles, "Assistant"));
+
         var markerPath = Path.Combine(installPath, ".assistant-xray-install");
         var xrayPath = Path.Combine(installPath, "xray.exe");
         var wintunPath = Path.Combine(installPath, "wintun.dll");
 
-        if (IsTrustedInstall(markerPath, xrayPath, wintunPath, package.Sha256))
-            return xrayPath;
+        EnsureNoReparsePointInPath(markerPath, Path.Combine(programFiles, "Assistant"));
+        EnsureNoReparsePointInPath(xrayPath, Path.Combine(programFiles, "Assistant"));
+        EnsureNoReparsePointInPath(wintunPath, Path.Combine(programFiles, "Assistant"));
 
         var archiveInfo = new FileInfo(fullArchivePath);
         if (!archiveInfo.Exists || archiveInfo.Length is <= 0 or > MaximumArchiveBytes)
             throw new InvalidOperationException("Xray package size is invalid.");
 
         var archiveBytes = await File.ReadAllBytesAsync(fullArchivePath);
+        string expectedXrayHash;
+        string expectedWintunHash;
         try
         {
             if (!HasExpectedHash(archiveBytes, package.Sha256))
                 throw new CryptographicException("Xray package checksum validation failed.");
+
+            expectedXrayHash = GetArchiveEntrySha256(archiveBytes, "xray.exe");
+            expectedWintunHash = GetArchiveEntrySha256(archiveBytes, "wintun.dll");
+            if (HasOnlyExpectedFiles(installPath, ".assistant-xray-install", "xray.exe", "wintun.dll") &&
+                IsTrustedInstall(
+                    markerPath, xrayPath, wintunPath, package.Sha256, expectedXrayHash, expectedWintunHash))
+            {
+                CleanupStaleBackupDirectories(installPath);
+                CleanupStaleStagingDirectories(engineRoot, ".install-");
+                return xrayPath;
+            }
 
             Directory.CreateDirectory(engineRoot);
             var stagingPath = Path.Combine(engineRoot, ".install-" + Guid.NewGuid().ToString("N"));
@@ -460,13 +791,22 @@ internal static class Program
                     !File.Exists(Path.Combine(stagingPath, "wintun.dll")))
                     throw new InvalidOperationException("Required Xray runtime files are missing.");
 
+                var stagedXrayPath = Path.Combine(stagingPath, "xray.exe");
+                var stagedWintunPath = Path.Combine(stagingPath, "wintun.dll");
                 await File.WriteAllTextAsync(
                     Path.Combine(stagingPath, ".assistant-xray-install"),
-                    $"{XrayVersion}\n{package.Sha256}\n",
+                    $"{XrayVersion}\n{package.Sha256}\n" +
+                    $"{ComputeFileSha256(stagedXrayPath)}\n{ComputeFileSha256(stagedWintunPath)}\n",
                     new UTF8Encoding(false));
 
+                await SecureVpnSubtreeAsync(stagingPath, Path.Combine(programFiles, "Assistant", "Vpn"));
+                if (!HasOnlyExpectedFiles(stagingPath, ".assistant-xray-install", "xray.exe", "wintun.dll"))
+                    throw new InvalidOperationException("Xray staging directory contains unexpected files.");
+
                 var backupPath = installPath + ".old-" + Guid.NewGuid().ToString("N");
-                Directory.CreateDirectory(Path.GetDirectoryName(installPath)!);
+                var installParent = Path.GetDirectoryName(installPath)!;
+                Directory.CreateDirectory(installParent);
+                await SecureVpnSubtreeAsync(installParent, Path.Combine(programFiles, "Assistant", "Vpn"));
 
                 if (Directory.Exists(installPath))
                     Directory.Move(installPath, backupPath);
@@ -474,17 +814,27 @@ internal static class Program
                 try
                 {
                     Directory.Move(stagingPath, installPath);
-                    if (Directory.Exists(backupPath))
-                        Directory.Delete(backupPath, recursive: true);
+                    await SecureVpnSubtreeAsync(installPath, Path.Combine(programFiles, "Assistant", "Vpn"));
+                    if (!HasOnlyExpectedFiles(installPath, ".assistant-xray-install", "xray.exe", "wintun.dll") ||
+                        !IsTrustedInstall(
+                            markerPath, xrayPath, wintunPath, package.Sha256,
+                            expectedXrayHash, expectedWintunHash))
+                        throw new InvalidOperationException("Xray install directory failed post-install integrity validation.");
                 }
                 catch
                 {
                     if (Directory.Exists(installPath))
                         Directory.Delete(installPath, recursive: true);
-                    if (Directory.Exists(backupPath))
+                    if (Directory.Exists(backupPath) && !Directory.Exists(installPath))
                         Directory.Move(backupPath, installPath);
                     throw;
                 }
+
+                // The new installation is committed and verified. Failure to remove
+                // the old backup must never roll back the working installation.
+                TryDeleteBackupDirectory(backupPath);
+                CleanupStaleBackupDirectories(installPath);
+                CleanupStaleStagingDirectories(engineRoot, ".install-");
             }
             finally
             {
@@ -497,7 +847,9 @@ internal static class Program
             CryptographicOperations.ZeroMemory(archiveBytes);
         }
 
-        if (!IsTrustedInstall(markerPath, xrayPath, wintunPath, package.Sha256))
+        if (!IsTrustedInstall(
+            markerPath, xrayPath, wintunPath, package.Sha256,
+            expectedXrayHash, expectedWintunHash))
             throw new InvalidOperationException("Xray runtime installation did not complete.");
 
         return xrayPath;
@@ -517,34 +869,44 @@ internal static class Program
             !File.Exists(fullArchivePath))
             throw new InvalidOperationException("sing-box package path is not allowed.");
 
-        var engineRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-            "Assistant", "Vpn", "SingBox");
+        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        var assistantRoot = Path.Combine(programFiles, "Assistant");
+        var engineRoot = Path.Combine(assistantRoot, "Vpn", "SingBox");
         var installPath = Path.Combine(engineRoot, SingBoxVersion, architecture);
         var executablePath = Path.Combine(installPath, "sing-box.exe");
         var cronetPath = Path.Combine(installPath, "libcronet.dll");
         var markerPath = Path.Combine(installPath, ".assistant-singbox-install");
 
-        if (File.Exists(markerPath) && File.Exists(executablePath) && File.Exists(cronetPath))
-        {
-            try
-            {
-                var lines = await File.ReadAllLinesAsync(markerPath);
-                if (lines.Length >= 2 && lines[0] == SingBoxVersion &&
-                    lines[1].Equals(package.Sha256, StringComparison.OrdinalIgnoreCase))
-                    return executablePath;
-            }
-            catch { }
-        }
+        EnsureNoReparsePointInPath(engineRoot, assistantRoot);
+        EnsureNoReparsePointInPath(installPath, assistantRoot);
+        EnsureNoReparsePointInPath(markerPath, assistantRoot);
+        EnsureNoReparsePointInPath(executablePath, assistantRoot);
+        EnsureNoReparsePointInPath(cronetPath, assistantRoot);
 
         var archiveInfo = new FileInfo(fullArchivePath);
         if (archiveInfo.Length is <= 0 or > MaximumArchiveBytes)
             throw new InvalidOperationException("sing-box package size is invalid.");
 
         var archiveBytes = await File.ReadAllBytesAsync(fullArchivePath);
+        string expectedExecutableHash;
+        string expectedCronetHash;
         try
         {
             if (!HasExpectedHash(archiveBytes, package.Sha256))
                 throw new CryptographicException("sing-box package checksum validation failed.");
+
+            expectedExecutableHash = GetArchiveEntrySha256(archiveBytes, "sing-box.exe");
+            expectedCronetHash = GetArchiveEntrySha256(archiveBytes, "libcronet.dll");
+            if (HasOnlyExpectedFiles(installPath, ".assistant-singbox-install", "sing-box.exe", "libcronet.dll") &&
+                HasValidInstallMarker(
+                    markerPath, executablePath, cronetPath, SingBoxVersion, package.Sha256) &&
+                FixedTimeHexEquals(ComputeFileSha256(executablePath), expectedExecutableHash) &&
+                FixedTimeHexEquals(ComputeFileSha256(cronetPath), expectedCronetHash))
+            {
+                CleanupStaleBackupDirectories(installPath);
+                CleanupStaleStagingDirectories(engineRoot, ".install-singbox-");
+                return executablePath;
+            }
 
             Directory.CreateDirectory(engineRoot);
             var stagingPath = Path.Combine(engineRoot, ".install-singbox-" + Guid.NewGuid().ToString("N"));
@@ -575,27 +937,48 @@ internal static class Program
                     FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     await input.CopyToAsync(output);
 
+                var stagedExecutablePath = Path.Combine(stagingPath, "sing-box.exe");
+                var stagedCronetPath = Path.Combine(stagingPath, "libcronet.dll");
                 await File.WriteAllTextAsync(Path.Combine(stagingPath, ".assistant-singbox-install"),
-                    $"{SingBoxVersion}\n{package.Sha256}\n", new UTF8Encoding(false));
+                    $"{SingBoxVersion}\n{package.Sha256}\n" +
+                    $"{ComputeFileSha256(stagedExecutablePath)}\n{ComputeFileSha256(stagedCronetPath)}\n",
+                    new UTF8Encoding(false));
+
+                await SecureVpnSubtreeAsync(stagingPath, Path.Combine(assistantRoot, "Vpn"));
+                if (!HasOnlyExpectedFiles(stagingPath, ".assistant-singbox-install", "sing-box.exe", "libcronet.dll"))
+                    throw new InvalidOperationException("sing-box staging directory contains unexpected files.");
 
                 var backupPath = installPath + ".old-" + Guid.NewGuid().ToString("N");
-                Directory.CreateDirectory(Path.GetDirectoryName(installPath)!);
+                var installParent = Path.GetDirectoryName(installPath)!;
+                Directory.CreateDirectory(installParent);
+                await SecureVpnSubtreeAsync(installParent, Path.Combine(assistantRoot, "Vpn"));
                 if (Directory.Exists(installPath))
                     Directory.Move(installPath, backupPath);
                 try
                 {
                     Directory.Move(stagingPath, installPath);
-                    if (Directory.Exists(backupPath))
-                        Directory.Delete(backupPath, recursive: true);
+                    await SecureVpnSubtreeAsync(installPath, Path.Combine(assistantRoot, "Vpn"));
+                    if (!HasOnlyExpectedFiles(installPath, ".assistant-singbox-install", "sing-box.exe", "libcronet.dll") ||
+                        !HasValidInstallMarker(
+                            markerPath, executablePath, cronetPath, SingBoxVersion, package.Sha256) ||
+                        !FixedTimeHexEquals(ComputeFileSha256(executablePath), expectedExecutableHash) ||
+                        !FixedTimeHexEquals(ComputeFileSha256(cronetPath), expectedCronetHash))
+                        throw new CryptographicException("sing-box post-install integrity validation failed.");
                 }
                 catch
                 {
                     if (Directory.Exists(installPath))
                         Directory.Delete(installPath, recursive: true);
-                    if (Directory.Exists(backupPath))
+                    if (Directory.Exists(backupPath) && !Directory.Exists(installPath))
                         Directory.Move(backupPath, installPath);
                     throw;
                 }
+
+                // The new installation is committed and verified. Failure to remove
+                // the old backup must never roll back the working installation.
+                TryDeleteBackupDirectory(backupPath);
+                CleanupStaleBackupDirectories(installPath);
+                CleanupStaleStagingDirectories(engineRoot, ".install-singbox-");
             }
             finally
             {
@@ -608,32 +991,20 @@ internal static class Program
             CryptographicOperations.ZeroMemory(archiveBytes);
         }
 
-        if (!File.Exists(markerPath) || !File.Exists(executablePath) || !File.Exists(cronetPath))
-            throw new InvalidOperationException("sing-box runtime installation did not complete.");
+        if (!HasValidInstallMarker(
+                markerPath, executablePath, cronetPath, SingBoxVersion, package.Sha256) ||
+            !FixedTimeHexEquals(ComputeFileSha256(executablePath), expectedExecutableHash) ||
+            !FixedTimeHexEquals(ComputeFileSha256(cronetPath), expectedCronetHash))
+            throw new CryptographicException("sing-box installed file integrity check failed.");
+
         return executablePath;
     }
 
-    private static async Task ValidateSingBoxConfigAsync(string singBoxPath, string configPath)
+    private static async Task ValidateSingBoxConfigAsync(
+        string singBoxPath, string configPath, SafeFileHandle jobHandle)
     {
-        var info = new ProcessStartInfo
-        {
-            FileName = singBoxPath,
-            WorkingDirectory = Path.GetDirectoryName(singBoxPath)!,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
-        info.ArgumentList.Add("check");
-        info.ArgumentList.Add("-c");
-        info.ArgumentList.Add(configPath);
-
-        using var process = Process.Start(info)
-            ?? throw new InvalidOperationException("sing-box config validator could not start.");
-        process.OutputDataReceived += static (_, _) => { };
-        process.ErrorDataReceived += static (_, _) => { };
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
+        using var process = StartEngineInKillOnCloseJob(
+            singBoxPath, new[] { "check", "-c", configPath }, jobHandle);
         try
         {
             await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
@@ -647,16 +1018,17 @@ internal static class Program
             throw new InvalidOperationException("sing-box rejected the generated server configuration.");
     }
 
-    private static string WriteProtectedConfig(
+    internal static string WriteProtectedConfig(
         string engineDirectory,
         SecurityIdentifier userSid,
         string configJson)
     {
         CleanupStaleConfigFiles(engineDirectory);
 
+        var brokerStartTicks = Process.GetCurrentProcess().StartTime.ToUniversalTime().Ticks;
         var configPath = Path.Combine(
             engineDirectory,
-            $"active-{Environment.ProcessId}-{Guid.NewGuid():N}.json");
+            $"active-{Environment.ProcessId}-{brokerStartTicks}-{Guid.NewGuid():N}.json");
         var sddl = $"D:P(A;;GR;;;{userSid.Value})(A;;GA;;;SY)(A;;GA;;;BA)";
 
         if (!ConvertStringSecurityDescriptorToSecurityDescriptor(
@@ -698,6 +1070,21 @@ internal static class Program
 
             return configPath;
         }
+        catch
+        {
+            // If creation or writing fails before the path is returned to the caller,
+            // remove the partial file here; the broker's outer cleanup cannot see it.
+            try
+            {
+                if (File.Exists(configPath))
+                    File.Delete(configPath);
+            }
+            catch
+            {
+            }
+
+            throw;
+        }
         finally
         {
             if (securityDescriptor != IntPtr.Zero)
@@ -705,14 +1092,15 @@ internal static class Program
         }
     }
 
-    private static void CleanupStaleConfigFiles(string engineDirectory)
+    internal static void CleanupStaleConfigFiles(string engineDirectory)
     {
         foreach (var path in Directory.EnumerateFiles(engineDirectory, "active-*.json"))
         {
-            var parts = Path.GetFileNameWithoutExtension(path).Split('-', 3);
-            if (parts.Length == 3 &&
+            var parts = Path.GetFileNameWithoutExtension(path).Split('-', 4);
+            if (parts.Length == 4 &&
                 int.TryParse(parts[1], out var processId) &&
-                IsProcessRunning(processId))
+                long.TryParse(parts[2], out var processStartTicks) &&
+                IsConfigOwnerProcessRunning(processId, processStartTicks))
                 continue;
 
             try
@@ -725,12 +1113,18 @@ internal static class Program
         }
     }
 
-    private static bool IsProcessRunning(int processId)
+    internal static bool IsConfigOwnerProcessRunning(int processId, long expectedStartTicks)
     {
         try
         {
             using var process = Process.GetProcessById(processId);
-            return !process.HasExited;
+            if (process.HasExited)
+                return false;
+
+            // A PID can be reused. Match the process creation timestamp recorded in
+            // the filename instead of trusting the PID alone.
+            var actualStartTicks = process.StartTime.ToUniversalTime().Ticks;
+            return actualStartTicks == expectedStartTicks;
         }
         catch (ArgumentException)
         {
@@ -738,33 +1132,17 @@ internal static class Program
         }
         catch
         {
+            // If Windows denies process metadata access, preserve the file rather than
+            // risk deleting a configuration still used by a live broker.
             return true;
         }
     }
 
-    private static async Task ValidateXrayConfigAsync(string xrayPath, string configPath)
+    private static async Task ValidateXrayConfigAsync(
+        string xrayPath, string configPath, SafeFileHandle jobHandle)
     {
-        var testInfo = new ProcessStartInfo
-        {
-            FileName = xrayPath,
-            WorkingDirectory = Path.GetDirectoryName(xrayPath)!,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
-        testInfo.ArgumentList.Add("run");
-        testInfo.ArgumentList.Add("-test");
-        testInfo.ArgumentList.Add("-c");
-        testInfo.ArgumentList.Add(configPath);
-
-        using var testProcess = Process.Start(testInfo)
-            ?? throw new InvalidOperationException("Xray config validator could not start.");
-
-        testProcess.OutputDataReceived += static (_, _) => { };
-        testProcess.ErrorDataReceived += static (_, _) => { };
-        testProcess.BeginOutputReadLine();
-        testProcess.BeginErrorReadLine();
+        using var testProcess = StartEngineInKillOnCloseJob(
+            xrayPath, new[] { "run", "-test", "-c", configPath }, jobHandle);
 
         try
         {
@@ -790,25 +1168,41 @@ internal static class Program
         string markerPath,
         string xrayPath,
         string wintunPath,
-        string expectedSha256)
+        string expectedArchiveSha256,
+        string expectedXraySha256,
+        string expectedWintunSha256) =>
+        HasValidInstallMarker(
+            markerPath, xrayPath, wintunPath, XrayVersion, expectedArchiveSha256) &&
+        FixedTimeHexEquals(ComputeFileSha256(xrayPath), expectedXraySha256) &&
+        FixedTimeHexEquals(ComputeFileSha256(wintunPath), expectedWintunSha256);
+
+    internal static bool HasValidInstallMarker(
+        string markerPath,
+        string firstFilePath,
+        string secondFilePath,
+        string expectedVersion,
+        string expectedArchiveSha256)
     {
-        if (!File.Exists(markerPath) || !File.Exists(xrayPath) || !File.Exists(wintunPath))
+        if (!File.Exists(markerPath) || !File.Exists(firstFilePath) || !File.Exists(secondFilePath))
             return false;
 
         try
         {
+            if ((File.GetAttributes(markerPath) & FileAttributes.ReparsePoint) != 0 ||
+                (File.GetAttributes(firstFilePath) & FileAttributes.ReparsePoint) != 0 ||
+                (File.GetAttributes(secondFilePath) & FileAttributes.ReparsePoint) != 0)
+                return false;
+
             var lines = File.ReadAllLines(markerPath);
-            return lines.Length >= 2 &&
-                   lines[0] == XrayVersion &&
-                   lines[1].Equals(expectedSha256, StringComparison.OrdinalIgnoreCase);
-        }
-        catch (ArgumentException)
-        {
-            return false;
+            return lines.Length >= 4 &&
+                   lines[0] == expectedVersion &&
+                   lines[1].Equals(expectedArchiveSha256, StringComparison.OrdinalIgnoreCase) &&
+                   FixedTimeHexEquals(lines[2], ComputeFileSha256(firstFilePath)) &&
+                   FixedTimeHexEquals(lines[3], ComputeFileSha256(secondFilePath));
         }
         catch
         {
-            // An unreadable or malformed install marker must never be treated as trusted.
+            // An unreadable, malformed, or redirected install must never be trusted.
             return false;
         }
     }
@@ -816,16 +1210,372 @@ internal static class Program
     private static bool HasExpectedHash(byte[] bytes, string expectedHash)
     {
         var actualHash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
-        return CryptographicOperations.FixedTimeEquals(
-            Encoding.ASCII.GetBytes(actualHash),
-            Encoding.ASCII.GetBytes(expectedHash));
+        return FixedTimeHexEquals(actualHash, expectedHash);
+    }
+
+    internal static string GetArchiveEntrySha256(byte[] archiveBytes, string expectedFileName)
+    {
+        using var archiveStream = new MemoryStream(archiveBytes, writable: false);
+        using var archive = new ZipArchive(archiveStream, ZipArchiveMode.Read);
+        var entry = archive.Entries.FirstOrDefault(candidate =>
+            Path.GetFileName(candidate.FullName.Replace('\\', '/'))
+                .Equals(expectedFileName, StringComparison.OrdinalIgnoreCase));
+
+        if (entry is null || entry.Length is <= 0 or > MaximumArchiveBytes)
+            throw new InvalidOperationException($"Required VPN engine file {expectedFileName} is missing from its pinned archive.");
+
+        using var entryStream = entry.Open();
+        return Convert.ToHexString(SHA256.HashData(entryStream)).ToLowerInvariant();
+    }
+
+    private static string ComputeFileSha256(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+    }
+
+    private static bool FixedTimeHexEquals(string left, string right)
+    {
+        if (left.Length != 64 || right.Length != 64)
+            return false;
+
+        try
+        {
+            var leftBytes = Convert.FromHexString(left);
+            var rightBytes = Convert.FromHexString(right);
+            return CryptographicOperations.FixedTimeEquals(leftBytes, rightBytes);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+
+    internal static async Task<FileStream?> SecureVpnInstallTreeAsync(string vpnRoot, string assistantRoot)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(vpnRoot);
+        ArgumentException.ThrowIfNullOrWhiteSpace(assistantRoot);
+
+        var trustedAssistantRoot = Path.GetFullPath(assistantRoot)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var fullVpnRoot = Path.GetFullPath(vpnRoot);
+        if (!fullVpnRoot.StartsWith(
+                trustedAssistantRoot + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("VPN install tree must be below the protected Assistant directory.");
+
+        if (!Directory.Exists(trustedAssistantRoot))
+            throw new DirectoryNotFoundException("Protected Assistant directory is missing.");
+
+        var assistantParent = Path.GetDirectoryName(trustedAssistantRoot)
+            ?? throw new InvalidOperationException("Protected Assistant directory has no parent.");
+        EnsureNoReparsePointInPath(trustedAssistantRoot, assistantParent);
+
+        var systemDirectory = Environment.GetFolderPath(Environment.SpecialFolder.System);
+        var icaclsPath = Path.Combine(systemDirectory, "icacls.exe");
+        if (!File.Exists(icaclsPath) ||
+            (File.GetAttributes(icaclsPath) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidOperationException("The trusted Windows ACL utility is unavailable.");
+
+        // Protect the Assistant parent first so ordinary users cannot replace the VPN
+        // directory itself. Existing application files are not recursively modified.
+        await ApplyProtectedAclAsync(icaclsPath, trustedAssistantRoot, isDirectory: true);
+        EnsureNoReparsePointInPath(trustedAssistantRoot, assistantParent);
+
+        EnsureNoReparsePointInPath(fullVpnRoot, trustedAssistantRoot);
+        Directory.CreateDirectory(fullVpnRoot);
+        EnsureNoReparsePointInPath(fullVpnRoot, trustedAssistantRoot);
+
+        // Secure the common root before acquiring the machine-wide VPN lock. Once the
+        // lock is held, no second broker can rewrite ACLs while the engine is running.
+        await ApplyProtectedAclAsync(icaclsPath, fullVpnRoot, isDirectory: true);
+
+        var lockPath = Path.Combine(fullVpnRoot, "vpn.lock");
+        EnsureNoReparsePointInPath(lockPath, fullVpnRoot);
+        try
+        {
+            using var createLock = new FileStream(
+                lockPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.ReadWrite);
+        }
+        catch (IOException) when (File.Exists(lockPath))
+        {
+            // Another broker may have created the shared lock file first.
+        }
+
+        FileStream lockStream;
+        try
+        {
+            lockStream = new FileStream(
+                lockPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException exception) when ((exception.HResult & 0xFFFF) == 32)
+        {
+            return null;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(fullVpnRoot, "Engine"));
+            Directory.CreateDirectory(Path.Combine(fullVpnRoot, "SingBox"));
+            await SecureVpnChildrenRecursivelyAsync(icaclsPath, fullVpnRoot, lockPath);
+            EnsureNoReparsePointsRecursively(fullVpnRoot);
+            return lockStream;
+        }
+        catch
+        {
+            lockStream.Dispose();
+            throw;
+        }
+    }
+
+    private static async Task SecureVpnSubtreeAsync(string installPath, string vpnRoot)
+    {
+        EnsureNoReparsePointInPath(installPath, vpnRoot);
+
+        var systemDirectory = Environment.GetFolderPath(Environment.SpecialFolder.System);
+        var icaclsPath = Path.Combine(systemDirectory, "icacls.exe");
+        if (!File.Exists(icaclsPath) ||
+            (File.GetAttributes(icaclsPath) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidOperationException("The trusted Windows ACL utility is unavailable.");
+
+        await ApplyProtectedAclAsync(icaclsPath, installPath, isDirectory: true);
+        await SecureVpnChildrenRecursivelyAsync(
+            icaclsPath, installPath, Path.Combine(vpnRoot, "vpn.lock"));
+        EnsureNoReparsePointsRecursively(installPath);
+    }
+
+    private static bool HasOnlyExpectedFiles(string directoryPath, params string[] expectedFileNames)
+    {
+        if (!Directory.Exists(directoryPath))
+            return false;
+
+        var expected = new HashSet<string>(expectedFileNames, StringComparer.OrdinalIgnoreCase);
+        var actual = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var entry in Directory.EnumerateFileSystemEntries(directoryPath))
+        {
+            var attributes = File.GetAttributes(entry);
+            if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+                return false;
+
+            if (!actual.Add(Path.GetFileName(entry)))
+                return false;
+        }
+
+        return actual.SetEquals(expected);
+    }
+
+    private static async Task SecureVpnChildrenRecursivelyAsync(
+        string icaclsPath,
+        string directoryPath,
+        string lockPath)
+    {
+        foreach (var entry in Directory.EnumerateFileSystemEntries(directoryPath))
+        {
+            if (entry.Equals(lockPath, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var attributes = File.GetAttributes(entry);
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidOperationException("VPN install tree contains a reparse point.");
+
+            var isDirectory = (attributes & FileAttributes.Directory) != 0;
+            await ApplyProtectedAclAsync(icaclsPath, entry, isDirectory);
+            if (isDirectory)
+                await SecureVpnChildrenRecursivelyAsync(icaclsPath, entry, lockPath);
+        }
+    }
+
+    private static async Task ApplyProtectedAclAsync(
+        string icaclsPath,
+        string targetPath,
+        bool isDirectory)
+    {
+        await RunIcaclsAsync(icaclsPath, targetPath, "/reset");
+        await RunIcaclsAsync(icaclsPath, targetPath, "/setowner", "*S-1-5-32-544");
+
+        var inheritance = isDirectory ? "(OI)(CI)" : string.Empty;
+        await RunIcaclsAsync(icaclsPath, targetPath,
+            "/inheritance:r",
+            "/grant:r",
+            $"*S-1-5-18:{inheritance}(F)",
+            $"*S-1-5-32-544:{inheritance}(F)",
+            $"*S-1-5-32-545:{inheritance}(RX)");
+    }
+
+    private static void EnsureNoReparsePointsRecursively(string directoryPath)
+    {
+        var attributes = File.GetAttributes(directoryPath);
+        if ((attributes & FileAttributes.ReparsePoint) != 0 ||
+            (attributes & FileAttributes.Directory) == 0)
+            throw new InvalidOperationException("VPN install tree contains an unexpected reparse point or non-directory root.");
+
+        foreach (var entry in Directory.EnumerateFileSystemEntries(directoryPath))
+        {
+            var entryAttributes = File.GetAttributes(entry);
+            if ((entryAttributes & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidOperationException("VPN install tree contains a reparse point.");
+
+            if ((entryAttributes & FileAttributes.Directory) != 0)
+                EnsureNoReparsePointsRecursively(entry);
+        }
+    }
+
+    internal static async Task RunIcaclsAsync(
+        string icaclsPath,
+        string targetPath,
+        params string[] arguments)
+    {
+        // Give each ACL utility invocation its own kill-on-close job. The process is
+        // assigned atomically while suspended, before its first instruction executes.
+        // If the broker crashes, closing this job handle terminates icacls as well.
+        using var jobHandle = CreateKillOnCloseJob();
+        var processArguments = new List<string>(arguments.Length + 1) { targetPath };
+        processArguments.AddRange(arguments);
+        using var process = StartEngineInKillOnCloseJob(
+            icaclsPath, processArguments, jobHandle);
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            try
+            {
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            }
+            catch
+            {
+            }
+
+            throw new TimeoutException("Updating VPN install directory permissions timed out.");
+        }
+
+        if (process.ExitCode != 0)
+            throw new InvalidOperationException(
+                $"Could not secure VPN install permissions (icacls exit {process.ExitCode}).");
+    }
+
+    private static void EnsureNoReparsePointInPath(string path, string trustedRoot)
+    {
+        var root = Path.GetFullPath(trustedRoot)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var current = Path.GetFullPath(path);
+
+        if (!current.Equals(root, StringComparison.OrdinalIgnoreCase) &&
+            !current.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("VPN engine installation path is outside the protected Assistant directory.");
+
+        while (true)
+        {
+            if (File.Exists(current) || Directory.Exists(current))
+            {
+                if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidOperationException("VPN engine installation path contains a reparse point.");
+            }
+            else if (current.Equals(root, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new DirectoryNotFoundException("Protected Assistant installation directory is missing.");
+            }
+
+            if (current.Equals(root, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            var parent = Path.GetDirectoryName(current);
+            if (string.IsNullOrWhiteSpace(parent))
+                throw new InvalidOperationException("Could not validate VPN engine installation path.");
+
+            current = parent;
+        }
+    }
+
+    internal static void TryDeleteBackupDirectory(string backupPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(backupPath);
+        try
+        {
+            if (Directory.Exists(backupPath))
+                Directory.Delete(backupPath, recursive: true);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    internal static void CleanupStaleBackupDirectories(string installPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(installPath);
+
+        try
+        {
+            var fullInstallPath = Path.GetFullPath(installPath);
+            var parent = Path.GetDirectoryName(fullInstallPath);
+            if (string.IsNullOrWhiteSpace(parent) || !Directory.Exists(parent))
+                return;
+
+            var backupPrefix = Path.GetFileName(fullInstallPath) + ".old-";
+            foreach (var backupPath in Directory.EnumerateDirectories(
+                         parent, backupPrefix + "*", SearchOption.TopDirectoryOnly))
+            {
+                var backupName = Path.GetFileName(backupPath);
+                var suffix = backupName[backupPrefix.Length..];
+                if (!Guid.TryParseExact(suffix, "N", out _))
+                    continue;
+
+                try
+                {
+                    if ((File.GetAttributes(backupPath) & FileAttributes.ReparsePoint) == 0)
+                        TryDeleteBackupDirectory(backupPath);
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    internal static void CleanupStaleStagingDirectories(string engineRoot, string prefix)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(engineRoot);
+        ArgumentException.ThrowIfNullOrWhiteSpace(prefix);
+        if (!prefix.StartsWith(".install-", StringComparison.Ordinal) ||
+            prefix.Contains(Path.DirectorySeparatorChar) ||
+            prefix.Contains(Path.AltDirectorySeparatorChar))
+            throw new ArgumentException("Invalid VPN staging directory prefix.", nameof(prefix));
+
+        try
+        {
+            if (!Directory.Exists(engineRoot))
+                return;
+
+            foreach (var stagingPath in Directory.EnumerateDirectories(
+                         engineRoot, prefix + "*", SearchOption.TopDirectoryOnly))
+            {
+                var suffix = Path.GetFileName(stagingPath)[prefix.Length..];
+                if (!Guid.TryParseExact(suffix, "N", out _))
+                    continue;
+
+                try
+                {
+                    if ((File.GetAttributes(stagingPath) & FileAttributes.ReparsePoint) == 0)
+                        TryDeleteBackupDirectory(stagingPath);
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     private static void ExtractRequiredFiles(byte[] archiveBytes, string destination)
     {
         var allowedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "xray.exe", "wintun.dll", "geoip.dat", "geosite.dat"
+            "xray.exe", "wintun.dll"
         };
 
         using var archiveStream = new MemoryStream(archiveBytes, writable: false);
@@ -836,10 +1586,7 @@ internal static class Program
             var normalizedName = entry.FullName.Replace('\\', '/');
             var fileName = normalizedName[(normalizedName.LastIndexOf('/') + 1)..];
 
-            if (string.IsNullOrWhiteSpace(fileName) ||
-                (!allowedFiles.Contains(fileName) &&
-                 !fileName.StartsWith("LICENSE", StringComparison.OrdinalIgnoreCase) &&
-                 !fileName.StartsWith("COPYING", StringComparison.OrdinalIgnoreCase)))
+            if (string.IsNullOrWhiteSpace(fileName) || !allowedFiles.Contains(fileName))
                 continue;
 
             if (entry.Length > MaximumArchiveBytes)
@@ -859,7 +1606,146 @@ internal static class Program
         }
     }
 
-    private static SafeFileHandle CreateKillOnCloseJob()
+    internal static Process StartEngineInKillOnCloseJob(
+        string enginePath,
+        IReadOnlyList<string> arguments,
+        SafeFileHandle jobHandle)
+    {
+        var commandLine = new StringBuilder(QuoteWindowsArgument(enginePath));
+        foreach (var argument in arguments)
+        {
+            commandLine.Append(' ');
+            commandLine.Append(QuoteWindowsArgument(argument));
+        }
+
+        const uint createSuspended = 0x00000004;
+        const uint createNoWindow = 0x08000000;
+        const uint extendedStartupInfoPresent = 0x00080000;
+        const int procThreadAttributeJobList = 0x0002000D;
+
+        IntPtr attributeList = IntPtr.Zero;
+        IntPtr jobHandleList = IntPtr.Zero;
+        var attributeListInitialized = false;
+        SafeFileHandle? processHandle = null;
+        SafeFileHandle? threadHandle = null;
+        var resumed = false;
+
+        try
+        {
+            // PROC_THREAD_ATTRIBUTE_JOB_LIST assigns the process to the job as part of
+            // process creation. If the broker exits at any point, KILL_ON_JOB_CLOSE applies.
+            IntPtr attributeListSize = IntPtr.Zero;
+            _ = InitializeProcThreadAttributeList(
+                IntPtr.Zero, 1, 0, ref attributeListSize);
+            if (attributeListSize == IntPtr.Zero)
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            attributeList = Marshal.AllocHGlobal(attributeListSize);
+            if (!InitializeProcThreadAttributeList(
+                    attributeList, 1, 0, ref attributeListSize))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            attributeListInitialized = true;
+
+            jobHandleList = Marshal.AllocHGlobal(IntPtr.Size);
+            Marshal.WriteIntPtr(jobHandleList, jobHandle.DangerousGetHandle());
+            if (!UpdateProcThreadAttribute(
+                    attributeList,
+                    0,
+                    new IntPtr(procThreadAttributeJobList),
+                    jobHandleList,
+                    new IntPtr(IntPtr.Size),
+                    IntPtr.Zero,
+                    IntPtr.Zero))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            var startupInfo = new StartupInfoEx
+            {
+                StartupInfo = new StartupInfo
+                {
+                    Size = Marshal.SizeOf<StartupInfoEx>()
+                },
+                AttributeList = attributeList
+            };
+
+            if (!CreateProcess(
+                    enginePath,
+                    commandLine,
+                    IntPtr.Zero,
+                    IntPtr.Zero,
+                    false,
+                    createSuspended | createNoWindow | extendedStartupInfoPresent,
+                    IntPtr.Zero,
+                    Path.GetDirectoryName(enginePath),
+                    ref startupInfo,
+                    out var processInformation))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            processHandle = new SafeFileHandle(processInformation.Process, ownsHandle: true);
+            threadHandle = new SafeFileHandle(processInformation.Thread, ownsHandle: true);
+
+            if (ResumeThread(threadHandle.DangerousGetHandle()) == uint.MaxValue)
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            resumed = true;
+            return Process.GetProcessById(checked((int)processInformation.ProcessId));
+        }
+        catch
+        {
+            if (processHandle is not null && !resumed)
+            {
+                _ = TerminateProcess(processHandle.DangerousGetHandle(), 1);
+                _ = WaitForSingleObject(processHandle.DangerousGetHandle(), 5_000);
+            }
+
+            throw;
+        }
+        finally
+        {
+            threadHandle?.Dispose();
+            processHandle?.Dispose();
+
+            if (attributeListInitialized)
+                DeleteProcThreadAttributeList(attributeList);
+            if (jobHandleList != IntPtr.Zero)
+                Marshal.FreeHGlobal(jobHandleList);
+            if (attributeList != IntPtr.Zero)
+                Marshal.FreeHGlobal(attributeList);
+        }
+    }
+
+    private static string QuoteWindowsArgument(string value)
+    {
+        var result = new StringBuilder(value.Length + 2);
+        result.Append('"');
+        var backslashes = 0;
+
+        foreach (var character in value)
+        {
+            if (character == '\\')
+            {
+                backslashes++;
+                continue;
+            }
+
+            if (character == '"')
+            {
+                result.Append('\\', backslashes * 2 + 1);
+                result.Append('"');
+                backslashes = 0;
+                continue;
+            }
+
+            result.Append('\\', backslashes);
+            backslashes = 0;
+            result.Append(character);
+        }
+
+        result.Append('\\', backslashes * 2);
+        result.Append('"');
+        return result.ToString();
+    }
+
+    internal static SafeFileHandle CreateKillOnCloseJob()
     {
         var job = CreateJobObject(IntPtr.Zero, null);
         if (job.IsInvalid)
@@ -901,7 +1787,8 @@ internal static class Program
         string? Protocol = null,
         string? Address = null,
         string? Engine = null,
-        string? DnsProfile = null);
+        string? DnsProfile = null,
+        bool KillSwitchEnabled = false);
 
     private sealed record BrokerResponse(string Status, string? Message);
 
@@ -913,6 +1800,14 @@ internal static class Program
         [MarshalAs(UnmanagedType.Bool)]
         public bool InheritHandle;
     }
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ImpersonateNamedPipeClient(SafeFileHandle pipe);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool RevertToSelf();
 
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -1028,6 +1923,91 @@ internal static class Program
         public UIntPtr PeakJobMemoryUsed;
     }
 
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct StartupInfo
+    {
+        public int Size;
+        public string? Reserved;
+        public string? Desktop;
+        public string? Title;
+        public uint X;
+        public uint Y;
+        public uint XSize;
+        public uint YSize;
+        public uint XCountChars;
+        public uint YCountChars;
+        public uint FillAttribute;
+        public uint Flags;
+        public ushort ShowWindow;
+        public ushort Reserved2;
+        public IntPtr Reserved2Pointer;
+        public IntPtr StandardInput;
+        public IntPtr StandardOutput;
+        public IntPtr StandardError;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct StartupInfoEx
+    {
+        public StartupInfo StartupInfo;
+        public IntPtr AttributeList;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ProcessInformation
+    {
+        public IntPtr Process;
+        public IntPtr Thread;
+        public uint ProcessId;
+        public uint ThreadId;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool InitializeProcThreadAttributeList(
+        IntPtr attributeList,
+        int attributeCount,
+        uint flags,
+        ref IntPtr size);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UpdateProcThreadAttribute(
+        IntPtr attributeList,
+        uint flags,
+        IntPtr attribute,
+        IntPtr value,
+        IntPtr size,
+        IntPtr previousValue,
+        IntPtr returnSize);
+
+    [DllImport("kernel32.dll")]
+    private static extern void DeleteProcThreadAttributeList(IntPtr attributeList);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CreateProcess(
+        string applicationName,
+        StringBuilder commandLine,
+        IntPtr processAttributes,
+        IntPtr threadAttributes,
+        [MarshalAs(UnmanagedType.Bool)] bool inheritHandles,
+        uint creationFlags,
+        IntPtr environment,
+        string? currentDirectory,
+        ref StartupInfoEx startupInfo,
+        out ProcessInformation processInformation);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint ResumeThread(IntPtr thread);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool TerminateProcess(IntPtr process, uint exitCode);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
+
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern SafeFileHandle CreateJobObject(IntPtr jobAttributes, string? name);
 
@@ -1039,7 +2019,4 @@ internal static class Program
         ref JobObjectExtendedLimitInformation jobObjectInformation,
         uint jobObjectInformationLength);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool AssignProcessToJobObject(SafeFileHandle job, IntPtr process);
 }

@@ -6,7 +6,15 @@ namespace Assistant.Services;
 /// <summary>
 /// Stores non-secret VPN preferences. Credentials and subscription links remain in the DPAPI-protected store.
 /// </summary>
-public sealed record VpnSettings(string DnsProfile = "cloudflare", bool AutoReconnect = false);
+public sealed record VpnSettings(
+    string DnsProfile = "cloudflare",
+    bool AutoReconnect = false,
+    bool AutoConnect = false,
+    Guid? LastServerSubscriptionId = null,
+    string? LastServerFingerprint = null,
+    bool KillSwitchEnabled = false,
+    bool AutoUpdateSubscriptions = true,
+    int SubscriptionUpdateIntervalHours = 12);
 
 public static class VpnSettingsStore
 {
@@ -16,19 +24,31 @@ public static class VpnSettingsStore
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 
-    public static VpnSettings Load()
+    public static VpnSettings Load() => Load(SettingsPath);
+
+    internal static VpnSettings Load(string settingsPath)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(settingsPath);
         try
         {
-            if (!File.Exists(SettingsPath))
+            if (!File.Exists(settingsPath) || new FileInfo(settingsPath).Length > 16 * 1024)
                 return new VpnSettings();
 
-            var settings = JsonSerializer.Deserialize<VpnSettings>(
-                File.ReadAllText(SettingsPath), Options) ?? new VpnSettings();
+            var json = File.ReadAllText(settingsPath);
+            var settings = JsonSerializer.Deserialize<VpnSettings>(json, Options) ?? new VpnSettings();
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                var propertyNames = document.RootElement.EnumerateObject()
+                    .Select(property => property.Name)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                if (!propertyNames.Contains("autoUpdateSubscriptions"))
+                    settings = settings with { AutoUpdateSubscriptions = true };
+                if (!propertyNames.Contains("subscriptionUpdateIntervalHours"))
+                    settings = settings with { SubscriptionUpdateIntervalHours = 12 };
+            }
 
-            return IsSupportedDnsProfile(settings.DnsProfile)
-                ? settings
-                : new VpnSettings();
+            return IsValid(settings) ? settings : new VpnSettings();
         }
         catch
         {
@@ -36,19 +56,25 @@ public static class VpnSettingsStore
         }
     }
 
-    public static void Save(VpnSettings settings)
-    {
-        ArgumentNullException.ThrowIfNull(settings);
-        if (!IsSupportedDnsProfile(settings.DnsProfile))
-            throw new ArgumentOutOfRangeException(nameof(settings), "Unsupported DNS profile.");
+    public static void Save(VpnSettings settings) => Save(SettingsPath, settings);
 
-        var directory = Path.GetDirectoryName(SettingsPath)!;
+    internal static void Save(string settingsPath, VpnSettings settings)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(settingsPath);
+        ArgumentNullException.ThrowIfNull(settings);
+        if (!IsValid(settings))
+            throw new ArgumentException("Invalid VPN settings.", nameof(settings));
+
+        var fullPath = Path.GetFullPath(settingsPath);
+        var directory = Path.GetDirectoryName(fullPath)!;
         Directory.CreateDirectory(directory);
-        var temporaryPath = SettingsPath + ".tmp";
+        // Separate temp names let multiple app instances update preferences without
+        // truncating or deleting each other's in-progress writes.
+        var temporaryPath = fullPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             File.WriteAllText(temporaryPath, JsonSerializer.Serialize(settings, Options));
-            File.Move(temporaryPath, SettingsPath, true);
+            File.Move(temporaryPath, fullPath, true);
         }
         finally
         {
@@ -56,6 +82,13 @@ public static class VpnSettingsStore
                 File.Delete(temporaryPath);
         }
     }
+
+    private static bool IsValid(VpnSettings settings) =>
+        IsSupportedDnsProfile(settings.DnsProfile) &&
+        settings.SubscriptionUpdateIntervalHours is 1 or 3 or 6 or 12 or 24 &&
+        (settings.LastServerSubscriptionId is null) == (settings.LastServerFingerprint is null) &&
+        (settings.LastServerFingerprint is not { } fingerprint ||
+         (fingerprint.Length == 64 && fingerprint.All(Uri.IsHexDigit)));
 
     private static bool IsSupportedDnsProfile(string? profile) =>
         profile is "system" or "cloudflare" or "google" or "quad9";

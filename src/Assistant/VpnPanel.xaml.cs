@@ -1,6 +1,12 @@
 using System.Net.Http;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Assistant.Services;
 
@@ -14,22 +20,66 @@ public partial class VpnPanel : UserControl
     private readonly List<VpnSubscription> _subscriptions = new();
     private bool _isRefreshing;
     private bool _isConnecting;
+    private bool _isDisconnecting;
     private bool _isInitializingSettings = true;
+    private bool _isUpdatingKillSwitch;
+    private bool _killSwitchEnabledForSession;
+    private bool _killSwitchPolicyMayBeArmed;
+    private bool _autoConnectAttempted;
     private DateTimeOffset? _connectedAt;
     private readonly DispatcherTimer _connectionTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _subscriptionUpdateTimer = new() { Interval = TimeSpan.FromMinutes(1) };
+    private CancellationTokenSource? _pingCancellation;
+    private bool _isPinging;
+    private DateTimeOffset? _nextAutoUpdateAttemptAt;
+    private readonly Stopwatch _fluxOrbitClock = Stopwatch.StartNew();
+    private TimeSpan _lastFluxOrbitFrame;
+    private double _fluxOrbitDegreesPerSecond = 24;
+    private double _fluxOrbitPhaseDegrees;
 
     public VpnPanel()
     {
         InitializeComponent();
+        LoadNetworkMapImage();
+        CompositionTarget.Rendering += UpdateFluxOrbitAnimation;
         var vpnSettings = VpnSettingsStore.Load();
         DnsProfileCombo.SelectedValue = vpnSettings.DnsProfile;
         AutoReconnectCheckBox.IsChecked = vpnSettings.AutoReconnect;
+        AutoConnectCheckBox.IsChecked = vpnSettings.AutoConnect;
+        KillSwitchCheckBox.IsChecked = vpnSettings.KillSwitchEnabled;
+        AutoUpdateSubscriptionsCheckBox.IsChecked = vpnSettings.AutoUpdateSubscriptions;
+        SubscriptionUpdateIntervalCombo.SelectedValue = vpnSettings.SubscriptionUpdateIntervalHours.ToString();
+        SubscriptionUpdateIntervalCombo.IsEnabled = vpnSettings.AutoUpdateSubscriptions;
+        AutoUpdateStatusText.Text = vpnSettings.AutoUpdateSubscriptions
+            ? $"Автообновление включено: каждые {vpnSettings.SubscriptionUpdateIntervalHours} ч."
+            : "Автообновление отключено.";
+        _killSwitchPolicyMayBeArmed = vpnSettings.KillSwitchEnabled;
         if (DnsProfileCombo.SelectedValue is null)
             DnsProfileCombo.SelectedIndex = 1;
         _isInitializingSettings = false;
         _engine.StatusChanged += Engine_StatusChanged;
         _connectionTimer.Tick += (_, _) => UpdateConnectionTimer();
+        _subscriptionUpdateTimer.Tick += SubscriptionUpdateTimer_Tick;
+        UpdateKillSwitchStatus();
         LoadSubscriptions();
+        _subscriptionUpdateTimer.Start();
+    }
+
+    private void LoadNetworkMapImage()
+    {
+        var encodedMapPath = Path.Combine(AppContext.BaseDirectory, "Assets", "vpn-network-map.webp.b64");
+        if (!File.Exists(encodedMapPath))
+            return;
+
+        var imageBytes = Convert.FromBase64String(File.ReadAllText(encodedMapPath));
+        using var imageStream = new MemoryStream(imageBytes);
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.StreamSource = imageStream;
+        bitmap.EndInit();
+        bitmap.Freeze();
+        NetworkMapImage.Source = bitmap;
     }
 
     private bool _shutdownStarted;
@@ -41,8 +91,34 @@ public partial class VpnPanel : UserControl
 
         _shutdownStarted = true;
         _connectionTimer.Stop();
+        _subscriptionUpdateTimer.Stop();
+        _pingCancellation?.Cancel();
+        _pingCancellation?.Dispose();
+        _pingCancellation = null;
+        CompositionTarget.Rendering -= UpdateFluxOrbitAnimation;
         _engine.StatusChanged -= Engine_StatusChanged;
-        await _engine.DisposeAsync();
+        try
+        {
+            await _engine.DisposeAsync();
+        }
+        catch
+        {
+            // If shutdown cannot confirm removal of a pending Kill Switch policy,
+            // persist the enabled state so the next launch does not present it as off.
+            var settings = VpnSettingsStore.Load();
+            if (_killSwitchEnabledForSession && !settings.KillSwitchEnabled)
+            {
+                try
+                {
+                    VpnSettingsStore.Save(settings with { KillSwitchEnabled = true });
+                }
+                catch
+                {
+                }
+            }
+
+            throw;
+        }
     }
 
     private void OpenVpnSettings_Click(object sender, RoutedEventArgs e)
@@ -63,12 +139,358 @@ public partial class VpnPanel : UserControl
         try
         {
             var current = VpnSettingsStore.Load();
-            VpnSettingsStore.Save(current with { AutoReconnect = AutoReconnectCheckBox.IsChecked == true });
+            var enabled = AutoReconnectCheckBox.IsChecked == true;
+            VpnSettingsStore.Save(current with { AutoReconnect = enabled });
+            if (!enabled)
+                _engine.CancelPendingReconnect();
         }
         catch
         {
             AutoReconnectCheckBox.IsChecked = VpnSettingsStore.Load().AutoReconnect;
             DnsSettingsStatusText.Text = "Не удалось сохранить настройку автоподключения.";
+        }
+    }
+    private void AutoConnect_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isInitializingSettings)
+            return;
+
+        try
+        {
+            var current = VpnSettingsStore.Load();
+            VpnSettingsStore.Save(current with { AutoConnect = AutoConnectCheckBox.IsChecked == true });
+            DnsSettingsStatusText.Text = AutoConnectCheckBox.IsChecked == true
+                ? "Автоподключение включено. При запуске будет восстановлен последний выбранный сервер."
+                : "Автоподключение отключено.";
+        }
+        catch
+        {
+            AutoConnectCheckBox.IsChecked = VpnSettingsStore.Load().AutoConnect;
+            DnsSettingsStatusText.Text = "Не удалось сохранить настройку автоподключения.";
+        }
+    }
+
+    private async void KillSwitch_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isInitializingSettings || _isUpdatingKillSwitch)
+            return;
+
+        var current = VpnSettingsStore.Load();
+        var enabled = KillSwitchCheckBox.IsChecked == true;
+
+        if (_isConnecting || _isDisconnecting ||
+            (_engine.IsConnected && enabled && !_killSwitchEnabledForSession))
+        {
+            _isUpdatingKillSwitch = true;
+            KillSwitchCheckBox.IsChecked = current.KillSwitchEnabled;
+            _isUpdatingKillSwitch = false;
+            KillSwitchStatusText.Text = _engine.IsConnected
+                ? "Нельзя включить Kill Switch посреди VPN-сеанса. Отключите VPN и включите защиту перед следующим подключением."
+                : "Дождитесь завершения операции VPN, затем измените настройку.";
+            return;
+        }
+
+        try
+        {
+            if (!enabled && !_engine.IsConnected &&
+                (current.KillSwitchEnabled || _killSwitchPolicyMayBeArmed))
+            {
+                KillSwitchStatusText.Text = "Проверяю службу и безопасно снимаю сетевую блокировку…";
+                await DisarmKillSwitchWithElevationAsync();
+                _killSwitchPolicyMayBeArmed = false;
+                _killSwitchEnabledForSession = false;
+            }
+
+            VpnSettingsStore.Save(current with { KillSwitchEnabled = enabled });
+
+            if (_engine.IsConnected && !enabled && _killSwitchEnabledForSession)
+            {
+                KillSwitchStatusText.Text =
+                    "Выключение запрошено. Защита останется активной до отключения VPN; затем фильтры будут сняты.";
+            }
+            else
+            {
+                UpdateKillSwitchStatus();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            _isUpdatingKillSwitch = true;
+            KillSwitchCheckBox.IsChecked = current.KillSwitchEnabled;
+            _isUpdatingKillSwitch = false;
+            KillSwitchStatusText.Text = "Запрос прав администратора отменён. Настройка не изменена.";
+        }
+        catch (Exception exception)
+        {
+            _isUpdatingKillSwitch = true;
+            KillSwitchCheckBox.IsChecked = current.KillSwitchEnabled;
+            _isUpdatingKillSwitch = false;
+            KillSwitchStatusText.Text =
+                $"Не удалось подтвердить состояние Kill Switch. Настройка не изменена. {exception.Message}";
+        }
+    }
+
+    private static async Task DisarmKillSwitchWithElevationAsync()
+    {
+        var programFilesRoots = new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)
+        };
+        var brokerCandidates = programFilesRoots
+            .Where(root => !string.IsNullOrWhiteSpace(root))
+            .Select(root => Path.Combine(root, "Assistant", "VpnBroker", "VpnBroker.exe"));
+        var brokerPath = VpnBrokerPathPolicy.GetTrustedBrokerPath(
+            brokerCandidates, programFilesRoots);
+
+        if (brokerPath is null)
+            throw new InvalidOperationException(
+                "Защищённый VPN-помощник не установлен. Повторно выполните scripts\\install-vpn-broker.ps1 от имени администратора.");
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = brokerPath,
+            UseShellExecute = true,
+            Verb = "runas",
+            WindowStyle = ProcessWindowStyle.Hidden
+        };
+        startInfo.ArgumentList.Add("--disarm-killswitch");
+
+        Process process;
+        try
+        {
+            process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("Не удалось запустить защищённый VPN-помощник.");
+        }
+        catch (Win32Exception exception) when (exception.NativeErrorCode == 1223)
+        {
+            throw new OperationCanceledException("Запрос прав администратора был отменён.", exception);
+        }
+
+        using (process)
+        {
+            await process.WaitForExitAsync();
+            if (process.ExitCode == 0)
+                return;
+
+            var message = process.ExitCode switch
+            {
+                2 => "Нельзя снять защиту, пока VPN-движок или туннель ещё активен.",
+                3 => "Служба не подтвердила восстановление состояния. Защитная блокировка сохранена.",
+                5 => "Для снятия системной сетевой политики требуются права администратора.",
+                6 => "Служба защиты не установлена. Повторно установите защищённый VPN-помощник.",
+                _ => $"Служба не подтвердила снятие Kill Switch (код {process.ExitCode})."
+            };
+            throw new InvalidOperationException(message);
+        }
+    }
+
+    private void UpdateKillSwitchStatus()
+    {
+        if (KillSwitchStatusText is null)
+            return;
+
+        var enabled = VpnSettingsStore.Load().KillSwitchEnabled;
+        if (_engine.IsConnected && _killSwitchEnabledForSession && enabled)
+        {
+            KillSwitchStatusText.Text =
+                "Активен. При потере VPN-туннеля внешний трафик будет заблокирован.";
+        }
+        else if (_engine.IsConnected && _killSwitchEnabledForSession && !enabled)
+        {
+            KillSwitchStatusText.Text =
+                "Выключение запрошено. Защита остаётся активной до отключения VPN.";
+        }
+        else if (!_engine.IsConnected && enabled && _killSwitchEnabledForSession)
+        {
+            KillSwitchStatusText.Text =
+                "Активен. VPN отключён, поэтому внешний сетевой трафик остаётся заблокированным до следующего подключения или снятия защиты.";
+        }
+        else if (!_engine.IsConnected && enabled && _killSwitchPolicyMayBeArmed)
+        {
+            KillSwitchStatusText.Text =
+                "Настройка включена. Если политика уже активировалась ранее, внешний трафик может оставаться заблокированным; при следующем подключении защита будет восстановлена.";
+        }
+        else if (!_engine.IsConnected && enabled)
+        {
+            KillSwitchStatusText.Text =
+                "Включён для следующего подключения. Политика защиты будет установлена до запуска VPN-движка.";
+        }
+        else if (!_engine.IsConnected && _killSwitchPolicyMayBeArmed)
+        {
+            KillSwitchStatusText.Text =
+                "Снятие защиты не подтверждено. Повторите выключение, чтобы безопасно восстановить обычный сетевой доступ.";
+        }
+        else
+        {
+            KillSwitchStatusText.Text =
+                "Выключен. Вне VPN-туннеля сетевой трафик не блокируется.";
+        }
+    }
+
+    public async Task StartupAsync()
+    {
+        // The welcome animation can complete after the window has started shutting down.
+        // Never initiate an auto-connect attempt after the VPN engine has been disposed.
+        if (_shutdownStarted || _autoConnectAttempted)
+            return;
+
+        _autoConnectAttempted = true;
+        var settings = VpnSettingsStore.Load();
+        if (!settings.AutoConnect)
+            return;
+
+        if (settings.LastServerSubscriptionId is not { } subscriptionId ||
+            string.IsNullOrWhiteSpace(settings.LastServerFingerprint))
+        {
+            ConnectionStatusText.Text = "Автоподключение включено. Сначала выберите сервер на экране VPN.";
+            return;
+        }
+
+        var server = VpnServerIdentity.FindServer(
+            _subscriptions, subscriptionId, settings.LastServerFingerprint);
+        if (server is null)
+        {
+            ConnectionStatusText.Text = "Последний VPN-сервер больше не найден. Выберите сервер заново.";
+            return;
+        }
+
+        SubscriptionsList.SelectedItem = _subscriptions.First(item => item.Id == subscriptionId);
+        ServersList.SelectedItem = server;
+        await ConnectToServerAsync(server);
+    }
+
+
+    private void AutoUpdateSubscriptions_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isInitializingSettings)
+            return;
+
+        try
+        {
+            var current = VpnSettingsStore.Load();
+            var enabled = AutoUpdateSubscriptionsCheckBox.IsChecked == true;
+            VpnSettingsStore.Save(current with { AutoUpdateSubscriptions = enabled });
+            SubscriptionUpdateIntervalCombo.IsEnabled = enabled;
+            AutoUpdateStatusText.Text = enabled
+                ? $"Автообновление включено: каждые {current.SubscriptionUpdateIntervalHours} ч. Пока Assistant закрыт, обновление не выполняется."
+                : "Автообновление отключено. Подписки можно обновить вручную.";
+        }
+        catch
+        {
+            AutoUpdateSubscriptionsCheckBox.IsChecked = VpnSettingsStore.Load().AutoUpdateSubscriptions;
+            AutoUpdateStatusText.Text = "Не удалось сохранить настройку автообновления.";
+        }
+    }
+
+    private void SubscriptionUpdateInterval_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitializingSettings || SubscriptionUpdateIntervalCombo.SelectedValue is null)
+            return;
+
+        if (!int.TryParse(SubscriptionUpdateIntervalCombo.SelectedValue.ToString(), out var hours))
+            return;
+
+        try
+        {
+            var current = VpnSettingsStore.Load();
+            VpnSettingsStore.Save(current with { SubscriptionUpdateIntervalHours = hours });
+            AutoUpdateStatusText.Text = $"Интервал обновления: каждые {hours} ч.";
+        }
+        catch
+        {
+            SubscriptionUpdateIntervalCombo.SelectedValue =
+                VpnSettingsStore.Load().SubscriptionUpdateIntervalHours.ToString();
+            AutoUpdateStatusText.Text = "Не удалось сохранить интервал обновления.";
+        }
+    }
+
+    private async void SubscriptionUpdateTimer_Tick(object? sender, EventArgs e)
+    {
+        if (_shutdownStarted || _isRefreshing || _isConnecting || _isDisconnecting ||
+            !VpnSettingsStore.Load().AutoUpdateSubscriptions || _subscriptions.Count == 0)
+            return;
+
+        var settings = VpnSettingsStore.Load();
+        var now = DateTimeOffset.UtcNow;
+        if (_nextAutoUpdateAttemptAt is { } retryAt && now < retryAt)
+            return;
+
+        var isDue = _subscriptions.Any(subscription =>
+            now - (subscription.LastUpdatedAt ?? subscription.AddedAt) >=
+            TimeSpan.FromHours(settings.SubscriptionUpdateIntervalHours));
+        if (isDue)
+            await RefreshSubscriptionsAsync(automatic: true);
+    }
+
+    private async void PingServers_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isRefreshing || _isPinging || _subscriptions.Count == 0)
+            return;
+
+        _isPinging = true;
+        _pingCancellation?.Cancel();
+        _pingCancellation?.Dispose();
+        _pingCancellation = new CancellationTokenSource();
+        var cancellationToken = _pingCancellation.Token;
+        PingServersButton.IsEnabled = false;
+        PingServersButton.Content = "Проверяю…";
+        SelectedServerText.Text = "Измеряю задержку серверов…";
+
+        try
+        {
+            using var semaphore = new SemaphoreSlim(4, 4);
+            var measured = new System.Collections.Concurrent.ConcurrentDictionary<string, int>();
+            var servers = _subscriptions
+                .SelectMany(subscription => subscription.Servers ?? Array.Empty<VpnServer>())
+                .ToList();
+            await Task.WhenAll(servers.Select(async server =>
+            {
+                await semaphore.WaitAsync(cancellationToken);
+                try
+                {
+                    var latency = await VpnServerLatencyProbe.MeasureAsync(server, cancellationToken);
+                    measured[server.SourceSubscriptionId + "|" +
+                             VpnServerIdentity.CreateFingerprint(server.Address)] = latency ?? -1;
+                }
+                finally
+                {
+                    semaphore.Release();
+                }
+            }));
+
+            foreach (var subscription in _subscriptions.ToList())
+            {
+                var updatedServers = (subscription.Servers ?? Array.Empty<VpnServer>())
+                    .Select(server =>
+                    {
+                        var key = server.SourceSubscriptionId + "|" +
+                                  VpnServerIdentity.CreateFingerprint(server.Address);
+                        return measured.TryGetValue(key, out var latency)
+                            ? server with { LatencyMs = latency >= 0 ? latency : null }
+                            : server;
+                    })
+                    .ToList();
+                ReplaceSubscription(subscription with { Servers = updatedServers });
+            }
+
+            RefreshList();
+            var reachable = measured.Values.Count(value => value >= 0);
+            SelectedServerText.Text = $"Проверка завершена: доступно {reachable} из {measured.Count} серверов. TCP для TCP-узлов, ICMP для UDP-узлов.";
+        }
+        catch (OperationCanceledException)
+        {
+            SelectedServerText.Text = "Проверка пинга отменена.";
+        }
+        catch (Exception exception)
+        {
+            SelectedServerText.Text = "Не удалось проверить серверы: " + exception.Message;
+        }
+        finally
+        {
+            _isPinging = false;
+            PingServersButton.Content = "Проверить пинг";
+            PingServersButton.IsEnabled = !_isRefreshing;
         }
     }
 
@@ -84,13 +506,55 @@ public partial class VpnPanel : UserControl
         {
             var current = VpnSettingsStore.Load();
             VpnSettingsStore.Save(current with { DnsProfile = profile });
+            ApplyDnsNowButton.Visibility = _engine.IsConnected
+                ? Visibility.Visible
+                : Visibility.Collapsed;
             DnsSettingsStatusText.Text = _engine.IsConnected
-                ? "DNS сохранён. Новая настройка применится после переподключения."
-                : "Настройка DNS сохранена и будет применена при подключении.";
+                ? "DNS сохранён. Нажмите кнопку ниже, чтобы переподключиться с новым DNS."
+                : "Настройка DNS сохранена и будет применена при следующем подключении.";
         }
         catch
         {
-            DnsSettingsStatusText.Text = "Не удалось сохранить DNS-настройку.";
+            // Keep the control aligned with the persisted value when a write fails.
+            DnsProfileCombo.SelectedValue = VpnSettingsStore.Load().DnsProfile;
+            DnsSettingsStatusText.Text = "Не удалось сохранить DNS-настройку. Восстановлено предыдущее значение.";
+        }
+    }
+
+    private async void ApplyDnsNow_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_engine.IsConnected || _isConnecting || _isDisconnecting ||
+            ServersList.SelectedItem is not VpnServer server)
+        {
+            ApplyDnsNowButton.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        ApplyDnsNowButton.IsEnabled = false;
+        ApplyDnsNowButton.Content = "Переподключение…";
+        try
+        {
+            await DisconnectVpnAsync();
+            if (_engine.IsConnected ||
+                ConnectionStatusText.Text == "Не удалось корректно отключить VPN.")
+            {
+                DnsSettingsStatusText.Text =
+                    "Не удалось подтвердить отключение VPN. Новая настройка DNS не применена.";
+                return;
+            }
+
+            await ConnectToServerAsync(server);
+            DnsSettingsStatusText.Text = _engine.IsConnected
+                ? "VPN переподключён с выбранным DNS-профилем."
+                : "Не удалось переподключить VPN. Проверьте соединение и попробуйте снова.";
+        }
+        finally
+        {
+            ApplyDnsNowButton.Content = "Переподключить с новым DNS";
+            ApplyDnsNowButton.IsEnabled = true;
+            ApplyDnsNowButton.Visibility = _engine.IsConnected
+                ? Visibility.Visible
+                : Visibility.Collapsed;
         }
     }
 
@@ -112,76 +576,209 @@ public partial class VpnPanel : UserControl
 
     private void RefreshList()
     {
-        var selectedId = (SubscriptionsList.SelectedItem as VpnSubscription)?.Id;
+        var selectedSubscriptionId = (SubscriptionsList.SelectedItem as VpnSubscription)?.Id;
+        var selectedServer = ServersList.SelectedItem as VpnServer;
+        var selectedServerSubscriptionId = selectedServer?.SourceSubscriptionId;
+        var selectedServerFingerprint = selectedServer is null
+            ? null
+            : VpnServerIdentity.CreateFingerprint(selectedServer.Address);
+
         SubscriptionsList.ItemsSource = null;
         SubscriptionsList.ItemsSource = _subscriptions.ToList();
         EmptySubscriptionsText.Visibility = _subscriptions.Count == 0
             ? Visibility.Visible
             : Visibility.Collapsed;
 
-        if (selectedId is { } id)
+        if (selectedSubscriptionId is { } id)
             SubscriptionsList.SelectedItem = _subscriptions.FirstOrDefault(item => item.Id == id);
-        if (SubscriptionsList.SelectedItem is null)
+
+        // The server browser is global: show endpoints from every saved subscription
+        // immediately, without requiring the user to open each subscription first.
+        var allServers = _subscriptions
+            .SelectMany(subscription => subscription.Servers ?? Array.Empty<VpnServer>())
+            .ToList();
+        ServersList.ItemsSource = allServers;
+        ApplyServerSearchFilter();
+        EmptyServersText.Visibility = allServers.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        EmptyServersText.Text = _subscriptions.Count == 0
+            ? "Добавьте подписку, чтобы загрузить серверы."
+            : "Серверы ещё не загружены. Обновите подписки.";
+
+        if (selectedServerSubscriptionId is not null && selectedServerFingerprint is not null)
         {
-            ServersList.ItemsSource = null;
-            EmptyServersText.Visibility = Visibility.Visible;
-            SelectedServerText.Text = string.Empty;
+            ServersList.SelectedItem = allServers.FirstOrDefault(server =>
+                string.Equals(server.SourceSubscriptionId, selectedServerSubscriptionId, StringComparison.Ordinal) &&
+                string.Equals(VpnServerIdentity.CreateFingerprint(server.Address),
+                    selectedServerFingerprint, StringComparison.Ordinal));
         }
+
+
+        // Restore the last selected endpoint even when AutoConnect is disabled.
+        // AutoConnect controls tunnel startup only; it must not control UI selection persistence.
+        if (ServersList.SelectedItem is null)
+            RestoreLastSelectedServer();
+
+        if (ServersList.SelectedItem is null)
+            SelectedServerText.Text = string.Empty;
+
+        UpdateConnectionControls();
+    }
+
+    private void RestoreLastSelectedServer()
+    {
+        var settings = VpnSettingsStore.Load();
+        if (settings.LastServerSubscriptionId is not { } subscriptionId ||
+            string.IsNullOrWhiteSpace(settings.LastServerFingerprint))
+            return;
+
+        var server = VpnServerIdentity.FindServer(
+            _subscriptions, subscriptionId, settings.LastServerFingerprint);
+        if (server is not null)
+            ServersList.SelectedItem = server;
     }
 
     private void SubscriptionsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        var subscription = SubscriptionsList.SelectedItem as VpnSubscription;
-        var servers = subscription?.Servers ?? Array.Empty<VpnServer>();
-        ServersList.ItemsSource = servers;
-        EmptyServersText.Visibility = servers.Count == 0
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        EmptyServersText.Text = subscription is null
-            ? "Выберите подписку выше."
-            : "Для этой подписки серверы пока не загружены.";
-        SelectedServerText.Text = string.Empty;
+        // Subscription selection is for managing the source only. The server browser
+        // always contains servers from all subscriptions and is not filtered by this list.
         UpdateConnectionControls();
+    }
+
+    private void VpnServerSearchInput_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        ApplyServerSearchFilter();
+    }
+
+    private void ClearVpnServerSearch_Click(object sender, RoutedEventArgs e)
+    {
+        VpnServerSearchInput.Clear();
+        VpnServerSearchInput.Focus();
+    }
+
+    private void ApplyServerSearchFilter()
+    {
+        if (ServersList.ItemsSource is null)
+            return;
+
+        var query = VpnServerSearchInput.Text.Trim();
+        var view = CollectionViewSource.GetDefaultView(ServersList.ItemsSource);
+        view.Filter = item =>
+        {
+            if (item is not VpnServer server)
+                return false;
+
+            if (string.IsNullOrWhiteSpace(query))
+                return true;
+
+            return server.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                   server.Protocol.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                   server.Address.Contains(query, StringComparison.OrdinalIgnoreCase);
+        };
+        view.Refresh();
     }
 
     private void ServersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (ServersList.SelectedItem is VpnServer server)
         {
-            SelectedServerText.Text = $"Выбран сервер: {server.Name}.";
-            SelectedServerSummaryText.Text = server.Name;
+            SelectedServerText.Text = $"Выбран сервер: {server.DisplayName}.";
+            try
+            {
+                if (Guid.TryParse(server.SourceSubscriptionId, out var subscriptionId))
+                {
+                    var current = VpnSettingsStore.Load();
+                    VpnSettingsStore.Save(current with
+                    {
+                        LastServerSubscriptionId = subscriptionId,
+                        LastServerFingerprint = VpnServerIdentity.CreateFingerprint(server.Address)
+                    });
+                }
+            }
+            catch
+            {
+                DnsSettingsStatusText.Text = "Не удалось сохранить выбранный VPN-сервер.";
+            }
         }
         else
         {
             SelectedServerText.Text = string.Empty;
-            SelectedServerSummaryText.Text = "Сервер не выбран";
         }
 
         UpdateConnectionControls();
     }
 
-    private async void ConnectVpn_Click(object sender, RoutedEventArgs e)
-    {
-        if (_engine.IsConnected)
+    private async void ConnectVpn_Click(object sender, RoutedEventArgs e)    {
+        if (_isDisconnecting)
+            return;
+
+        // The power button becomes a cancellation control while connection preparation
+        // is in progress (including package download and the UAC broker handshake).
+        if (_isConnecting || _engine.IsConnected)
         {
             await DisconnectVpnAsync();
             return;
         }
 
-        if (_isConnecting || ServersList.SelectedItem is not VpnServer server)
+        if (ServersList.SelectedItem is not VpnServer server)
+            return;
+
+        await ConnectToServerAsync(server);
+    }
+
+    private static string FormatConnectionError(Exception exception)
+    {
+        var details = new List<string>();
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            var message = string.IsNullOrWhiteSpace(current.Message)
+                ? current.GetType().Name
+                : current.Message.Trim();
+            details.Add($"{current.GetType().Name}: {message} (HRESULT 0x{current.HResult:X8})");
+        }
+
+        return "Не удалось подключиться к VPN. Подробности: " +
+               string.Join(Environment.NewLine, details);
+    }
+
+    private async Task ConnectToServerAsync(VpnServer server)
+    {
+        if (_isConnecting || _engine.IsConnected)
             return;
 
         _isConnecting = true;
+        _killSwitchEnabledForSession = VpnSettingsStore.Load().KillSwitchEnabled;
+        if (_killSwitchEnabledForSession)
+            _killSwitchPolicyMayBeArmed = true;
         UpdateConnectionControls();
+        UpdateKillSwitchStatus();
         ConnectionStatusText.Text = "Подключаю VPN…";
 
         try
         {
             await _engine.ConnectAsync(server);
+
+            // The broker monitor can observe an immediate process exit just before
+            // ConnectAsync returns. Do not start a stale connection timer if that
+            // disconnect notification was already processed on the UI dispatcher.
+            if (!_engine.IsConnected)
+            {
+                _connectionTimer.Stop();
+                _connectedAt = null;
+                ConnectionElapsedText.Text = string.Empty;
+                if (ConnectionStatusText.Text == "Подключаю VPN…")
+                    ConnectionStatusText.Text = "VPN-соединение завершено до подтверждения подключения.";
+                return;
+            }
+
             _connectedAt = DateTimeOffset.UtcNow;
+            if (!_killSwitchEnabledForSession)
+                _killSwitchPolicyMayBeArmed = false;
             _connectionTimer.Start();
             UpdateConnectionTimer();
-            ConnectionStatusText.Text = "Подключено";
+            UpdateKillSwitchStatus();
+            // Keep the detailed status emitted by the engine (including unverified connectivity).
         }
         catch (OperationCanceledException)
         {
@@ -189,12 +786,38 @@ public partial class VpnPanel : UserControl
         }
         catch (Exception exception)
         {
-            ConnectionStatusText.Text = exception.Message;
+            ConnectionStatusText.Text = FormatConnectionError(exception);
+            // Keep the complete exception, including the stack and nested Win32 error,
+            // available from the status text's tooltip and a durable local log. The
+            // failure may happen in the UI process before the broker receives a command,
+            // so broker-only logging is not sufficient.
+            ConnectionStatusText.ToolTip = exception.ToString();
+            WriteConnectionFailureLog(exception);
         }
         finally
         {
             _isConnecting = false;
             UpdateConnectionControls();
+            UpdateKillSwitchStatus();
+        }
+    }
+
+    private static void WriteConnectionFailureLog(Exception exception)
+    {
+        try
+        {
+            var logDirectory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Assistant", "Logs");
+            Directory.CreateDirectory(logDirectory);
+            var logPath = Path.Combine(logDirectory, "VpnConnection.log");
+            var entry = $"[{DateTimeOffset.UtcNow:O}] VPN connection failed{Environment.NewLine}" +
+                        exception + Environment.NewLine + Environment.NewLine;
+            File.AppendAllText(logPath, entry, new System.Text.UTF8Encoding(false));
+        }
+        catch
+        {
+            // Diagnostics must never interfere with connection cleanup or Kill Switch.
         }
     }
 
@@ -203,22 +826,50 @@ public partial class VpnPanel : UserControl
 
     private async Task DisconnectVpnAsync()
     {
-        ConnectVpnButton.IsEnabled = false;
+        if (_isDisconnecting)
+            return;
+
+        _isDisconnecting = true;
+        UpdateConnectionControls();
         try
         {
+            // DisconnectAsync also cancels an in-flight ConnectAsync preparation.
             await _engine.DisconnectAsync();
+            if (!_engine.IsConnected && !VpnSettingsStore.Load().KillSwitchEnabled)
+            {
+                _killSwitchEnabledForSession = false;
+                _killSwitchPolicyMayBeArmed = false;
+            }
             ConnectionStatusText.Text = "Не подключено";
         }
         catch
         {
-            ConnectionStatusText.Text = "Не удалось корректно отключить VPN.";
+            // If disabling protection could not be confirmed, restore the enabled
+            // preference so the user can retry instead of displaying a false off state.
+            var settings = VpnSettingsStore.Load();
+            if (_killSwitchEnabledForSession && !settings.KillSwitchEnabled)
+            {
+                try
+                {
+                    VpnSettingsStore.Save(settings with { KillSwitchEnabled = true });
+                    _isUpdatingKillSwitch = true;
+                    KillSwitchCheckBox.IsChecked = true;
+                    _isUpdatingKillSwitch = false;
+                }
+                catch
+                {
+                }
+            }
+            ConnectionStatusText.Text = "Не удалось корректно отключить VPN или подтвердить снятие Kill Switch.";
         }
         finally
         {
             _connectionTimer.Stop();
             _connectedAt = null;
             ConnectionElapsedText.Text = string.Empty;
+            _isDisconnecting = false;
             UpdateConnectionControls();
+            UpdateKillSwitchStatus();
         }
     }
 
@@ -228,7 +879,7 @@ public partial class VpnPanel : UserControl
             return;
 
         var elapsed = DateTimeOffset.UtcNow - started;
-        ConnectionElapsedText.Text = $"Время подключения  {elapsed:hh\\:mm\\:ss}";
+        ConnectionElapsedText.Text = elapsed.ToString(@"hh\:mm\:ss");
     }
 
     private void Engine_StatusChanged(string status)
@@ -240,9 +891,7 @@ public partial class VpnPanel : UserControl
         }
 
         ConnectionStatusText.Text = status;
-        if (!_engine.IsConnected &&
-            (status.Contains("прервано", StringComparison.OrdinalIgnoreCase) ||
-             status.Contains("завершено", StringComparison.OrdinalIgnoreCase)))
+        if (!_engine.IsConnected && _connectedAt is not null)
         {
             _connectionTimer.Stop();
             _connectedAt = null;
@@ -257,20 +906,163 @@ public partial class VpnPanel : UserControl
             UpdateConnectionTimer();
         }
         UpdateConnectionControls();
+        UpdateKillSwitchStatus();
     }
 
     private void UpdateConnectionControls()
     {
         var connected = _engine.IsConnected;
-        ConnectVpnButton.Content = connected ? "ОТКЛЮЧИТЬ" : "ПОДКЛЮЧИТЬ";
-        ConnectVpnButton.Background = connected
-            ? new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(54, 25, 76))
-            : new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(36, 19, 58));
-        ConnectVpnButton.IsEnabled =
-            !_isConnecting && (connected || ServersList.SelectedItem is VpnServer);
-        DisconnectVpnButton.IsEnabled = connected && !_isConnecting;
+        var hasSelectedServer = ServersList.SelectedItem is VpnServer;
+        SessionMetricPanel.Visibility = connected
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        ProtocolMetricPanel.Visibility = hasSelectedServer
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        SelectedNodeCard.Visibility = hasSelectedServer
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        RouteVpnNodePanel.Visibility = hasSelectedServer
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        UpdateCockpitVisualState(connected);
+        ConnectButtonStateText.Text = _isDisconnecting
+            ? "Отключение…"
+            : _isConnecting
+                ? "Подключение…"
+                : connected ? "Подключён" : "Отключено";
+        ConnectStatusIndicator.Fill = new System.Windows.Media.SolidColorBrush(
+            connected
+                ? System.Windows.Media.Color.FromRgb(74, 222, 128)
+                : _isConnecting
+                    ? System.Windows.Media.Color.FromRgb(192, 132, 252)
+                    : System.Windows.Media.Color.FromRgb(102, 85, 111));
+        ConnectVpnButton.Background = new System.Windows.Media.LinearGradientBrush
+        {
+            StartPoint = new System.Windows.Point(0, 0),
+            EndPoint = new System.Windows.Point(1, 1),
+            GradientStops = new System.Windows.Media.GradientStopCollection
+            {
+                new(System.Windows.Media.Color.FromRgb(connected ? (byte)31 : (byte)35,
+                    connected ? (byte)42 : (byte)31, connected ? (byte)39 : (byte)47), 0),
+                new(System.Windows.Media.Color.FromRgb(connected ? (byte)22 : (byte)24,
+                    connected ? (byte)20 : (byte)19, connected ? (byte)32 : (byte)32), 0.55),
+                new(System.Windows.Media.Color.FromRgb(12, 10, 18), 1)
+            }
+        };
+        ConnectVpnButton.ToolTip = _isConnecting
+            ? "Отменить подключение"
+            : connected ? "Отключить VPN" : "Подключить VPN";
+        ConnectVpnButton.IsEnabled = !_isDisconnecting &&
+            (_isConnecting || connected ||
+             (!_isRefreshing && ServersList.SelectedItem is VpnServer));
+        DisconnectVpnButton.IsEnabled = connected && !_isConnecting && !_isDisconnecting;
+        KillSwitchCheckBox.IsEnabled = !_isConnecting && !_isDisconnecting;
+    }
+
+    private void UpdateFluxOrbitAnimation(object? sender, EventArgs e)
+    {
+        if (_shutdownStarted)
+            return;
+
+        var now = _fluxOrbitClock.Elapsed;
+        var deltaSeconds = (now - _lastFluxOrbitFrame).TotalSeconds;
+        _lastFluxOrbitFrame = now;
+        if (deltaSeconds <= 0 || deltaSeconds > 0.1)
+            return;
+
+        // Accelerate while the tunnel is being established, then ease down to a
+        // calm continuous orbit once the engine confirms the connection.
+        var targetSpeed = _isDisconnecting
+            ? 150d
+            : _isConnecting && !_engine.IsConnected
+                ? 240d
+                : _engine.IsConnected
+                    ? 16d
+                    : 24d;
+
+        var easing = 1d - Math.Exp(-deltaSeconds * 2.8d);
+        _fluxOrbitDegreesPerSecond +=
+            (targetSpeed - _fluxOrbitDegreesPerSecond) * easing;
+
+        _fluxOrbitPhaseDegrees =
+            (_fluxOrbitPhaseDegrees + _fluxOrbitDegreesPerSecond * deltaSeconds) % 360d;
+
+        // The orbital paths remain fixed and horizontal. Individual satellites
+        // travel around the elliptical paths, creating actual orbital motion.
+        PositionFluxSatellite(FluxSatellite1, 260, 125, _fluxOrbitPhaseDegrees);
+        PositionFluxSatellite(FluxSatellite2, 252, 119, _fluxOrbitPhaseDegrees + 45);
+        PositionFluxSatellite(FluxSatellite3, 244, 111, _fluxOrbitPhaseDegrees + 112);
+        PositionFluxSatellite(FluxSatellite4, 235, 102, _fluxOrbitPhaseDegrees + 188);
+        PositionFluxSatellite(FluxSatellite5, 224, 92, _fluxOrbitPhaseDegrees + 236);
+        PositionFluxSatellite(FluxSatellite6, 252, 119, _fluxOrbitPhaseDegrees + 284);
+        PositionFluxSatellite(FluxSatellite7, 235, 102, _fluxOrbitPhaseDegrees + 326);
+        PositionFluxSatellite(FluxSatellite8, 244, 111, _fluxOrbitPhaseDegrees + 68);
+
+        // Slow moving specular sweeps make the faceted prism feel like lit glass.
+        // The core itself never pulses or scales.
+        var t = now.TotalSeconds;
+        var motion = _isConnecting ? 1.7d : _engine.IsConnected ? 0.72d : 1d;
+        CoreSweepRotationA.Angle = Math.Sin(t * 0.34d) * 13d * motion;
+        CoreSweepRotationB.Angle = Math.Cos(t * 0.27d + 0.8d) * 9d * motion;
+
+        var driftA = t * (_isConnecting ? 1.25d : 0.38d);
+        var driftB = -t * (_isConnecting ? 0.86d : 0.27d) + 2.1d;
+        PositionCoreLight(CoreDriftLightA, 165d + 72d * Math.Cos(driftA),
+            165d + 55d * Math.Sin(driftA * 0.83d));
+        PositionCoreLight(CoreDriftLightB, 165d + 48d * Math.Cos(driftB),
+            165d + 83d * Math.Sin(driftB * 0.72d));
+    }
+
+    private static void PositionCoreLight(
+        System.Windows.Shapes.Ellipse light,
+        double centerX,
+        double centerY)
+    {
+        System.Windows.Controls.Canvas.SetLeft(light, centerX - light.Width / 2d);
+        System.Windows.Controls.Canvas.SetTop(light, centerY - light.Height / 2d);
+    }
+
+    private static void PositionFluxSatellite(
+        System.Windows.Shapes.Ellipse satellite,
+        double radiusX,
+        double radiusY,
+        double phaseDegrees)
+    {
+        var radians = phaseDegrees * Math.PI / 180d;
+        var left = 270d + radiusX * Math.Cos(radians) - satellite.Width / 2d;
+        var top = 170d + radiusY * Math.Sin(radians) - satellite.Height / 2d;
+        System.Windows.Controls.Canvas.SetLeft(satellite, left);
+        System.Windows.Controls.Canvas.SetTop(satellite, top);
+    }
+
+    private void UpdateCockpitVisualState(bool connected)
+    {
+        var coreColor = connected
+            ? System.Windows.Media.Color.FromRgb(192, 132, 252)
+            : _isConnecting
+                ? System.Windows.Media.Color.FromRgb(168, 85, 247)
+                : System.Windows.Media.Color.FromRgb(109, 40, 217);
+        var edgeColor = connected
+            ? System.Windows.Media.Color.FromRgb(233, 213, 255)
+            : System.Windows.Media.Color.FromRgb(46, 16, 80);
+
+        CockpitCoreGlow.Fill = new System.Windows.Media.LinearGradientBrush(
+            new System.Windows.Media.GradientStopCollection
+            {
+                new System.Windows.Media.GradientStop(
+                    System.Windows.Media.Color.FromRgb(245, 208, 254), 0),
+                new System.Windows.Media.GradientStop(coreColor, 0.36),
+                new System.Windows.Media.GradientStop(edgeColor, 1)
+            },
+            new System.Windows.Point(0, 0),
+            new System.Windows.Point(1, 1));
+        ConnectStatusIndicator.Fill = new System.Windows.Media.SolidColorBrush(
+            connected
+                ? System.Windows.Media.Color.FromRgb(74, 222, 128)
+                : _isConnecting
+                    ? System.Windows.Media.Color.FromRgb(192, 132, 252)
+                    : System.Windows.Media.Color.FromRgb(109, 70, 145));
     }
 
     private async void AddSubscription_Click(object sender, RoutedEventArgs e)
@@ -285,24 +1077,29 @@ public partial class VpnPanel : UserControl
             return;
         }
 
+        try
+        {
+            VpnSubscriptionLoader.ValidateInputSize(value);
+        }
+        catch (InvalidOperationException exception)
+        {
+            SubscriptionStatusText.Text = exception.Message;
+            return;
+        }
+
         var isInlineConfig = LooksLikeConfigContent(value);
         Uri? uri = null;
         var hasUri = !isInlineConfig && Uri.TryCreate(value, UriKind.Absolute, out uri);
         var scheme = hasUri ? uri!.Scheme.ToLowerInvariant() : string.Empty;
         var isBase64Feed = !hasUri && !isInlineConfig && IsBase64Feed(value);
 
-        var supportedSchemes = new[]
-        {
-            "https", "vless", "vmess", "trojan", "ss",
-            "hysteria2", "hy2", "tuic"
-        };
-
         if (!isInlineConfig && !isBase64Feed &&
-            (!hasUri || !supportedSchemes.Contains(scheme, StringComparer.Ordinal) ||
-             (scheme == "https" && string.IsNullOrWhiteSpace(uri!.Host)) || scheme == "http"))
+            (!hasUri || !VpnSubscriptionLoader.IsSupportedInputScheme(scheme) ||
+             (scheme == "https" && string.IsNullOrWhiteSpace(uri!.Host)) ||
+             (scheme is "happ" or "v2raytun" && string.IsNullOrWhiteSpace(uri!.Host))))
         {
             SubscriptionStatusText.Text =
-                "Поддерживаются HTTPS-подписки, VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC, sing-box JSON и Clash YAML.";
+                "Поддерживаются HTTPS-подписки, HAPP crypt, v2rayTun crypt/import, VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC, sing-box JSON и Clash YAML.";
             return;
         }
 
@@ -328,6 +1125,8 @@ public partial class VpnPanel : UserControl
                     "ss" => "Shadowsocks · отдельный сервер",
                     "hysteria2" or "hy2" => "Hysteria2 · отдельный сервер",
                     "tuic" => "TUIC · отдельный сервер",
+                    "happ" => "HAPP · зашифрованная подписка",
+                    "v2raytun" => "v2rayTun · зашифрованная подписка",
                     _ => "HTTPS · подписка"
                 };
 
@@ -365,8 +1164,7 @@ public partial class VpnPanel : UserControl
             var servers = await _loader.LoadAsync(subscription);
             var updated = subscription with
             {
-                Servers = servers,
-                LastUpdatedAt = DateTimeOffset.UtcNow
+                Servers = servers,                LastUpdatedAt = DateTimeOffset.UtcNow
             };
             ReplaceSubscription(updated);
             _store.Save(_subscriptions);
@@ -440,29 +1238,42 @@ public partial class VpnPanel : UserControl
         }
     }
 
-    private async void RefreshSubscriptions_Click(object sender, RoutedEventArgs e)
+    private async void RefreshSubscriptions_Click(object sender, RoutedEventArgs e) =>
+        await RefreshSubscriptionsAsync(automatic: false);
+
+    private async Task RefreshSubscriptionsAsync(bool automatic)
     {
-        if (_isRefreshing || _subscriptions.Count == 0)
+        if (_isRefreshing || _isPinging || _subscriptions.Count == 0)
             return;
 
         _isRefreshing = true;
-        SetBusy(true, "Обновляю подписки…");
+        if (automatic)
+            _nextAutoUpdateAttemptAt = DateTimeOffset.UtcNow.AddMinutes(15);
+        SetBusy(true, automatic ? "Автоматически обновляю подписки…" : "Обновляю подписки…");
         var updatedCount = 0;
         var failedCount = 0;
+        var selectedSubscriptionId = (SubscriptionsList.SelectedItem as VpnSubscription)?.Id;
+        var selectedServerFingerprint = (ServersList.SelectedItem as VpnServer) is { } selectedServer
+            ? VpnServerIdentity.CreateFingerprint(selectedServer.Address)
+            : null;
 
         try
         {
-            for (var index = 0; index < _subscriptions.Count; index++)
+            var refreshedSubscriptions = _subscriptions.ToList();
+            var refreshedServerSets = new List<(Guid SubscriptionId, IReadOnlyList<VpnServer> Servers)>();
+
+            for (var index = 0; index < refreshedSubscriptions.Count; index++)
             {
-                var current = _subscriptions[index];
+                var current = refreshedSubscriptions[index];
                 try
                 {
                     var servers = await _loader.LoadAsync(current);
-                    _subscriptions[index] = current with
+                    refreshedSubscriptions[index] = current with
                     {
                         Servers = servers,
                         LastUpdatedAt = DateTimeOffset.UtcNow
                     };
+                    refreshedServerSets.Add((current.Id, servers));
                     updatedCount++;
                 }
                 catch
@@ -471,21 +1282,149 @@ public partial class VpnPanel : UserControl
                 }
             }
 
-            _store.Save(_subscriptions);
+            _store.Save(refreshedSubscriptions);
+            _subscriptions.Clear();
+            _subscriptions.AddRange(refreshedSubscriptions);
+
+            foreach (var refreshed in refreshedServerSets)
+                _engine.ReconcileSubscriptionServers(refreshed.SubscriptionId, refreshed.Servers);
+
             RefreshList();
-            SubscriptionStatusText.Text = failedCount == 0
-                ? $"Обновление завершено. Обработано подписок: {updatedCount}."
-                : $"Обновлено: {updatedCount}. Не удалось обновить: {failedCount}. Старые серверы сохранены.";
+            if (selectedSubscriptionId is { } selectedId &&
+                selectedServerFingerprint is not null)
+            {
+                ServersList.SelectedItem = VpnServerIdentity.FindServer(
+                    _subscriptions, selectedId, selectedServerFingerprint);
+            }
+
+            var result = failedCount == 0
+                ? $"Обновлено подписок: {updatedCount}."
+                : $"Обновлено: {updatedCount}. Ошибок: {failedCount}. Старые серверы сохранены.";
+            SubscriptionStatusText.Text = result;
+            if (automatic)
+            {
+                if (failedCount == 0)
+                {
+                    _nextAutoUpdateAttemptAt = null;
+                    AutoUpdateStatusText.Text = $"Последнее автообновление: {DateTimeOffset.Now:dd.MM.yyyy HH:mm}. {result}";
+                }
+                else
+                {
+                    AutoUpdateStatusText.Text = result + " Следующая попытка — не раньше чем через 15 минут.";
+                }
+            }
         }
         catch
         {
             SubscriptionStatusText.Text = "Не удалось сохранить результат обновления.";
+            if (automatic)
+                AutoUpdateStatusText.Text = "Автообновление не удалось сохранить. Старые данные не заменены.";
         }
         finally
         {
             _isRefreshing = false;
             SetBusy(false, string.Empty);
         }
+    }
+
+    private void EditSubscriptionName_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: Guid id, Parent: StackPanel row })
+            return;
+
+        var subscription = _subscriptions.FirstOrDefault(item => item.Id == id);
+        var nameText = row.Children.OfType<TextBlock>().FirstOrDefault();
+        var editor = row.Children.OfType<TextBox>().FirstOrDefault();
+        if (subscription is null || nameText is null || editor is null)
+            return;
+
+        editor.Text = subscription.Name;
+        nameText.Visibility = Visibility.Collapsed;
+        editor.Visibility = Visibility.Visible;
+        ((Button)sender).Visibility = Visibility.Collapsed;
+        editor.Focus();
+        editor.SelectAll();
+    }
+
+    private void SubscriptionNameEditor_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (sender is not TextBox editor)
+            return;
+
+        if (e.Key == System.Windows.Input.Key.Enter)
+        {
+            e.Handled = true;
+            SaveInlineSubscriptionName(editor);
+        }
+        else if (e.Key == System.Windows.Input.Key.Escape)
+        {
+            e.Handled = true;
+            CloseInlineSubscriptionNameEditor(editor);
+        }
+    }
+
+    private void SubscriptionNameEditor_LostKeyboardFocus(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e)
+    {
+        if (sender is TextBox editor && editor.Visibility == Visibility.Visible)
+            SaveInlineSubscriptionName(editor);
+    }
+
+    private void SaveInlineSubscriptionName(TextBox editor)
+    {
+        if (editor.Tag is not Guid id || editor.Visibility != Visibility.Visible)
+            return;
+
+        var newName = editor.Text.Trim();
+        if (string.IsNullOrWhiteSpace(newName))
+        {
+            SubscriptionStatusText.Text = "Название подписки не может быть пустым.";
+            editor.Focus();
+            return;
+        }
+
+        var index = _subscriptions.FindIndex(item => item.Id == id);
+        if (index < 0)
+        {
+            CloseInlineSubscriptionNameEditor(editor);
+            return;
+        }
+
+        var previous = _subscriptions[index];
+        if (string.Equals(newName, previous.Name, StringComparison.Ordinal))
+        {
+            CloseInlineSubscriptionNameEditor(editor);
+            return;
+        }
+
+        _subscriptions[index] = previous with { Name = newName };
+        try
+        {
+            _store.Save(_subscriptions);
+            RefreshList();
+            SubscriptionsList.SelectedItem = _subscriptions.FirstOrDefault(item => item.Id == id);
+            SubscriptionStatusText.Text = "Название подписки изменено.";
+        }
+        catch
+        {
+            _subscriptions[index] = previous;
+            RefreshList();
+            SubscriptionsList.SelectedItem = previous;
+            SubscriptionStatusText.Text = "Не удалось сохранить новое название подписки.";
+        }
+    }
+
+    private static void CloseInlineSubscriptionNameEditor(TextBox editor)
+    {
+        if (editor.Parent is not StackPanel row)
+            return;
+
+        var nameText = row.Children.OfType<TextBlock>().FirstOrDefault();
+        var editButton = row.Children.OfType<Button>().FirstOrDefault();
+        if (nameText is not null)
+            nameText.Visibility = Visibility.Visible;
+        if (editButton is not null)
+            editButton.Visibility = Visibility.Visible;
+        editor.Visibility = Visibility.Collapsed;
     }
 
     private void RemoveSubscription_Click(object sender, RoutedEventArgs e)
@@ -501,8 +1440,35 @@ public partial class VpnPanel : UserControl
         try
         {
             _store.Save(_subscriptions);
+            // Clear the in-memory reconnect target even if saving its preference previously failed.
+            _engine.ForgetSubscription(id);
+
+            var settings = VpnSettingsStore.Load();
+            if (settings.LastServerSubscriptionId == id)
+            {
+                try
+                {
+                    VpnSettingsStore.Save(settings with
+                    {
+                        LastServerSubscriptionId = null,
+                        LastServerFingerprint = null
+                    });
+                    SubscriptionStatusText.Text = "Подписка удалена. Сохранённый сервер очищен.";
+                }
+                catch
+                {
+                    // The encrypted subscription is already removed and the in-memory
+                    // reconnect target is cleared. A stale preference cannot resolve at startup.
+                    SubscriptionStatusText.Text =
+                        "Подписка удалена, но не удалось очистить сохранённый сервер в настройках.";
+                }
+            }
+            else
+            {
+                SubscriptionStatusText.Text = "Подписка удалена.";
+            }
+
             RefreshList();
-            SubscriptionStatusText.Text = "Подписка удалена.";
         }
         catch
         {
@@ -523,8 +1489,11 @@ public partial class VpnPanel : UserControl
     {
         AddSubscriptionButton.IsEnabled = !busy;
         RefreshSubscriptionsButton.IsEnabled = !busy;
+        PingServersButton.IsEnabled = !busy && !_isPinging;
         SubscriptionInput.IsEnabled = !busy;
         SubscriptionsList.IsEnabled = !busy;
+        ServersList.IsEnabled = !busy;
+        UpdateConnectionControls();
         if (!string.IsNullOrEmpty(message))
             SubscriptionStatusText.Text = message;
     }

@@ -64,8 +64,14 @@ public partial class HomeWindow : Window
             // The broker also terminates its engine when the named pipe closes.
         }
 
-        _isClosingAfterVpnShutdown = true;
-        Close();
+        // Defer the final Close until the current Closing event has fully returned.
+        // ShutdownAsync may complete synchronously, in which case calling Close here
+        // would re-enter Window.Close while WPF is still processing the first close.
+        _ = Dispatcher.BeginInvoke(new Action(() =>
+        {
+            _isClosingAfterVpnShutdown = true;
+            Close();
+        }), DispatcherPriority.Background);
     }
 
     private void HomeWindow_Loaded(object sender, RoutedEventArgs e)
@@ -630,7 +636,15 @@ public partial class HomeWindow : Window
             BeginTime = TimeSpan.FromMilliseconds(2750),
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         };
-        overlayFade.Completed += (_, _) => WelcomeOverlay.Visibility = Visibility.Collapsed;
+        overlayFade.Completed += async (_, _) =>
+        {
+            // Closing the window can race the welcome animation's completion callback.
+            if (_isShuttingDown || _isClosingAfterVpnShutdown)
+                return;
+
+            WelcomeOverlay.Visibility = Visibility.Collapsed;
+            await VpnPanelView.StartupAsync();
+        };
         WelcomeOverlay.BeginAnimation(OpacityProperty, overlayFade);
     }
 

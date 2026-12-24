@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -14,9 +17,16 @@ public sealed class XrayConfigBuilder
     public string BuildTunnelConfig(VpnServer server) =>
         BuildTunnelConfig(server.Protocol, server.Address);
 
-    public string BuildTunnelConfig(string serverProtocol, string serverAddress, string dnsProfile = "cloudflare")
+    public string BuildTunnelConfig(string serverProtocol, string serverAddress, string dnsProfile = "cloudflare") =>
+        BuildTunnelConfig(serverProtocol, serverAddress, dnsProfile, systemDnsAddresses: null);
+
+    internal string BuildTunnelConfig(
+        string serverProtocol,
+        string serverAddress,
+        string dnsProfile,
+        IReadOnlyList<IPAddress>? systemDnsAddresses)
     {
-        var dnsAddresses = ResolveDnsAddresses(dnsProfile);
+        var dnsAddresses = VpnDnsResolver.ResolveDnsAddresses(dnsProfile, systemDnsAddresses);
         var protocol = serverProtocol.ToUpperInvariant();
         var outbound = protocol switch
         {
@@ -41,10 +51,11 @@ public sealed class XrayConfigBuilder
                         ["name"] = "AssistantVPN",
                         ["desc"] = "Assistant VPN",
                         ["mtu"] = 1500,
+                        ["gateway"] = new JsonArray("172.19.0.1/30", "fdfe:dcba:9876::1/126"),
                         ["dns"] = new JsonArray(dnsAddresses.Select(value => (JsonNode?)JsonValue.Create(value)).ToArray()),
                         ["autoSystemRoutingTable"] = new JsonArray(JsonValue.Create("0.0.0.0/0"), JsonValue.Create("::/0")),
                         ["autoOutboundsInterface"] = "auto",
-                        ["autoSystemWfpBlockLeak"] = new JsonArray(JsonValue.Create("dns"), JsonValue.Create("misconfigtun"))
+                        ["autoSystemWfpBlockLeak"] = new JsonArray(JsonValue.Create("allexceptlan"))
                     }
                 }
             },
@@ -60,14 +71,8 @@ public sealed class XrayConfigBuilder
         return config.ToJsonString(JsonOptions);
     }
 
-    private static string[] ResolveDnsAddresses(string profile) => profile switch
-    {
-        "system" => new[] { "localhost" },
-        "cloudflare" => new[] { "1.1.1.1", "1.0.0.1" },
-        "google" => new[] { "8.8.8.8", "8.8.4.4" },
-        "quad9" => new[] { "9.9.9.9", "149.112.112.112" },
-        _ => throw new InvalidOperationException("Неизвестный DNS-профиль VPN.")
-    };
+    internal static string[] ResolveSystemDnsAddresses(IEnumerable<IPAddress> addresses) =>
+        VpnDnsResolver.ResolveSystemDnsAddresses(addresses);
 
     private static JsonObject BuildVless(string link)
     {
@@ -146,6 +151,7 @@ public sealed class XrayConfigBuilder
         var payload = link["vmess://".Length..].Split('#', 2)[0];
         var json = DecodeBase64(payload);
         using var document = JsonDocument.Parse(json);
+        EnsureNoDuplicateJsonProperties(document.RootElement);
         var root = document.RootElement;
 
         var address = NormalizeHost(
@@ -157,6 +163,12 @@ public sealed class XrayConfigBuilder
             (Encoding.UTF8.GetByteCount(id) >= 30 && !Guid.TryParse(id, out _)) ||
             !int.TryParse(portText, out var port) || port is < 1 or > 65535)
             throw new InvalidOperationException("VMess-ссылка содержит неверные параметры сервера.");
+
+        var alterIdText = JsonString(root, "aid") ?? "0";
+        if (!int.TryParse(alterIdText, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var alterId) || alterId != 0)
+            throw new NotSupportedException(
+                "VMess alterId должен быть равен 0; устаревшие alterId не поддерживаются.");
 
         var vmessSecurity = JsonString(root, "scy") is { Length: > 0 } security
             ? security.ToLowerInvariant()
@@ -532,16 +544,43 @@ public sealed class XrayConfigBuilder
 
     private static string? Query(Uri uri, string name)
     {
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var query = uri.Query.TrimStart('?');
         foreach (var item in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
         {
-            var parts = item.Split('=', 2);
-            if (Uri.UnescapeDataString(parts[0]).Equals(name, StringComparison.OrdinalIgnoreCase))
-                return parts.Length == 2
-                    ? Uri.UnescapeDataString(parts[1].Replace('+', ' '))
-                    : string.Empty;
+            var separator = item.IndexOf('=');
+            var rawKey = separator < 0 ? item : item[..separator];
+            var rawValue = separator < 0 ? string.Empty : item[(separator + 1)..];
+            var key = Uri.UnescapeDataString(rawKey.Replace('+', ' '));
+            var value = Uri.UnescapeDataString(rawValue.Replace('+', ' '));
+
+            if (string.IsNullOrWhiteSpace(key) || !values.TryAdd(key, value))
+                throw new InvalidOperationException(
+                    "VPN-ссылка содержит пустой или повторяющийся параметр.");
         }
-        return null;
+
+        return values.TryGetValue(name, out var result) ? result : null;
+    }
+
+    private static void EnsureNoDuplicateJsonProperties(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var property in element.EnumerateObject())
+            {
+                if (!names.Add(property.Name))
+                    throw new InvalidOperationException(
+                        "VMess-ссылка содержит повторяющееся JSON-свойство.");
+
+                EnsureNoDuplicateJsonProperties(property.Value);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in element.EnumerateArray())
+                EnsureNoDuplicateJsonProperties(item);
+        }
     }
 
     private static string DecodeBase64(string value)

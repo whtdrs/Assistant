@@ -14,7 +14,14 @@ public sealed class SingBoxConfigBuilder
         WriteIndented = false
     };
 
-    public string BuildTunnelConfig(string protocol, string address, string dnsProfile = "cloudflare")
+    public string BuildTunnelConfig(string protocol, string address, string dnsProfile = "cloudflare") =>
+        BuildTunnelConfig(protocol, address, dnsProfile, systemDnsAddresses: null);
+
+    internal string BuildTunnelConfig(
+        string protocol,
+        string address,
+        string dnsProfile,
+        IReadOnlyList<System.Net.IPAddress>? systemDnsAddresses)
     {
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri))
             throw new InvalidOperationException("Некорректная VPN-ссылка.");
@@ -23,14 +30,18 @@ public sealed class SingBoxConfigBuilder
         if (!uri.Scheme.Equals(normalizedProtocol, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Протокол сервера не совпадает со ссылкой.");
 
-        var dnsServer = dnsProfile switch
+        var dnsAddresses = VpnDnsResolver.ResolveDnsAddresses(dnsProfile, systemDnsAddresses);
+        var dnsServers = new JsonArray();
+        for (var index = 0; index < dnsAddresses.Length; index++)
         {
-            "system" => new JsonObject { ["type"] = "local", ["tag"] = "dns-remote" },
-            "cloudflare" => new JsonObject { ["type"] = "udp", ["tag"] = "dns-remote", ["server"] = "1.1.1.1" },
-            "google" => new JsonObject { ["type"] = "udp", ["tag"] = "dns-remote", ["server"] = "8.8.8.8" },
-            "quad9" => new JsonObject { ["type"] = "udp", ["tag"] = "dns-remote", ["server"] = "9.9.9.9" },
-            _ => throw new InvalidOperationException("Неизвестный DNS-профиль VPN.")
-        };
+            dnsServers.Add(new JsonObject
+            {
+                ["type"] = "udp",
+                ["tag"] = index == 0 ? "dns-remote" : $"dns-remote-{index}",
+                ["server"] = dnsAddresses[index],
+                ["server_port"] = 53
+            });
+        }
         var outbound = normalizedProtocol switch
         {
             "hysteria2" or "hy2" => BuildHysteria2(uri),
@@ -44,10 +55,7 @@ public sealed class SingBoxConfigBuilder
             ["log"] = new JsonObject { ["level"] = "warn" },
             ["dns"] = new JsonObject
             {
-                ["servers"] = new JsonArray
-                {
-                    dnsServer
-                },
+                ["servers"] = dnsServers,
                 ["final"] = "dns-remote"
             },
             ["inbounds"] = new JsonArray
@@ -72,6 +80,8 @@ public sealed class SingBoxConfigBuilder
             },
             ["route"] = new JsonObject
             {
+                // sing-box 1.14 requires an explicit resolver for domain-based proxy endpoints.
+                ["default_domain_resolver"] = "dns-remote",
                 ["auto_detect_interface"] = true,
                 ["final"] = "proxy"
             }

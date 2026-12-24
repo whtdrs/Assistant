@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using Assistant.Services;
@@ -12,10 +13,59 @@ public sealed class SingBoxIntegrationTests
     private readonly VpnSubscriptionLoader _loader = new();
 
     [Fact]
-    public async Task GeneratedTunnelConfigPassesPinnedSingBoxValidatorWhenAvailable()
+    public void SystemDnsProfileUsesNumericPublicResolversFromWindowsConfiguration()
     {
-        const string link = "hysteria2://secret@example.com:443?sni=example.com&obfs=salamander&obfs-password=obfs-secret";
-        var config = _builder.BuildTunnelConfig("hysteria2", link);
+        const string link = "hysteria2://secret@example.com:443?sni=example.com";
+        var systemDns = new[]
+        {
+            IPAddress.Parse("9.9.9.9"),
+            IPAddress.Parse("2606:4700:4700::1111"),
+            IPAddress.Parse("fe80::1"),
+            IPAddress.Parse("192.168.1.1"),
+            IPAddress.Parse("10.0.0.53"),
+            IPAddress.Parse("fd00::1"),
+            IPAddress.Parse("224.0.0.1"),
+            IPAddress.Any
+        };
+
+        using var document = JsonDocument.Parse(
+            new SingBoxConfigBuilder().BuildTunnelConfig("hysteria2", link, "system", systemDns));
+        var servers = document.RootElement.GetProperty("dns").GetProperty("servers")
+            .EnumerateArray().ToArray();
+
+        Assert.Equal(2, servers.Length);
+        Assert.Equal("9.9.9.9", servers[0].GetProperty("server").GetString());
+        Assert.Equal("2606:4700:4700::1111", servers[1].GetProperty("server").GetString());
+        Assert.All(servers, server => Assert.Equal("udp", server.GetProperty("type").GetString()));
+        Assert.All(servers, server => Assert.Equal(53, server.GetProperty("server_port").GetInt32()));
+        Assert.Equal("dns-remote", document.RootElement.GetProperty("dns").GetProperty("final").GetString());
+    }
+
+    [Fact]
+    public void SystemDnsProfileRejectsWhenWindowsOnlyHasPrivateResolvers()
+    {
+        const string link = "hysteria2://secret@example.com:443?sni=example.com";
+        var privateDns = new[]
+        {
+            IPAddress.Parse("192.168.1.1"),
+            IPAddress.Parse("10.0.0.53"),
+            IPAddress.Parse("fd00::1"),
+            IPAddress.Parse("fe80::1")
+        };
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            new SingBoxConfigBuilder().BuildTunnelConfig("hysteria2", link, "system", privateDns));
+
+        Assert.Contains("DNS", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("hysteria2", "hysteria2://secret@example.com:443?sni=example.com&obfs=salamander&obfs-password=obfs-secret")]
+    [InlineData("tuic", "tuic://d4c3b2a1-1111-2222-3333-0123456789ab:secret@example.com:443?sni=example.com")]
+    public async Task GeneratedTunnelConfigPassesPinnedSingBoxValidatorWhenAvailable(
+        string protocol, string link)
+    {
+        var config = _builder.BuildTunnelConfig(protocol, link);
 
         using (var document = JsonDocument.Parse(config))
         {
@@ -25,6 +75,7 @@ public sealed class SingBoxIntegrationTests
             Assert.True(tun.GetProperty("strict_route").GetBoolean());
             Assert.Equal("hijack", tun.GetProperty("dns_mode").GetString());
             Assert.Equal("proxy", root.GetProperty("route").GetProperty("final").GetString());
+            Assert.Equal("dns-remote", root.GetProperty("route").GetProperty("default_domain_resolver").GetString());
             Assert.True(root.GetProperty("route").GetProperty("auto_detect_interface").GetBoolean());
         }
 
@@ -72,8 +123,7 @@ public sealed class SingBoxIntegrationTests
     [InlineData("cloudflare", "udp", "1.1.1.1")]
     [InlineData("google", "udp", "8.8.8.8")]
     [InlineData("quad9", "udp", "9.9.9.9")]
-    [InlineData("system", "local", null)]
-    public void DnsProfileIsAppliedToSingBoxConfig(string profile, string expectedType, string? expectedServer)
+    public void PublicDnsProfileIsAppliedToSingBoxConfig(string profile, string expectedType, string expectedServer)
     {
         const string link = "hysteria2://secret@example.com:443?sni=example.com";
         using var document = JsonDocument.Parse(_builder.BuildTunnelConfig("hysteria2", link, profile));

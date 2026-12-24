@@ -1,4 +1,5 @@
 using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -17,11 +18,16 @@ public sealed class XrayCoreInstaller
 {
     private const string Version = "26.11.9";
     private const int MaximumArchiveBytes = 50 * 1024 * 1024;
+    private const int MaximumRedirects = 3;
     private static readonly string RootPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Assistant", "Vpn", "Engine");
 
-    private static readonly HttpClient Http = new()
+    private static readonly HttpClient Http = new(new HttpClientHandler
+    {
+        AllowAutoRedirect = false,
+        AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
+    })
     {
         Timeout = TimeSpan.FromMinutes(2)
     };
@@ -93,7 +99,7 @@ public sealed class XrayCoreInstaller
         }
 
         var downloaded = await DownloadVerifiedArchiveAsync(url, expectedHash, cancellationToken);
-        var temporaryPath = archivePath + ".tmp";
+        var temporaryPath = archivePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             await File.WriteAllBytesAsync(temporaryPath, downloaded, cancellationToken);
@@ -117,37 +123,73 @@ public sealed class XrayCoreInstaller
         string expectedHash,
         CancellationToken cancellationToken)
     {
-        using var response = await Http.GetAsync(
-            url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        response.EnsureSuccessStatusCode();
-
-        if (response.Content.Headers.ContentLength is > MaximumArchiveBytes)
-            throw new InvalidOperationException("Архив Xray превышает допустимый размер.");
-
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var output = new MemoryStream();
-        var buffer = new byte[32 * 1024];
-
-        while (true)
+        var current = new Uri(url);
+        for (var redirect = 0; redirect <= MaximumRedirects; redirect++)
         {
-            var read = await stream.ReadAsync(buffer, cancellationToken);
-            if (read == 0)
-                break;
+            if (!current.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Загрузка Xray по незащищённому HTTP запрещена.");
 
-            if (output.Length + read > MaximumArchiveBytes)
+            using var response = await Http.GetAsync(
+                current, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+
+            if ((int)response.StatusCode is >= 300 and < 400)
+            {
+                if (redirect == MaximumRedirects || response.Headers.Location is not { } location)
+                    throw new InvalidOperationException("Слишком много перенаправлений при загрузке Xray.");
+
+                current = ResolveHttpsRedirect(current, location);
+                continue;
+            }
+
+            response.EnsureSuccessStatusCode();
+            if (response.RequestMessage?.RequestUri?.Scheme != Uri.UriSchemeHttps)
+                throw new InvalidOperationException("Загрузка Xray завершилась на небезопасном адресе.");
+
+            if (response.Content.Headers.ContentLength is > MaximumArchiveBytes)
                 throw new InvalidOperationException("Архив Xray превышает допустимый размер.");
 
-            output.Write(buffer, 0, read);
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            using var output = new MemoryStream();
+            var buffer = new byte[32 * 1024];
+
+            while (true)
+            {
+                var read = await stream.ReadAsync(buffer, cancellationToken);
+                if (read == 0)
+                    break;
+
+                if (output.Length + read > MaximumArchiveBytes)
+                    throw new InvalidOperationException("Архив Xray превышает допустимый размер.");
+
+                output.Write(buffer, 0, read);
+            }
+
+            var bytes = output.ToArray();
+            if (!HasExpectedHash(bytes, expectedHash))
+            {
+                CryptographicOperations.ZeroMemory(bytes);
+                throw new CryptographicException("Контрольная сумма архива Xray не совпала. Установка отменена.");
+            }
+
+            return bytes;
         }
 
-        var bytes = output.ToArray();
-        if (!HasExpectedHash(bytes, expectedHash))
-        {
-            CryptographicOperations.ZeroMemory(bytes);
-            throw new CryptographicException("Контрольная сумма архива Xray не совпала. Установка отменена.");
-        }
+        throw new InvalidOperationException("Не удалось загрузить Xray.");
+    }
 
-        return bytes;
+    internal static Uri ResolveHttpsRedirect(Uri current, Uri location)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        ArgumentNullException.ThrowIfNull(location);
+
+        if (!current.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Перенаправление с незащищённого адреса заблокировано.");
+
+        var next = location.IsAbsoluteUri ? location : new Uri(current, location);
+        if (!next.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Перенаправление на незащищённый адрес заблокировано.");
+
+        return next;
     }
 
     private static bool HasExpectedHash(byte[] bytes, string expectedHash)

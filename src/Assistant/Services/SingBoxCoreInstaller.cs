@@ -81,7 +81,7 @@ public sealed class SingBoxCoreInstaller
         }
 
         var bytes = await DownloadVerifiedArchiveAsync(package.Url, package.Sha256, cancellationToken);
-        var temporaryPath = archivePath + ".tmp";
+        var temporaryPath = archivePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             await File.WriteAllBytesAsync(temporaryPath, bytes, cancellationToken);

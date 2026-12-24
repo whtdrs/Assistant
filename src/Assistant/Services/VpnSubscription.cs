@@ -22,4 +22,31 @@ public sealed record VpnServer(
     string Name,
     string Address,
     string Protocol,
-    string SourceSubscriptionId);
+    string SourceSubscriptionId)
+{
+    [JsonIgnore]
+    public string CountryCode => VpnServerCountry.GetCountryCode(Name) ?? string.Empty;
+
+    [JsonIgnore]
+    public string CountryFlag => VpnServerCountry.GetFlag(Name);
+
+    [JsonIgnore]
+    public string DisplayName => VpnServerCountry.GetDisplayName(Name);
+
+    [JsonIgnore]
+    public int? LatencyMs { get; init; }
+
+    [JsonIgnore]
+    public string LatencyLabel => LatencyMs is { } latency
+        ? $"{latency} мс"
+        : "—";
+
+    [JsonIgnore]
+    public string LatencyMethod => LatencyMs is null
+        ? string.Empty
+        : Protocol.Equals("hysteria2", StringComparison.OrdinalIgnoreCase) ||
+          Protocol.Equals("hy2", StringComparison.OrdinalIgnoreCase) ||
+          Protocol.Equals("tuic", StringComparison.OrdinalIgnoreCase)
+            ? "ICMP"
+            : "TCP";
+}

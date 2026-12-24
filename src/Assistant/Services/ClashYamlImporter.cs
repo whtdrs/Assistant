@@ -41,7 +41,7 @@ public static class ClashYamlImporter
             throw new InvalidOperationException("Clash YAML должен содержать один корневой объект.");
 
         var nodeCount = 0;
-        EnsureSafeYamlStructure(root, depth: 0, ref nodeCount);
+        EnsureSafeYamlStructure(root, depth: 0, ref nodeCount, new HashSet<YamlNode>(ReferenceEqualityComparer.Instance));
 
         if (GetNode(root, "proxies") is not YamlSequenceNode proxies)
             throw new InvalidOperationException("В Clash YAML отсутствует массив proxies.");
@@ -111,10 +111,21 @@ public static class ClashYamlImporter
         if (reality is not null)
         {
             EnsureAllowed(reality, "public-key", "short-id", "spider-x");
+            // Xray REALITY requires all three values. Reject incomplete Clash
+            // entries during import instead of saving a link that can never connect.
+            var serverName = Required(proxy, "servername");
+            var fingerprint = Required(proxy, "client-fingerprint");
+            var publicKey = Required(reality, "public-key");
+            if (!IsValidServerName(serverName))
+                throw new InvalidOperationException("В Clash VLESS REALITY указан некорректный servername.");
+            if (!IsSupportedRealityFingerprint(fingerprint))
+                throw new InvalidOperationException("В Clash VLESS REALITY указан неподдерживаемый client-fingerprint.");
+            if (!IsValidRealityPublicKey(publicKey))
+                throw new InvalidOperationException("В Clash VLESS REALITY указан некорректный public-key.");
             query.Add("security=reality");
-            AddQuery(query, "sni", GetString(proxy, "servername"));
-            AddQuery(query, "fp", GetString(proxy, "client-fingerprint"));
-            AddQuery(query, "pbk", Required(reality, "public-key"));
+            AddQuery(query, "sni", serverName);
+            AddQuery(query, "fp", fingerprint);
+            AddQuery(query, "pbk", publicKey);
             AddQuery(query, "sid", GetString(reality, "short-id"));
             AddQuery(query, "spx", GetString(reality, "spider-x"));
         }
@@ -133,6 +144,36 @@ public static class ClashYamlImporter
         AddQuery(query, "flow", GetString(proxy, "flow"));
         AddTransport(query, proxy);
         return $"vless://{Escape(uuid)}@{FormatHost(host)}:{port}?{string.Join("&", query)}";
+    }
+
+    private static bool IsValidServerName(string value)
+    {
+        if (value.Length is 0 or > 253 || value.Any(char.IsWhiteSpace) ||
+            value.Any(char.IsControl) || value.Contains('/') || value.Contains('@'))
+            return false;
+
+        return System.Net.IPAddress.TryParse(value, out _) ||
+               Uri.CheckHostName(value) == UriHostNameType.Dns;
+    }
+
+    private static bool IsSupportedRealityFingerprint(string value) =>
+        value.ToLowerInvariant() is
+            "chrome" or "firefox" or "safari" or "ios" or "android" or
+            "edge" or "360" or "qq" or "random" or "randomized" or "randomizedalpn";
+
+    private static bool IsValidRealityPublicKey(string value)
+    {
+        try
+        {
+            var normalized = value.Replace('-', '+').Replace('_', '/');
+            normalized = normalized.PadRight(
+                normalized.Length + ((4 - normalized.Length % 4) % 4), '=');
+            return Convert.FromBase64String(normalized).Length == 32;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 
     private static string BuildVmess(YamlMappingNode proxy)
@@ -476,28 +517,44 @@ public static class ClashYamlImporter
     private const int MaximumYamlDepth = 32;
     private const int MaximumYamlNodes = 20_000;
 
-    private static void EnsureSafeYamlStructure(YamlNode node, int depth, ref int nodeCount)
+    private static void EnsureSafeYamlStructure(
+        YamlNode node,
+        int depth,
+        ref int nodeCount,
+        HashSet<YamlNode> visited)
     {
-        if (depth > MaximumYamlDepth || ++nodeCount > MaximumYamlNodes)
-            throw new InvalidOperationException("Clash YAML превышает допустимую сложность структуры.");
+        // YAML aliases can point back to an ancestor and form a cyclic object graph.
+        // Track only the active recursion path: shared, non-cyclic aliases remain valid.
+        if (!visited.Add(node))
+            throw new NotSupportedException("Clash YAML contains a cyclic alias.");
 
-        if (node is YamlMappingNode mapping)
+        try
         {
-            var keys = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var pair in mapping.Children)
-            {
-                if (pair.Key is not YamlScalarNode key || key.Value is null)
-                    throw new NotSupportedException("Clash YAML поддерживает только простые строковые ключи.");
-                if (!keys.Add(key.Value))
-                    throw new InvalidOperationException($"Clash YAML содержит повторяющийся ключ «{key.Value}».");
+            if (depth > MaximumYamlDepth || ++nodeCount > MaximumYamlNodes)
+                throw new InvalidOperationException("Clash YAML превышает допустимую сложность структуры.");
 
-                EnsureSafeYamlStructure(pair.Value, depth + 1, ref nodeCount);
+            if (node is YamlMappingNode mapping)
+            {
+                var keys = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var pair in mapping.Children)
+                {
+                    if (pair.Key is not YamlScalarNode key || key.Value is null)
+                        throw new NotSupportedException("Clash YAML поддерживает только простые строковые ключи.");
+                    if (!keys.Add(key.Value))
+                        throw new InvalidOperationException($"Clash YAML содержит повторяющийся ключ «{key.Value}».");
+
+                    EnsureSafeYamlStructure(pair.Value, depth + 1, ref nodeCount, visited);
+                }
+            }
+            else if (node is YamlSequenceNode sequence)
+            {
+                foreach (var child in sequence.Children)
+                    EnsureSafeYamlStructure(child, depth + 1, ref nodeCount, visited);
             }
         }
-        else if (node is YamlSequenceNode sequence)
+        finally
         {
-            foreach (var child in sequence.Children)
-                EnsureSafeYamlStructure(child, depth + 1, ref nodeCount);
+            visited.Remove(node);
         }
     }
 
