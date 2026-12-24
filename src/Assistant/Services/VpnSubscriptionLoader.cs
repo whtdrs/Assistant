@@ -244,8 +244,8 @@ public sealed class VpnSubscriptionLoader
         }
         if (LooksLikeClashYaml(candidate))
             return new VpnSubscriptionLoadResult(
-                ClashYamlImporter.Parse(candidate, sourceId),
-                Array.Empty<VpnRoutingRule>());
+                ClashYamlImporter.Parse(candidate, sourceId, allowRouting: true),
+                ClashYamlImporter.ParseRoutingRules(candidate));
 
         var lines = candidate.Split(new[] { '\r', '\n' },
             StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
