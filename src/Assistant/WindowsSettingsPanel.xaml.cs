@@ -62,6 +62,7 @@ public partial class WindowsSettingsPanel : UserControl
     private System.Windows.Threading.DispatcherTimer? _resourceMonitorTimer;
     private bool _resourceMonitorRefreshInProgress;
     private bool _resourceMonitorPaused;
+    private CancellationTokenSource? _resourceSectionTransition;
     private bool? _pendingHideNonRemovableFoldersState;
     private bool _pendingWindowsUpdateDisableConfirmation;
     private bool _resourceSelectorsUpdating;
@@ -1329,20 +1330,77 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void SetResourceMonitorSection(string section)
     {
+        _resourceSectionTransition?.Cancel();
+        _resourceSectionTransition?.Dispose();
+        _resourceSectionTransition = new CancellationTokenSource();
+        var token = _resourceSectionTransition.Token;
+
+        var panels = new Dictionary<string, FrameworkElement>(StringComparer.Ordinal)
+        {
+            ["Cpu"] = ResourceCpuPanel,
+            ["Gpu"] = ResourceGpuPanel,
+            ["Ram"] = ResourceRamPanel,
+            ["Network"] = ResourceNetworkPanel,
+            ["Disk"] = ResourceDiskPanel
+        };
+        if (!panels.TryGetValue(section, out var incoming))
+            return;
+
         _resourceMonitorSection = section;
-        ResourceCpuPanel.Visibility = section == "Cpu" ? Visibility.Visible : Visibility.Collapsed;
-        ResourceGpuPanel.Visibility = section == "Gpu" ? Visibility.Visible : Visibility.Collapsed;
-        ResourceRamPanel.Visibility = section == "Ram" ? Visibility.Visible : Visibility.Collapsed;
-        ResourceNetworkPanel.Visibility = section == "Network" ? Visibility.Visible : Visibility.Collapsed;
-        ResourceDiskPanel.Visibility = section == "Disk" ? Visibility.Visible : Visibility.Collapsed;
+        var outgoing = panels.Values.FirstOrDefault(panel =>
+            panel.Visibility == Visibility.Visible && !ReferenceEquals(panel, incoming));
+
+        if (!IsLoaded || !SystemParameters.ClientAreaAnimation)
+        {
+            foreach (var panel in panels.Values)
+            {
+                panel.BeginAnimation(OpacityProperty, null);
+                panel.RenderTransform = Transform.Identity;
+                panel.Opacity = 1;
+                panel.Visibility = ReferenceEquals(panel, incoming) ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+        else
+        {
+            if (outgoing is not null)
+            {
+                outgoing.BeginAnimation(OpacityProperty, new DoubleAnimation(outgoing.Opacity, 0,
+                    TimeSpan.FromMilliseconds(115))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+                });
+                outgoing.RenderTransform = new TranslateTransform();
+                outgoing.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
+                    new DoubleAnimation(0, -7, TimeSpan.FromMilliseconds(135))
+                    {
+                        EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+                    });
+            }
+
+            incoming.Visibility = Visibility.Visible;
+            incoming.Opacity = 0;
+            incoming.RenderTransform = new TranslateTransform(9, 0);
+            incoming.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1,
+                TimeSpan.FromMilliseconds(230))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+            incoming.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(9, 0, TimeSpan.FromMilliseconds(280))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+
+            _ = CompleteResourceSectionTransitionAsync(outgoing, incoming, token);
+        }
 
         foreach (var button in ResourceMonitorSectionButtons.Children.OfType<Button>())
         {
             var selected = string.Equals(button.Tag as string, section, StringComparison.Ordinal);
-            button.Background = new System.Windows.Media.SolidColorBrush(
-                (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(selected ? "#352044" : "#171020"));
-            button.Foreground = new System.Windows.Media.SolidColorBrush(
-                (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(selected ? "#E9D5FF" : "#BFB4C9"));
+            AnimateResourceSectionBrush(button, Control.BackgroundProperty,
+                selected ? Color.FromRgb(53, 32, 68) : Color.FromRgb(23, 16, 32));
+            AnimateResourceSectionBrush(button, Control.ForegroundProperty,
+                selected ? Color.FromRgb(233, 213, 255) : Color.FromRgb(191, 180, 201));
         }
 
         Dispatcher.BeginInvoke(new Action(() =>
@@ -1350,6 +1408,48 @@ public partial class WindowsSettingsPanel : UserControl
             foreach (var graph in _resourceGraphs.Values)
                 RenderResourceGraph(graph);
         }), System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    private static void AnimateResourceSectionBrush(Control control, DependencyProperty property, Color target)
+    {
+        var current = control.GetValue(property) as SolidColorBrush;
+        var from = current?.Color ?? target;
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            control.SetValue(property, new SolidColorBrush(target));
+            return;
+        }
+
+        var brush = new SolidColorBrush(from);
+        control.SetValue(property, brush);
+        brush.BeginAnimation(SolidColorBrush.ColorProperty,
+            new ColorAnimation(from, target, TimeSpan.FromMilliseconds(170))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.Stop
+            });
+        brush.Color = target;
+    }
+
+    private async Task CompleteResourceSectionTransitionAsync(
+        FrameworkElement? outgoing, FrameworkElement incoming, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(145, token);
+            if (outgoing is not null)
+            {
+                outgoing.Visibility = Visibility.Collapsed;
+                outgoing.BeginAnimation(OpacityProperty, null);
+                outgoing.Opacity = 1;
+                outgoing.RenderTransform = Transform.Identity;
+            }
+
+            incoming.BeginAnimation(OpacityProperty, null);
+            incoming.Opacity = 1;
+            incoming.RenderTransform = Transform.Identity;
+        }
+        catch (OperationCanceledException) { }
     }
 
     private void ResourceCpuViewCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1842,6 +1942,10 @@ public partial class WindowsSettingsPanel : UserControl
             if (!_resourceGraphs.TryGetValue(key, out var graph))
                 continue;
             graph.Values.Clear();
+            graph.DisplayedValues = Array.Empty<double>();
+            graph.StartValues = Array.Empty<double>();
+            graph.TargetValues = Array.Empty<double>();
+            graph.IsAnimating = false;
             graph.Line.Points = new System.Windows.Media.PointCollection();
         }
     }
