@@ -79,23 +79,36 @@ public sealed class VpnSubscriptionLoader
                 "Расшифрованная подписка использует HTTP. Разрешите небезопасное подключение в параметрах подписки, если доверяете источнику.");
 
         string text;
+        VpnSubscriptionMetadata? metadata = null;
         if (Uri.TryCreate(address, UriKind.Absolute, out var source) &&
             (source.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
              (subscription.AllowInsecureConnection &&
               source.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase))))
-            text = await DownloadAsync(source, cancellationToken, subscription.AllowInsecureConnection);
+        {
+            var downloaded = await DownloadAsync(source, cancellationToken, subscription.AllowInsecureConnection);
+            text = downloaded.Content;
+            metadata = downloaded.Metadata;
+        }
         else if (address.StartsWith("happ://crypt", StringComparison.OrdinalIgnoreCase))
         {
             var decrypted = HappLinkDecryptor.DecryptLink(address);
             if (Uri.TryCreate(decrypted, UriKind.Absolute, out var decryptedUri) &&
                 decryptedUri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-                text = await DownloadAsync(decryptedUri, cancellationToken, subscription.AllowInsecureConnection);
+            {
+                var downloaded = await DownloadAsync(decryptedUri, cancellationToken, subscription.AllowInsecureConnection);
+                text = downloaded.Content;
+                metadata = downloaded.Metadata;
+            }
             else if (Uri.TryCreate(decrypted, UriKind.Absolute, out decryptedUri) &&
                      decryptedUri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase))
             {
                 if (!subscription.AllowInsecureConnection)
                     throw new InvalidOperationException("Расшифрованная VPN-подписка использует незащищённый HTTP.");
-                text = await DownloadAsync(decryptedUri, cancellationToken, allowInsecureConnection: true);
+            {
+                var downloaded = await DownloadAsync(decryptedUri, cancellationToken, allowInsecureConnection: true);
+                text = downloaded.Content;
+                metadata = downloaded.Metadata;
+            }
             }
             else text = decrypted;
         }
@@ -104,7 +117,11 @@ public sealed class VpnSubscriptionLoader
             var decrypted = V2RayTunLinkDecryptor.DecryptLink(address);
             if (Uri.TryCreate(decrypted, UriKind.Absolute, out var decryptedUri) &&
                 decryptedUri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-                text = await DownloadAsync(decryptedUri, cancellationToken, subscription.AllowInsecureConnection);
+            {
+                var downloaded = await DownloadAsync(decryptedUri, cancellationToken, subscription.AllowInsecureConnection);
+                text = downloaded.Content;
+                metadata = downloaded.Metadata;
+            }
             else if (Uri.TryCreate(decrypted, UriKind.Absolute, out decryptedUri) &&
                      decryptedUri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Расшифрованная VPN-подписка использует незащищённый HTTP.");
@@ -119,10 +136,10 @@ public sealed class VpnSubscriptionLoader
         else
             text = address;
 
-        return ParseContentWithRouting(text, subscription.Id.ToString("D"));
+        return ParseContentWithRouting(text, subscription.Id.ToString("D")) with { Metadata = metadata };
     }
 
-    private async Task<string> DownloadAsync(
+    private async Task<DownloadedSubscriptionContent> DownloadAsync(
         Uri source,
         CancellationToken cancellationToken,
         bool allowInsecureConnection)
@@ -178,9 +195,11 @@ public sealed class VpnSubscriptionLoader
                         : response.Content.Headers.TryGetValues("Encrypt-Tag", out var contentTagValues)
                             ? contentTagValues.FirstOrDefault()
                             : null;
-                    return HappResponseDecryptor.TryDecrypt(current, responseText, encryptTag, out var decrypted)
+                    var content = HappResponseDecryptor.TryDecrypt(current, responseText, encryptTag, out var decrypted)
                         ? decrypted.Trim()
                         : responseText;
+                    return new DownloadedSubscriptionContent(content,
+                        VpnSubscriptionMetadataParser.Parse(response.Headers, response.Content.Headers));
                 }
                 finally
                 {
