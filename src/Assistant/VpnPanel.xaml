@@ -88,7 +88,7 @@
                 </ControlTemplate>
             </Setter.Value></Setter>
         </Style>
-        <Style x:Key="VpnSettingsBackButton" TargetType="{x:Type Button}">
+        <Style x:Key="VpnSettingsBackButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Width" Value="42"/><Setter Property="Height" Value="42"/>
             <Setter Property="Foreground" Value="#D8B4FE"/><Setter Property="Background" Value="#100B18"/>
             <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/><Setter Property="BorderThickness" Value="1"/>
@@ -159,7 +159,7 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
 
-        <Style x:Key="VpnActionButton" TargetType="Button">
+        <Style x:Key="VpnActionButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Height" Value="40"/>
             <Setter Property="Padding" Value="18,0"/>
             <Setter Property="Background" Value="#7C3AED"/>
