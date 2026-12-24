@@ -37,6 +37,8 @@ public sealed class VpnRoutingRuleTests
     [Theory]
     [InlineData(VpnRoutingMatchType.Domain, "*.example.com")]
     [InlineData(VpnRoutingMatchType.Domain, "https://example.com")]
+    [InlineData(VpnRoutingMatchType.Domain, "example.com..")]
+    [InlineData(VpnRoutingMatchType.DomainSuffix, "example.com...")]
     [InlineData(VpnRoutingMatchType.DomainSuffix, "bad domain.example")]
     [InlineData(VpnRoutingMatchType.DomainKeyword, "bad\\nkeyword")]
     [InlineData(VpnRoutingMatchType.DomainKeyword, "wild*card")]
