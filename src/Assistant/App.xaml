@@ -38,9 +38,11 @@
         <CubicEase x:Key="AssistantMotionEase" EasingMode="EaseOut"/>
 
         <!-- Consistent purple keyboard-focus adorner for shared interactive controls. -->
-        <Style x:Key="AssistantExpanderHeaderFocusBorderStyle" TargetType="{x:Type Border}">
-            <Setter Property="BorderBrush" Value="#A855F7"/>
-            <Setter Property="BorderThickness" Value="1"/>
+        <!-- Shared, restrained keyboard-focus surface for expander headers.
+             Avoids a second outline competing with the section container border. -->
+        <Style x:Key="AssistantExpanderHeaderFocusSurfaceStyle" TargetType="{x:Type Border}">
+            <Setter Property="Background" Value="#21152D"/>
+            <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Opacity" Value="0"/>
             <Setter Property="IsHitTestVisible" Value="False"/>
