@@ -104,7 +104,21 @@ public sealed class AnimatedWrapPanel : Panel
 
         foreach (var child in _animationStates.Keys.Where(child => !InternalChildren.Contains(child)).ToArray())
         {
+            // A child can be removed while its position/entrance animation is still
+            // running. Invalidate callbacks and detach the clocks immediately instead
+            // of letting a detached visual keep ticking until the animation duration ends.
             _animationStates[child].Generation++;
+            child.BeginAnimation(UIElement.OpacityProperty, null);
+            child.Opacity = 1;
+
+            if (child.RenderTransform is TranslateTransform transform)
+            {
+                transform.BeginAnimation(TranslateTransform.XProperty, null);
+                transform.BeginAnimation(TranslateTransform.YProperty, null);
+                transform.X = 0;
+                transform.Y = 0;
+            }
+
             _animationStates.Remove(child);
         }
 
