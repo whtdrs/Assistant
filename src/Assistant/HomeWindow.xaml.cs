@@ -97,6 +97,22 @@ public partial class HomeWindow : Window
         _navigationTransition?.Dispose();
         _navigationTransition = null;
 
+        foreach (var panel in new UIElement[]
+        {
+            DashboardPanel, SettingsPanel, WindowsSettingsPanelView, VpnPanelView
+        })
+        {
+            panel.BeginAnimation(UIElement.OpacityProperty, null);
+            panel.Opacity = 1;
+
+            if (panel.RenderTransform is TranslateTransform transform)
+            {
+                transform.BeginAnimation(TranslateTransform.XProperty, null);
+                transform.BeginAnimation(TranslateTransform.YProperty, null);
+                panel.RenderTransform = Transform.Identity;
+            }
+        }
+
         // Chart states are stored statically for efficient updates. Stop their
         // dispatcher timers and release the Canvas references when this window closes.
         foreach (var state in ChartStates.Values)
