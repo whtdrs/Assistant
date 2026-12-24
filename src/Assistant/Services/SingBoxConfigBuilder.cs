@@ -29,7 +29,8 @@ public sealed class SingBoxConfigBuilder
         IReadOnlyList<System.Net.IPAddress>? systemDnsAddresses,
         string? customDnsAddresses = null,
         bool routingEnabled = false,
-        string? routingProcessNames = null)
+        string? routingProcessNames = null,
+        string? routingRuleProfileId = "ru-apps-direct")
     {
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri))
             throw new InvalidOperationException("Некорректная VPN-ссылка.");
@@ -68,6 +69,9 @@ public sealed class SingBoxConfigBuilder
 
         if (routingEnabled)
         {
+            if (!string.Equals(routingRuleProfileId, "ru-apps-direct", StringComparison.Ordinal))
+                throw new NotSupportedException("Выбранный профиль маршрутизации не поддерживается этой версией Assistant.");
+
             var processNames = (routingProcessNames ?? string.Empty)
                 .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
