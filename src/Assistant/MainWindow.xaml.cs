@@ -20,6 +20,30 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Loaded += MainWindow_Loaded;
+        Closed += MainWindow_Closed;
+    }
+
+    private void MainWindow_Closed(object? sender, EventArgs e)
+    {
+        if (Resources["CardEntrance"] is Storyboard storyboard)
+            storyboard.Stop(this);
+
+        LogoBaseText.BeginAnimation(UIElement.OpacityProperty, null);
+        LogoTopTransform.BeginAnimation(TranslateTransform.XProperty, null);
+        LogoMiddleTransform.BeginAnimation(TranslateTransform.XProperty, null);
+        LogoBottomTransform.BeginAnimation(TranslateTransform.XProperty, null);
+        LogoSliceTop.BeginAnimation(UIElement.OpacityProperty, null);
+        LogoSliceMiddle.BeginAnimation(UIElement.OpacityProperty, null);
+        LogoSliceBottom.BeginAnimation(UIElement.OpacityProperty, null);
+
+        MainCard.BeginAnimation(FrameworkElement.HeightProperty, null);
+        foreach (var element in new UIElement[]
+        {
+            HeadingText, DescriptionText, LoginPanel, RegisterPanel,
+            LoginSwitchPanel, RegisterSwitchPanel, StatusText,
+            LoginPasswordBox, LoginVisiblePasswordBox, EyeSlash, EyeOpen
+        })
+            element.BeginAnimation(UIElement.OpacityProperty, null);
     }
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
