@@ -700,13 +700,13 @@
                                                         </Border>
                                                         <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                                             <TextBlock Text="{Binding Name}" Foreground="#F5EFFA"
-                                                                       FontSize="12" FontWeight="SemiBold"/>
-                                                            <TextBlock Text="{Binding Format}" Foreground="#A18EAF"
-                                                                       FontSize="9" Margin="0,3,0,0"/>
+                                                                       FontSize="14" FontWeight="SemiBold"/>
+                                                            <TextBlock Text="{Binding Format}" Foreground="#C4B5D0"
+                                                                       FontSize="11" Margin="0,3,0,0"/>
                                                             <TextBlock Text="{Binding ServerCountLabel}" Foreground="#C4A0E8"
-                                                                       FontSize="9" Margin="0,4,0,0"/>
-                                                            <TextBlock Text="{Binding LastUpdatedLabel}" Foreground="#81758D"
-                                                                       FontSize="8" Margin="0,3,0,0"/>
+                                                                       FontSize="11" Margin="0,4,0,0"/>
+                                                            <TextBlock Text="{Binding LastUpdatedLabel}" Foreground="#A99AB5"
+                                                                       FontSize="10" Margin="0,3,0,0"/>
                                                             <Grid Margin="0,8,0,0">
                                                                 <Grid.ColumnDefinitions>
                                                                     <ColumnDefinition Width="*"/>
@@ -735,7 +735,7 @@
                                                                                      Foreground="#9B55F5"
                                                                                      BorderThickness="0"/>
                                                                         <TextBlock Text="{Binding TrafficUsageCompactLabel}"
-                                                                                   Foreground="#E9D5FF" FontSize="8"
+                                                                                   Foreground="#E9D5FF" FontSize="10"
                                                                                    FontWeight="SemiBold"
                                                                                    VerticalAlignment="Center"
                                                                                    HorizontalAlignment="Center"/>
@@ -743,7 +743,7 @@
                                                                 </Border>
                                                                 <TextBlock Grid.Column="1"
                                                                            Text="{Binding ExpiresCompactLabel}"
-                                                                           Foreground="#A99EAF" FontSize="8"
+                                                                           Foreground="#C4B5D0" FontSize="10"
                                                                            VerticalAlignment="Center"
                                                                            Margin="9,0,0,0">
                                                                     <TextBlock.Style>
@@ -797,7 +797,7 @@
 
                                                         <Expander.Header>
                                                             <TextBlock Text="СЕРВЕРЫ ПОДПИСКИ"
-                                                                       Foreground="#C4A0E8" FontSize="9"
+                                                                       Foreground="#D8B4FE" FontSize="11"
                                                                        FontWeight="SemiBold"/>
                                                         </Expander.Header>
                                                         <ItemsControl ItemsSource="{Binding Servers}">
@@ -863,7 +863,7 @@
                                                Style="{StaticResource VpnSettingsToggle}"
                                                ToolTip="HTTP не шифрует трафик. Включайте только для источника, которому доверяете."/>
                                      <TextBlock Text="Разрешить HTTP для этого источника"
-                                                Foreground="#D8B4FE" FontSize="11"
+                                                Foreground="#D8B4FE" FontSize="12"
                                                 VerticalAlignment="Center" Margin="9,0,0,0"/>
                                  </StackPanel>
                                 <Grid Grid.Row="3" Margin="0,8,0,0">
