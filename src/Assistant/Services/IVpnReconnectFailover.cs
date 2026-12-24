@@ -7,4 +7,6 @@ namespace Assistant.Services;
 public interface IVpnReconnectFailover
 {
     void SetReconnectFallbackServers(VpnServer primary, IReadOnlyList<VpnServer> fallbackServers);
+
+    void CancelPendingReconnect();
 }
