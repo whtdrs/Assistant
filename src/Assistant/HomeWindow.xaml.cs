@@ -147,6 +147,51 @@ public partial class HomeWindow : Window
         }
     }
 
+    private static void SetAnimatedVisibility(FrameworkElement element, Visibility visibility)
+    {
+        var shouldShow = visibility == Visibility.Visible;
+        var isVisible = element.Visibility == Visibility.Visible;
+        var currentOpacity = element.Opacity;
+
+        if (shouldShow && isVisible && currentOpacity >= 0.999)
+            return;
+        if (!shouldShow && !isVisible)
+            return;
+
+        element.BeginAnimation(UIElement.OpacityProperty, null);
+        if (shouldShow)
+        {
+            if (!isVisible)
+                currentOpacity = 0;
+
+            element.Visibility = Visibility.Visible;
+            element.Opacity = currentOpacity;
+            var fadeIn = new DoubleAnimation(currentOpacity, 1, TimeSpan.FromMilliseconds(165))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            fadeIn.Completed += (_, _) =>
+            {
+                element.BeginAnimation(UIElement.OpacityProperty, null);
+                element.Opacity = 1;
+            };
+            element.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+            return;
+        }
+
+        var fadeOut = new DoubleAnimation(currentOpacity, 0, TimeSpan.FromMilliseconds(125))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+        fadeOut.Completed += (_, _) =>
+        {
+            element.BeginAnimation(UIElement.OpacityProperty, null);
+            element.Visibility = Visibility.Collapsed;
+            element.Opacity = 1;
+        };
+        element.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+    }
+
     private void SetAvatarImage(BitmapImage? image)
     {
         Brush avatarFill = image is null
@@ -154,8 +199,8 @@ public partial class HomeWindow : Window
             : new ImageBrush(image) { Stretch = Stretch.UniformToFill };
         SidebarAvatarEllipse.Fill = avatarFill;
         SettingsAvatarEllipse.Fill = avatarFill;
-        SidebarAvatarFallbackText.Visibility = image is null ? Visibility.Visible : Visibility.Collapsed;
-        SettingsAvatarFallbackText.Visibility = image is null ? Visibility.Visible : Visibility.Collapsed;
+        SetAnimatedVisibility(SidebarAvatarFallbackText, image is null ? Visibility.Visible : Visibility.Collapsed);
+        SetAnimatedVisibility(SettingsAvatarFallbackText, image is null ? Visibility.Visible : Visibility.Collapsed);
         RemoveAvatarButton.IsEnabled = image is not null;
     }
 
