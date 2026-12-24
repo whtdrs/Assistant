@@ -1291,20 +1291,20 @@ public partial class VpnPanel : UserControl
                     if (FindNamedBorder(button, "ServerCard") is Border card)
                     {
                         card.Background = isSelected
-                            ? new SolidColorBrush(Color.FromRgb(43, 22, 64))
+                            ? new SolidColorBrush(Color.FromRgb(23, 14, 32))
                             : new SolidColorBrush(Color.FromRgb(9, 6, 15));
                         card.BorderBrush = isSelected
-                            ? new SolidColorBrush(Color.FromRgb(216, 180, 254))
+                            ? new SolidColorBrush(Color.FromRgb(112, 78, 137))
                             : new SolidColorBrush(Color.FromRgb(40, 27, 53));
                         card.BorderThickness = isSelected
-                            ? new Thickness(1.5)
+                            ? new Thickness(1.25)
                             : new Thickness(1);
                     }
 
                     if (FindNamedBorder(button, "ServerSelectedOverlay") is Border overlay)
                     {
                         overlay.BeginAnimation(UIElement.OpacityProperty, null);
-                        overlay.Opacity = isSelected ? 0.18 : 0;
+                        overlay.Opacity = isSelected ? 0.07 : 0;
                     }
 
                     if (FindNamedBorder(button, "ServerSelectedMarker") is Border marker)
