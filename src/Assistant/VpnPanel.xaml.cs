@@ -44,12 +44,14 @@ public partial class VpnPanel : UserControl
     private TimeSpan _lastFluxOrbitFrame;
     private double _fluxOrbitDegreesPerSecond = 24;
     private double _fluxOrbitPhaseDegrees;
+    private bool _isFluxOrbitSubscribed;
 
     public VpnPanel()
     {
         InitializeComponent();
         LoadNetworkMapImage();
-        CompositionTarget.Rendering += UpdateFluxOrbitAnimation;
+        Loaded += VpnPanel_Loaded;
+        Unloaded += VpnPanel_Unloaded;
         var vpnSettings = VpnSettingsStore.Load();
         VpnEngineModeCombo.SelectedValue = vpnSettings.EngineMode;
         DnsProfileCombo.SelectedValue = vpnSettings.DnsProfile;
@@ -124,7 +126,7 @@ public partial class VpnPanel : UserControl
         _pingCancellation?.Cancel();
         _pingCancellation?.Dispose();
         _pingCancellation = null;
-        CompositionTarget.Rendering -= UpdateFluxOrbitAnimation;
+        StopFluxOrbitAnimation();
         _engine.StatusChanged -= Engine_StatusChanged;
         try
         {
@@ -1310,6 +1312,28 @@ public partial class VpnPanel : UserControl
              (!_isRefreshing && ServersList.SelectedItem is VpnServer));
         DisconnectVpnButton.IsEnabled = connected && !_isConnecting && !_isDisconnecting;
         KillSwitchCheckBox.IsEnabled = !_isConnecting && !_isDisconnecting;
+    }
+
+    private void VpnPanel_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (!SystemParameters.ClientAreaAnimation || _shutdownStarted || _isFluxOrbitSubscribed)
+            return;
+
+        _lastFluxOrbitFrame = _fluxOrbitClock.Elapsed;
+        CompositionTarget.Rendering += UpdateFluxOrbitAnimation;
+        _isFluxOrbitSubscribed = true;
+    }
+
+    private void VpnPanel_Unloaded(object sender, RoutedEventArgs e) =>
+        StopFluxOrbitAnimation();
+
+    private void StopFluxOrbitAnimation()
+    {
+        if (!_isFluxOrbitSubscribed)
+            return;
+
+        CompositionTarget.Rendering -= UpdateFluxOrbitAnimation;
+        _isFluxOrbitSubscribed = false;
     }
 
     private void UpdateFluxOrbitAnimation(object? sender, EventArgs e)
