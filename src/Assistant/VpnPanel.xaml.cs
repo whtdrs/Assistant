@@ -50,8 +50,7 @@ public partial class VpnPanel : UserControl
     {
         InitializeComponent();
         LoadNetworkMapImage();
-        Loaded += VpnPanel_Loaded;
-        Unloaded += VpnPanel_Unloaded;
+        IsVisibleChanged += VpnPanel_IsVisibleChanged;
         var vpnSettings = VpnSettingsStore.Load();
         VpnEngineModeCombo.SelectedValue = vpnSettings.EngineMode;
         DnsProfileCombo.SelectedValue = vpnSettings.DnsProfile;
@@ -1314,18 +1313,21 @@ public partial class VpnPanel : UserControl
         KillSwitchCheckBox.IsEnabled = !_isConnecting && !_isDisconnecting;
     }
 
-    private void VpnPanel_Loaded(object sender, RoutedEventArgs e)
+    private void VpnPanel_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
-        if (!SystemParameters.ClientAreaAnimation || _shutdownStarted || _isFluxOrbitSubscribed)
+        if (e.NewValue is true)
+        {
+            if (!SystemParameters.ClientAreaAnimation || _shutdownStarted || _isFluxOrbitSubscribed)
+                return;
+
+            _lastFluxOrbitFrame = _fluxOrbitClock.Elapsed;
+            CompositionTarget.Rendering += UpdateFluxOrbitAnimation;
+            _isFluxOrbitSubscribed = true;
             return;
+        }
 
-        _lastFluxOrbitFrame = _fluxOrbitClock.Elapsed;
-        CompositionTarget.Rendering += UpdateFluxOrbitAnimation;
-        _isFluxOrbitSubscribed = true;
-    }
-
-    private void VpnPanel_Unloaded(object sender, RoutedEventArgs e) =>
         StopFluxOrbitAnimation();
+    }
 
     private void StopFluxOrbitAnimation()
     {
