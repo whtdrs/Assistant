@@ -74,7 +74,7 @@ public static class SmoothScrollBehavior
         }
 
         var lines = SystemParameters.WheelScrollLines;
-        var distance = lines == 0 ? 0 : lines == int.MaxValue ? 320 : Math.Max(1, lines) * 80d;
+        var distance = lines == 0 ? 0 : lines == int.MaxValue ? 480 : Math.Max(1, lines) * 120d;
         if (distance <= 0)
             return;
 
