@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Text.Json.Serialization;
 
 namespace Assistant.Services;
 
@@ -30,7 +31,8 @@ public sealed record VpnRoutingRule
 {
     public const int MaximumValueLength = 253;
 
-    private VpnRoutingRule(
+    [JsonConstructor]
+    public VpnRoutingRule(
         VpnRoutingMatchType matchType,
         string value,
         VpnRoutingAction action)
