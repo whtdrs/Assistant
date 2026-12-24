@@ -22,6 +22,39 @@
             <Setter Property="CornerRadius" Value="18"/>
             <Setter Property="Padding" Value="20,18"/>
         </Style>
+        <Style x:Key="VpnInlineCheckBox" TargetType="{x:Type CheckBox}">
+            <Setter Property="Foreground" Value="#D8B4FE"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type CheckBox}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border x:Name="CheckSurface" Width="14" Height="14" CornerRadius="4"
+                                    Background="#100B18" BorderBrush="#65418A" BorderThickness="1"
+                                    VerticalAlignment="Center">
+                                <Viewbox x:Name="CheckMark" Width="9" Height="9" Visibility="Collapsed">
+                                    <Path Data="M 2,8 L 6,12 L 14,3" Stroke="#FFFFFF" StrokeThickness="2.2"
+                                          Fill="Transparent" StrokeStartLineCap="Round"
+                                          StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                </Viewbox>
+                            </Border>
+                            <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="CheckSurface" Property="Background" Value="#7134C7"/>
+                                <Setter TargetName="CheckSurface" Property="BorderBrush" Value="#A855F7"/>
+                                <Setter TargetName="CheckMark" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="VpnSettingsToggle" TargetType="{x:Type CheckBox}">
             <Setter Property="Width" Value="42"/><Setter Property="Height" Value="24"/>
             <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Cursor" Value="Hand"/>
@@ -268,11 +301,8 @@
                                         <ContentPresenter/>
                                     </Border>
                                     <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="ItemSurface" Property="Background" Value="#0D0913"/>
-                                        </Trigger>
                                         <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="ItemSurface" Property="Background" Value="#160D22"/>
+                                            <Setter TargetName="ItemSurface" Property="Background" Value="Transparent"/>
                                         </Trigger>
                                         <Trigger Property="IsEnabled" Value="False">
                                             <Setter TargetName="ItemSurface" Property="Opacity" Value="0.45"/>
@@ -759,8 +789,8 @@
                                                             <ItemsControl.ItemTemplate>
                                                                 <DataTemplate>
                                                                     <Button Tag="{Binding}" Click="SubscriptionServer_Click"
-                                                                            Background="Transparent" BorderThickness="0"
-                                                                            Padding="0" Margin="0,4,0,0"
+                                                                            Style="{StaticResource VpnServerRowButton}"
+                                                                            Margin="0,4,0,0"
                                                                             HorizontalContentAlignment="Stretch"
                                                                             Cursor="Hand">
                                                                         <ContentControl Content="{Binding}"
@@ -813,9 +843,10 @@
                                          AcceptsReturn="True" TextWrapping="Wrap"
                                          ToolTip="Вставьте ссылку, ключ или конфигурацию"/>
                                 <CheckBox x:Name="AllowInsecureSubscriptionCheckBox" Grid.Row="2"
-                                          Content="Разрешить HTTP для этого источника"
-                                          Foreground="#D8B4FE" FontSize="10" Margin="2,8,0,0"
-                                          ToolTip="HTTP не шифрует трафик. Включайте только для источника, которому доверяете."/>
+                                           Style="{StaticResource VpnInlineCheckBox}"
+                                           Content="Разрешить HTTP для этого источника"
+                                           Margin="2,8,0,0"
+                                           ToolTip="HTTP не шифрует трафик. Включайте только для источника, которому доверяете."/>
                                 <Grid Grid.Row="3" Margin="0,8,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
