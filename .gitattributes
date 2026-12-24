@@ -14,3 +14,12 @@
 
 # Ensure Rust source files are included in GitHub Linguist language statistics.
 src/VpnCrypto/**/*.rs linguist-language=Rust
+# Include project markup and configuration formats in GitHub Linguist statistics.
+*.xaml linguist-detectable
+*.csproj linguist-detectable
+*.props linguist-detectable
+*.targets linguist-detectable
+*.yml linguist-detectable
+*.yaml linguist-detectable
+*.json linguist-detectable
+*.toml linguist-detectable
