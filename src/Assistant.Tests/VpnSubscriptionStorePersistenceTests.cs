@@ -32,7 +32,14 @@ public sealed class VpnSubscriptionStorePersistenceTests
                 RoutingEnabled = true,
                 IgnoreImportedRouting = true,
                 RoutingRuleProfileId = "ru-apps-direct",
-                RoutingProcessNames = "telegram.exe;vk.exe"
+                RoutingProcessNames = "telegram.exe;vk.exe",
+                ImportedRoutingRules = new[]
+                {
+                    VpnRoutingRule.Create(
+                        VpnRoutingMatchType.DomainSuffix,
+                        "Ads.Example.",
+                        VpnRoutingAction.Block)
+                }
             };
 
             var store = new VpnSubscriptionStore(path);
@@ -59,6 +66,10 @@ public sealed class VpnSubscriptionStorePersistenceTests
             Assert.Equal(expected.IgnoreImportedRouting, restored.IgnoreImportedRouting);
             Assert.Equal(expected.RoutingRuleProfileId, restored.RoutingRuleProfileId);
             Assert.Equal(expected.RoutingProcessNames, restored.RoutingProcessNames);
+            var restoredRule = Assert.Single(restored.ImportedRoutingRules);
+            Assert.Equal(VpnRoutingMatchType.DomainSuffix, restoredRule.MatchType);
+            Assert.Equal("ads.example", restoredRule.Value);
+            Assert.Equal(VpnRoutingAction.Block, restoredRule.Action);
             var restoredServer = Assert.Single(restored.Servers!);
             Assert.Equal("Example", restoredServer.Name);
             Assert.Equal(secretLink, restoredServer.Address);
