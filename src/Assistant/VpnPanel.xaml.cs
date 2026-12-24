@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Runtime.CompilerServices;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Assistant.Services;
@@ -21,6 +22,7 @@ public partial class VpnPanel : UserControl
     private readonly List<VpnSubscription> _subscriptions = new();
     private CancellationTokenSource? _vpnSettingsTransition;
     private CancellationTokenSource? _vpnModalTransition;
+    private static readonly ConditionalWeakTable<FrameworkElement, object> AnimatedVpnListItems = new();
     private bool _isRefreshing;
     private bool _isConnecting;
     private bool _isDisconnecting;
@@ -216,6 +218,40 @@ public partial class VpnPanel : UserControl
             VpnSettingsView.Opacity = 1;
         }
         catch (OperationCanceledException) { }
+    }
+
+    private static void VpnListItem_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement element ||
+            AnimatedVpnListItems.TryGetValue(element, out _))
+            return;
+
+        AnimatedVpnListItems.GetValue(element, _ => new object());
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            element.Opacity = 1;
+            element.RenderTransform = Transform.Identity;
+            return;
+        }
+
+        // New subscription cards and server rows enter with a short, low-amplitude motion.
+        // A weak table prevents recycled/reloaded elements from replaying and avoids retaining them.
+        element.Opacity = 0;
+        element.RenderTransform = new TranslateTransform(0, 7);
+        element.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(210))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.Stop
+            });
+        ((TranslateTransform)element.RenderTransform).BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(7, 0, TimeSpan.FromMilliseconds(250))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.Stop
+            });
+        element.Opacity = 1;
+        element.RenderTransform = Transform.Identity;
     }
 
     private void ShowVpnModal()
