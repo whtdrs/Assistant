@@ -100,9 +100,11 @@ public static class SmoothScrollBehavior
 
         public void AnimateTo(double target)
         {
-            TargetOffset = target;
+            var currentOffset = AnimatedOffset;
             BeginAnimation(AnimatedOffsetProperty, null);
-            var animation = new DoubleAnimation(AnimatedOffset, target, TimeSpan.FromMilliseconds(300))
+            AnimatedOffset = currentOffset;
+            TargetOffset = target;
+            var animation = new DoubleAnimation(currentOffset, target, TimeSpan.FromMilliseconds(300))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
                 FillBehavior = FillBehavior.Stop
