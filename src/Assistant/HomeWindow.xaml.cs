@@ -822,11 +822,12 @@ public partial class HomeWindow : Window
         WelcomeLogoScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.86, 1, TimeSpan.FromMilliseconds(680)) { BeginTime = TimeSpan.FromMilliseconds(90), EasingFunction = ease });
         WelcomeLogoScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.86, 1, TimeSpan.FromMilliseconds(680)) { BeginTime = TimeSpan.FromMilliseconds(90), EasingFunction = ease });
 
-        WelcomeAccentLine.BeginAnimation(WidthProperty, new DoubleAnimation(0, 250, TimeSpan.FromMilliseconds(560))
-        {
-            BeginTime = TimeSpan.FromMilliseconds(450),
-            EasingFunction = ease
-        });
+        WelcomeAccentLineScale.BeginAnimation(ScaleTransform.ScaleXProperty,
+            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(560))
+            {
+                BeginTime = TimeSpan.FromMilliseconds(450),
+                EasingFunction = ease
+            });
         Fade(WelcomeAccentLine, 450, 350);
         Fade(WelcomeMessageText, 700, 450);
         Fade(WelcomeUserPlate, 1050, 450);
