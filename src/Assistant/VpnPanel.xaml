@@ -654,6 +654,48 @@
                                                                        FontSize="9" Margin="0,4,0,0"/>
                                                             <TextBlock Text="{Binding LastUpdatedLabel}" Foreground="#81758D"
                                                                        FontSize="8" Margin="0,3,0,0"/>
+                                                            <TextBlock Text="{Binding TrafficUsageLabel}" Foreground="#C4A0E8"
+                                                                       FontSize="8" Margin="0,5,0,0">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="{x:Type TextBlock}">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding TrafficUsedBytes}" Value="{x:Null}">
+                                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                            <ProgressBar Minimum="0" Maximum="100"
+                                                                         Value="{Binding TrafficUsagePercent}"
+                                                                         Height="4" Margin="0,5,0,0"
+                                                                         Background="#24172F" Foreground="#A855F7"
+                                                                         BorderThickness="0">
+                                                                <ProgressBar.Style>
+                                                                    <Style TargetType="{x:Type ProgressBar}">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding TrafficUsagePercent}" Value="{x:Null}">
+                                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </ProgressBar.Style>
+                                                            </ProgressBar>
+                                                            <TextBlock Text="{Binding ExpiresLabel}" Foreground="#81758D"
+                                                                       FontSize="8" Margin="0,3,0,0">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="{x:Type TextBlock}">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding ExpiresAt}" Value="{x:Null}">
+                                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
                                                             <TextBlock Text="{Binding ImportedRoutingRulesLabel}" Foreground="#A78BFA"
                                                                        FontSize="8" Margin="0,3,0,0">
                                                                 <TextBlock.Style>
