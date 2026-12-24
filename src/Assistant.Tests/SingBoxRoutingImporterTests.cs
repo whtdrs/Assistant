@@ -122,4 +122,38 @@ public sealed class SingBoxRoutingImporterTests
 
         Assert.Throws<NotSupportedException>(() => SingBoxRoutingImporter.Parse(json));
     }
+    [Fact]
+    public void RejectsDuplicateJsonProperties()
+    {
+        const string json = """
+        {
+          "outbounds": [
+            { "type": "direct", "tag": "direct", "tag": "proxy" },
+            { "type": "vless", "tag": "proxy" }
+          ],
+          "route": { "final": "proxy", "rules": [] }
+        }
+        """;
+
+        Assert.Throws<InvalidOperationException>(() => SingBoxRoutingImporter.Parse(json));
+    }
+
+    [Fact]
+    public void RejectsMoreThanConfiguredRuleValueLimit()
+    {
+        var values = string.Join(",", Enumerable.Range(0, 129)
+            .Select(index => $"\\"host{index}.example\\""));
+        var json = BuildConfig($"{{ \\"action\\": \\"route\\", \\"domain\\": [{values}], \\"outbound\\": \\"direct\\" }}");
+
+        Assert.Throws<InvalidOperationException>(() => SingBoxRoutingImporter.Parse(json));
+    }
+
+    [Fact]
+    public void RejectsConfigurationLargerThanTwoMegabytes()
+    {
+        var json = BuildConfig(string.Empty) + new string(' ', 2 * 1024 * 1024);
+
+        Assert.Throws<InvalidOperationException>(() => SingBoxRoutingImporter.Parse(json));
+    }
+
 }
