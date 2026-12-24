@@ -1957,6 +1957,7 @@ public partial class VpnPanel : UserControl
         VpnModalContent.Content = dialogContent;
         VpnModalOverlay.Visibility = Visibility.Visible;
         VpnModalOverlay.Focus();
+        cancelButton.Click += (_, _) => CloseSubscriptionEditor();
         nameInput.Focus();
 
         saveButton.Click += async (_, _) =>
@@ -2028,7 +2029,7 @@ public partial class VpnPanel : UserControl
                 RefreshList();
                 SubscriptionsList.SelectedItem = _subscriptions.FirstOrDefault(item => item.Id == subscription.Id);
                 SubscriptionStatusText.Text = "Параметры подписки сохранены.";
-                dialog.DialogResult = true;
+                CloseSubscriptionEditor();
             }
             catch (Exception exception)
             {
