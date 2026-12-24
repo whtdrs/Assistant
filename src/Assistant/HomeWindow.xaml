@@ -258,15 +258,28 @@
                             Click="Settings_Click">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
-                                <Border x:Name="SettingsSurface" Background="Transparent" CornerRadius="7">
+                                <Grid>
+                                    <Border Background="Transparent" CornerRadius="7"/>
+                                    <Border x:Name="SettingsHoverSurface" Background="#1B1028" CornerRadius="7" Opacity="0" IsHitTestVisible="False"/>
+                                    <Border x:Name="SettingsPressedSurface" Background="#2B1740" CornerRadius="7" Opacity="0" IsHitTestVisible="False"/>
                                     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
+                                </Grid>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="SettingsSurface" Property="Background" Value="#1B1028"/>
+                                        <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SettingsHoverSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                        </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                        <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SettingsHoverSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                        </Storyboard></BeginStoryboard></Trigger.ExitActions>
                                     </Trigger>
                                     <Trigger Property="IsPressed" Value="True">
-                                        <Setter TargetName="SettingsSurface" Property="Opacity" Value="0.7"/>
+                                        <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SettingsPressedSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.07"/>
+                                        </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                        <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SettingsPressedSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                        </Storyboard></BeginStoryboard></Trigger.ExitActions>
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
@@ -280,18 +293,31 @@
                             Click="SignOut_Click">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
-                                <Border x:Name="SignOutSurface" Background="Transparent" CornerRadius="7">
+                                <Grid>
+                                    <Border Background="Transparent" CornerRadius="7"/>
+                                    <Border x:Name="SignOutHoverSurface" Background="#1B1028" CornerRadius="7" Opacity="0" IsHitTestVisible="False"/>
+                                    <Border x:Name="SignOutPressedSurface" Background="#2B1740" CornerRadius="7" Opacity="0" IsHitTestVisible="False"/>
                                     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
+                                </Grid>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="SignOutSurface" Property="Background" Value="#1B1028"/>
+                                        <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SignOutHoverSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                        </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                        <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SignOutHoverSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                        </Storyboard></BeginStoryboard></Trigger.ExitActions>
                                     </Trigger>
                                     <Trigger Property="IsPressed" Value="True">
-                                        <Setter TargetName="SignOutSurface" Property="Opacity" Value="0.7"/>
+                                        <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SignOutPressedSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.07"/>
+                                        </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                        <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SignOutPressedSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                        </Storyboard></BeginStoryboard></Trigger.ExitActions>
                                     </Trigger>
                                     <Trigger Property="IsEnabled" Value="False">
-                                        <Setter TargetName="SignOutSurface" Property="Opacity" Value="0.45"/>
+                                        <Setter Property="Opacity" Value="0.45"/>
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
