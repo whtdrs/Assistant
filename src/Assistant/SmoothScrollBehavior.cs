@@ -132,9 +132,8 @@ public static class SmoothScrollBehavior
             };
             animation.Completed += (_, _) =>
             {
-                ApplyAnimatedOffset(TargetOffset);
-                BeginAnimation(AnimatedOffsetProperty, null);
                 AnimatedOffset = TargetOffset;
+                BeginAnimation(AnimatedOffsetProperty, null);
             };
             BeginAnimation(AnimatedOffsetProperty, animation, HandoffBehavior.SnapshotAndReplace);
         }
