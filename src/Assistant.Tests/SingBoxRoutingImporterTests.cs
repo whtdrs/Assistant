@@ -142,8 +142,8 @@ public sealed class SingBoxRoutingImporterTests
     public void RejectsMoreThanConfiguredRuleValueLimit()
     {
         var values = string.Join(",", Enumerable.Range(0, 129)
-            .Select(index => $"\\"host{index}.example\\""));
-        var json = BuildConfig($"{{ \\"action\\": \\"route\\", \\"domain\\": [{values}], \\"outbound\\": \\"direct\\" }}");
+            .Select(index => $"\"host{index}.example\""));
+        var json = BuildConfig($"{{ \"action\": \"route\", \"domain\": [{values}], \"outbound\": \"direct\" }}");
 
         Assert.Throws<InvalidOperationException>(() => SingBoxRoutingImporter.Parse(json));
     }
