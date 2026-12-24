@@ -77,11 +77,12 @@ public static class SmoothScrollBehavior
         // with a conventional 16-DIP line height for pixel-scrolling surfaces.
         // "Scroll one screen at a time" follows the viewport height.
         var lines = SystemParameters.WheelScrollLines;
+        var lineUnit = viewer.CanContentScroll ? 1d : 16d;
         var distance = lines == 0
             ? 0
             : lines == int.MaxValue
                 ? Math.Max(1, viewer.ViewportHeight)
-                : Math.Max(1, lines) * 16d;
+                : Math.Max(1, lines) * lineUnit;
         if (distance <= 0)
             return;
 
