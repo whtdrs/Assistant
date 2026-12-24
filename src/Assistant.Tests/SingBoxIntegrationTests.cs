@@ -238,6 +238,17 @@ public sealed class SingBoxIntegrationTests
     }
 
     [Fact]
+    public void ProcessRoutingRejectsUnknownProfile()
+    {
+        const string link = "hysteria2://secret@example.com:443?sni=example.com";
+        Assert.Throws<NotSupportedException>(() => _builder.BuildTunnelConfig(
+            "hysteria2", link, "cloudflare", systemDnsAddresses: null,
+            customDnsAddresses: null, routingEnabled: true,
+            routingProcessNames: "telegram.exe",
+            routingRuleProfileId: "unknown-profile"));
+    }
+
+    [Fact]
     public void ProcessRoutingRejectsEmptyOrUnsafeProcessNames()
     {
         const string link = "hysteria2://secret@example.com:443?sni=example.com";
