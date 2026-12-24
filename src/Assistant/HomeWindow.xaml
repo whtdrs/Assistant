@@ -412,7 +412,7 @@
                             <ColumnDefinition Width="16"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Border Grid.Column="0" Style="{StaticResource MetricCardStyle}">
+                        <Border Grid.Column="0" x:Name="CpuMetricCard" Style="{StaticResource MetricCardStyle}">
                             <StackPanel>
                                 <TextBlock Text="ПРОЦЕССОР" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
                                 <TextBlock x:Name="CpuNameText" Text="Определение процессора..."
@@ -425,7 +425,7 @@
                                 <Canvas x:Name="CpuChart" Height="66" Margin="0,3,0,0" ClipToBounds="True" IsHitTestVisible="False"/>
                             </StackPanel>
                         </Border>
-                        <Border Grid.Column="2" Style="{StaticResource MetricCardStyle}">
+                        <Border Grid.Column="2" x:Name="GpuMetricCard" Style="{StaticResource MetricCardStyle}">
                             <StackPanel>
                                 <TextBlock Text="ВИДЕОКАРТА" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
                                 <TextBlock x:Name="GpuNameText" Text="Определение видеокарты..."
@@ -446,7 +446,7 @@
                             <ColumnDefinition Width="16"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Border Grid.Column="0" Style="{StaticResource MetricCardStyle}">
+                        <Border Grid.Column="0" x:Name="RamMetricCard" Style="{StaticResource MetricCardStyle}">
                             <StackPanel>
                                 <TextBlock Text="ОПЕРАТИВНАЯ ПАМЯТЬ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
                                 <TextBlock x:Name="RamSummaryText" Text="Определение памяти..."
@@ -458,7 +458,7 @@
                                 <Canvas x:Name="RamChart" Height="66" Margin="0,3,0,0" ClipToBounds="True" IsHitTestVisible="False"/>
                             </StackPanel>
                         </Border>
-                        <Border Grid.Column="2" Style="{StaticResource MetricCardStyle}">
+                        <Border Grid.Column="2" x:Name="DiskMetricCard" Style="{StaticResource MetricCardStyle}">
                             <StackPanel>
                                 <DockPanel>
                                     <TextBlock Text="НАКОПИТЕЛИ" Foreground="#A99EAF" FontSize="10" FontWeight="SemiBold"/>
