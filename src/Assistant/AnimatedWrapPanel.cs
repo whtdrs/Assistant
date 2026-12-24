@@ -91,8 +91,12 @@ public sealed class AnimatedWrapPanel : Panel
             child.Arrange(new Rect(location, desired));
             nextPositions[child] = location;
 
-            if (_hasArranged)
+            if (_hasArranged &&
+                (!_lastPositions.TryGetValue(child, out var previousLocation) ||
+                 previousLocation != location))
+            {
                 AnimateChildToPosition(child, location);
+            }
 
             x += width + ItemSpacing;
             lineHeight = Math.Max(lineHeight, height);
