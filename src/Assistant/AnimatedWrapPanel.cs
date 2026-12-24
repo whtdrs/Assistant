@@ -132,7 +132,8 @@ public sealed class AnimatedWrapPanel : Panel
         // animation continues from the currently rendered frame.
         var currentX = transform.X;
         var currentY = transform.Y;
-        var currentOpacity = child.Opacity;
+        var hasPreviousPosition = _lastPositions.ContainsKey(child);
+        var currentOpacity = hasPreviousPosition ? child.Opacity : 0;
         transform.BeginAnimation(TranslateTransform.XProperty, null);
         transform.BeginAnimation(TranslateTransform.YProperty, null);
         child.BeginAnimation(UIElement.OpacityProperty, null);
@@ -148,7 +149,8 @@ public sealed class AnimatedWrapPanel : Panel
         }
         else
         {
-            // Newly visible children enter with a short horizontal movement.
+            // Newly visible children enter with a short horizontal movement and fade.
+            child.Opacity = 0;
             AnimateOffset(transform, currentX == 0 ? 9 : currentX, currentY, state, generation);
         }
 
