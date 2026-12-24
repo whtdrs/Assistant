@@ -16,6 +16,52 @@ namespace Assistant;
 
 public partial class VpnPanel : UserControl
 {
+    private static void SetAnimatedVisibility(FrameworkElement element, Visibility visibility)
+    {
+        var shouldShow = visibility == Visibility.Visible;
+        var isVisible = element.Visibility == Visibility.Visible;
+        var currentOpacity = element.Opacity;
+
+        if (shouldShow && isVisible && currentOpacity >= 0.999)
+            return;
+        if (!shouldShow && !isVisible)
+            return;
+
+        element.BeginAnimation(UIElement.OpacityProperty, null);
+        if (shouldShow)
+        {
+            if (!isVisible)
+                currentOpacity = 0;
+
+            element.Visibility = Visibility.Visible;
+            element.Opacity = currentOpacity;
+            var fadeIn = new DoubleAnimation(currentOpacity, 1, TimeSpan.FromMilliseconds(175))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            fadeIn.Completed += (_, _) =>
+            {
+                element.BeginAnimation(UIElement.OpacityProperty, null);
+                element.Opacity = 1;
+            };
+            element.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+            return;
+        }
+
+        element.Opacity = currentOpacity;
+        var fadeOut = new DoubleAnimation(currentOpacity, 0, TimeSpan.FromMilliseconds(135))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+        fadeOut.Completed += (_, _) =>
+        {
+            element.BeginAnimation(UIElement.OpacityProperty, null);
+            element.Visibility = Visibility.Collapsed;
+            element.Opacity = 1;
+        };
+        element.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+    }
+
     private readonly VpnSubscriptionStore _store = new();
     private readonly VpnSubscriptionLoader _loader = new();
     private readonly IVpnEngine _engine = new VpnEngineService();
@@ -687,7 +733,7 @@ public partial class VpnPanel : UserControl
 
         if (profile == "custom")
         {
-            CustomDnsEditorPanel.Visibility = Visibility.Visible;
+            SetAnimatedVisibility(CustomDnsEditorPanel, Visibility.Visible);
             var saved = VpnSettingsStore.Load();
             CustomDnsAddressesTextBox.Text = saved.CustomDnsAddresses;
             DnsSettingsStatusText.Text =
@@ -699,10 +745,10 @@ public partial class VpnPanel : UserControl
         {
             var current = VpnSettingsStore.Load();
             VpnSettingsStore.Save(current with { DnsProfile = profile });
-            CustomDnsEditorPanel.Visibility = Visibility.Collapsed;
-            ApplyDnsNowButton.Visibility = _engine.IsConnected
+            SetAnimatedVisibility(CustomDnsEditorPanel, Visibility.Collapsed);
+            SetAnimatedVisibility(ApplyDnsNowButton, _engine.IsConnected
                 ? Visibility.Visible
-                : Visibility.Collapsed;
+                : Visibility.Collapsed);
             DnsSettingsStatusText.Text = _engine.IsConnected
                 ? "DNS сохранён. Нажмите кнопку ниже, чтобы переподключиться с новым DNS."
                 : "Настройка DNS сохранена и будет применена при следующем подключении.";
@@ -730,10 +776,10 @@ public partial class VpnPanel : UserControl
             });
             CustomDnsAddressesTextBox.Text = normalized;
             DnsProfileCombo.SelectedValue = "custom";
-            CustomDnsEditorPanel.Visibility = Visibility.Visible;
-            ApplyDnsNowButton.Visibility = _engine.IsConnected
+            SetAnimatedVisibility(CustomDnsEditorPanel, Visibility.Visible);
+            SetAnimatedVisibility(ApplyDnsNowButton, _engine.IsConnected
                 ? Visibility.Visible
-                : Visibility.Collapsed;
+                : Visibility.Collapsed);
             DnsSettingsStatusText.Text = _engine.IsConnected
                 ? "Собственный DNS сохранён. Переподключитесь, чтобы применить его к текущему сеансу."
                 : "Собственный DNS сохранён и будет использоваться при следующем подключении.";
@@ -779,9 +825,9 @@ public partial class VpnPanel : UserControl
         {
             ApplyDnsNowButton.Content = "Переподключить с новым DNS";
             ApplyDnsNowButton.IsEnabled = true;
-            ApplyDnsNowButton.Visibility = _engine.IsConnected
+            SetAnimatedVisibility(ApplyDnsNowButton, _engine.IsConnected
                 ? Visibility.Visible
-                : Visibility.Collapsed;
+                : Visibility.Collapsed);
         }
     }
 
@@ -816,9 +862,9 @@ public partial class VpnPanel : UserControl
             .ThenBy(item => item.SortOrder)
             .ThenByDescending(item => item.AddedAt)
             .ToList();
-        EmptySubscriptionsText.Visibility = _subscriptions.Count == 0
+        SetAnimatedVisibility(EmptySubscriptionsText, _subscriptions.Count == 0
             ? Visibility.Visible
-            : Visibility.Collapsed;
+            : Visibility.Collapsed);
 
         if (selectedSubscriptionId is { } id)
             SubscriptionsList.SelectedItem = _subscriptions.FirstOrDefault(item => item.Id == id);
@@ -831,9 +877,9 @@ public partial class VpnPanel : UserControl
             .ToList();
         ServersList.ItemsSource = allServers;
         ApplyServerSearchFilter();
-        EmptyServersText.Visibility = allServers.Count == 0
+        SetAnimatedVisibility(EmptyServersText, allServers.Count == 0
             ? Visibility.Visible
-            : Visibility.Collapsed;
+            : Visibility.Collapsed);
         EmptyServersText.Text = _subscriptions.Count == 0
             ? "Добавьте подписку, чтобы загрузить серверы."
             : "Серверы ещё не загружены. Обновите подписки.";
@@ -1704,9 +1750,9 @@ public partial class VpnPanel : UserControl
             return;
 
         editor.Text = subscription.Name;
-        nameText.Visibility = Visibility.Collapsed;
-        editor.Visibility = Visibility.Visible;
-        ((Button)sender).Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(nameText, Visibility.Collapsed);
+        SetAnimatedVisibility(editor, Visibility.Visible);
+        SetAnimatedVisibility((Button)sender, Visibility.Collapsed);
         editor.Focus();
         editor.SelectAll();
     }
@@ -1786,10 +1832,10 @@ public partial class VpnPanel : UserControl
         var nameText = row.Children.OfType<TextBlock>().FirstOrDefault();
         var editButton = row.Children.OfType<Button>().FirstOrDefault();
         if (nameText is not null)
-            nameText.Visibility = Visibility.Visible;
+            SetAnimatedVisibility(nameText, Visibility.Visible);
         if (editButton is not null)
-            editButton.Visibility = Visibility.Visible;
-        editor.Visibility = Visibility.Collapsed;
+            SetAnimatedVisibility(editButton, Visibility.Visible);
+        SetAnimatedVisibility(editor, Visibility.Collapsed);
     }
 
     private void VpnPanel_PreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
@@ -1948,7 +1994,7 @@ public partial class VpnPanel : UserControl
                 (importedRuleCount == 0 || ignoreImported.IsChecked == true))
             {
                 editorError.Text = "Укажите хотя бы один .exe-процесс или добавьте подписку с поддерживаемыми правилами маршрутизации.";
-                editorError.Visibility = Visibility.Visible;
+                SetAnimatedVisibility(editorError, Visibility.Visible);
                 return;
             }
             var index = _subscriptions.FindIndex(item => item.Id == subscription.Id);
@@ -1977,7 +2023,7 @@ public partial class VpnPanel : UserControl
             {
                 _subscriptions[index] = previous;
                 editorError.Text = "Не удалось сохранить настройки маршрутизации. Предыдущие значения восстановлены.";
-                editorError.Visibility = Visibility.Visible;
+                SetAnimatedVisibility(editorError, Visibility.Visible);
             }
         };
     }
@@ -2337,7 +2383,7 @@ public partial class VpnPanel : UserControl
                 saveButton.Content = "Сохранить";
                 SubscriptionStatusText.Text = "Не удалось сохранить параметры подписки.";
                 editorError.Text = $"Изменения не сохранены. Проверьте ссылку и доступ к источнику. {exception.Message}";
-                editorError.Visibility = Visibility.Visible;
+                SetAnimatedVisibility(editorError, Visibility.Visible);
             }
         };
 
