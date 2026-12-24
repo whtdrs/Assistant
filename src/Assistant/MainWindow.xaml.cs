@@ -12,6 +12,7 @@ public partial class MainWindow : Window
 {
     private bool _isRegisterMode;
     private bool _isLoginPasswordVisible;
+    private bool _isLoginPasswordTransitioning;
     private bool _isModeTransitioning;
     private bool _logoGlitchPlayed;
 
@@ -165,33 +166,61 @@ public partial class MainWindow : Window
 
     private void LoginPasswordToggle_Click(object sender, RoutedEventArgs e)
     {
-        if (_isLoginPasswordVisible)
+        if (_isLoginPasswordTransitioning)
+            return;
+
+        _isLoginPasswordTransitioning = true;
+        var showPassword = !_isLoginPasswordVisible;
+        FrameworkElement outgoing;
+        FrameworkElement incoming;
+
+        if (showPassword)
         {
-            LoginPasswordBox.Password = LoginVisiblePasswordBox.Text;
-            LoginVisiblePasswordBox.Visibility = Visibility.Collapsed;
-            LoginPasswordBox.Visibility = Visibility.Visible;
-            LoginPasswordToggle.ToolTip = "Показать пароль";
+            LoginVisiblePasswordBox.Text = LoginPasswordBox.Password;
+            outgoing = LoginPasswordBox;
+            incoming = LoginVisiblePasswordBox;
         }
         else
         {
-            LoginVisiblePasswordBox.Text = LoginPasswordBox.Password;
-            LoginPasswordBox.Visibility = Visibility.Collapsed;
-            LoginVisiblePasswordBox.Visibility = Visibility.Visible;
-            LoginPasswordToggle.ToolTip = "Скрыть пароль";
+            LoginPasswordBox.Password = LoginVisiblePasswordBox.Text;
+            outgoing = LoginVisiblePasswordBox;
+            incoming = LoginPasswordBox;
         }
 
-        _isLoginPasswordVisible = !_isLoginPasswordVisible;
+        _isLoginPasswordVisible = showPassword;
+        incoming.Visibility = Visibility.Visible;
+        incoming.Opacity = 0;
 
-        var duration = TimeSpan.FromMilliseconds(160);
+        var duration = TimeSpan.FromMilliseconds(145);
         var easing = new CubicEase { EasingMode = EasingMode.EaseInOut };
+        var incomingFade = new DoubleAnimation(0, 1, duration) { EasingFunction = easing };
+        incomingFade.Completed += (_, _) =>
+        {
+            outgoing.BeginAnimation(UIElement.OpacityProperty, null);
+            outgoing.Visibility = Visibility.Collapsed;
+            outgoing.Opacity = 1;
+
+            incoming.BeginAnimation(UIElement.OpacityProperty, null);
+            incoming.Opacity = 1;
+            incoming.Focus();
+
+            if (incoming is TextBox visiblePassword)
+                visiblePassword.CaretIndex = visiblePassword.Text.Length;
+
+            _isLoginPasswordTransitioning = false;
+        };
+
+        outgoing.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(1, 0, duration) { EasingFunction = easing });
+        incoming.BeginAnimation(UIElement.OpacityProperty, incomingFade);
 
         // Hidden password: eye-off. Visible password: clean eye.
         EyeSlash.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(_isLoginPasswordVisible ? 0 : 1, duration) { EasingFunction = easing });
+            new DoubleAnimation(showPassword ? 0 : 1, TimeSpan.FromMilliseconds(160)) { EasingFunction = easing });
         EyeOpen.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(1, duration) { EasingFunction = easing });
+            new DoubleAnimation(1, TimeSpan.FromMilliseconds(160)) { EasingFunction = easing });
 
-        LoginPasswordToggle.ToolTip = _isLoginPasswordVisible
+        LoginPasswordToggle.ToolTip = showPassword
             ? "Скрыть пароль"
             : "Показать пароль";
     }
