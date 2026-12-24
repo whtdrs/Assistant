@@ -138,11 +138,18 @@ public partial class MainWindow : Window
         {
             var animation = new DoubleAnimation(from, to, duration)
             {
-                EasingFunction = easing
+                EasingFunction = easing,
+                FillBehavior = FillBehavior.Stop
             };
 
-            if (completed is not null)
-                animation.Completed += completed;
+            animation.Completed += (_, args) =>
+            {
+                // Commit the final value and release the clock. Repeated auth-mode
+                // switches must not leave completed opacity clocks attached to controls.
+                element.BeginAnimation(OpacityProperty, null);
+                element.Opacity = to;
+                completed?.Invoke(element, args);
+            };
 
             element.BeginAnimation(OpacityProperty, animation);
         }
@@ -268,10 +275,29 @@ public partial class MainWindow : Window
         incoming.BeginAnimation(UIElement.OpacityProperty, incomingFade);
 
         // Hidden password: eye-off. Visible password: clean eye.
-        EyeSlash.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(showPassword ? 0 : 1, TimeSpan.FromMilliseconds(160)) { EasingFunction = easing });
-        EyeOpen.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(1, TimeSpan.FromMilliseconds(160)) { EasingFunction = easing });
+        var eyeSlashTarget = showPassword ? 0d : 1d;
+        var eyeSlashAnimation = new DoubleAnimation(EyeSlash.Opacity, eyeSlashTarget, TimeSpan.FromMilliseconds(160))
+        {
+            EasingFunction = easing,
+            FillBehavior = FillBehavior.Stop
+        };
+        eyeSlashAnimation.Completed += (_, _) =>
+        {
+            EyeSlash.BeginAnimation(UIElement.OpacityProperty, null);
+            EyeSlash.Opacity = eyeSlashTarget;
+        };
+        var eyeOpenAnimation = new DoubleAnimation(EyeOpen.Opacity, 1, TimeSpan.FromMilliseconds(160))
+        {
+            EasingFunction = easing,
+            FillBehavior = FillBehavior.Stop
+        };
+        eyeOpenAnimation.Completed += (_, _) =>
+        {
+            EyeOpen.BeginAnimation(UIElement.OpacityProperty, null);
+            EyeOpen.Opacity = 1;
+        };
+        EyeSlash.BeginAnimation(UIElement.OpacityProperty, eyeSlashAnimation);
+        EyeOpen.BeginAnimation(UIElement.OpacityProperty, eyeOpenAnimation);
 
         LoginPasswordToggle.ToolTip = showPassword
             ? "Скрыть пароль"
