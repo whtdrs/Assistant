@@ -1280,9 +1280,9 @@ public partial class WindowsSettingsPanel : UserControl
         foreach (var page in outgoing)
         {
             page.BeginAnimation(UIElement.OpacityProperty,
-                new DoubleAnimation(states[page].Opacity, 0, TimeSpan.FromMilliseconds(125)) { EasingFunction = exitEase });
+                new DoubleAnimation(states[page].Opacity, 0, TimeSpan.FromMilliseconds(185)) { EasingFunction = exitEase });
             page.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
-                new DoubleAnimation(states[page].X, -7, TimeSpan.FromMilliseconds(150)) { EasingFunction = exitEase });
+                new DoubleAnimation(states[page].X, -7, TimeSpan.FromMilliseconds(205)) { EasingFunction = exitEase });
         }
 
         var targetState = states[incoming];
@@ -1305,7 +1305,7 @@ public partial class WindowsSettingsPanel : UserControl
 
         try
         {
-            await Task.Delay(155, token);
+            await Task.Delay(210, token);
             foreach (var page in outgoing)
             {
                 page.Visibility = Visibility.Collapsed;
@@ -1313,7 +1313,7 @@ public partial class WindowsSettingsPanel : UserControl
                 page.RenderTransform = Transform.Identity;
                 page.Opacity = 1;
             }
-            await Task.Delay(155, token);
+            await Task.Delay(110, token);
             incoming.BeginAnimation(UIElement.OpacityProperty, null);
             incoming.RenderTransform = Transform.Identity;
             incoming.Opacity = 1;
