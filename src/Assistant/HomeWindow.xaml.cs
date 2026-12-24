@@ -291,12 +291,13 @@ public partial class HomeWindow : Window
             return;
 
         UIElement[] panels = [DashboardPanel, SettingsPanel, WindowsSettingsPanelView, VpnPanelView];
-        var panelStates = panels.ToDictionary(panel => panel, panel => new
+        var states = panels.ToDictionary(panel => panel, panel => new
         {
-            IsVisible = panel.Visibility == Visibility.Visible,
+            Visible = panel.Visibility == Visibility.Visible,
             Opacity = panel.Opacity,
-            OffsetX = (panel.RenderTransform as TranslateTransform)?.X ?? 0
+            X = (panel.RenderTransform as TranslateTransform)?.X ?? 0
         });
+        var outgoingPanels = panels.Where(panel => states[panel].Visible && !ReferenceEquals(panel, target)).ToArray();
 
         _navigationTransition?.Cancel();
         _navigationTransition?.Dispose();
@@ -304,17 +305,12 @@ public partial class HomeWindow : Window
         _navigationTransition = transition;
         var token = transition.Token;
 
-        var outgoing = _activeContentPanel;
-
-        // Preserve the live animated values so rapid navigation reversals do not snap.
         foreach (var panel in panels)
         {
-            var state = panelStates[panel];
             panel.BeginAnimation(OpacityProperty, null);
-            panel.Opacity = state.Opacity;
-            panel.RenderTransform = new TranslateTransform(state.OffsetX, 0);
-
-            if (!ReferenceEquals(panel, outgoing) && !ReferenceEquals(panel, target))
+            panel.Opacity = states[panel].Opacity;
+            panel.RenderTransform = new TranslateTransform(states[panel].X, 0);
+            if (!outgoingPanels.Contains(panel) && !ReferenceEquals(panel, target))
             {
                 panel.Visibility = Visibility.Collapsed;
                 panel.Opacity = 1;
@@ -322,27 +318,26 @@ public partial class HomeWindow : Window
             }
         }
 
-        if (outgoing is not null && !ReferenceEquals(outgoing, target))
+        var exitEase = new CubicEase { EasingMode = EasingMode.EaseIn };
+        foreach (var panel in outgoingPanels)
         {
-            var outgoingState = panelStates[outgoing];
-            var exitEase = new CubicEase { EasingMode = EasingMode.EaseIn };
-            outgoing.BeginAnimation(OpacityProperty,
-                new DoubleAnimation(outgoingState.Opacity, 0, TimeSpan.FromMilliseconds(150))
+            panel.BeginAnimation(OpacityProperty,
+                new DoubleAnimation(states[panel].Opacity, 0, TimeSpan.FromMilliseconds(150))
                 {
                     EasingFunction = exitEase,
                     FillBehavior = FillBehavior.HoldEnd
                 });
-            outgoing.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
-                new DoubleAnimation(outgoingState.OffsetX, -9, TimeSpan.FromMilliseconds(180))
+            panel.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(states[panel].X, -9, TimeSpan.FromMilliseconds(180))
                 {
                     EasingFunction = exitEase
                 });
         }
 
-        var targetState = panelStates[target];
-        var targetStartsVisible = targetState.IsVisible;
+        var targetState = states[target];
+        var targetStartsVisible = targetState.Visible;
         var targetStartOpacity = targetStartsVisible ? targetState.Opacity : 0;
-        var targetStartX = targetStartsVisible ? targetState.OffsetX : 13;
+        var targetStartX = targetStartsVisible ? targetState.X : 13;
         target.Visibility = Visibility.Visible;
         target.Opacity = targetStartOpacity;
         target.RenderTransform = new TranslateTransform(targetStartX, 0);
@@ -364,12 +359,12 @@ public partial class HomeWindow : Window
         try
         {
             await Task.Delay(195, token);
-            if (outgoing is not null && !ReferenceEquals(outgoing, target))
+            foreach (var panel in outgoingPanels)
             {
-                outgoing.Visibility = Visibility.Collapsed;
-                outgoing.BeginAnimation(OpacityProperty, null);
-                outgoing.RenderTransform = Transform.Identity;
-                outgoing.Opacity = 1;
+                panel.Visibility = Visibility.Collapsed;
+                panel.BeginAnimation(OpacityProperty, null);
+                panel.RenderTransform = Transform.Identity;
+                panel.Opacity = 1;
             }
 
             await Task.Delay(235, token);
