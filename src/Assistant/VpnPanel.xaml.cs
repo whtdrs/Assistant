@@ -1591,6 +1591,8 @@ public partial class VpnPanel : UserControl
         {
             Content = "Игнорировать импорт роутинга",
             IsChecked = subscription.IgnoreImportedRouting,
+            IsEnabled = false,
+            ToolTip = "Недоступно: импортированные правила пока не загружаются.",
             Foreground = new SolidColorBrush(Color.FromRgb(216, 180, 254)),
             Margin = new Thickness(0, 0, 0, 8),
             FontSize = 12
@@ -1675,7 +1677,8 @@ public partial class VpnPanel : UserControl
             var updated = previous with
             {
                 RoutingEnabled = enabled.IsChecked == true,
-                IgnoreImportedRouting = ignoreImported.IsChecked == true,
+                // Imported routing rules are not parsed yet; keep the stored value unchanged.
+                IgnoreImportedRouting = previous.IgnoreImportedRouting,
                 RoutingRuleProfileId = "ru-apps-direct",
                 RoutingProcessNames = string.Join(';', names)
             };
