@@ -1261,9 +1261,7 @@ public partial class VpnPanel : UserControl
             for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
             {
                 var child = VisualTreeHelper.GetChild(parent, index);
-                if (child is Button button && button.Tag is VpnServer candidate &&
-                    button.Content is ContentControl content &&
-                    content.ContentTemplate is { } template)
+                if (child is Button button && button.Tag is VpnServer candidate)
                 {
                     var isSelected = selected is not null &&
                         string.Equals(candidate.SourceSubscriptionId, selectedSubscriptionId,
@@ -1271,7 +1269,26 @@ public partial class VpnPanel : UserControl
                         string.Equals(VpnServerIdentity.CreateFingerprint(candidate.Address),
                             selectedFingerprint, StringComparison.OrdinalIgnoreCase);
 
-                    if (template.FindName("ServerCard", content) is Border card)
+                    Border? FindNamedBorder(DependencyObject root, string name)
+                    {
+                        if (root is FrameworkElement element &&
+                            string.Equals(element.Name, name, StringComparison.Ordinal))
+                            return element as Border;
+
+                        for (var childIndex = 0;
+                             childIndex < VisualTreeHelper.GetChildrenCount(root);
+                             childIndex++)
+                        {
+                            var match = FindNamedBorder(
+                                VisualTreeHelper.GetChild(root, childIndex), name);
+                            if (match is not null)
+                                return match;
+                        }
+
+                        return null;
+                    }
+
+                    if (FindNamedBorder(button, "ServerCard") is Border card)
                     {
                         card.Background = isSelected
                             ? new SolidColorBrush(Color.FromRgb(43, 22, 64))
@@ -1284,13 +1301,13 @@ public partial class VpnPanel : UserControl
                             : new Thickness(1);
                     }
 
-                    if (template.FindName("ServerSelectedOverlay", content) is Border overlay)
+                    if (FindNamedBorder(button, "ServerSelectedOverlay") is Border overlay)
                     {
                         overlay.BeginAnimation(UIElement.OpacityProperty, null);
                         overlay.Opacity = isSelected ? 0.18 : 0;
                     }
 
-                    if (template.FindName("ServerSelectedMarker", content) is Border marker)
+                    if (FindNamedBorder(button, "ServerSelectedMarker") is Border marker)
                     {
                         marker.BeginAnimation(UIElement.OpacityProperty, null);
                         marker.Opacity = isSelected ? 1 : 0;
