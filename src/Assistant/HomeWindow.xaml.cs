@@ -216,11 +216,23 @@ public partial class HomeWindow : Window
         UIElement[] panels = [DashboardPanel, SettingsPanel, WindowsSettingsPanelView, VpnPanelView];
         var outgoing = _activeContentPanel;
 
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            foreach (var panel in panels)
+            {
+                panel.BeginAnimation(OpacityProperty, null);
+                panel.Visibility = ReferenceEquals(panel, target) ? Visibility.Visible : Visibility.Collapsed;
+                panel.Opacity = 1;
+                panel.RenderTransform = Transform.Identity;
+            }
+            _activeContentPanel = target;
+            return;
+        }
+
         // Normalize an interrupted transition before starting the next one.
         foreach (var panel in panels)
         {
             panel.BeginAnimation(OpacityProperty, null);
-            panel.BeginAnimation(TranslateTransform.XProperty, null);
             panel.Opacity = 1;
             panel.RenderTransform = Transform.Identity;
             if (!ReferenceEquals(panel, outgoing) && !ReferenceEquals(panel, target))
