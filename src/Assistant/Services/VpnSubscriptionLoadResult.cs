@@ -6,4 +6,7 @@ namespace Assistant.Services;
 /// </summary>
 public sealed record VpnSubscriptionLoadResult(
     IReadOnlyList<VpnServer> Servers,
-    IReadOnlyList<VpnRoutingRule> RoutingRules);
+    IReadOnlyList<VpnRoutingRule> RoutingRules)
+{
+    public VpnSubscriptionMetadata? Metadata { get; init; }
+}
