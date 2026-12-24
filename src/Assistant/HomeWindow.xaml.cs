@@ -632,6 +632,12 @@ public partial class HomeWindow : Window
         public double[] TargetValues { get; set; } = Array.Empty<double>();
         public DateTime StartedAt { get; set; }
         public DispatcherTimer? Timer { get; set; }
+        public bool VisualsInitialized { get; set; }
+        public Line[] GridLines { get; set; } = Array.Empty<Line>();
+        public System.Windows.Shapes.Path? FillPath { get; set; }
+        public System.Windows.Shapes.Path? StrokePath { get; set; }
+        public SolidColorBrush? StrokeBrush { get; set; }
+        public LinearGradientBrush? FillBrush { get; set; }
     }
 
     private static readonly Dictionary<Canvas, ChartAnimationState> ChartStates = new();
@@ -690,22 +696,56 @@ public partial class HomeWindow : Window
         {
             var width = canvas.ActualWidth;
             var height = canvas.ActualHeight;
-            canvas.Children.Clear();
             if (width <= 1 || height <= 1 || values.Count < 2)
                 return;
 
-            for (var row = 1; row <= 2; row++)
+            if (!state.VisualsInitialized)
             {
-                canvas.Children.Add(new Line
+                canvas.Children.Clear();
+                state.GridLines = new Line[2];
+                for (var row = 1; row <= 2; row++)
                 {
-                    X1 = 0,
-                    X2 = width,
-                    Y1 = row * height / 3,
-                    Y2 = row * height / 3,
-                    Stroke = new SolidColorBrush(Color.FromArgb(16, 190, 150, 225)),
-                    StrokeThickness = 1,
-                    StrokeDashArray = new DoubleCollection { 2, 6 }
-                });
+                    var line = new Line
+                    {
+                        Stroke = new SolidColorBrush(Color.FromArgb(16, 190, 150, 225)),
+                        StrokeThickness = 1,
+                        StrokeDashArray = new DoubleCollection { 2, 6 },
+                        IsHitTestVisible = false
+                    };
+                    state.GridLines[row - 1] = line;
+                    canvas.Children.Add(line);
+                }
+
+                state.FillBrush = new LinearGradientBrush(
+                    Color.FromArgb(24, accent.R, accent.G, accent.B),
+                    Color.FromArgb(0, accent.R, accent.G, accent.B),
+                    new Point(0, 0),
+                    new Point(0, 1));
+                state.StrokeBrush = new SolidColorBrush(accent);
+                state.FillPath = new System.Windows.Shapes.Path
+                {
+                    Fill = state.FillBrush,
+                    IsHitTestVisible = false
+                };
+                state.StrokePath = new System.Windows.Shapes.Path
+                {
+                    Stroke = state.StrokeBrush,
+                    StrokeThickness = 2,
+                    StrokeStartLineCap = PenLineCap.Round,
+                    StrokeEndLineCap = PenLineCap.Round,
+                    StrokeLineJoin = PenLineJoin.Round,
+                    IsHitTestVisible = false
+                };
+                canvas.Children.Add(state.FillPath);
+                canvas.Children.Add(state.StrokePath);
+                state.VisualsInitialized = true;
+            }
+
+            for (var row = 1; row <= state.GridLines.Length; row++)
+            {
+                var line = state.GridLines[row - 1];
+                line.X2 = width;
+                line.Y1 = line.Y2 = row * height / 3;
             }
 
             var points = new List<Point>(values.Count);
@@ -745,28 +785,9 @@ public partial class HomeWindow : Window
                 fill.Segments.Add(segment.Clone());
             fill.Segments.Add(new LineSegment(new Point(points[^1].X, height), true));
 
-            canvas.Children.Add(new System.Windows.Shapes.Path
-            {
-                Data = new PathGeometry(new[] { fill }),
-                Fill = new LinearGradientBrush(
-                    Color.FromArgb(24, accent.R, accent.G, accent.B),
-                    Color.FromArgb(0, accent.R, accent.G, accent.B),
-                    new Point(0, 0),
-                    new Point(0, 1))
-            });
-
-            // One crisp stroke only: no blurred underlay, halo, or endpoint marker.
-            canvas.Children.Add(new System.Windows.Shapes.Path
-            {
-                Data = geometry,
-                Stroke = new SolidColorBrush(accent),
-                StrokeThickness = 2,
-                StrokeStartLineCap = PenLineCap.Round,
-                StrokeEndLineCap = PenLineCap.Round,
-                StrokeLineJoin = PenLineJoin.Round
-            });
+            state.FillPath!.Data = new PathGeometry(new[] { fill });
+            state.StrokePath!.Data = geometry;
         }
-
         if (fromValues.Length != targetValues.Length)
             fromValues = (double[])targetValues.Clone();
 
