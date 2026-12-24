@@ -425,6 +425,18 @@ public sealed class VpnEngineService : IVpnEngine, IVpnReconnectFailover
             string.Equals(VpnServerIdentity.CreateFingerprint(candidate.Address), fingerprint,
                 StringComparison.Ordinal));
 
+        var availableFingerprints = availableServers
+            .Where(candidate => candidate is not null &&
+                string.Equals(candidate.SourceSubscriptionId, subscriptionId.ToString("D"),
+                    StringComparison.OrdinalIgnoreCase))
+            .Select(candidate => VpnServerIdentity.CreateFingerprint(candidate.Address))
+            .ToHashSet(StringComparer.Ordinal);
+        var currentFallbacks = Volatile.Read(ref _reconnectFallbackServers);
+        var retainedFallbacks = currentFallbacks
+            .Where(candidate => availableFingerprints.Contains(VpnServerIdentity.CreateFingerprint(candidate.Address)))
+            .ToArray();
+        Volatile.Write(ref _reconnectFallbackServers, retainedFallbacks);
+
         if (stillAvailable)
             return;
 
