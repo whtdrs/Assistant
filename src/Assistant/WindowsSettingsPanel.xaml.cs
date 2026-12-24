@@ -76,6 +76,7 @@ public partial class WindowsSettingsPanel : UserControl
     private string _resourceNetworkIds = string.Empty;
     private string _resourceDiskIds = string.Empty;
     private readonly Dictionary<string, ResourceGraphState> _resourceGraphs = new(StringComparer.Ordinal);
+    private System.Windows.Threading.DispatcherTimer? _resourceGraphAnimationTimer;
     private readonly Dictionary<string, (long Received, long Sent, DateTimeOffset SampledAt)> _resourceNetworkSamples = new(StringComparer.Ordinal);
 
     private bool _operationInProgress;
@@ -116,13 +117,27 @@ public partial class WindowsSettingsPanel : UserControl
         InitializeComponent();
         LoadTaskManagerSettings();
         InitializeResourceGraphs();
+        _resourceGraphAnimationTimer = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(16)
+        };
+        _resourceGraphAnimationTimer.Tick += (_, _) => AnimateResourceGraphs();
         SetResourceMonitorSection("Cpu");
         _resourceMonitorTimer = new System.Windows.Threading.DispatcherTimer
         {
             Interval = TimeSpan.FromMilliseconds(_resourceMonitorIntervalMs)
         };
         _resourceMonitorTimer.Tick += async (_, _) => await RefreshResourceMonitorAsync();
-        Unloaded += (_, _) => _resourceMonitorTimer?.Stop();
+        Unloaded += (_, _) =>
+        {
+            _resourceMonitorTimer?.Stop();
+            _resourceGraphAnimationTimer?.Stop();
+        };
+        Loaded += (_, _) =>
+        {
+            if (_resourceGraphs.Values.Any(graph => graph.IsAnimating))
+                _resourceGraphAnimationTimer?.Start();
+        };
         _taskManagerRefreshTimer = new System.Windows.Threading.DispatcherTimer
         {
             Interval = TimeSpan.FromSeconds(2)
@@ -1277,6 +1292,11 @@ public partial class WindowsSettingsPanel : UserControl
         public required Polyline Line { get; init; }
         public Queue<double> Values { get; } = new();
         public double FixedMaximum { get; init; }
+        public double[] DisplayedValues { get; set; } = Array.Empty<double>();
+        public double[] StartValues { get; set; } = Array.Empty<double>();
+        public double[] TargetValues { get; set; } = Array.Empty<double>();
+        public DateTime AnimationStartedAt { get; set; }
+        public bool IsAnimating { get; set; }
     }
 
     private void InitializeResourceGraphs()
@@ -1731,6 +1751,10 @@ public partial class WindowsSettingsPanel : UserControl
         if (!value.HasValue || !double.IsFinite(value.Value))
         {
             graph.Values.Clear();
+            graph.DisplayedValues = Array.Empty<double>();
+            graph.StartValues = Array.Empty<double>();
+            graph.TargetValues = Array.Empty<double>();
+            graph.IsAnimating = false;
             graph.Line.Points = new System.Windows.Media.PointCollection();
             return;
         }
@@ -1738,7 +1762,77 @@ public partial class WindowsSettingsPanel : UserControl
         graph.Values.Enqueue(Math.Max(0, value.Value));
         while (graph.Values.Count > 60)
             graph.Values.Dequeue();
-        RenderResourceGraph(graph);
+
+        var target = graph.Values.ToArray();
+        if (graph.DisplayedValues.Length == 0 || !SystemParameters.ClientAreaAnimation)
+        {
+            graph.DisplayedValues = (double[])target.Clone();
+            graph.StartValues = (double[])target.Clone();
+            graph.TargetValues = (double[])target.Clone();
+            graph.IsAnimating = false;
+            RenderResourceGraph(graph, graph.DisplayedValues);
+            return;
+        }
+
+        // Preserve the currently displayed curve when a new sensor sample arrives.
+        // When the history grows, extend its left edge using the oldest visible value.
+        var start = new double[target.Length];
+        if (graph.DisplayedValues.Length < start.Length)
+        {
+            Array.Fill(start, graph.DisplayedValues[0]);
+            Array.Copy(graph.DisplayedValues, 0, start,
+                start.Length - graph.DisplayedValues.Length, graph.DisplayedValues.Length);
+        }
+        else
+        {
+            Array.Copy(graph.DisplayedValues,
+                graph.DisplayedValues.Length - start.Length, start, 0, start.Length);
+        }
+
+        graph.StartValues = start;
+        graph.TargetValues = target;
+        graph.AnimationStartedAt = DateTime.UtcNow;
+        graph.IsAnimating = true;
+        _resourceGraphAnimationTimer?.Start();
+    }
+
+    private void AnimateResourceGraphs()
+    {
+        const double durationMs = 320;
+        var anyAnimating = false;
+
+        foreach (var graph in _resourceGraphs.Values)
+        {
+            if (!graph.IsAnimating)
+                continue;
+
+            var progress = Math.Clamp(
+                (DateTime.UtcNow - graph.AnimationStartedAt).TotalMilliseconds / durationMs,
+                0, 1);
+            // Cubic ease-out gives sensor changes a quick response and a soft landing.
+            var eased = 1 - Math.Pow(1 - progress, 3);
+            var frame = new double[graph.TargetValues.Length];
+            for (var index = 0; index < frame.Length; index++)
+                frame[index] = graph.StartValues[index] +
+                    (graph.TargetValues[index] - graph.StartValues[index]) * eased;
+
+            graph.DisplayedValues = frame;
+            RenderResourceGraph(graph, frame);
+
+            if (progress >= 1)
+            {
+                graph.DisplayedValues = (double[])graph.TargetValues.Clone();
+                graph.IsAnimating = false;
+                RenderResourceGraph(graph, graph.DisplayedValues);
+            }
+            else
+            {
+                anyAnimating = true;
+            }
+        }
+
+        if (!anyAnimating)
+            _resourceGraphAnimationTimer?.Stop();
     }
 
     private void ClearResourceGraphs(params string[] keys)
@@ -1752,24 +1846,24 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
-    private static void RenderResourceGraph(ResourceGraphState graph)
+    private static void RenderResourceGraph(ResourceGraphState graph, IReadOnlyList<double>? displayedValues = null)
     {
         var width = graph.Canvas.ActualWidth;
         var height = graph.Canvas.ActualHeight;
-        if (width <= 1 || height <= 1 || graph.Values.Count == 0)
+        var values = displayedValues ?? graph.DisplayedValues;
+        if (width <= 1 || height <= 1 || values.Count == 0)
         {
             graph.Line.Points = new System.Windows.Media.PointCollection();
             return;
         }
 
-        var values = graph.Values.ToArray();
         var maximum = graph.FixedMaximum > 0
             ? graph.FixedMaximum
             : Math.Max(1, values.Max() * 1.15);
-        var points = new System.Windows.Media.PointCollection(values.Length);
-        for (var index = 0; index < values.Length; index++)
+        var points = new System.Windows.Media.PointCollection(values.Count);
+        for (var index = 0; index < values.Count; index++)
         {
-            var x = values.Length == 1 ? width : index * width / (values.Length - 1);
+            var x = values.Count == 1 ? width : index * width / (values.Count - 1);
             var y = height - Math.Clamp(values[index] / maximum, 0, 1) * (height - 4) - 2;
             points.Add(new System.Windows.Point(x, y));
         }
