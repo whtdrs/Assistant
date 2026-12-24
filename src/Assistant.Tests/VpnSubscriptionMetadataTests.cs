@@ -50,7 +50,7 @@ public sealed class VpnSubscriptionMetadataTests
             };
             response.Headers.TryAddWithoutValidation(
                 "subscription-userinfo",
-                "upload=-1; download=not-a-number; total=0; expire=999999999999999999999999");
+                "upload=-1; download=not-a-number; total=not-a-number; expire=999999999999999999999999");
             return response;
         });
         using var client = new HttpClient(handler);
