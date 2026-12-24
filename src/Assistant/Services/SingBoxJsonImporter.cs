@@ -14,7 +14,7 @@ public static class SingBoxJsonImporter
     private const int MaximumConfigBytes = 2 * 1024 * 1024;
     private const int MaximumOutbounds = 64;
 
-    public static IReadOnlyList<VpnServer> Parse(string json, string sourceId)
+    public static IReadOnlyList<VpnServer> Parse(string json, string sourceId, bool allowRouting = false)
     {
         if (string.IsNullOrWhiteSpace(json))
             throw new InvalidOperationException("Конфигурация sing-box пуста.");
@@ -36,7 +36,7 @@ public static class SingBoxJsonImporter
         EnsureNoDuplicateProperties(root);
 
         // Importing only outbounds would change the behavior of configurations with routes.
-        if (root.TryGetProperty("route", out _))
+        if (root.TryGetProperty("route", out _) && !allowRouting)
             throw new NotSupportedException(
                 "Конфигурация sing-box содержит раздел route. Импорт маршрутизации ещё не поддерживается; конфигурация не была импортирована, чтобы не изменить её поведение.");
 
