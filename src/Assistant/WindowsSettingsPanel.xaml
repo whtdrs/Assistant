@@ -488,8 +488,6 @@
   
 
   <Style x:Key="QuickSectionExpanderStyle" TargetType="{x:Type Expander}">
-   <EventSetter Event="Expanded" Handler="WindowsExpander_Expanded"/>
-   <EventSetter Event="Collapsed" Handler="WindowsExpander_Collapsed"/>
    <Setter Property="Foreground" Value="#E9D5FF"/>
    <Setter Property="Background" Value="#100B16"/>
    <Setter Property="BorderBrush" Value="#352044"/>
@@ -500,10 +498,17 @@
    <Setter Property="Template">
     <Setter.Value>
      <ControlTemplate TargetType="{x:Type Expander}">
-      <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-              BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9" ClipToBounds="True">
-       <StackPanel>
+      <Border Background="{TemplateBinding Background}"
+              BorderBrush="{TemplateBinding BorderBrush}"
+              BorderThickness="{TemplateBinding BorderThickness}"
+              CornerRadius="9" ClipToBounds="True">
+       <Grid>
+        <Grid.RowDefinitions>
+         <RowDefinition Height="Auto"/>
+         <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
         <ToggleButton x:Name="HeaderSite"
+                      Grid.Row="0"
                       Content="{TemplateBinding Header}"
                       ContentTemplate="{TemplateBinding HeaderTemplate}"
                       ContentTemplateSelector="{TemplateBinding HeaderTemplateSelector}"
@@ -511,99 +516,65 @@
                       IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
                       Focusable="True" FocusVisualStyle="{x:Null}"
                       Background="Transparent" BorderThickness="0"
-                      Foreground="{TemplateBinding Foreground}" Padding="{TemplateBinding Padding}"
+                      Foreground="{TemplateBinding Foreground}"
+                      Padding="{TemplateBinding Padding}"
                       HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                       HorizontalAlignment="Stretch">
          <ToggleButton.Template>
           <ControlTemplate TargetType="{x:Type ToggleButton}">
-           <Grid Margin="{TemplateBinding Padding}">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+           <Grid>
+            <Grid.ColumnDefinitions>
+             <ColumnDefinition Width="28"/>
+             <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
             <Grid Grid.Column="0" Width="26" Height="26" Background="Transparent"
                   HorizontalAlignment="Center" VerticalAlignment="Center">
-             <Path x:Name="HeaderArrow" Data="M 8 5 L 13 10 L 8 15"
-                   Stroke="#A78BFA" StrokeThickness="2.2" StrokeStartLineCap="Round"
-                   StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"
+             <Path x:Name="HeaderArrow"
+                   Data="M 8 5 L 13 10 L 8 15"
+                   Stroke="#A78BFA" StrokeThickness="2.2"
+                   StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                   HorizontalAlignment="Center" VerticalAlignment="Center"
                    RenderTransformOrigin="0.5,0.5">
               <Path.RenderTransform><RotateTransform Angle="0"/></Path.RenderTransform>
              </Path>
-             <Path x:Name="HeaderArrowHover" Data="M 8 5 L 13 10 L 8 15"
-                   Stroke="#C4B5FD" StrokeThickness="2.2" StrokeStartLineCap="Round"
-                   StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"
-                   Opacity="0" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
-              <Path.RenderTransform><RotateTransform Angle="0"/></Path.RenderTransform>
-             </Path>
             </Grid>
-            <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}"
+            <ContentPresenter Grid.Column="1"
+                              Content="{TemplateBinding Content}"
                               ContentTemplate="{TemplateBinding ContentTemplate}"
                               ContentStringFormat="{TemplateBinding ContentStringFormat}"
-                              VerticalAlignment="Center" RecognizesAccessKey="True"/>
-            <Border x:Name="HeaderFocusSurface" Grid.Column="0" Grid.ColumnSpan="2"
+                              VerticalAlignment="Center"
+                              RecognizesAccessKey="True"/>
+            <Border x:Name="HeaderFocusSurface" Grid.ColumnSpan="2"
                     Style="{StaticResource AssistantExpanderHeaderFocusSurfaceStyle}"/>
            </Grid>
            <ControlTemplate.Triggers>
             <Trigger Property="IsKeyboardFocused" Value="True">
-             <Trigger.EnterActions><BeginStoryboard><Storyboard>
-              <DoubleAnimation Storyboard.TargetName="HeaderFocusSurface" Storyboard.TargetProperty="Opacity"
-                               To="1" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
-             </Storyboard></BeginStoryboard></Trigger.EnterActions>
-             <Trigger.ExitActions><BeginStoryboard><Storyboard>
-              <DoubleAnimation Storyboard.TargetName="HeaderFocusSurface" Storyboard.TargetProperty="Opacity"
-                               To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
-             </Storyboard></BeginStoryboard></Trigger.ExitActions>
-            </Trigger>
-            <Trigger Property="IsMouseOver" Value="True">
-             <Trigger.EnterActions>
-              <BeginStoryboard><Storyboard>
-               <DoubleAnimation Storyboard.TargetName="HeaderArrowHover"
-                                Storyboard.TargetProperty="Opacity"
-                                To="1" Duration="0:0:0.14"
-                                EasingFunction="{StaticResource AssistantMotionEase}"/>
-              </Storyboard></BeginStoryboard>
-             </Trigger.EnterActions>
-             <Trigger.ExitActions>
-              <BeginStoryboard><Storyboard>
-               <DoubleAnimation Storyboard.TargetName="HeaderArrowHover"
-                                Storyboard.TargetProperty="Opacity"
-                                To="0" Duration="0:0:0.12"
-                                EasingFunction="{StaticResource AssistantMotionEase}"/>
-              </Storyboard></BeginStoryboard>
-             </Trigger.ExitActions>
+             <Setter TargetName="HeaderFocusSurface" Property="Opacity" Value="1"/>
             </Trigger>
             <Trigger Property="IsChecked" Value="True">
-             <Trigger.EnterActions>
-              <BeginStoryboard><Storyboard>
-               <DoubleAnimation Storyboard.TargetName="HeaderArrow"
-                                Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
-                                To="90" Duration="0:0:0.18"
-                                EasingFunction="{StaticResource AssistantMotionEase}"/>
-               <DoubleAnimation Storyboard.TargetName="HeaderArrowHover"
-                                Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
-                                To="90" Duration="0:0:0.18"
-                                EasingFunction="{StaticResource AssistantMotionEase}"/>
-              </Storyboard></BeginStoryboard>
-             </Trigger.EnterActions>
-             <Trigger.ExitActions>
-              <BeginStoryboard><Storyboard>
-               <DoubleAnimation Storyboard.TargetName="HeaderArrow"
-                                Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
-                                To="0" Duration="0:0:0.16"
-                                EasingFunction="{StaticResource AssistantMotionEase}"/>
-               <DoubleAnimation Storyboard.TargetName="HeaderArrowHover"
-                                Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
-                                To="0" Duration="0:0:0.16"
-                                EasingFunction="{StaticResource AssistantMotionEase}"/>
-              </Storyboard></BeginStoryboard>
-             </Trigger.ExitActions>
+             <Setter TargetName="HeaderArrow" Property="RenderTransform">
+              <Setter.Value><RotateTransform Angle="90"/></Setter.Value>
+             </Setter>
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+             <Setter TargetName="HeaderArrow" Property="Stroke" Value="#C4B5FD"/>
             </Trigger>
            </ControlTemplate.Triggers>
           </ControlTemplate>
          </ToggleButton.Template>
         </ToggleButton>
-        <ContentPresenter x:Name="ExpandSite" ContentSource="Content" Visibility="Collapsed"
-                          Opacity="1" Margin="10,0,10,10" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}">
-         <ContentPresenter.RenderTransform><TranslateTransform Y="-6"/></ContentPresenter.RenderTransform>
-        </ContentPresenter>
-       </StackPanel>
+        <ContentPresenter x:Name="ExpandSite"
+                          Grid.Row="1"
+                          Content="{TemplateBinding Content}"
+                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                          ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"
+                          ContentStringFormat="{TemplateBinding ContentStringFormat}"
+                          Visibility="Collapsed"
+                          Opacity="1"
+                          Margin="10,0,10,10"
+                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                          SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+       </Grid>
       </Border>
       <ControlTemplate.Triggers>
        <Trigger Property="IsExpanded" Value="True">
