@@ -120,11 +120,31 @@ public partial class MainWindow : Window
             element.BeginAnimation(OpacityProperty, animation);
         }
 
-        // Fade all changing content together so headings and footer do not snap.
-        Fade(HeadingText, 1, 0, fadeOutDuration, easingOut);
-        Fade(DescriptionText, 1, 0, fadeOutDuration, easingOut);
-        Fade(outgoing, 1, 0, fadeOutDuration, easingOut);
-        Fade(outgoingSwitch, 1, 0, fadeOutDuration, easingOut);
+        void Slide(UIElement element, double from, double to, TimeSpan duration,
+                   IEasingFunction easing)
+        {
+            var transform = new TranslateTransform(from, 0);
+            element.RenderTransform = transform;
+            var animation = new DoubleAnimation(from, to, duration)
+            {
+                EasingFunction = easing,
+                FillBehavior = FillBehavior.HoldEnd
+            };
+            animation.Completed += (_, _) =>
+            {
+                transform.BeginAnimation(TranslateTransform.XProperty, null);
+                element.RenderTransform = Transform.Identity;
+            };
+            transform.BeginAnimation(TranslateTransform.XProperty, animation);
+        }
+
+        // Fade and translate the changing content as one coordinated transition.
+        Fade(HeadingText, HeadingText.Opacity, 0, fadeOutDuration, easingOut);
+        Fade(DescriptionText, DescriptionText.Opacity, 0, fadeOutDuration, easingOut);
+        Fade(outgoing, outgoing.Opacity, 0, fadeOutDuration, easingOut);
+        Fade(outgoingSwitch, outgoingSwitch.Opacity, 0, fadeOutDuration, easingOut);
+        Slide(outgoing, 0, -8, fadeOutDuration, easingOut);
+        Slide(outgoingSwitch, 0, -6, fadeOutDuration, easingOut);
         Fade(StatusText, StatusText.Opacity, 0, fadeOutDuration, easingOut, (_, _) =>
         {
             _isRegisterMode = register;
@@ -153,10 +173,14 @@ public partial class MainWindow : Window
             incomingSwitch.Visibility = Visibility.Visible;
             incomingSwitch.Opacity = 0;
 
+            HeadingText.Opacity = 0;
+            DescriptionText.Opacity = 0;
             Fade(HeadingText, 0, 1, fadeInDuration, easingIn);
             Fade(DescriptionText, 0, 1, fadeInDuration, easingIn);
             Fade(incoming, 0, 1, fadeInDuration, easingIn);
             Fade(incomingSwitch, 0, 1, fadeInDuration, easingIn);
+            Slide(incoming, 10, 0, fadeInDuration, easingIn);
+            Slide(incomingSwitch, 7, 0, fadeInDuration, easingIn);
             Fade(StatusText, 0, 1, fadeInDuration, easingIn, (_, _) =>
             {
                 _isModeTransitioning = false;
