@@ -538,7 +538,7 @@
                               ContentStringFormat="{TemplateBinding ContentStringFormat}"
                               VerticalAlignment="Center" RecognizesAccessKey="True"/>
             <Border x:Name="HeaderFocusSurface" Grid.Column="0" Grid.ColumnSpan="2"
-                    Style="{StaticResource AssistantExpanderHeaderFocusBorderStyle}"/>
+                    Style="{StaticResource AssistantExpanderHeaderFocusSurfaceStyle}"/>
            </Grid>
            <ControlTemplate.Triggers>
             <Trigger Property="IsKeyboardFocused" Value="True">
