@@ -4,9 +4,21 @@ on:
   push:
     branches:
       - main
+      - feature/vpn-integration
+      - feature/vpn-singbox-engine
+      - feature/vpn-config-import
+      - work/vpn-route-verification
+      - work/assistant-vpn-engine-architecture
+      - feature/vpn-assistant-profile-ui-v2
   pull_request:
     branches:
       - main
+      - feature/vpn-integration
+      - feature/vpn-singbox-engine
+      - feature/vpn-config-import
+      - work/vpn-route-verification
+      - work/assistant-vpn-engine-architecture
+      - feature/vpn-assistant-profile-ui-v2
   workflow_dispatch:
 
 permissions:
@@ -24,13 +36,173 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+
+      - name: Test VPN crypto
+        run: cargo test --manifest-path .\src\VpnCrypto\Cargo.toml --release
 
       - name: Restore
         run: dotnet restore .\src\Assistant\Assistant.csproj
 
       - name: Build Release
         run: dotnet build .\src\Assistant\Assistant.csproj --configuration Release --no-restore
+
+      - name: Smoke-test VPN protection service lifecycle without WFP filters
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $publish = Join-Path $env:RUNNER_TEMP "assistant-vpn-killswitch-service"
+          dotnet publish .\src\VpnKillSwitchService\VpnKillSwitchService.csproj --configuration Release --output $publish
+          if ($LASTEXITCODE -ne 0) {
+            throw "VPN protection service publish failed."
+          }
+          & .\scripts\test-vpn-killswitch-service-smoke.ps1 -SourceDirectory $publish
+
+
+      - name: Validate protected VPN broker installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $source = Join-Path $env:RUNNER_TEMP "assistant-vpn-broker-installer-fixture"
+          New-Item -ItemType Directory -Path $source -Force | Out-Null
+          foreach ($name in @("VpnBroker.exe", "VpnBroker.dll", "VpnBroker.deps.json", "VpnBroker.runtimeconfig.json")) {
+            Set-Content -LiteralPath (Join-Path $source $name) -Value "installer-test-fixture" -NoNewline
+          }
+
+          $serviceSource = Join-Path $env:RUNNER_TEMP "assistant-vpn-killswitch-service"
+          foreach ($name in @("AssistantVpnKillSwitchService.exe", "AssistantVpnKillSwitchService.dll", "AssistantVpnKillSwitchService.deps.json", "AssistantVpnKillSwitchService.runtimeconfig.json", "VpnKillSwitch.dll")) {
+            $serviceFile = Join-Path $serviceSource $name
+            if (-not (Test-Path -LiteralPath $serviceFile -PathType Leaf)) {
+              throw "Published VPN protection service fixture is missing: $name"
+            }
+            Copy-Item -LiteralPath $serviceFile -Destination (Join-Path $source $name) -Force
+          }
+
+          $appDirectory = Join-Path $env:ProgramFiles "Assistant"
+          $destination = Join-Path $appDirectory "VpnBroker"
+          $serviceDirectory = Join-Path $appDirectory "VpnKillSwitch"
+          $serviceName = "AssistantVpnKillSwitch"
+          try {
+            # Seed both existing directories with an unsafe explicit grant. The installer
+            # must remove these stale ACEs, not merely disable inheritance.
+            New-Item -ItemType Directory -Path $destination -Force | Out-Null
+            & icacls.exe $appDirectory /grant "*S-1-5-32-545:(M)"
+            if ($LASTEXITCODE -ne 0) { throw "Could not seed the app directory ACL test." }
+            & icacls.exe $destination /grant "*S-1-5-32-545:(M)"
+            if ($LASTEXITCODE -ne 0) { throw "Could not seed the broker directory ACL test." }
+
+            & .\scripts\install-vpn-broker.ps1 -SourceDirectory $source
+            if ($LASTEXITCODE -ne 0) {
+              throw "VPN broker installer returned a non-zero exit code."
+            }
+
+            $service = Get-Service -Name $serviceName -ErrorAction Stop
+            if ($service.Status -ne "Running") {
+              throw "VPN protection service was not installed and started with the broker."
+            }
+            $serviceExecutable = Join-Path $serviceDirectory "AssistantVpnKillSwitchService.exe"
+            & $serviceExecutable --smoke-check
+            if ($LASTEXITCODE -ne 0) {
+              throw "Installed VPN protection service did not pass its read-only smoke check."
+            }
+
+            $usersSid = "S-1-5-32-545"
+            $writeRights = [Security.AccessControl.FileSystemRights]::WriteData -bor [Security.AccessControl.FileSystemRights]::AppendData -bor [Security.AccessControl.FileSystemRights]::CreateFiles -bor [Security.AccessControl.FileSystemRights]::CreateDirectories -bor [Security.AccessControl.FileSystemRights]::WriteAttributes -bor [Security.AccessControl.FileSystemRights]::WriteExtendedAttributes -bor [Security.AccessControl.FileSystemRights]::Delete -bor [Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles -bor [Security.AccessControl.FileSystemRights]::ChangePermissions -bor [Security.AccessControl.FileSystemRights]::TakeOwnership
+
+            $paths = @($appDirectory, $destination, $serviceDirectory)
+            $paths += Get-ChildItem -LiteralPath $destination -File | Select-Object -ExpandProperty FullName
+            $paths += Get-ChildItem -LiteralPath $serviceDirectory -File | Select-Object -ExpandProperty FullName
+            foreach ($path in $paths) {
+              $acl = Get-Acl -LiteralPath $path
+              foreach ($rule in $acl.Access) {
+                $ruleSid = $rule.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value
+                if ($ruleSid -eq $usersSid -and $rule.AccessControlType -eq [Security.AccessControl.AccessControlType]::Allow -and (($rule.FileSystemRights -band $writeRights) -ne 0)) {
+                  throw "BUILTIN\Users has write-capable permissions on protected broker path: $path"
+                }
+              }
+            }
+          }
+          finally {
+            Remove-Item -LiteralPath $source -Recurse -Force -ErrorAction SilentlyContinue
+            $service = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
+            if ($null -ne $service -and $service.Status -ne "Stopped") {
+              Stop-Service -Name $serviceName -Force -ErrorAction SilentlyContinue
+              $stopDeadline = [DateTime]::UtcNow.AddSeconds(20)
+              do {
+                Start-Sleep -Milliseconds 250
+                $service = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
+              } while ($null -ne $service -and $service.Status -ne "Stopped" -and [DateTime]::UtcNow -lt $stopDeadline)
+            }
+            if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) {
+              & sc.exe delete $serviceName | Out-Null
+              $deleteDeadline = [DateTime]::UtcNow.AddSeconds(20)
+              while ((Get-Service -Name $serviceName -ErrorAction SilentlyContinue) -and [DateTime]::UtcNow -lt $deleteDeadline) {
+                Start-Sleep -Milliseconds 250
+              }
+            }
+            if (Test-Path -LiteralPath $serviceDirectory) {
+              Remove-Item -LiteralPath $serviceDirectory -Recurse -Force -ErrorAction SilentlyContinue
+            }
+            if (Test-Path -LiteralPath $destination) {
+              Remove-Item -LiteralPath $destination -Recurse -Force -ErrorAction SilentlyContinue
+            }
+            if (Test-Path -LiteralPath $appDirectory) {
+              $remaining = @(Get-ChildItem -LiteralPath $appDirectory -Force -ErrorAction SilentlyContinue)
+              if ($remaining.Count -eq 0) {
+                Remove-Item -LiteralPath $appDirectory -Force -ErrorAction SilentlyContinue
+              }
+            }
+          }
+
+      - name: Download pinned sing-box validator
+        shell: pwsh
+        run: |
+          $version = "1.14.10"
+          $url = "https://github.com/SagerNet/sing-box/releases/download/v$version/sing-box-$version-windows-amd64.zip"
+          $expectedSha256 = "d7511909646e200c4e37ca518755d9c111d890eb41db7314e88c92c5f8005a77"
+          $archive = Join-Path $env:RUNNER_TEMP "sing-box-$version-windows-amd64.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "assistant-sing-box-validator"
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          $actualSha256 = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualSha256 -ne $expectedSha256) {
+            throw "Pinned sing-box archive SHA-256 mismatch."
+          }
+          Expand-Archive -Path $archive -DestinationPath $extract -Force
+          $executable = Get-ChildItem -Path $extract -Filter "sing-box.exe" -File -Recurse | Select-Object -First 1
+          if ($null -eq $executable) {
+            throw "Pinned sing-box executable was not found in the release archive."
+          }
+          "ASSISTANT_SINGBOX_EXE=$($executable.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Download pinned Xray validator
+        shell: pwsh
+        run: |
+          $version = "26.11.9"
+          $url = "https://github.com/XTLS/Xray-core/releases/download/v$version/Xray-windows-64.zip"
+          $expectedSha256 = "1262522266337b824f07beb8e1375786b437683b3890105469088f8e17e0a69d"
+          $archive = Join-Path $env:RUNNER_TEMP "Xray-windows-64.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "assistant-xray-validator"
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          $actualSha256 = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualSha256 -ne $expectedSha256) {
+            throw "Pinned Xray archive SHA-256 mismatch."
+          }
+          Expand-Archive -Path $archive -DestinationPath $extract -Force
+          $executable = Get-ChildItem -Path $extract -Filter "xray.exe" -File -Recurse | Select-Object -First 1
+          if ($null -eq $executable) {
+            throw "Pinned Xray executable was not found in the release archive."
+          }
+          "ASSISTANT_XRAY_EXE=$($executable.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Test VPN integration
+        run: dotnet test .\src\Assistant.Tests\Assistant.Tests.csproj --configuration Release --filter "Category!=WfpRuntime"
+
+      - name: Test real WFP filtering on disposable Windows runner
+        shell: pwsh
+        run: .\scripts\test-vpn-wfp-runtime.ps1

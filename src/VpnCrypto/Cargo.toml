@@ -1,0 +1,19 @@
+[package]
+name = "assistant-vpn-crypto"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "assistant_happ"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+base64 = "0.22.1"
+chacha20poly1305 = "0.10.1"
+aes-gcm = "0.10.3"
+rsa = { version = "0.9.8", features = ["sha2"] }
+zeroize = "1.8.2"
+
+[dev-dependencies]
+rand = "0.8.5"

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>VpnBroker</AssemblyName>
+    <RootNamespace>VpnBroker</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Assistant\Services\XrayConfigBuilder.cs" Link="XrayConfigBuilder.cs" />
+    <Compile Include="..\Assistant\Services\SingBoxConfigBuilder.cs" Link="SingBoxConfigBuilder.cs" />
+    <Compile Include="..\Assistant\Services\VpnDnsResolver.cs" Link="VpnDnsResolver.cs" />
+    <Compile Include="..\Assistant\Services\VpnSubscription.cs" Link="VpnSubscription.cs" />
+    <Compile Include="..\Assistant\Services\VpnRoutingRule.cs" Link="VpnRoutingRule.cs" />
+    <Compile Include="..\Assistant\Services\VpnServerCountry.cs" Link="VpnServerCountry.cs" />
+    <Compile Include="..\Assistant\Services\VpnRouteMonitor.cs" Link="VpnRouteMonitor.cs" />
+    <Compile Include="..\Assistant\Services\VpnProxyInboundConfigBuilder.cs" Link="VpnProxyInboundConfigBuilder.cs" />
+    <Compile Include="..\Assistant\Services\Tun2ProxyCommandBuilder.cs" Link="Tun2ProxyCommandBuilder.cs" />
+    <ProjectReference Include="..\VpnKillSwitch\VpnKillSwitch.csproj" />
+  </ItemGroup>
+</Project>
