@@ -8,8 +8,8 @@ using YamlDotNet.RepresentationModel;
 namespace Assistant.Services;
 
 /// <summary>
-/// Imports a constrained Clash YAML proxy list. Clash routing rules and groups are
-/// intentionally not imported; each proxy is converted to a validated share link.
+/// Imports a constrained Clash YAML proxy list. Configurations containing routing
+/// rules, rule providers, or proxy groups are rejected until their semantics can be preserved.
 /// </summary>
 public static class ClashYamlImporter
 {
