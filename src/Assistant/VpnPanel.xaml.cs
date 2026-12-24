@@ -2783,8 +2783,13 @@ public partial class VpnPanel : UserControl
         RefreshSubscriptionsButton.IsEnabled = !busy;
         PingServersButton.IsEnabled = !busy && !_isPinging;
         SubscriptionInput.IsEnabled = !busy;
-        SubscriptionsList.IsEnabled = !busy;
-        ServersList.IsEnabled = !busy;
+        // Keep list visuals fully styled while refreshing. Disabling a WPF ListBox
+        // activates its system disabled-state rendering and washes out the custom cards.
+        // Block interaction without changing IsEnabled so item templates retain AMOLED colors.
+        SubscriptionsList.IsEnabled = true;
+        SubscriptionsList.IsHitTestVisible = !busy;
+        ServersList.IsEnabled = true;
+        ServersList.IsHitTestVisible = !busy;
         UpdateConnectionControls();
         if (!string.IsNullOrEmpty(message))
             SubscriptionStatusText.Text = message;
