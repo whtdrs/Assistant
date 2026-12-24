@@ -114,6 +114,29 @@ public sealed class AnimatedWrapPanel : Panel
                     transform.BeginAnimation(TranslateTransform.YProperty, yAnimation, HandoffBehavior.SnapshotAndReplace);
                 }
             }
+            else if (_hasArranged)
+            {
+                var transform = new TranslateTransform(9, 0);
+                child.RenderTransform = transform;
+                child.Opacity = 0;
+                var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
+                child.BeginAnimation(UIElement.OpacityProperty,
+                    new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260)) { EasingFunction = easing });
+                var entrance = new DoubleAnimation(9, 0, TimeSpan.FromMilliseconds(320))
+                {
+                    EasingFunction = easing,
+                    FillBehavior = FillBehavior.Stop
+                };
+                entrance.Completed += (_, _) =>
+                {
+                    transform.X = 0;
+                    transform.BeginAnimation(TranslateTransform.XProperty, null);
+                    child.RenderTransform = Transform.Identity;
+                    child.BeginAnimation(UIElement.OpacityProperty, null);
+                    child.Opacity = 1;
+                };
+                transform.BeginAnimation(TranslateTransform.XProperty, entrance);
+            }
 
             x += width + ItemSpacing;
             lineHeight = Math.Max(lineHeight, height);
