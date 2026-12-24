@@ -434,6 +434,7 @@ public sealed class ClashYamlImportTests
           - DOMAIN,example.com,DIRECT
           - DOMAIN-SUFFIX,ads.example,REJECT
           - IP-CIDR,192.0.2.0/24,DIRECT
+          - MATCH,Primary
         """;
         var subscription = new VpnSubscription(Guid.NewGuid(), "clash-routing", yaml, "yaml", DateTimeOffset.UtcNow);
 
@@ -448,7 +449,7 @@ public sealed class ClashYamlImportTests
     }
 
     [Fact]
-    public async Task RejectsClashProxyTargetsBecauseSelectedProxyCannotPreserveNamedOutbound()
+    public async Task ImportsClashProxyTargetWhenItIsTheOnlyProxy()
     {
         const string yaml = """
         proxies:
@@ -460,10 +461,12 @@ public sealed class ClashYamlImportTests
             tls: true
         rules:
           - DOMAIN,example.com,Primary
+          - MATCH,Primary
         """;
         var subscription = new VpnSubscription(Guid.NewGuid(), "clash-routing", yaml, "yaml", DateTimeOffset.UtcNow);
 
-        await Assert.ThrowsAsync<NotSupportedException>(() => _loader.LoadWithRoutingAsync(subscription));
+        var result = await _loader.LoadWithRoutingAsync(subscription);
+        Assert.Equal(VpnRoutingAction.Proxy, Assert.Single(result.RoutingRules).Action);
     }
 
 }
