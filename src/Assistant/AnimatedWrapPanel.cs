@@ -50,7 +50,7 @@ public sealed class AnimatedWrapPanel : Panel
             lineHeight = Math.Max(lineHeight, height);
         }
 
-        var desiredWidth = double.IsInfinity(maxWidth) ? x : Math.Min(maxWidth, x);
+        var desiredWidth = double.IsInfinity(maxWidth) ? x : maxWidth;
         return new Size(desiredWidth, y + lineHeight);
     }
 
