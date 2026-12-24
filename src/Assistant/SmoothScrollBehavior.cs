@@ -73,12 +73,20 @@ public static class SmoothScrollBehavior
             viewer.SetValue(StateProperty, state);
         }
 
+        // Match Windows wheel settings: the configured number of lines per notch,
+        // with a conventional 16-DIP line height for pixel-scrolling surfaces.
+        // "Scroll one screen at a time" follows the viewport height.
         var lines = SystemParameters.WheelScrollLines;
-        var distance = lines == 0 ? 0 : lines == int.MaxValue ? 480 : Math.Max(1, lines) * 120d;
+        var distance = lines == 0
+            ? 0
+            : lines == int.MaxValue
+                ? Math.Max(1, viewer.ViewportHeight)
+                : Math.Max(1, lines) * 16d;
         if (distance <= 0)
             return;
 
-        state.AddWheelInput(-Math.Sign(e.Delta) * distance);
+        var notches = e.Delta / 120d;
+        state.AddWheelInput(-notches * distance);
         e.Handled = true;
     }
 
@@ -111,9 +119,11 @@ public static class SmoothScrollBehavior
 
     private sealed class ScrollAnimationState : IDisposable
     {
-        private const double SpringFrequency = 17.0;
-        private const double PositionEpsilon = 0.35;
-        private const double VelocityEpsilon = 3.0;
+        // Short, non-overshooting smoothing. The wheel distance remains native;
+        // only the movement between offsets is eased.
+        private const double SmoothingTimeSeconds = 0.055;
+        private const double PositionEpsilon = 0.12;
+        private const double VelocityEpsilon = 1.5;
 
         private readonly ScrollViewer _viewer;
         private TimeSpan? _lastRenderTime;
@@ -182,17 +192,12 @@ public static class SmoothScrollBehavior
                 : Math.Clamp((now - _lastRenderTime.Value).TotalSeconds, 1.0 / 240.0, 0.05);
             _lastRenderTime = now;
 
-            // Exact critically damped spring integration. Unlike restarting an
-            // easing animation for every wheel tick, this preserves velocity.
-            var omega = SpringFrequency;
-            var displacement = _position - TargetOffset;
-            var helper = _velocity + omega * displacement;
-            var decay = Math.Exp(-omega * deltaTime);
-
-            var nextDisplacement = (displacement + helper * deltaTime) * decay;
-            var nextVelocity = (_velocity - omega * helper * deltaTime) * decay;
-            _position = TargetOffset + nextDisplacement;
-            _velocity = nextVelocity;
+            // Exponential ease toward the Windows-sized wheel destination.
+            // No spring bounce, overshoot, or artificial momentum after input stops.
+            var blend = 1d - Math.Exp(-deltaTime / SmoothingTimeSeconds);
+            var previousPosition = _position;
+            _position += (TargetOffset - _position) * blend;
+            _velocity = deltaTime > 0 ? (_position - previousPosition) / deltaTime : 0;
 
             if (Math.Abs(TargetOffset - _position) <= PositionEpsilon &&
                 Math.Abs(_velocity) <= VelocityEpsilon)
