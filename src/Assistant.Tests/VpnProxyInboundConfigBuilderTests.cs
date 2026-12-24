@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
 using Assistant.Services;
-using Xunit;
 
 namespace Assistant.Tests;
 
@@ -23,7 +22,7 @@ public sealed class VpnProxyInboundConfigBuilderTests
         Assert.Equal("socks", inbound["protocol"]!.GetValue<string>());
         Assert.Equal("127.0.0.1", inbound["listen"]!.GetValue<string>());
         Assert.Equal(23456, inbound["port"]!.GetValue<int>());
-        Assert.True(inbound["settings"]!["udp"]!.GetValue<bool>());
+        Assert.Equal(true, inbound["settings"]!["udp"]!.GetValue<bool>());
         Assert.Equal("vless", result["outbounds"]![0]!["protocol"]!.GetValue<string>());
     }
 
@@ -62,12 +61,18 @@ public sealed class VpnProxyInboundConfigBuilderTests
     }
 
     [Theory]
-    [InlineData("")]
     [InlineData("[]")]
     [InlineData("{}")]
     public void RejectsInvalidCoreConfiguration(string json)
     {
         Assert.Throws<InvalidOperationException>(() =>
             VpnProxyInboundConfigBuilder.BuildXraySocksConfig(json, 23456));
+    }
+
+    [Fact]
+    public void RejectsEmptyCoreConfiguration()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            VpnProxyInboundConfigBuilder.BuildXraySocksConfig(string.Empty, 23456));
     }
 }
