@@ -275,6 +275,7 @@
                     <Grid>
                         <Border x:Name="BackSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12"/>
                         <Border x:Name="BackHover" Background="#A855F7" Opacity="0" CornerRadius="12" IsHitTestVisible="False"/>
+                        <Border x:Name="BackPressedSurface" Background="#3B1762" Opacity="0" CornerRadius="12" IsHitTestVisible="False"/>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -288,10 +289,10 @@
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Trigger.EnterActions><BeginStoryboard><Storyboard>
-                                <DoubleAnimation Storyboard.TargetName="BackHover" Storyboard.TargetProperty="Opacity" To="0.19" Duration="0:0:0.07"/>
+                                <DoubleAnimation Storyboard.TargetName="BackPressedSurface" Storyboard.TargetProperty="Opacity" To="0.19" Duration="0:0:0.07"/>
                             </Storyboard></BeginStoryboard></Trigger.EnterActions>
                             <Trigger.ExitActions><BeginStoryboard><Storyboard>
-                                <DoubleAnimation Storyboard.TargetName="BackHover" Storyboard.TargetProperty="Opacity" To="0.10" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                <DoubleAnimation Storyboard.TargetName="BackPressedSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
                             </Storyboard></BeginStoryboard></Trigger.ExitActions>
                         </Trigger>
                     </ControlTemplate.Triggers>
