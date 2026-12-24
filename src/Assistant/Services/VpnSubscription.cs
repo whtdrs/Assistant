@@ -44,8 +44,18 @@ public sealed record VpnSubscription(
             : "Данные о трафике недоступны";
 
     [JsonIgnore]
+    public string TrafficUsageCompactLabel => TrafficUsedBytes is { } used
+        ? $"{FormatTrafficBytes(used)} / {(TrafficTotalBytes is > 0 ? FormatTrafficBytes(TrafficTotalBytes.Value) : "∞")}"
+        : string.Empty;
+
+    [JsonIgnore]
+    public string ExpiresCompactLabel => ExpiresAt is { } expiry
+        ? $"Истекает: {expiry.ToLocalTime():dd.MM.yyyy}"
+        : string.Empty;
+
+    [JsonIgnore]
     public string ExpiresLabel => ExpiresAt is { } expiry
-        ? $"Действует до {expiry.ToLocalTime():dd.MM.yyyy HH:mm}"
+        ? $"Истекает {expiry.ToLocalTime():dd.MM.yyyy HH:mm}"
         : "Срок действия не указан";
 
     private static string FormatBytes(long bytes)
@@ -59,6 +69,15 @@ public sealed record VpnSubscription(
             unit++;
         }
         return $"{value:0.##} {units[unit]}";
+    }
+
+    private static string FormatTrafficBytes(long bytes)
+    {
+        var megabytes = Math.Max(0, bytes) / (1024d * 1024d);
+        if (megabytes >= 1024d)
+            return $"{megabytes / 1024d:0.##} ГБ";
+
+        return $"{megabytes:0.##} МБ";
     }
 
     [JsonIgnore]
