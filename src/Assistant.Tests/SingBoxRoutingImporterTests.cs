@@ -171,4 +171,27 @@ public sealed class SingBoxRoutingImporterTests
         Assert.Equal("ads.example", rule.Value);
     }
 
+    [Fact]
+    public void RejectsMultipleProxyOutboundsBecauseTargetsCannotBePreserved()
+    {
+        const string json = """
+        {
+          "outbounds": [
+            { "type": "vless", "tag": "primary", "server": "one.example", "server_port": 443,
+              "uuid": "d4c3b2a1-1111-2222-3333-0123456789ab" },
+            { "type": "trojan", "tag": "secondary", "server": "two.example", "server_port": 443,
+              "password": "test" }
+          ],
+          "route": {
+            "final": "primary",
+            "rules": [
+              { "action": "route", "domain": ["example.com"], "outbound": "secondary" }
+            ]
+          }
+        }
+        """;
+
+        Assert.Throws<NotSupportedException>(() => SingBoxRoutingImporter.Parse(json));
+    }
+
 }
