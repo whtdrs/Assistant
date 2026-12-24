@@ -37,6 +37,31 @@ public sealed record VpnSubscription(
         : null;
 
     [JsonIgnore]
+    public string TrafficUsageLabel => TrafficUsedBytes is { } used && TrafficTotalBytes is { } total && total > 0
+        ? $"Трафик: {FormatBytes(used)} / {FormatBytes(total)}"
+        : TrafficUsedBytes is { } usedOnly
+            ? $"Использовано: {FormatBytes(usedOnly)}"
+            : "Данные о трафике недоступны";
+
+    [JsonIgnore]
+    public string ExpiresLabel => ExpiresAt is { } expiry
+        ? $"Действует до {expiry.ToLocalTime():dd.MM.yyyy HH:mm}"
+        : "Срок действия не указан";
+
+    private static string FormatBytes(long bytes)
+    {
+        string[] units = { "Б", "КБ", "МБ", "ГБ", "ТБ" };
+        var value = (double)Math.Max(0, bytes);
+        var unit = 0;
+        while (value >= 1024 && unit < units.Length - 1)
+        {
+            value /= 1024;
+            unit++;
+        }
+        return $"{value:0.##} {units[unit]}";
+    }
+
+    [JsonIgnore]
     public bool HasImportedRoutingRules => ImportedRoutingRules.Count > 0;
 
     [JsonIgnore]
