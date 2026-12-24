@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 
 namespace Assistant.Services;
@@ -9,6 +10,8 @@ namespace Assistant.Services;
 /// </summary>
 public static class SingBoxRoutingImporter
 {
+    private const int MaximumConfigBytes = 2 * 1024 * 1024;
+    private const int MaximumOutbounds = 64;
     private const int MaximumRules = 256;
     private const int MaximumValuesPerRule = 128;
     private const int MaximumTotalValues = 512;
@@ -16,6 +19,9 @@ public static class SingBoxRoutingImporter
     public static IReadOnlyList<VpnRoutingRule> Parse(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
+        if (Encoding.UTF8.GetByteCount(json) > MaximumConfigBytes)
+            throw new InvalidOperationException("Конфигурация sing-box превышает 2 МБ.");
+
         using var document = JsonDocument.Parse(json, new JsonDocumentOptions
         {
             AllowTrailingCommas = false,
@@ -30,8 +36,9 @@ public static class SingBoxRoutingImporter
         EnsureNoDuplicateProperties(root);
 
         if (!root.TryGetProperty("outbounds", out var outbounds) ||
-            outbounds.ValueKind != JsonValueKind.Array)
-            throw new InvalidOperationException("Для проверки маршрутов sing-box требуется массив outbounds.");
+            outbounds.ValueKind != JsonValueKind.Array ||
+            outbounds.GetArrayLength() is 0 or > MaximumOutbounds)
+            throw new InvalidOperationException("Для проверки маршрутов sing-box требуется от 1 до 64 outbounds.");
 
         if (!root.TryGetProperty("route", out var route) ||
             route.ValueKind != JsonValueKind.Object)
