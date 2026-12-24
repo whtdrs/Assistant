@@ -809,14 +809,22 @@ public sealed class VpnEngineService : IVpnEngine, IVpnReconnectFailover
         using var cancellation = new CancellationTokenSource();
         Volatile.Write(ref _reconnectCancellation, cancellation);
         var attempt = 0;
-        var fallbackServers = Volatile.Read(ref _reconnectFallbackServers);
-        var candidates = new[] { server }.Concat(fallbackServers)
-            .GroupBy(candidate => VpnServerIdentity.CreateFingerprint(candidate.Address), StringComparer.Ordinal)
-            .Select(group => group.First())
-            .ToArray();
 
-        bool IsCurrentReconnectTarget() =>
-            candidates.Any(candidate => ReferenceEquals(Volatile.Read(ref _lastServer), candidate));
+        VpnServer[] GetCurrentCandidates()
+        {
+            var fallbackServers = Volatile.Read(ref _reconnectFallbackServers);
+            return new[] { server }.Concat(fallbackServers)
+                .GroupBy(candidate => VpnServerIdentity.CreateFingerprint(candidate.Address), StringComparer.Ordinal)
+                .Select(group => group.First())
+                .ToArray();
+        }
+
+        bool IsCurrentReconnectTarget()
+        {
+            var currentServer = Volatile.Read(ref _lastServer);
+            return currentServer is not null &&
+                   GetCurrentCandidates().Any(candidate => ReferenceEquals(currentServer, candidate));
+        }
 
         try
         {
@@ -839,11 +847,19 @@ public sealed class VpnEngineService : IVpnEngine, IVpnReconnectFailover
                     return;
 
                 var connected = false;
-                foreach (var candidate in candidates)
+                foreach (var candidate in GetCurrentCandidates())
                 {
                     if (_intentionalDisconnect || cancellation.IsCancellationRequested ||
+                        !IsCurrentReconnectTarget() ||
                         !VpnSettingsStore.Load().AutoReconnect || _disposed)
                         return;
+
+                    // A subscription refresh can remove a backup while this recovery
+                    // cycle is running. Re-read the current candidate set before use.
+                    if (!ReferenceEquals(candidate, server) &&
+                        !Volatile.Read(ref _reconnectFallbackServers).Any(available =>
+                            ReferenceEquals(available, candidate)))
+                        continue;
 
                     try
                     {
