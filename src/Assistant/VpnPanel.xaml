@@ -1122,7 +1122,7 @@
               Visibility="Collapsed" Background="#B8000000" Focusable="True"
               PreviewKeyDown="VpnModalOverlay_PreviewKeyDown"
               MouseDown="VpnModalOverlay_MouseDown">
-            <Border Width="520" MaxWidth="620" MaxHeight="680"
+            <Border x:Name="VpnModalSurface" Width="520" MaxWidth="620" MaxHeight="680"
                     HorizontalAlignment="Center" VerticalAlignment="Center"
                     Background="#09070E" BorderBrush="#563477" BorderThickness="1"
                     CornerRadius="18" Padding="22">
