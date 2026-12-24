@@ -53,6 +53,13 @@ public static class SingBoxRoutingImporter
             throw new NotSupportedException(
                 "Поддерживается только маршрут sing-box с proxy outbound по умолчанию.");
 
+        // The current VPN profile model selects one subscription server and does not
+        // retain named outbound identities. Accept only one proxy outbound so every
+        // imported Proxy action unambiguously maps to the selected tunnel.
+        if (outboundKinds.Count(pair => pair.Value == OutboundKind.Proxy) != 1)
+            throw new NotSupportedException(
+                "Импорт sing-box поддерживает только один proxy outbound: маршруты к нескольким прокси пока нельзя сохранить без изменения смысла.");
+
         if (!route.TryGetProperty("rules", out var rules) ||
             rules.ValueKind != JsonValueKind.Array ||
             rules.GetArrayLength() > MaximumRules)
