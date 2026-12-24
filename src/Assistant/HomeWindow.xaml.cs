@@ -413,7 +413,9 @@ public partial class HomeWindow : Window
         _activeContentPanel = target;
 
         if (ReferenceEquals(target, SettingsPanel))
-            AnimateProfileCards();
+            AnimateCards([ProfileAvatarCard, ProfileUsernameCard, ProfilePasswordCard]);
+        else if (ReferenceEquals(target, DashboardPanel))
+            AnimateCards([CpuMetricCard, GpuMetricCard, RamMetricCard, DiskMetricCard]);
 
         try
         {
@@ -437,28 +439,24 @@ public partial class HomeWindow : Window
         }
     }
 
-    private long _profileEntranceGeneration;
+    private long _contentCardEntranceGeneration;
 
-    private void AnimateProfileCards()
+    private void AnimateCards(FrameworkElement[] cards)
     {
-        var generation = ++_profileEntranceGeneration;
-        FrameworkElement[] cards = [ProfileAvatarCard, ProfileUsernameCard, ProfilePasswordCard];
-
+        var generation = ++_contentCardEntranceGeneration;
         for (var index = 0; index < cards.Length; index++)
         {
             var card = cards[index];
             card.BeginAnimation(UIElement.OpacityProperty, null);
             if (card.RenderTransform is TranslateTransform previousTransform)
-            {
                 previousTransform.BeginAnimation(TranslateTransform.YProperty, null);
-            }
 
             var transform = new TranslateTransform(0, 9);
             card.RenderTransform = transform;
             card.Opacity = 0;
+            var delay = TimeSpan.FromMilliseconds(index * 55);
+            var duration = TimeSpan.FromMilliseconds(235);
 
-            var delay = TimeSpan.FromMilliseconds(index * 65);
-            var duration = TimeSpan.FromMilliseconds(245);
             var fade = new DoubleAnimation(0, 1, duration)
             {
                 BeginTime = delay,
@@ -467,9 +465,8 @@ public partial class HomeWindow : Window
             };
             fade.Completed += (_, _) =>
             {
-                if (generation != _profileEntranceGeneration)
+                if (generation != _contentCardEntranceGeneration)
                     return;
-
                 card.BeginAnimation(UIElement.OpacityProperty, null);
                 card.Opacity = 1;
             };
@@ -482,9 +479,8 @@ public partial class HomeWindow : Window
             };
             slide.Completed += (_, _) =>
             {
-                if (generation != _profileEntranceGeneration)
+                if (generation != _contentCardEntranceGeneration)
                     return;
-
                 transform.BeginAnimation(TranslateTransform.YProperty, null);
                 transform.Y = 0;
             };
