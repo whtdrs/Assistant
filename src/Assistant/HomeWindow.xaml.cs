@@ -461,17 +461,69 @@ public partial class HomeWindow : Window
             card.BeginAnimation(UIElement.OpacityProperty, null);
             card.Opacity = 1;
 
-            if (card.RenderTransform is not TransformGroup transformGroup)
+            var transformGroup = GetMutableCardTransformGroup(card, create: false);
+            if (transformGroup is null)
                 continue;
 
-            foreach (var transform in transformGroup.Children.OfType<TranslateTransform>())
+            for (var index = 0; index < transformGroup.Children.Count; index++)
             {
+                if (transformGroup.Children[index] is not TranslateTransform originalTransform)
+                    continue;
+
+                var transform = originalTransform.IsFrozen
+                    ? (TranslateTransform)originalTransform.Clone()
+                    : originalTransform;
+                if (!ReferenceEquals(transform, originalTransform))
+                    transformGroup.Children[index] = transform;
+
                 transform.BeginAnimation(TranslateTransform.XProperty, null);
                 transform.BeginAnimation(TranslateTransform.YProperty, null);
                 transform.X = 0;
                 transform.Y = 0;
             }
         }
+    }
+
+    private static TransformGroup? GetMutableCardTransformGroup(FrameworkElement card, bool create)
+    {
+        if (card.RenderTransform is TransformGroup existingGroup)
+        {
+            var mutableGroup = existingGroup.IsFrozen
+                ? (TransformGroup)existingGroup.Clone()
+                : existingGroup;
+            if (!ReferenceEquals(mutableGroup, existingGroup))
+                card.RenderTransform = mutableGroup;
+            return mutableGroup;
+        }
+
+        if (!create)
+            return null;
+
+        var group = new TransformGroup();
+        group.Children.Add(new ScaleTransform(1, 1));
+        group.Children.Add(new TranslateTransform());
+        card.RenderTransform = group;
+        return group;
+    }
+
+    private static TranslateTransform GetMutableCardTranslateTransform(TransformGroup transformGroup)
+    {
+        for (var index = 0; index < transformGroup.Children.Count; index++)
+        {
+            if (transformGroup.Children[index] is not TranslateTransform originalTransform)
+                continue;
+
+            var mutableTransform = originalTransform.IsFrozen
+                ? (TranslateTransform)originalTransform.Clone()
+                : originalTransform;
+            if (!ReferenceEquals(mutableTransform, originalTransform))
+                transformGroup.Children[index] = mutableTransform;
+            return mutableTransform;
+        }
+
+        var transform = new TranslateTransform();
+        transformGroup.Children.Add(transform);
+        return transform;
     }
 
     private void AnimateCards(FrameworkElement[] cards)
@@ -481,20 +533,8 @@ public partial class HomeWindow : Window
         {
             var card = cards[index];
             card.BeginAnimation(UIElement.OpacityProperty, null);
-            if (card.RenderTransform is not TransformGroup transformGroup)
-            {
-                transformGroup = new TransformGroup();
-                transformGroup.Children.Add(new ScaleTransform(1, 1));
-                transformGroup.Children.Add(new TranslateTransform());
-                card.RenderTransform = transformGroup;
-            }
-
-            var transform = transformGroup.Children.OfType<TranslateTransform>().FirstOrDefault();
-            if (transform is null)
-            {
-                transform = new TranslateTransform();
-                transformGroup.Children.Add(transform);
-            }
+            var transformGroup = GetMutableCardTransformGroup(card, create: true)!;
+            var transform = GetMutableCardTranslateTransform(transformGroup);
 
             transform.BeginAnimation(TranslateTransform.YProperty, null);
             transform.Y = 9;
