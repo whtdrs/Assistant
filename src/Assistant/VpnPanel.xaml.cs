@@ -1808,6 +1808,32 @@ public partial class VpnPanel : UserControl
         };
     }
 
+    private async void SubscriptionMenuConnectFastest_Click(object sender, RoutedEventArgs e)
+    {
+        var subscription = GetSubscriptionFromMenu(sender);
+        if (subscription is null)
+            return;
+
+        if (_isConnecting || _isDisconnecting || _engine.IsConnected)
+        {
+            SubscriptionStatusText.Text = "Отключите текущее соединение перед выбором другого сервера.";
+            return;
+        }
+
+        var fastest = (subscription.Servers ?? Array.Empty<VpnServer>())
+            .Where(server => server.LatencyMs is > 0)
+            .OrderBy(server => server.LatencyMs)
+            .FirstOrDefault();
+        if (fastest is null)
+        {
+            SubscriptionStatusText.Text = "Сначала проверьте задержку серверов этой подписки.";
+            return;
+        }
+
+        SubscriptionsList.SelectedItem = subscription;
+        ServersList.SelectedItem = fastest;
+        await ConnectToServerAsync(fastest);
+    }
     private void SubscriptionMenuPin_Click(object sender, RoutedEventArgs e)
     {
         if (GetSubscriptionFromMenu(sender) is not { } subscription)
