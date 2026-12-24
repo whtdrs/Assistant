@@ -791,6 +791,15 @@ public partial class HomeWindow : Window
         if (fromValues.Length != targetValues.Length)
             fromValues = (double[])targetValues.Clone();
 
+        // Hidden dashboard charts should keep their latest sample without running
+        // a frame timer for visuals that cannot currently be seen.
+        if (!canvas.IsVisible || canvas.ActualWidth <= 1 || canvas.ActualHeight <= 1)
+        {
+            state.DisplayedValues = (double[])targetValues.Clone();
+            state.Timer = null;
+            return;
+        }
+
         Render(fromValues);
         state.Timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
         state.Timer.Tick += (_, _) =>
