@@ -2215,8 +2215,7 @@ public partial class VpnPanel : UserControl
         dialogContent.Children.Insert(dialogContent.Children.Count - 1, editorError);
 
         VpnModalContent.Content = dialogContent;
-        VpnModalOverlay.Visibility = Visibility.Visible;
-        VpnModalOverlay.Focus();
+        ShowVpnModal();
         cancelButton.Click += (_, _) => CloseSubscriptionEditor();
         nameInput.Focus();
 
