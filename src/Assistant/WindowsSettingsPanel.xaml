@@ -498,7 +498,7 @@
                       ContentTemplateSelector="{TemplateBinding HeaderTemplateSelector}"
                       ContentStringFormat="{TemplateBinding HeaderStringFormat}"
                       IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
-                      Focusable="False" Background="Transparent" BorderThickness="0"
+                      Focusable="True" Background="Transparent" BorderThickness="0"
                       Foreground="{TemplateBinding Foreground}" Padding="{TemplateBinding Padding}"
                       HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                       HorizontalAlignment="Stretch">
@@ -525,8 +525,20 @@
                               ContentTemplate="{TemplateBinding ContentTemplate}"
                               ContentStringFormat="{TemplateBinding ContentStringFormat}"
                               VerticalAlignment="Center" RecognizesAccessKey="True"/>
+            <Border x:Name="HeaderFocusSurface" BorderBrush="#A855F7" BorderThickness="1"
+                    CornerRadius="7" Opacity="0" IsHitTestVisible="False"/>
            </Grid>
            <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+             <Trigger.EnterActions><BeginStoryboard><Storyboard>
+              <DoubleAnimation Storyboard.TargetName="HeaderFocusSurface" Storyboard.TargetProperty="Opacity"
+                               To="1" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+             </Storyboard></BeginStoryboard></Trigger.EnterActions>
+             <Trigger.ExitActions><BeginStoryboard><Storyboard>
+              <DoubleAnimation Storyboard.TargetName="HeaderFocusSurface" Storyboard.TargetProperty="Opacity"
+                               To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+             </Storyboard></BeginStoryboard></Trigger.ExitActions>
+            </Trigger>
             <Trigger Property="IsMouseOver" Value="True">
              <Trigger.EnterActions>
               <BeginStoryboard><Storyboard>
