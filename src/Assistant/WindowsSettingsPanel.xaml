@@ -501,7 +501,7 @@
     <Setter.Value>
      <ControlTemplate TargetType="{x:Type Expander}">
       <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-              BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9">
+              BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9" ClipToBounds="True">
        <StackPanel>
         <ToggleButton x:Name="HeaderSite"
                       Content="{TemplateBinding Header}"
@@ -516,7 +516,7 @@
                       HorizontalAlignment="Stretch">
          <ToggleButton.Template>
           <ControlTemplate TargetType="{x:Type ToggleButton}">
-           <Grid>
+           <Grid Margin="{TemplateBinding Padding}">
             <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <Grid Grid.Column="0" Width="26" Height="26" Background="Transparent"
                   HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -600,7 +600,7 @@
          </ToggleButton.Template>
         </ToggleButton>
         <ContentPresenter x:Name="ExpandSite" ContentSource="Content" Visibility="Collapsed"
-                          Opacity="0" Margin="10,0,10,10" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}">
+                          Opacity="1" Margin="10,0,10,10" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}">
          <ContentPresenter.RenderTransform><TranslateTransform Y="-6"/></ContentPresenter.RenderTransform>
         </ContentPresenter>
        </StackPanel>
