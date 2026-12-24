@@ -34,6 +34,11 @@ public static class SingBoxJsonImporter
 
         EnsureNoDuplicateProperties(root);
 
+        // Importing only outbounds would change the behavior of configurations with routes.
+        if (root.TryGetProperty("route", out _))
+            throw new NotSupportedException(
+                "Конфигурация sing-box содержит раздел route. Импорт маршрутизации ещё не поддерживается; конфигурация не была импортирована, чтобы не изменить её поведение.");
+
         if (!root.TryGetProperty("outbounds", out var outbounds) ||
             outbounds.ValueKind != JsonValueKind.Array)
             throw new InvalidOperationException("В sing-box JSON отсутствует массив outbounds.");
