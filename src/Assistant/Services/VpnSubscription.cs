@@ -28,7 +28,7 @@ public sealed record VpnSubscription(
 
     [JsonIgnore]
     public long? TrafficUsedBytes => TrafficUploadBytes is { } upload && TrafficDownloadBytes is { } download
-        ? upload + download
+        ? (upload > long.MaxValue - download ? long.MaxValue : upload + download)
         : null;
 
     [JsonIgnore]
