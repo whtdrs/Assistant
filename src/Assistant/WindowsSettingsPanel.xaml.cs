@@ -20,7 +20,53 @@ namespace Assistant;
 public sealed record TaskManagerProcessView(int ProcessId, string Name, string DisplayName, string CpuText, string MemoryText, long MemoryBytes, bool CanTerminate, bool? IsResponding, bool IsHiddenByDefault);
 
 public partial class WindowsSettingsPanel : UserControl
-{ 
+{
+    private static void SetAnimatedVisibility(FrameworkElement element, Visibility visibility)
+    {
+        var shouldShow = visibility == Visibility.Visible;
+        var isVisible = element.Visibility == Visibility.Visible;
+        var currentOpacity = element.Opacity;
+
+        if (shouldShow && isVisible && currentOpacity >= 0.999)
+            return;
+        if (!shouldShow && !isVisible)
+            return;
+
+        element.BeginAnimation(UIElement.OpacityProperty, null);
+        if (shouldShow)
+        {
+            if (!isVisible)
+                currentOpacity = 0;
+
+            element.Visibility = Visibility.Visible;
+            element.Opacity = currentOpacity;
+            var fadeIn = new DoubleAnimation(currentOpacity, 1, TimeSpan.FromMilliseconds(165))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            fadeIn.Completed += (_, _) =>
+            {
+                element.BeginAnimation(UIElement.OpacityProperty, null);
+                element.Opacity = 1;
+            };
+            element.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+            return;
+        }
+
+        element.Opacity = currentOpacity;
+        var fadeOut = new DoubleAnimation(currentOpacity, 0, TimeSpan.FromMilliseconds(125))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+        fadeOut.Completed += (_, _) =>
+        {
+            element.BeginAnimation(UIElement.OpacityProperty, null);
+            element.Visibility = Visibility.Collapsed;
+            element.Opacity = 1;
+        };
+        element.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+    }
+ 
     private static readonly HashSet<string> UwpBloatwarePackageNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "Microsoft.MixedReality.Portal", "Microsoft.MicrosoftSolitaireCollection", "Microsoft.Messaging",
@@ -333,7 +379,7 @@ public partial class WindowsSettingsPanel : UserControl
                 {
                     toggle.IsChecked = state.UpdateDisabled;
                     _pendingWindowsUpdateDisableConfirmation = true;
-                    WindowsUpdateDisableConfirmationPanel.Visibility = Visibility.Visible;
+                    SetAnimatedVisibility(WindowsUpdateDisableConfirmationPanel, Visibility.Visible);
                     return;
                 }
             }
@@ -351,7 +397,7 @@ public partial class WindowsSettingsPanel : UserControl
     private void CancelWindowsUpdateDisable_Click(object sender, RoutedEventArgs e)
     {
         _pendingWindowsUpdateDisableConfirmation = false;
-        WindowsUpdateDisableConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(WindowsUpdateDisableConfirmationPanel, Visibility.Collapsed);
         _ = RefreshWindowsUpdateStateAsync();
     }
 
@@ -360,7 +406,7 @@ public partial class WindowsSettingsPanel : UserControl
         if (!_pendingWindowsUpdateDisableConfirmation || _operationInProgress)
             return;
         _pendingWindowsUpdateDisableConfirmation = false;
-        WindowsUpdateDisableConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(WindowsUpdateDisableConfirmationPanel, Visibility.Collapsed);
         await ApplyWindowsUpdateToggleAsync("UpdateDisabled", desired: true);
     }
 
@@ -714,19 +760,19 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void ShowRecycleBinConfirm_Click(object sender, RoutedEventArgs e)
     {
-        RecycleBinConfirmPanel.Visibility = Visibility.Visible;
+        SetAnimatedVisibility(RecycleBinConfirmPanel, Visibility.Visible);
         ShowRecycleBinConfirmButton.IsEnabled = false;
     }
 
     private void CancelEmptyRecycleBin_Click(object sender, RoutedEventArgs e)
     {
-        RecycleBinConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(RecycleBinConfirmPanel, Visibility.Collapsed);
         ShowRecycleBinConfirmButton.IsEnabled = true;
     }
 
     private async void ConfirmEmptyRecycleBin_Click(object sender, RoutedEventArgs e)
     {
-        RecycleBinConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(RecycleBinConfirmPanel, Visibility.Collapsed);
         ShowRecycleBinConfirmButton.IsEnabled = false;
         var completed = await RunOperationAsync("Очищаем корзину Windows...", _service.EmptyRecycleBinAsync, false);
         MaintenanceStatusText.Text = completed ? "Корзина Windows очищена." : "Очистка корзины не подтверждена.";
@@ -983,7 +1029,7 @@ public partial class WindowsSettingsPanel : UserControl
                 return;
             _pendingHideNonRemovableFoldersState = desired;
             button.IsChecked = current;
-            HideNonRemovableFoldersConfirmationPanel.Visibility = Visibility.Visible;
+            SetAnimatedVisibility(HideNonRemovableFoldersConfirmationPanel, Visibility.Visible);
         }
         catch (Exception exception)
         {
@@ -995,7 +1041,7 @@ public partial class WindowsSettingsPanel : UserControl
     private void CancelHideNonRemovableFolders_Click(object sender, RoutedEventArgs e)
     {
         _pendingHideNonRemovableFoldersState = null;
-        HideNonRemovableFoldersConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(HideNonRemovableFoldersConfirmationPanel, Visibility.Collapsed);
         RefreshExplorerTweakState();
     }
 
@@ -1004,7 +1050,7 @@ public partial class WindowsSettingsPanel : UserControl
         if (_pendingHideNonRemovableFoldersState is not bool expected || _operationInProgress)
             return;
         _pendingHideNonRemovableFoldersState = null;
-        HideNonRemovableFoldersConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(HideNonRemovableFoldersConfirmationPanel, Visibility.Collapsed);
         _operationInProgress = true;
         RefreshExplorerTweakState();
         try
@@ -1452,8 +1498,8 @@ public partial class WindowsSettingsPanel : UserControl
 
         var viewTag = (ResourceCpuViewCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString();
         var showCpuDetails = viewTag is "Threads" or "PhysicalCores";
-        ResourceCpuLoadCanvas.Visibility = showCpuDetails ? Visibility.Collapsed : Visibility.Visible;
-        ResourceCpuThreadsList.Visibility = showCpuDetails ? Visibility.Visible : Visibility.Collapsed;
+        SetAnimatedVisibility(ResourceCpuLoadCanvas, showCpuDetails ? Visibility.Collapsed : Visibility.Visible);
+        SetAnimatedVisibility(ResourceCpuThreadsList, showCpuDetails ? Visibility.Visible : Visibility.Collapsed);
         ResourceCpuThreadsUnavailableText.Visibility = showCpuDetails && ResourceCpuThreadsList.Items.Count == 0
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -2438,7 +2484,7 @@ public partial class WindowsSettingsPanel : UserControl
             return;
         if (HyperVToggleButton.Content?.ToString() == "Выключить")
         {
-            HyperVConfirmationPanel.Visibility = Visibility.Visible;
+            SetAnimatedVisibility(HyperVConfirmationPanel, Visibility.Visible);
             return;
         }
         await ApplyHyperVToggleAsync();
@@ -2446,7 +2492,7 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async Task ApplyHyperVToggleAsync()
     {
-        HyperVConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(HyperVConfirmationPanel, Visibility.Collapsed);
         await RunVerifiedSnapshotToggleAsync(
             "Изменяем состояние компонента Hyper-V...",
             _service.ReadHyperVEnabledAsync,
@@ -2458,7 +2504,7 @@ public partial class WindowsSettingsPanel : UserControl
         await ApplyHyperVToggleAsync();
 
     private void CancelHyperVDisable_Click(object sender, RoutedEventArgs e) =>
-        HyperVConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(HyperVConfirmationPanel, Visibility.Collapsed);
 
     private async void ToggleVbs_Click(object sender, RoutedEventArgs e)
     {
@@ -2466,7 +2512,7 @@ public partial class WindowsSettingsPanel : UserControl
             return;
         if (VbsToggleButton.Content?.ToString() == "Выключить")
         {
-            VbsConfirmationPanel.Visibility = Visibility.Visible;
+            SetAnimatedVisibility(VbsConfirmationPanel, Visibility.Visible);
             return;
         }
         await ApplyVbsToggleAsync();
@@ -2474,7 +2520,7 @@ public partial class WindowsSettingsPanel : UserControl
 
     private async Task ApplyVbsToggleAsync()
     {
-        VbsConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(VbsConfirmationPanel, Visibility.Collapsed);
         await RunVerifiedSnapshotToggleAsync(
             "Изменяем VBS, связанные функции защиты и запуск гипервизора...",
             async () => (await _service.ReadVbsConfigurationStateAsync()).Enabled,
@@ -2486,7 +2532,7 @@ public partial class WindowsSettingsPanel : UserControl
         await ApplyVbsToggleAsync();
 
     private void CancelVbsDisable_Click(object sender, RoutedEventArgs e) =>
-        VbsConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(VbsConfirmationPanel, Visibility.Collapsed);
 
     private async void RestoreVbsConfiguration_Click(object sender, RoutedEventArgs e)
     {
@@ -2590,14 +2636,14 @@ public partial class WindowsSettingsPanel : UserControl
     }
 
     private void ShowGroupPolicyInstallConfirm_Click(object sender, RoutedEventArgs e) =>
-        GroupPolicyInstallConfirmPanel.Visibility = Visibility.Visible;
+        SetAnimatedVisibility(GroupPolicyInstallConfirmPanel, Visibility.Visible);
 
     private void CancelGroupPolicyInstall_Click(object sender, RoutedEventArgs e) =>
-        GroupPolicyInstallConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(GroupPolicyInstallConfirmPanel, Visibility.Collapsed);
 
     private async void ConfirmGroupPolicyInstall_Click(object sender, RoutedEventArgs e)
     {
-        GroupPolicyInstallConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(GroupPolicyInstallConfirmPanel, Visibility.Collapsed);
         await RunComponentActionAsync(
             "Устанавливаем локальные пакеты редактора групповой политики через DISM...",
             _service.InstallLocalGroupPolicyEditorAsync,
@@ -2658,19 +2704,19 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void CleanupComponents_Click(object sender, RoutedEventArgs e)
     {
-        ComponentCleanupConfirmPanel.Visibility = Visibility.Visible;
+        SetAnimatedVisibility(ComponentCleanupConfirmPanel, Visibility.Visible);
         CleanupComponentsButton.IsEnabled = false;
     }
 
     private void CancelCleanupComponents_Click(object sender, RoutedEventArgs e)
     {
-        ComponentCleanupConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(ComponentCleanupConfirmPanel, Visibility.Collapsed);
         CleanupComponentsButton.IsEnabled = !_operationInProgress;
     }
 
     private async void ConfirmCleanupComponents_Click(object sender, RoutedEventArgs e)
     {
-        ComponentCleanupConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(ComponentCleanupConfirmPanel, Visibility.Collapsed);
         await RunComponentActionAsync(
             "Выполняем необратимую очистку WinSxS через DISM /ResetBase...",
             _service.CleanupWinSxsResetBaseAsync,
@@ -2743,7 +2789,7 @@ public partial class WindowsSettingsPanel : UserControl
         if (hasBackup)
             _ = RestoreHyperVStartupFromUiAsync();
         else
-            ForceHyperVConfirmationPanel.Visibility = Visibility.Visible;
+            ForceSetAnimatedVisibility(HyperVConfirmationPanel, Visibility.Visible);
     }
 
     private async Task RestoreHyperVStartupFromUiAsync()
@@ -2757,13 +2803,13 @@ public partial class WindowsSettingsPanel : UserControl
     }
 
     private void CancelForceDisableHyperV_Click(object sender, RoutedEventArgs e) =>
-        ForceHyperVConfirmationPanel.Visibility = Visibility.Collapsed;
+        ForceSetAnimatedVisibility(HyperVConfirmationPanel, Visibility.Collapsed);
 
     private async void ConfirmForceDisableHyperV_Click(object sender, RoutedEventArgs e)
     {
         if (_operationInProgress || !TryReadHyperVForceDisableBackup(out var hasBackup) || hasBackup)
             return;
-        ForceHyperVConfirmationPanel.Visibility = Visibility.Collapsed;
+        ForceSetAnimatedVisibility(HyperVConfirmationPanel, Visibility.Collapsed);
         await RunComponentActionAsync(
             "Отключаем запуск гипервизора через BCD...",
             _service.ForceDisableHyperVAsync,
@@ -2891,17 +2937,17 @@ public partial class WindowsSettingsPanel : UserControl
     private void RestartExplorer_Click(object sender, RoutedEventArgs e)
     {
         if (!_operationInProgress)
-            RestartExplorerConfirmationPanel.Visibility = Visibility.Visible;
+            SetAnimatedVisibility(RestartExplorerConfirmationPanel, Visibility.Visible);
     }
 
     private void CancelRestartExplorer_Click(object sender, RoutedEventArgs e) =>
-        RestartExplorerConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(RestartExplorerConfirmationPanel, Visibility.Collapsed);
 
     private async void ConfirmRestartExplorer_Click(object sender, RoutedEventArgs e)
     {
         if (_operationInProgress)
             return;
-        RestartExplorerConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(RestartExplorerConfirmationPanel, Visibility.Collapsed);
         await RunComponentActionAsync(
             "Перезапускаем Проводник Windows...",
             _service.RestartExplorerAsync,
@@ -4336,7 +4382,7 @@ public partial class WindowsSettingsPanel : UserControl
         if (!_taskManagerSelectionUpdating && _pendingTaskManagerTerminations is not null)
         {
             _pendingTaskManagerTerminations = null;
-            TaskManagerConfirmPanel.Visibility = Visibility.Collapsed;
+            SetAnimatedVisibility(TaskManagerConfirmPanel, Visibility.Collapsed);
         }
 
         UpdateTaskManagerSelectionButtons();
@@ -4363,14 +4409,14 @@ public partial class WindowsSettingsPanel : UserControl
         TaskManagerConfirmText.Text = selected.Length == 1
             ? $"Завершить «{selected[0].Name}» (PID {selected[0].ProcessId})? Несохранённые данные могут быть потеряны."
             : $"Завершить выбранные процессы: {selected.Length}? Несохранённые данные этих приложений могут быть потеряны.";
-        TaskManagerConfirmPanel.Visibility = Visibility.Visible;
+        SetAnimatedVisibility(TaskManagerConfirmPanel, Visibility.Visible);
     }
 
     private async void ConfirmEndTaskManagerProcess_Click(object sender, RoutedEventArgs e)
     {
         var selected = _pendingTaskManagerTerminations;
         _pendingTaskManagerTerminations = null;
-        TaskManagerConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(TaskManagerConfirmPanel, Visibility.Collapsed);
         if (selected is null || selected.Count == 0 || selected.Any(item => !item.CanTerminate))
             return;
 
@@ -4413,7 +4459,7 @@ public partial class WindowsSettingsPanel : UserControl
     private void CancelEndTaskManagerProcess_Click(object sender, RoutedEventArgs e)
     {
         _pendingTaskManagerTerminations = null;
-        TaskManagerConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(TaskManagerConfirmPanel, Visibility.Collapsed);
     }
 
     private void TaskManagerOpenLocation_Click(object sender, RoutedEventArgs e)
@@ -4847,15 +4893,15 @@ public partial class WindowsSettingsPanel : UserControl
         UwpRemovalConfirmText.Text =
             $"Будет удалено приложений: {selected.Length}. Удаление затронет только текущую учётную запись Windows. " +
             "Некоторые встроенные приложения могут зависеть от системных компонентов. Продолжить?";
-        UwpRemovalConfirmPanel.Visibility = Visibility.Visible;
+        SetAnimatedVisibility(UwpRemovalConfirmPanel, Visibility.Visible);
     }
 
     private void CancelUwpRemoval_Click(object sender, RoutedEventArgs e) =>
-        UwpRemovalConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(UwpRemovalConfirmPanel, Visibility.Collapsed);
 
     private async void ConfirmRemoveSelectedUwpApp_Click(object sender, RoutedEventArgs e)
     {
-        UwpRemovalConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(UwpRemovalConfirmPanel, Visibility.Collapsed);
         var selected = GetSelectedInstalledUwpApps();
         if (selected.Length == 0)
             return;
@@ -4919,14 +4965,14 @@ public partial class WindowsSettingsPanel : UserControl
     }
 
     private void RemoveOneDrive_Click(object sender, RoutedEventArgs e) =>
-        OneDriveConfirmationPanel.Visibility = Visibility.Visible;
+        SetAnimatedVisibility(OneDriveConfirmationPanel, Visibility.Visible);
 
     private void CancelOneDriveRemoval_Click(object sender, RoutedEventArgs e) =>
-        OneDriveConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(OneDriveConfirmationPanel, Visibility.Collapsed);
 
     private async void ConfirmRemoveOneDrive_Click(object sender, RoutedEventArgs e)
     {
-        OneDriveConfirmationPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(OneDriveConfirmationPanel, Visibility.Collapsed);
         var removed = await RunOperationAsync(
             "Удаляем клиент синхронизации OneDrive, сохраняя пользовательскую папку...",
             _service.UninstallOneDriveAsync,
@@ -4938,7 +4984,7 @@ public partial class WindowsSettingsPanel : UserControl
 
     private void UwpAppsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        UwpRemovalConfirmPanel.Visibility = Visibility.Collapsed;
+        SetAnimatedVisibility(UwpRemovalConfirmPanel, Visibility.Collapsed);
         RemoveSelectedUwpAppButton.IsEnabled = GetSelectedInstalledUwpApps().Length > 0 && !_operationInProgress;
     }
 
