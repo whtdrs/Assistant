@@ -262,7 +262,8 @@ internal static class Program
                         systemDnsAddresses: null,
                         customDnsAddresses: command.CustomDnsAddresses,
                         routingEnabled: command.RoutingEnabled,
-                        routingProcessNames: command.RoutingProcessNames);
+                        routingProcessNames: command.RoutingProcessNames,
+                        routingRuleProfileId: command.RoutingRuleProfileId);
                 }
                 catch (Exception exception) when (
                     exception is InvalidOperationException or NotSupportedException)
