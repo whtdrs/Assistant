@@ -30,7 +30,8 @@ public sealed class SingBoxConfigBuilder
         string? customDnsAddresses = null,
         bool routingEnabled = false,
         string? routingProcessNames = null,
-        string? routingRuleProfileId = "ru-apps-direct")
+        string? routingRuleProfileId = "ru-apps-direct",
+        IReadOnlyList<VpnRoutingRule>? importedRoutingRules = null)
     {
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri))
             throw new InvalidOperationException("Некорректная VPN-ссылка.");
@@ -72,6 +73,7 @@ public sealed class SingBoxConfigBuilder
             if (!string.Equals(routingRuleProfileId, "ru-apps-direct", StringComparison.Ordinal))
                 throw new NotSupportedException("Выбранный профиль маршрутизации не поддерживается этой версией Assistant.");
 
+            var rules = new JsonArray();
             var processNames = (routingProcessNames ?? string.Empty)
                 .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -89,19 +91,61 @@ public sealed class SingBoxConfigBuilder
                     }
                 })
                 .ToArray();
-            if (processNames.Length == 0)
-                throw new InvalidOperationException("Для маршрутизации укажите хотя бы одно имя процесса (например, telegram.exe).");
+
             if (processNames.Length > 128)
                 throw new InvalidOperationException("Список процессов маршрутизации не может превышать 128 процессов.");
-            route["rules"] = new JsonArray
+            if (processNames.Length > 0)
             {
-                new JsonObject
+                rules.Add(new JsonObject
                 {
                     ["process_name"] = new JsonArray(processNames.Select(name => (JsonNode?)JsonValue.Create(name)).ToArray()),
                     ["action"] = "route",
                     ["outbound"] = "direct"
+                });
+            }
+
+            var imported = importedRoutingRules ?? Array.Empty<VpnRoutingRule>();
+            if (imported.Count > 512)
+                throw new InvalidOperationException("Количество импортированных правил маршрутизации превышает лимит 512.");
+
+            foreach (var sourceRule in imported)
+            {
+                if (sourceRule is null)
+                    throw new InvalidOperationException("Импортированное правило маршрутизации не может быть пустым.");
+
+                VpnRoutingRule rule;
+                try
+                {
+                    rule = VpnRoutingRule.Create(sourceRule.MatchType, sourceRule.Value, sourceRule.Action);
                 }
-            };
+                catch (ArgumentException exception)
+                {
+                    throw new InvalidOperationException("Импортированное правило маршрутизации содержит недопустимое значение.", exception);
+                }
+
+                var matchName = rule.MatchType switch
+                {
+                    VpnRoutingMatchType.Domain => "domain",
+                    VpnRoutingMatchType.DomainSuffix => "domain_suffix",
+                    VpnRoutingMatchType.DomainKeyword => "domain_keyword",
+                    VpnRoutingMatchType.IpCidr => "ip_cidr",
+                    VpnRoutingMatchType.ProcessName => "process_name",
+                    _ => throw new NotSupportedException("Тип условия импортированного правила не поддерживается.")
+                };
+
+                var jsonRule = new JsonObject
+                {
+                    [matchName] = new JsonArray(rule.Value),
+                    ["action"] = rule.Action == VpnRoutingAction.Block ? "reject" : "route"
+                };
+                if (rule.Action != VpnRoutingAction.Block)
+                    jsonRule["outbound"] = rule.Action == VpnRoutingAction.Direct ? "direct" : "proxy";
+                rules.Add(jsonRule);
+            }
+
+            if (rules.Count == 0)
+                throw new InvalidOperationException("Для маршрутизации не задано ни одного правила.");
+            route["rules"] = rules;
         }
 
         var root = new JsonObject
