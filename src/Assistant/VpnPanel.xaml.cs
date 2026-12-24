@@ -1698,7 +1698,7 @@ public partial class VpnPanel : UserControl
                 SubscriptionStatusText.Text = updated.RoutingEnabled
                     ? $"Маршрутизация для «{updated.Name}» сохранена. Правила применятся при следующем подключении через sing-box."
                     : $"Маршрутизация для «{updated.Name}» отключена.";
-                dialog.DialogResult = true;
+                CloseSubscriptionEditor();
             }
             catch
             {
@@ -1944,26 +1944,20 @@ public partial class VpnPanel : UserControl
         actions.Children.Add(saveButton);
         dialogContent.Children.Add(actions);
 
-        var dialog = new Window
+        var editorError = new TextBlock
         {
-            Title = "Параметры подписки",
-            Width = 480,
-            SizeToContent = SizeToContent.Height,
-            ResizeMode = ResizeMode.NoResize,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Owner = Window.GetWindow(this),
-            Background = new SolidColorBrush(Color.FromRgb(5, 5, 5)),
-            Foreground = Brushes.White,
-            ShowInTaskbar = false,
-            Content = new Border
-            {
-                Padding = new Thickness(22),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(53, 32, 68)),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(14),
-                Child = dialogContent
-            }
+            Foreground = new SolidColorBrush(Color.FromRgb(248, 113, 113)),
+            FontSize = 10,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 12),
+            Visibility = Visibility.Collapsed
         };
+        dialogContent.Children.Insert(dialogContent.Children.Count - 1, editorError);
+
+        VpnModalContent.Content = dialogContent;
+        VpnModalOverlay.Visibility = Visibility.Visible;
+        VpnModalOverlay.Focus();
+        nameInput.Focus();
 
         saveButton.Click += async (_, _) =>
         {
@@ -1987,7 +1981,7 @@ public partial class VpnPanel : UserControl
             var index = _subscriptions.FindIndex(item => item.Id == subscription.Id);
             if (index < 0)
             {
-                dialog.DialogResult = false;
+                CloseSubscriptionEditor();
                 return;
             }
 
@@ -2042,14 +2036,32 @@ public partial class VpnPanel : UserControl
                 cancelButton.IsEnabled = true;
                 saveButton.Content = "Сохранить";
                 SubscriptionStatusText.Text = "Не удалось сохранить параметры подписки.";
-                MessageBox.Show(dialog,
-                    $"Изменения не сохранены. Проверьте ссылку и доступ к источнику.\n\n{exception.Message}",
-                    "Assistant", MessageBoxButton.OK, MessageBoxImage.Warning);
+                editorError.Text = $"Изменения не сохранены. Проверьте ссылку и доступ к источнику. {exception.Message}";
+                editorError.Visibility = Visibility.Visible;
             }
         };
 
-        dialog.Loaded += (_, _) => nameInput.Focus();
-        dialog.ShowDialog();
+    }
+
+    private void CloseSubscriptionEditor()
+    {
+        VpnModalOverlay.Visibility = Visibility.Collapsed;
+        VpnModalContent.Content = null;
+    }
+
+    private void VpnModalOverlay_MouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, VpnModalOverlay))
+            CloseSubscriptionEditor();
+    }
+
+    private void VpnModalOverlay_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Escape)
+        {
+            CloseSubscriptionEditor();
+            e.Handled = true;
+        }
     }
 
     private async void SubscriptionServer_Click(object sender, RoutedEventArgs e)
