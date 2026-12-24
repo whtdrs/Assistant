@@ -30,9 +30,15 @@ public static class SmoothScrollBehavior
             return;
 
         if ((bool)e.NewValue)
+        {
             viewer.PreviewMouseWheel += OnPreviewMouseWheel;
-        else
-            viewer.PreviewMouseWheel -= OnPreviewMouseWheel;
+            return;
+        }
+
+        viewer.PreviewMouseWheel -= OnPreviewMouseWheel;
+        if (viewer.GetValue(StateProperty) is ScrollAnimationState state)
+            state.StopTracking();
+        viewer.ClearValue(StateProperty);
     }
 
     private static void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
@@ -90,6 +96,8 @@ public static class SmoothScrollBehavior
     private sealed class ScrollAnimationState : Animatable
     {
         private readonly ScrollViewer _viewer;
+        private bool _applyingAnimatedOffset;
+
         private static readonly DependencyProperty AnimatedOffsetProperty =
             DependencyProperty.Register(nameof(AnimatedOffset), typeof(double), typeof(ScrollAnimationState),
                 new PropertyMetadata(0d, OnAnimatedOffsetChanged));
@@ -107,6 +115,7 @@ public static class SmoothScrollBehavior
             _viewer = viewer;
             TargetOffset = viewer.VerticalOffset;
             AnimatedOffset = viewer.VerticalOffset;
+            _viewer.ScrollChanged += Viewer_ScrollChanged;
         }
 
         public void AnimateTo(double target)
@@ -115,6 +124,7 @@ public static class SmoothScrollBehavior
             BeginAnimation(AnimatedOffsetProperty, null);
             AnimatedOffset = currentOffset;
             TargetOffset = target;
+
             var animation = new DoubleAnimation(currentOffset, target, TimeSpan.FromMilliseconds(300))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
@@ -122,11 +132,42 @@ public static class SmoothScrollBehavior
             };
             animation.Completed += (_, _) =>
             {
-                AnimatedOffset = TargetOffset;
+                ApplyAnimatedOffset(TargetOffset);
                 BeginAnimation(AnimatedOffsetProperty, null);
-                _viewer.ScrollToVerticalOffset(TargetOffset);
+                AnimatedOffset = TargetOffset;
             };
             BeginAnimation(AnimatedOffsetProperty, animation, HandoffBehavior.SnapshotAndReplace);
+        }
+
+        public void StopTracking()
+        {
+            _viewer.ScrollChanged -= Viewer_ScrollChanged;
+            BeginAnimation(AnimatedOffsetProperty, null);
+        }
+
+        private void Viewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
+        {
+            if (_applyingAnimatedOffset)
+                return;
+
+            // Scrollbar dragging, keyboard navigation and external ScrollTo calls
+            // must become the new origin for the next animated wheel movement.
+            BeginAnimation(AnimatedOffsetProperty, null);
+            TargetOffset = _viewer.VerticalOffset;
+            AnimatedOffset = TargetOffset;
+        }
+
+        private void ApplyAnimatedOffset(double offset)
+        {
+            _applyingAnimatedOffset = true;
+            try
+            {
+                _viewer.ScrollToVerticalOffset(offset);
+            }
+            finally
+            {
+                _applyingAnimatedOffset = false;
+            }
         }
 
         protected override Freezable CreateInstanceCore() => new ScrollAnimationState(_viewer);
@@ -134,7 +175,7 @@ public static class SmoothScrollBehavior
         private static void OnAnimatedOffsetChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             if (d is ScrollAnimationState state)
-                state._viewer.ScrollToVerticalOffset((double)e.NewValue);
+                state.ApplyAnimatedOffset((double)e.NewValue);
         }
     }
 }
