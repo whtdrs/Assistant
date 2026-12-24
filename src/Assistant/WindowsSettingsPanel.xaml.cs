@@ -1574,7 +1574,9 @@ public partial class WindowsSettingsPanel : UserControl
     {
         try
         {
-            await Task.Delay(145, token);
+            // Let the incoming opacity (230 ms) and slide (280 ms) finish before
+            // removing their animation clocks; otherwise the panel snaps to its final state.
+            await Task.Delay(285, token);
             foreach (var panel in outgoing)
             {
                 panel.Visibility = Visibility.Collapsed;
