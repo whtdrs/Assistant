@@ -198,7 +198,7 @@ public partial class HomeWindow : Window
         foreach (var button in new[] { DashboardNavigationButton, WindowsSettingsNavigationButton, VpnNavigationButton })
         {
             var isSelected = ReferenceEquals(button, selectedButton);
-            AnimateNavigationBrush(button, Panel.BackgroundProperty,
+            AnimateNavigationBrush(button, Control.BackgroundProperty,
                 isSelected ? activeBackground : Colors.Transparent);
             AnimateNavigationBrush(button, Control.ForegroundProperty,
                 isSelected ? activeForeground : inactiveForeground);
