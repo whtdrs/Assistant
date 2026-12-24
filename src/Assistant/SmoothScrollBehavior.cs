@@ -78,7 +78,7 @@ public static class SmoothScrollBehavior
         }
 
         var lines = Math.Max(1, SystemParameters.WheelScrollLines);
-        var distance = lines == int.MaxValue ? 180 : lines * 42d;
+        var distance = lines == int.MaxValue ? 192 : lines * 48d;
         var target = Math.Clamp(state.TargetOffset - (direction * distance), 0, viewer.ScrollableHeight);
         state.AnimateTo(target);
         e.Handled = true;
@@ -147,7 +147,7 @@ public static class SmoothScrollBehavior
             AnimatedOffset = currentOffset;
             TargetOffset = target;
 
-            var animation = new DoubleAnimation(currentOffset, target, TimeSpan.FromMilliseconds(300))
+            var animation = new DoubleAnimation(currentOffset, target, TimeSpan.FromMilliseconds(Math.Clamp(170 + Math.Abs(target - currentOffset) * 0.22, 190, 250)))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
                 FillBehavior = FillBehavior.Stop
