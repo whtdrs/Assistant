@@ -1054,6 +1054,11 @@ public partial class HomeWindow : Window
             WelcomeOverlay.Visibility = Visibility.Collapsed;
             StopWelcomeAnimations();
             WelcomeOverlay.Opacity = 1;
+
+            // The dashboard is already the active panel on first launch, so normal
+            // navigation will not trigger its card entrance animation.
+            AnimateCards([CpuMetricCard, GpuMetricCard, RamMetricCard, DiskMetricCard]);
+
             await VpnPanelView.StartupAsync();
         };
         WelcomeOverlay.BeginAnimation(OpacityProperty, overlayFade);
