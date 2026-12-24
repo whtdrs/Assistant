@@ -43,6 +43,14 @@ public static class ClashYamlImporter
         var nodeCount = 0;
         EnsureSafeYamlStructure(root, depth: 0, ref nodeCount, new HashSet<YamlNode>(ReferenceEqualityComparer.Instance));
 
+        // Do not flatten a Clash profile while silently discarding its routing semantics.
+        // Proxy groups and rule providers affect which outbound is selected at runtime.
+        if (GetNode(root, "rules") is not null ||
+            GetNode(root, "rule-providers") is not null ||
+            GetNode(root, "proxy-groups") is not null)
+            throw new NotSupportedException(
+                "Clash-конфигурация содержит правила, rule-providers или proxy-groups. Импорт маршрутизации ещё не поддерживается; конфигурация не была импортирована, чтобы не изменить её поведение.");
+
         if (GetNode(root, "proxies") is not YamlSequenceNode proxies)
             throw new InvalidOperationException("В Clash YAML отсутствует массив proxies.");
 
