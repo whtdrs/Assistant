@@ -817,7 +817,8 @@ public sealed class VpnEngineService : IVpnEngine, IVpnReconnectFailover
         {
             var currentServer = Volatile.Read(ref _lastServer);
             return currentServer is not null &&
-                   GetCurrentCandidates().Any(candidate => ReferenceEquals(currentServer, candidate));
+                   GetCurrentCandidates().Any(candidate =>
+                       VpnReconnectCandidateSelector.IsSameSubscriptionEndpoint(candidate, currentServer));
         }
 
         try
@@ -850,9 +851,9 @@ public sealed class VpnEngineService : IVpnEngine, IVpnReconnectFailover
 
                     // A subscription refresh can remove a backup while this recovery
                     // cycle is running. Re-read the current candidate set before use.
-                    if (!ReferenceEquals(candidate, server) &&
+                    if (!VpnReconnectCandidateSelector.IsSameSubscriptionEndpoint(candidate, server) &&
                         !Volatile.Read(ref _reconnectFallbackServers).Any(available =>
-                            ReferenceEquals(available, candidate)))
+                            VpnReconnectCandidateSelector.IsSameSubscriptionEndpoint(available, candidate)))
                         continue;
 
                     try
