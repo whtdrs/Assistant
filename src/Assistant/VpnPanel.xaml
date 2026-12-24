@@ -680,6 +680,7 @@
                                                                      <MenuItem Header="Закрепить" Tag="pin" Click="SubscriptionMenuPin_Click"/>
                                                                     <MenuItem Header="Обновить подписку" Click="SubscriptionMenuRefresh_Click"/>
                                                                     <MenuItem Header="Проверить задержку" Click="SubscriptionMenuPing_Click"/>
+                                                                    <MenuItem Header="Подключить самый быстрый" Click="SubscriptionMenuConnectFastest_Click"/>
                                                                     <Separator/>
                                                                     <MenuItem Header="Редактировать" Click="SubscriptionMenuEdit_Click"/>
                                                                     <MenuItem Header="Удалить подписку" Click="SubscriptionMenuRemove_Click"/>
