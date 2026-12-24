@@ -104,12 +104,9 @@ public sealed class VpnSubscriptionLoader
             {
                 if (!subscription.AllowInsecureConnection)
                     throw new InvalidOperationException("Расшифрованная VPN-подписка использует незащищённый HTTP.");
-            {
                 var downloaded = await DownloadAsync(decryptedUri, cancellationToken, allowInsecureConnection: true);
                 text = downloaded.Content;
                 metadata = downloaded.Metadata;
-            }
-            }
             else text = decrypted;
         }
         else if (address.StartsWith("v2raytun://crypt/", StringComparison.OrdinalIgnoreCase))
@@ -380,4 +377,5 @@ public sealed class VpnSubscriptionLoader
             return null;
         }
     }
+    private sealed record DownloadedSubscriptionContent(string Content, VpnSubscriptionMetadata? Metadata);
 }
