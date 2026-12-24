@@ -1629,7 +1629,7 @@ public partial class VpnPanel : UserControl
         };
         var importNote = new TextBlock
         {
-            Text = $"Импортировано правил: {importedRuleCount}. Поддерживаются ограниченные правила sing-box и Clash DIRECT/REJECT; неподдерживаемые конструкции отклоняются при загрузке.",
+            Text = $"Импортировано правил: {importedRuleCount}. Поддерживаются ограниченные правила sing-box и Clash с одним proxy и завершающим MATCH; неподдерживаемые конструкции отклоняются при загрузке.",
             Foreground = new SolidColorBrush(Color.FromRgb(169, 158, 175)),
             FontSize = 10,
             TextWrapping = TextWrapping.Wrap,
