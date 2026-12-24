@@ -102,11 +102,11 @@ public sealed class AnimatedWrapPanel : Panel
             lineHeight = Math.Max(lineHeight, height);
         }
 
-        foreach (var child in _animationStates.Keys.Where(child => !InternalChildren.Contains(child)).ToArray())
+        foreach (var child in _animationStates.Keys.Where(child => !nextPositions.ContainsKey(child)).ToArray())
         {
-            // A child can be removed while its position/entrance animation is still
-            // running. Invalidate callbacks and detach the clocks immediately instead
-            // of letting a detached visual keep ticking until the animation duration ends.
+            // Removed and collapsed children are not being rendered. Invalidate callbacks
+            // and detach their clocks now instead of animating invisible visuals until the
+            // duration expires. A child shown again will enter as a fresh visible item.
             _animationStates[child].Generation++;
             child.BeginAnimation(UIElement.OpacityProperty, null);
             child.Opacity = 1;
