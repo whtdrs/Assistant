@@ -904,8 +904,9 @@ public partial class HomeWindow : Window
             if (_isShuttingDown || _isClosingAfterVpnShutdown)
                 return;
 
-            StopLogoGlitch();
             WelcomeOverlay.Visibility = Visibility.Collapsed;
+            StopWelcomeAnimations();
+            WelcomeOverlay.Opacity = 1;
             await VpnPanelView.StartupAsync();
         };
         WelcomeOverlay.BeginAnimation(OpacityProperty, overlayFade);
