@@ -27,6 +27,8 @@ public static class SingBoxRoutingImporter
         if (root.ValueKind != JsonValueKind.Object)
             throw new InvalidOperationException("Корень sing-box JSON должен быть объектом.");
 
+        EnsureNoDuplicateProperties(root);
+
         if (!root.TryGetProperty("outbounds", out var outbounds) ||
             outbounds.ValueKind != JsonValueKind.Array)
             throw new InvalidOperationException("Для проверки маршрутов sing-box требуется массив outbounds.");
@@ -143,6 +145,25 @@ public static class SingBoxRoutingImporter
         }
 
         return result;
+    }
+
+    private static void EnsureNoDuplicateProperties(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var property in element.EnumerateObject())
+            {
+                if (!names.Add(property.Name))
+                    throw new InvalidOperationException("JSON содержит повторяющиеся имена полей.");
+                EnsureNoDuplicateProperties(property.Value);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in element.EnumerateArray())
+                EnsureNoDuplicateProperties(item);
+        }
     }
 
     private static void EnsureAllowedProperties(JsonElement element, params string[] allowed)
