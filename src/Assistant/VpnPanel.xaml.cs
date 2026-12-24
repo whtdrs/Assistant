@@ -2384,8 +2384,7 @@ public partial class VpnPanel : UserControl
             BorderBrush = new SolidColorBrush(Color.FromRgb(57, 38, 75)),
             BorderThickness = new Thickness(1),
             CaretBrush = new SolidColorBrush(Color.FromRgb(192, 132, 252)),
-            FontSize = 13,
-            VerticalContentAlignment = VerticalAlignment.Center
+            FontSize = 13
         };
         var addressInput = new TextBox
         {
@@ -2404,8 +2403,7 @@ public partial class VpnPanel : UserControl
             FontSize = 11,
             TextWrapping = TextWrapping.Wrap,
             AcceptsReturn = true,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalContentAlignment = VerticalAlignment.Top
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
         };
         var encryptionInfo = new TextBlock
         {
