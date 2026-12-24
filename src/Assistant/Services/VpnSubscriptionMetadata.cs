@@ -11,7 +11,7 @@ public sealed record VpnSubscriptionMetadata(
     DateTimeOffset? ExpiresAt)
 {
     public long? UsedBytes => UploadBytes is { } upload && DownloadBytes is { } download
-        ? upload + download
+        ? (upload > long.MaxValue - download ? long.MaxValue : upload + download)
         : null;
 
     public double? UsagePercent => UsedBytes is { } used && TotalBytes is > 0
