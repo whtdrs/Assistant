@@ -40,10 +40,12 @@
         <!-- Consistent purple keyboard-focus adorner for shared interactive controls. -->
         <!-- Shared, restrained keyboard-focus surface for expander headers.
              Avoids a second outline competing with the section container border. -->
+        <!-- Expander headers share the section's outer border; no nested focus frame. -->
         <Style x:Key="AssistantExpanderHeaderFocusSurfaceStyle" TargetType="{x:Type Border}">
-            <Setter Property="Background" Value="#21152D"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="0"/>
             <Setter Property="Opacity" Value="0"/>
             <Setter Property="IsHitTestVisible" Value="False"/>
         </Style>
