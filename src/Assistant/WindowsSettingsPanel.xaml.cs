@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Linq;
 using System.IO;
 using System.Diagnostics;
@@ -21,6 +22,13 @@ public sealed record TaskManagerProcessView(int ProcessId, string Name, string D
 
 public partial class WindowsSettingsPanel : UserControl
 {
+    private sealed class ExpanderAnimationState
+    {
+        public long Generation { get; set; }
+    }
+
+    private static readonly ConditionalWeakTable<Expander, ExpanderAnimationState> ExpanderAnimationStates = new();
+
     private void WindowsExpander_Expanded(object sender, RoutedEventArgs e)
     {
         if (sender is Expander expander)
@@ -35,6 +43,9 @@ public partial class WindowsSettingsPanel : UserControl
 
     private static void AnimateExpanderContent(Expander expander, bool expanded)
     {
+        var animationState = ExpanderAnimationStates.GetValue(expander, static _ => new ExpanderAnimationState());
+        var generation = ++animationState.Generation;
+
         expander.ApplyTemplate();
         if (expander.Template?.FindName("ExpandSite", expander) is not ContentPresenter presenter)
             return;
@@ -71,7 +82,7 @@ public partial class WindowsSettingsPanel : UserControl
 
         opacityAnimation.Completed += (_, _) =>
         {
-            if (expander.IsExpanded != expanded)
+            if (animationState.Generation != generation || expander.IsExpanded != expanded)
                 return;
 
             presenter.BeginAnimation(UIElement.OpacityProperty, null);
@@ -86,18 +97,37 @@ public partial class WindowsSettingsPanel : UserControl
         transform.BeginAnimation(TranslateTransform.YProperty, offsetAnimation);
     }
 
+    private sealed class AnimatedVisibilityState
+    {
+        public long Generation { get; set; }
+    }
+
+    private static readonly ConditionalWeakTable<FrameworkElement, AnimatedVisibilityState> AnimatedVisibilityStates = new();
+
     private static void SetAnimatedVisibility(FrameworkElement element, Visibility visibility)
     {
+        var state = AnimatedVisibilityStates.GetValue(element, static _ => new AnimatedVisibilityState());
+        var generation = ++state.Generation;
         var shouldShow = visibility == Visibility.Visible;
         var isVisible = element.Visibility == Visibility.Visible;
         var currentOpacity = element.Opacity;
 
-        if (shouldShow && isVisible && currentOpacity >= 0.999)
-            return;
-        if (!shouldShow && !isVisible)
-            return;
-
+        // Read the animated value before removing the clock, then always cancel the previous
+        // transition before any early return. This prevents a stale fade-out hiding a reopened panel.
         element.BeginAnimation(UIElement.OpacityProperty, null);
+
+        if (shouldShow && isVisible && currentOpacity >= 0.999)
+        {
+            element.Opacity = 1;
+            return;
+        }
+
+        if (!shouldShow && !isVisible)
+        {
+            element.Opacity = 1;
+            return;
+        }
+
         if (shouldShow)
         {
             if (!isVisible)
@@ -111,6 +141,9 @@ public partial class WindowsSettingsPanel : UserControl
             };
             fadeIn.Completed += (_, _) =>
             {
+                if (state.Generation != generation || element.Visibility != Visibility.Visible)
+                    return;
+
                 element.BeginAnimation(UIElement.OpacityProperty, null);
                 element.Opacity = 1;
             };
@@ -125,6 +158,9 @@ public partial class WindowsSettingsPanel : UserControl
         };
         fadeOut.Completed += (_, _) =>
         {
+            if (state.Generation != generation || element.Visibility != Visibility.Visible)
+                return;
+
             element.BeginAnimation(UIElement.OpacityProperty, null);
             element.Visibility = Visibility.Collapsed;
             element.Opacity = 1;
