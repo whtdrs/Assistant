@@ -106,6 +106,8 @@
         </Style>
 
         <Style x:Key="VpnServersExpander" TargetType="{x:Type Expander}">
+            <EventSetter Event="Expanded" Handler="VpnExpander_Expanded"/>
+            <EventSetter Event="Collapsed" Handler="VpnExpander_Collapsed"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding HideServerSettings}" Value="True">
                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -139,18 +141,16 @@
                                 </StackPanel>
                             </ToggleButton>
                             <ContentPresenter x:Name="ExpandSite" ContentSource="Content"
-                                              Visibility="Collapsed" Margin="0,5,0,0"/>
+                                              Visibility="Collapsed" Opacity="0" Margin="0,5,0,0">
+                                <ContentPresenter.RenderTransform>
+                                    <TranslateTransform Y="-6"/>
+                                </ContentPresenter.RenderTransform>
+                            </ContentPresenter>
                         </StackPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsExpanded" Value="True">
                                 <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/>
                                 <Setter TargetName="ChevronGlyph" Property="Data" Value="M 2,7 L 6,3 L 10,7"/>
-                                <Trigger.EnterActions><BeginStoryboard><Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName="ExpandSite" Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.22"/>
-                                    <DoubleAnimation Storyboard.TargetName="ExpandSite" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="-6" To="0" Duration="0:0:0.28">
-                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
-                                    </DoubleAnimation>
-                                </Storyboard></BeginStoryboard></Trigger.EnterActions>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
