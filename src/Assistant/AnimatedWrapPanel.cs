@@ -80,7 +80,7 @@ public sealed class AnimatedWrapPanel : Panel
             child.Arrange(new Rect(location, desired));
             nextPositions[child] = location;
 
-            if (_hasArranged && SystemParameters.ClientAreaAnimation && _lastPositions.TryGetValue(child, out var previous))
+            if (_hasArranged && _lastPositions.TryGetValue(child, out var previous))
             {
                 var transform = child.RenderTransform as TranslateTransform;
                 if (transform is null)
@@ -114,7 +114,7 @@ public sealed class AnimatedWrapPanel : Panel
                     transform.BeginAnimation(TranslateTransform.YProperty, yAnimation, HandoffBehavior.SnapshotAndReplace);
                 }
             }
-            else if (_hasArranged && SystemParameters.ClientAreaAnimation)
+            else if (_hasArranged)
             {
                 var transform = new TranslateTransform(9, 0);
                 child.RenderTransform = transform;
