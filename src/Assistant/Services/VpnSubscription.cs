@@ -21,6 +21,20 @@ public sealed record VpnSubscription(
     public string RoutingProcessNames { get; init; } = string.Empty;
     public IReadOnlyList<VpnRoutingRule> ImportedRoutingRules { get; init; } = Array.Empty<VpnRoutingRule>();
     public bool IsExpanded { get; set; }
+    public long? TrafficUploadBytes { get; init; }
+    public long? TrafficDownloadBytes { get; init; }
+    public long? TrafficTotalBytes { get; init; }
+    public DateTimeOffset? ExpiresAt { get; init; }
+
+    [JsonIgnore]
+    public long? TrafficUsedBytes => TrafficUploadBytes is { } upload && TrafficDownloadBytes is { } download
+        ? upload + download
+        : null;
+
+    [JsonIgnore]
+    public double? TrafficUsagePercent => TrafficUsedBytes is { } used && TrafficTotalBytes is > 0
+        ? Math.Clamp((double)used / TrafficTotalBytes.Value * 100d, 0d, 100d)
+        : null;
 
     [JsonIgnore]
     public bool HasImportedRoutingRules => ImportedRoutingRules.Count > 0;
