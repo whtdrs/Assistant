@@ -115,8 +115,11 @@ public static class ClashYamlImporter
         if (GetNode(root, "rule-providers") is not null || GetNode(root, "proxy-groups") is not null)
             throw new NotSupportedException("Clash rule-providers и proxy-groups пока не поддерживаются.");
 
-        if (GetNode(root, "rules") is not YamlSequenceNode rules)
+        var rulesNode = GetNode(root, "rules");
+        if (rulesNode is null)
             return Array.Empty<VpnRoutingRule>();
+        if (rulesNode is not YamlSequenceNode rules)
+            throw new InvalidOperationException("Clash rules должен быть YAML-массивом.");
         if (rules.Children.Count > 256)
             throw new InvalidOperationException("Clash содержит более 256 правил маршрутизации.");
 
