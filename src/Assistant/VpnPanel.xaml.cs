@@ -791,6 +791,12 @@ public partial class VpnPanel : UserControl
         if (_isRefreshing || _isPinging || _subscriptions.Count == 0)
             return;
 
+        // Keep each subscription's disclosure state while ping results replace the
+        // server collections and RefreshList rebuilds the subscription item containers.
+        var expandedSubscriptions = _subscriptions.ToDictionary(
+            subscription => subscription.Id,
+            subscription => subscription.IsExpanded);
+
         _isPinging = true;
         _pingCancellation?.Cancel();
         _pingCancellation?.Dispose();
@@ -844,7 +850,13 @@ public partial class VpnPanel : UserControl
                         };
                     })
                     .ToList();
-                ReplaceSubscription(subscription with { Servers = updatedServers });
+                var wasExpanded = expandedSubscriptions.TryGetValue(
+                    subscription.Id, out var expanded) && expanded;
+                ReplaceSubscription(subscription with
+                {
+                    Servers = updatedServers,
+                    IsExpanded = wasExpanded
+                });
             }
 
             _store.Save(_subscriptions);
