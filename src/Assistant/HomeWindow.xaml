@@ -244,22 +244,27 @@
 
                 <StackPanel Grid.Row="3">
                     <Button x:Name="DashboardNavigationButton" Style="{StaticResource NavigationButtonStyle}" Background="#1B1028" Foreground="#E9D5FF" Click="Dashboard_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="⌂" FontSize="19" Foreground="#C084FC" Margin="0,0,13,0"/>
-                            <TextBlock Text="Главная" FontWeight="SemiBold"/>
-                        </StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="⌂" FontSize="19" Foreground="#C084FC"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="Главная" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                        </Grid>
                     </Button>
                     <Button x:Name="WindowsSettingsNavigationButton" Style="{StaticResource NavigationButtonStyle}" Click="WindowsSettings_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="⚙" FontSize="16" Foreground="#C084FC" Margin="1,0,14,0"/>
-                            <TextBlock Text="Настройка Windows" FontWeight="SemiBold"/>
-                        </StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="⚙" FontSize="17" Foreground="#C084FC"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="Настройка Windows" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                        </Grid>
                     </Button>
                     <Button x:Name="VpnNavigationButton" Style="{StaticResource NavigationButtonStyle}" Click="Vpn_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <Viewbox Width="18" Height="18" Margin="1,0,14,0" Stretch="Uniform"><Path Data="M 10,1 L 18,4 V 9.5 C 18,14.2 14.8,17.4 10,20 C 5.2,17.4 2,14.2 2,9.5 V 4 Z M 6.5,10 L 9,12.5 L 13.8,7.8" Fill="Transparent" Stroke="#C084FC" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Viewbox>
-                            <TextBlock Text="VPN" FontWeight="SemiBold"/>
-                        </StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Viewbox Grid.Column="0" Width="18" Height="18" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"><Path Data="M 10,1 L 18,4 V 9.5 C 18,14.2 14.8,17.4 10,20 C 5.2,17.4 2,14.2 2,9.5 V 4 Z M 6.5,10 L 9,12.5 L 13.8,7.8" Fill="Transparent" Stroke="#C084FC" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Viewbox>
+                            <TextBlock Grid.Column="1" Text="VPN" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                        </Grid>
                     </Button>
                 </StackPanel>
 
