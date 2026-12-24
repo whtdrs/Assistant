@@ -81,6 +81,7 @@ public sealed class SingBoxConfigBuilder
                 new JsonObject
                 {
                     ["process_name"] = new JsonArray(processNames.Select(name => (JsonNode?)JsonValue.Create(name)).ToArray()),
+                    ["action"] = "route",
                     ["outbound"] = "direct"
                 }
             };
