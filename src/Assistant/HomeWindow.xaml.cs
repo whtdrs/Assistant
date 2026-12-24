@@ -32,10 +32,13 @@ public partial class HomeWindow : Window
     private readonly Queue<double> _cpuHistory = new();
     private readonly Queue<double> _gpuHistory = new();
     private readonly Queue<double> _ramHistory = new();
+    private UIElement? _activeContentPanel;
+    private CancellationTokenSource? _navigationTransition;
 
     public HomeWindow(AuthSession session)
     {
         InitializeComponent();
+        _activeContentPanel = DashboardPanel;
         _session = session;
         SidebarUsernameText.Text = session.Username;
         UsernameInput.Text = session.Username;
@@ -150,74 +153,129 @@ public partial class HomeWindow : Window
         AuthSessionStore.Save(_session);
     }
 
-    private void Dashboard_Click(object sender, RoutedEventArgs e)
+    private async void Dashboard_Click(object sender, RoutedEventArgs e)
     {
-        DashboardPanel.Visibility = Visibility.Visible;
-        SettingsPanel.Visibility = Visibility.Collapsed;
-        WindowsSettingsPanelView.Visibility = Visibility.Collapsed;
-        VpnPanelView.Visibility = Visibility.Collapsed;
-        DashboardNavigationButton.Background = new SolidColorBrush(Color.FromRgb(27, 16, 40));
-        DashboardNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(233, 213, 255));
-        WindowsSettingsNavigationButton.Background = Brushes.Transparent;
-        WindowsSettingsNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(191, 180, 201));
-        VpnNavigationButton.Background = Brushes.Transparent;
-        VpnNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(191, 180, 201));
+        await NavigateToPanelAsync(DashboardPanel);
+        UpdateNavigationSelection(DashboardNavigationButton);
     }
 
-    private void WindowsSettings_Click(object sender, RoutedEventArgs e)
+    private async void WindowsSettings_Click(object sender, RoutedEventArgs e)
     {
-        DashboardPanel.Visibility = Visibility.Collapsed;
-        SettingsPanel.Visibility = Visibility.Collapsed;
-        VpnPanelView.Visibility = Visibility.Collapsed;
-        WindowsSettingsPanelView.Visibility = Visibility.Visible;
-        DashboardNavigationButton.Background = Brushes.Transparent;
-        DashboardNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(191, 180, 201));
-        WindowsSettingsNavigationButton.Background = new SolidColorBrush(Color.FromRgb(27, 16, 40));
-        WindowsSettingsNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(233, 213, 255));
-        VpnNavigationButton.Background = Brushes.Transparent;
-        VpnNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(191, 180, 201));
+        await NavigateToPanelAsync(WindowsSettingsPanelView);
+        UpdateNavigationSelection(WindowsSettingsNavigationButton);
     }
 
-    private void Vpn_Click(object sender, RoutedEventArgs e)
+    private async void Vpn_Click(object sender, RoutedEventArgs e)
     {
-        DashboardPanel.Visibility = Visibility.Collapsed;
-        SettingsPanel.Visibility = Visibility.Collapsed;
-        WindowsSettingsPanelView.Visibility = Visibility.Collapsed;
-        VpnPanelView.Visibility = Visibility.Visible;
-        DashboardNavigationButton.Background = Brushes.Transparent;
-        DashboardNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(191, 180, 201));
-        WindowsSettingsNavigationButton.Background = Brushes.Transparent;
-        WindowsSettingsNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(191, 180, 201));
-        VpnNavigationButton.Background = new SolidColorBrush(Color.FromRgb(27, 16, 40));
-        VpnNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(233, 213, 255));
+        await NavigateToPanelAsync(VpnPanelView);
+        UpdateNavigationSelection(VpnNavigationButton);
     }
 
-    private void Settings_Click(object sender, RoutedEventArgs e)
+    private async void Settings_Click(object sender, RoutedEventArgs e)
     {
-        var openingSettings = SettingsPanel.Visibility != Visibility.Visible;
-        DashboardPanel.Visibility = Visibility.Collapsed;
-        WindowsSettingsPanelView.Visibility = Visibility.Collapsed;
-        VpnPanelView.Visibility = Visibility.Collapsed;
-        SettingsPanel.Visibility = openingSettings ? Visibility.Visible : Visibility.Collapsed;
-        DashboardNavigationButton.Background = Brushes.Transparent;
-        DashboardNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(191, 180, 201));
-        WindowsSettingsNavigationButton.Background = Brushes.Transparent;
-        WindowsSettingsNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(191, 180, 201));
-        VpnNavigationButton.Background = Brushes.Transparent;
-        VpnNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(191, 180, 201));
-
+        var openingSettings = _activeContentPanel != SettingsPanel;
         if (openingSettings)
         {
             UsernameInput.Text = _session.Username;
             SettingsStatusText.Text = _avatarLoadError ?? string.Empty;
             NewPasswordInput.Clear();
             ConfirmNewPasswordInput.Clear();
+            await NavigateToPanelAsync(SettingsPanel);
+            UpdateNavigationSelection(null);
+            return;
         }
-        else
+
+        await NavigateToPanelAsync(DashboardPanel);
+        UpdateNavigationSelection(DashboardNavigationButton);
+    }
+
+    private void UpdateNavigationSelection(Button? selectedButton)
+    {
+        var activeBackground = new SolidColorBrush(Color.FromRgb(27, 16, 40));
+        var activeForeground = new SolidColorBrush(Color.FromRgb(233, 213, 255));
+        var inactiveForeground = new SolidColorBrush(Color.FromRgb(191, 180, 201));
+
+        foreach (var button in new[] { DashboardNavigationButton, WindowsSettingsNavigationButton, VpnNavigationButton })
         {
-            DashboardPanel.Visibility = Visibility.Visible;
-            DashboardNavigationButton.Background = new SolidColorBrush(Color.FromRgb(27, 16, 40));
-            DashboardNavigationButton.Foreground = new SolidColorBrush(Color.FromRgb(233, 213, 255));
+            button.Background = ReferenceEquals(button, selectedButton) ? activeBackground : Brushes.Transparent;
+            button.Foreground = ReferenceEquals(button, selectedButton) ? activeForeground : inactiveForeground;
+        }
+    }
+
+    private async Task NavigateToPanelAsync(UIElement target)
+    {
+        if (ReferenceEquals(_activeContentPanel, target) && target.Visibility == Visibility.Visible)
+            return;
+
+        _navigationTransition?.Cancel();
+        _navigationTransition?.Dispose();
+        var transition = new CancellationTokenSource();
+        _navigationTransition = transition;
+        var token = transition.Token;
+
+        UIElement[] panels = [DashboardPanel, SettingsPanel, WindowsSettingsPanelView, VpnPanelView];
+        var outgoing = _activeContentPanel;
+
+        // Normalize an interrupted transition before starting the next one.
+        foreach (var panel in panels)
+        {
+            panel.BeginAnimation(OpacityProperty, null);
+            panel.BeginAnimation(TranslateTransform.XProperty, null);
+            panel.Opacity = 1;
+            panel.RenderTransform = Transform.Identity;
+            if (!ReferenceEquals(panel, outgoing) && !ReferenceEquals(panel, target))
+                panel.Visibility = Visibility.Collapsed;
+        }
+
+        if (outgoing is not null && !ReferenceEquals(outgoing, target))
+        {
+            var exitEase = new CubicEase { EasingMode = EasingMode.EaseIn };
+            outgoing.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(150))
+            {
+                EasingFunction = exitEase,
+                FillBehavior = FillBehavior.HoldEnd
+            });
+            outgoing.RenderTransform = new TranslateTransform();
+            outgoing.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(0, -9, TimeSpan.FromMilliseconds(180)) { EasingFunction = exitEase });
+        }
+
+        target.Visibility = Visibility.Visible;
+        target.Opacity = 0;
+        target.RenderTransform = new TranslateTransform(13, 0);
+        target.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(340))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            BeginTime = TimeSpan.FromMilliseconds(25),
+            FillBehavior = FillBehavior.HoldEnd
+        });
+        target.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
+            new DoubleAnimation(13, 0, TimeSpan.FromMilliseconds(390))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+
+        _activeContentPanel = target;
+
+        try
+        {
+            await Task.Delay(195, token);
+            if (outgoing is not null && !ReferenceEquals(outgoing, target))
+            {
+                outgoing.Visibility = Visibility.Collapsed;
+                outgoing.BeginAnimation(OpacityProperty, null);
+                outgoing.RenderTransform = Transform.Identity;
+                outgoing.Opacity = 1;
+            }
+
+            await Task.Delay(235, token);
+            target.BeginAnimation(OpacityProperty, null);
+            target.RenderTransform = Transform.Identity;
+            target.Opacity = 1;
+        }
+        catch (OperationCanceledException)
+        {
+            // The next navigation request takes ownership and normalizes all panels.
         }
     }
 
