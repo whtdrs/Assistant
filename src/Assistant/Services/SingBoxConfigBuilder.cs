@@ -75,11 +75,24 @@ public sealed class SingBoxConfigBuilder
             var processNames = (routingProcessNames ?? string.Empty)
                 .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(name =>
+                {
+                    try
+                    {
+                        return VpnRoutingRule.Create(
+                            VpnRoutingMatchType.ProcessName, name, VpnRoutingAction.Direct).Value;
+                    }
+                    catch (ArgumentException exception)
+                    {
+                        throw new InvalidOperationException(
+                            "Список процессов маршрутизации содержит недопустимое имя.", exception);
+                    }
+                })
                 .ToArray();
             if (processNames.Length == 0)
                 throw new InvalidOperationException("Для маршрутизации укажите хотя бы одно имя процесса (например, telegram.exe).");
-            if (processNames.Length > 128 || processNames.Any(name => name.Length > 128 || name.Contains('\\') || name.Contains('/') || name.Any(char.IsControl) || name.Contains('*') || name.Contains('?')))
-                throw new InvalidOperationException("Список процессов маршрутизации содержит недопустимое имя или превышает 128 процессов.");
+            if (processNames.Length > 128)
+                throw new InvalidOperationException("Список процессов маршрутизации не может превышать 128 процессов.");
             route["rules"] = new JsonArray
             {
                 new JsonObject
