@@ -26,8 +26,8 @@ public static class VpnReconnectCandidateSelector
         ArgumentNullException.ThrowIfNull(left);
         ArgumentNullException.ThrowIfNull(right);
 
-        return !string.IsNullOrWhiteSpace(left.SourceSubscriptionId) &&
-            string.Equals(left.SourceSubscriptionId, right.SourceSubscriptionId, StringComparison.OrdinalIgnoreCase) &&
+        return string.Equals(left.SourceSubscriptionId ?? string.Empty,
+                right.SourceSubscriptionId ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(
                 VpnServerIdentity.CreateFingerprint(left.Address),
                 VpnServerIdentity.CreateFingerprint(right.Address),
