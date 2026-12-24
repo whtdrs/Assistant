@@ -215,12 +215,6 @@ public partial class VpnPanel : UserControl
         var token = transition.Token;
 
         VpnSettingsView.BeginAnimation(UIElement.OpacityProperty, null);
-        if (VpnSettingsView.RenderTransform is TranslateTransform currentTransform)
-        {
-            currentTransform.BeginAnimation(TranslateTransform.XProperty, null);
-            currentX = currentTransform.X;
-        }
-
         if (visible)
         {
             if (VpnSettingsView.Visibility != Visibility.Visible)
