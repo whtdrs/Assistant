@@ -668,7 +668,7 @@
                                                                 </TextBlock.Style>
                                                             </TextBlock>
                                                             <ProgressBar Minimum="0" Maximum="100"
-                                                                         Value="{Binding TrafficUsagePercent}"
+                                                                         Value="{Binding TrafficUsagePercent, Mode=OneWay}"
                                                                          Height="4" Margin="0,5,0,0"
                                                                          Background="#24172F" Foreground="#A855F7"
                                                                          BorderThickness="0">
