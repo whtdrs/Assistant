@@ -115,6 +115,10 @@ public static class ClashYamlImporter
         if (GetNode(root, "rule-providers") is not null || GetNode(root, "proxy-groups") is not null)
             throw new NotSupportedException("Clash rule-providers и proxy-groups пока не поддерживаются.");
 
+        var mode = GetString(root, "mode");
+        if (mode is not null && !mode.Equals("rule", StringComparison.OrdinalIgnoreCase))
+            throw new NotSupportedException("Импорт правил Clash поддерживает только mode: rule.");
+
         var rulesNode = GetNode(root, "rules");
         if (rulesNode is null)
             return Array.Empty<VpnRoutingRule>();
