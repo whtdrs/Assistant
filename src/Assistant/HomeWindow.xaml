@@ -35,11 +35,20 @@
                             <Border x:Name="NavBorder" Background="{TemplateBinding Background}" CornerRadius="10"/>
                             <Border x:Name="NavHoverSurface" Background="#100B18" CornerRadius="10" Opacity="0" IsHitTestVisible="False"/>
                             <Border x:Name="NavPressedSurface" Background="#1B1028" CornerRadius="10" Opacity="0" IsHitTestVisible="False"/>
+                            <Border x:Name="NavFocusSurface" BorderBrush="#A855F7" BorderThickness="1" CornerRadius="10" Opacity="0" IsHitTestVisible="False"/>
                             <ContentPresenter x:Name="NavContent"
                                               VerticalAlignment="Center"
                                               Margin="{TemplateBinding Padding}"/>
                         </Grid>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="NavFocusSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="NavFocusSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                </Storyboard></BeginStoryboard></Trigger.ExitActions>
+                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Trigger.EnterActions><BeginStoryboard><Storyboard>
                                     <DoubleAnimation Storyboard.TargetName="NavHoverSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
@@ -153,10 +162,19 @@
                         <Grid>
                             <Border x:Name="ActionBorder" Background="{TemplateBinding Background}" CornerRadius="9"/>
                             <Border x:Name="ActionHoverSurface" Background="#FFFFFF" CornerRadius="9" Opacity="0" IsHitTestVisible="False"/>
+                            <Border x:Name="ActionFocusSurface" BorderBrush="#A855F7" BorderThickness="1" CornerRadius="9" Opacity="0" IsHitTestVisible="False"/>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                               Margin="{TemplateBinding Padding}"/>
                         </Grid>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="ActionFocusSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="ActionFocusSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                </Storyboard></BeginStoryboard></Trigger.ExitActions>
+                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Trigger.EnterActions><BeginStoryboard><Storyboard>
                                     <DoubleAnimation Storyboard.TargetName="ActionHoverSurface" Storyboard.TargetProperty="Opacity" To="0.10" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
@@ -265,9 +283,18 @@
                                     <Border Background="Transparent" CornerRadius="7"/>
                                     <Border x:Name="SettingsHoverSurface" Background="#1B1028" CornerRadius="7" Opacity="0" IsHitTestVisible="False"/>
                                     <Border x:Name="SettingsPressedSurface" Background="#2B1740" CornerRadius="7" Opacity="0" IsHitTestVisible="False"/>
+                                    <Border x:Name="SettingsFocusSurface" BorderBrush="#A855F7" BorderThickness="1" CornerRadius="7" Opacity="0" IsHitTestVisible="False"/>
                                     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Grid>
                                 <ControlTemplate.Triggers>
+                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                        <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SettingsFocusSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14"/>
+                                        </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                        <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SettingsFocusSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                        </Storyboard></BeginStoryboard></Trigger.ExitActions>
+                                    </Trigger>
                                     <Trigger Property="IsMouseOver" Value="True">
                                         <Trigger.EnterActions><BeginStoryboard><Storyboard>
                                             <DoubleAnimation Storyboard.TargetName="SettingsHoverSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
@@ -300,9 +327,18 @@
                                     <Border Background="Transparent" CornerRadius="7"/>
                                     <Border x:Name="SignOutHoverSurface" Background="#1B1028" CornerRadius="7" Opacity="0" IsHitTestVisible="False"/>
                                     <Border x:Name="SignOutPressedSurface" Background="#2B1740" CornerRadius="7" Opacity="0" IsHitTestVisible="False"/>
+                                    <Border x:Name="SignOutFocusSurface" BorderBrush="#A855F7" BorderThickness="1" CornerRadius="7" Opacity="0" IsHitTestVisible="False"/>
                                     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Grid>
                                 <ControlTemplate.Triggers>
+                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                        <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SignOutFocusSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14"/>
+                                        </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                        <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SignOutFocusSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                        </Storyboard></BeginStoryboard></Trigger.ExitActions>
+                                    </Trigger>
                                     <Trigger Property="IsMouseOver" Value="True">
                                         <Trigger.EnterActions><BeginStoryboard><Storyboard>
                                             <DoubleAnimation Storyboard.TargetName="SignOutHoverSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
