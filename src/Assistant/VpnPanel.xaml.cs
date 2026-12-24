@@ -1736,6 +1736,14 @@ public partial class VpnPanel : UserControl
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         actions.Children.Add(cancel);
         actions.Children.Add(save);
+        var editorError = new TextBlock
+        {
+            Foreground = new SolidColorBrush(Color.FromRgb(248, 113, 113)),
+            FontSize = 10,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 12),
+            Visibility = Visibility.Collapsed
+        };
         var content = new StackPanel { Margin = new Thickness(20) };
         content.Children.Add(new TextBlock { Text = subscription.Name, Foreground = Brushes.White, FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 16) });
         content.Children.Add(enabled);
@@ -1744,21 +1752,20 @@ public partial class VpnPanel : UserControl
         content.Children.Add(note);
         content.Children.Add(ignoreImported);
         content.Children.Add(importNote);
+        content.Children.Add(editorError);
         content.Children.Add(actions);
-        var dialog = new Window
-        {
-            Title = "Маршрутизация подписки", Width = 560, SizeToContent = SizeToContent.Height,
-            MinHeight = 360, MaxHeight = 620, WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Owner = Window.GetWindow(this), Background = new SolidColorBrush(Color.FromRgb(5, 4, 7)),
-            Foreground = Brushes.White, ResizeMode = ResizeMode.NoResize, Content = content
-        };
+        VpnModalContent.Content = content;
+        VpnModalOverlay.Visibility = Visibility.Visible;
+        VpnModalOverlay.Focus();
+        cancel.Click += (_, _) => CloseSubscriptionEditor();
         save.Click += (_, _) =>
         {
             var names = processNames.Text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (enabled.IsChecked == true && names.Length == 0 &&
                 (importedRuleCount == 0 || ignoreImported.IsChecked == true))
             {
-                MessageBox.Show(dialog, "Укажите хотя бы один .exe-процесс или добавьте подписку с поддерживаемыми правилами маршрутизации.", "Assistant VPN", MessageBoxButton.OK, MessageBoxImage.Information);
+                editorError.Text = "Укажите хотя бы один .exe-процесс или добавьте подписку с поддерживаемыми правилами маршрутизации.";
+                editorError.Visibility = Visibility.Visible;
                 return;
             }
             var index = _subscriptions.FindIndex(item => item.Id == subscription.Id);
@@ -1786,10 +1793,10 @@ public partial class VpnPanel : UserControl
             catch
             {
                 _subscriptions[index] = previous;
-                MessageBox.Show(dialog, "Не удалось сохранить настройки маршрутизации.", "Assistant VPN", MessageBoxButton.OK, MessageBoxImage.Error);
+                editorError.Text = "Не удалось сохранить настройки маршрутизации. Предыдущие значения восстановлены.";
+                editorError.Visibility = Visibility.Visible;
             }
         };
-        dialog.ShowDialog();
     }
 
     private void SubscriptionMenuPin_Click(object sender, RoutedEventArgs e)
