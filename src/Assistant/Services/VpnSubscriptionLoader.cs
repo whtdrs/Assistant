@@ -56,6 +56,11 @@ public sealed class VpnSubscriptionLoader
 
     public async Task<IReadOnlyList<VpnServer>> LoadAsync(
         VpnSubscription subscription,
+        CancellationToken cancellationToken = default) =>
+        (await LoadWithRoutingAsync(subscription, cancellationToken)).Servers;
+
+    public async Task<VpnSubscriptionLoadResult> LoadWithRoutingAsync(
+        VpnSubscription subscription,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(subscription);
@@ -114,7 +119,7 @@ public sealed class VpnSubscriptionLoader
         else
             text = address;
 
-        return ParseContent(text, subscription.Id.ToString("D"));
+        return ParseContentWithRouting(text, subscription.Id.ToString("D"));
     }
 
     private async Task<string> DownloadAsync(
@@ -193,7 +198,7 @@ public sealed class VpnSubscriptionLoader
         throw new InvalidOperationException("Не удалось загрузить подписку.");
     }
 
-    private static IReadOnlyList<VpnServer> ParseContent(string content, string sourceId)
+    private static VpnSubscriptionLoadResult ParseContentWithRouting(string content, string sourceId)
     {
         var candidate = content.Trim().Trim('\uFEFF');
         if (candidate.Length == 0)
@@ -210,13 +215,13 @@ public sealed class VpnSubscriptionLoader
             var oversizedDecoded = TryDecodeBase64(candidate);
             if (oversizedDecoded is null)
                 throw new InvalidOperationException("Содержимое VPN-подписки превышает допустимый размер 2 МБ.");
-            return ParseDecodedContent(oversizedDecoded, sourceId);
+            return ParseDecodedContentWithRouting(oversizedDecoded, sourceId);
         }
 
-        return ParseDecodedContent(candidate, sourceId, allowBase64: true);
+        return ParseDecodedContentWithRouting(candidate, sourceId, allowBase64: true);
     }
 
-    private static IReadOnlyList<VpnServer> ParseDecodedContent(
+    private static VpnSubscriptionLoadResult ParseDecodedContentWithRouting(
         string content,
         string sourceId,
         bool allowBase64 = false)
@@ -229,22 +234,30 @@ public sealed class VpnSubscriptionLoader
             throw new InvalidOperationException("Содержимое VPN-подписки превышает допустимый размер 2 МБ.");
 
         if (candidate.StartsWith("{", StringComparison.Ordinal))
-            return SingBoxJsonImporter.Parse(candidate, sourceId);
+        {
+            var servers = SingBoxJsonImporter.Parse(candidate, sourceId, allowRouting: true);
+            var routingRules = candidate.Contains("\\"route\\"", StringComparison.Ordinal)
+                ? SingBoxRoutingImporter.Parse(candidate)
+                : Array.Empty<VpnRoutingRule>();
+            return new VpnSubscriptionLoadResult(servers, routingRules);
+        }
         if (LooksLikeClashYaml(candidate))
-            return ClashYamlImporter.Parse(candidate, sourceId);
+            return new VpnSubscriptionLoadResult(
+                ClashYamlImporter.Parse(candidate, sourceId),
+                Array.Empty<VpnRoutingRule>());
 
         var lines = candidate.Split(new[] { '\r', '\n' },
             StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
         var parsed = ParseLines(lines, sourceId);
         if (parsed.Count > 0)
-            return parsed;
+            return new VpnSubscriptionLoadResult(parsed, Array.Empty<VpnRoutingRule>());
 
         if (allowBase64)
         {
             var decoded = TryDecodeBase64(candidate);
             if (decoded is not null)
-                return ParseDecodedContent(decoded, sourceId);
+                return ParseDecodedContentWithRouting(decoded, sourceId);
         }
 
         throw new InvalidOperationException(
