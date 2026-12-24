@@ -425,20 +425,22 @@ public sealed class VpnEngineService : IVpnEngine, IVpnReconnectFailover
             string.Equals(VpnServerIdentity.CreateFingerprint(candidate.Address), fingerprint,
                 StringComparison.Ordinal));
 
-        var availableFingerprints = availableServers
+        var refreshedCandidates = availableServers
             .Where(candidate => candidate is not null &&
                 string.Equals(candidate.SourceSubscriptionId, subscriptionId.ToString("D"),
                     StringComparison.OrdinalIgnoreCase))
-            .Select(candidate => VpnServerIdentity.CreateFingerprint(candidate.Address))
-            .ToHashSet(StringComparer.Ordinal);
-        var currentFallbacks = Volatile.Read(ref _reconnectFallbackServers);
-        var retainedFallbacks = currentFallbacks
-            .Where(candidate => availableFingerprints.Contains(VpnServerIdentity.CreateFingerprint(candidate.Address)))
+            .GroupBy(candidate => VpnServerIdentity.CreateFingerprint(candidate.Address), StringComparer.Ordinal)
+            .Select(group => group.First())
             .ToArray();
-        Volatile.Write(ref _reconnectFallbackServers, retainedFallbacks);
 
         if (stillAvailable)
+        {
+            // Refresh the complete candidate set, not only the old entries. This makes
+            // newly added subscription endpoints available to the next recovery cycle
+            // while dropping endpoints removed by the provider.
+            Volatile.Write(ref _reconnectFallbackServers, refreshedCandidates);
             return;
+        }
 
         // A successful subscription refresh removed or changed the selected endpoint.
         // Do not let a reconnect use credentials that are no longer in the subscription.
