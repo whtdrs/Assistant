@@ -10,7 +10,7 @@ using System.Security.Principal;
 
 namespace Assistant.Services;
 
-public sealed class VpnEngineService : IVpnEngine
+public sealed class VpnEngineService : IVpnEngine, IVpnReconnectFailover
 {
     private static readonly JsonSerializerOptions JsonOptions =
         new(JsonSerializerDefaults.Web);
@@ -38,6 +38,7 @@ public sealed class VpnEngineService : IVpnEngine
     private volatile bool _disposed;
     private volatile bool _intentionalDisconnect;
     private VpnServer? _lastServer;
+    private VpnServer[] _reconnectFallbackServers = Array.Empty<VpnServer>();
     private CancellationTokenSource? _reconnectCancellation;
     private CancellationTokenSource? _connectionPreparationCancellation;
     private long _connectionIntentGeneration;
@@ -373,6 +374,7 @@ public sealed class VpnEngineService : IVpnEngine
                 return;
 
             Volatile.Write(ref _lastServer, null);
+            Volatile.Write(ref _reconnectFallbackServers, Array.Empty<VpnServer>());
             if (!IsConnected)
                 preparationCancellation = _connectionPreparationCancellation;
         }
@@ -429,6 +431,35 @@ public sealed class VpnEngineService : IVpnEngine
         // A successful subscription refresh removed or changed the selected endpoint.
         // Do not let a reconnect use credentials that are no longer in the subscription.
         ClearReconnectTarget(server);
+    }
+
+    public void SetReconnectFallbackServers(VpnServer primary, IReadOnlyList<VpnServer> fallbackServers)
+    {
+        ArgumentNullException.ThrowIfNull(primary);
+        ArgumentNullException.ThrowIfNull(fallbackServers);
+
+        var sourceId = primary.SourceSubscriptionId;
+        if (string.IsNullOrWhiteSpace(sourceId))
+        {
+            Volatile.Write(ref _reconnectFallbackServers, Array.Empty<VpnServer>());
+            return;
+        }
+
+        var primaryFingerprint = VpnServerIdentity.CreateFingerprint(primary.Address);
+        var candidates = fallbackServers
+            .Where(candidate => candidate is not null &&
+                string.Equals(candidate.SourceSubscriptionId, sourceId, StringComparison.OrdinalIgnoreCase))
+            .Where(candidate => !string.Equals(
+                VpnServerIdentity.CreateFingerprint(candidate.Address),
+                primaryFingerprint,
+                StringComparison.Ordinal))
+            .GroupBy(candidate => VpnServerIdentity.CreateFingerprint(candidate.Address), StringComparer.Ordinal)
+            .Select(group => group.First())
+            .OrderBy(candidate => candidate.LatencyMs is > 0 ? 0 : 1)
+            .ThenBy(candidate => candidate.LatencyMs ?? int.MaxValue)
+            .ToArray();
+
+        Volatile.Write(ref _reconnectFallbackServers, candidates);
     }
 
     public void CancelPendingReconnect()
@@ -766,51 +797,67 @@ public sealed class VpnEngineService : IVpnEngine
         using var cancellation = new CancellationTokenSource();
         Volatile.Write(ref _reconnectCancellation, cancellation);
         var attempt = 0;
+        var fallbackServers = Volatile.Read(ref _reconnectFallbackServers);
+        var candidates = new[] { server }.Concat(fallbackServers)
+            .GroupBy(candidate => VpnServerIdentity.CreateFingerprint(candidate.Address), StringComparer.Ordinal)
+            .Select(group => group.First())
+            .ToArray();
+
+        bool IsCurrentReconnectTarget() =>
+            candidates.Any(candidate => ReferenceEquals(Volatile.Read(ref _lastServer), candidate));
 
         try
         {
-            // Keep trying while the user wants automatic recovery. The delay grows
-            // exponentially and then stays capped at one minute; a fixed five-attempt
-            // budget could leave a user's VPN disconnected indefinitely after a brief outage.
+            // Retry the preferred endpoint first, then other endpoints from the same
+            // subscription. Never mix credentials or endpoints from another profile.
             while (true)
             {
                 if (_intentionalDisconnect || cancellation.IsCancellationRequested ||
-                    !ReferenceEquals(Volatile.Read(ref _lastServer), server) ||
+                    !IsCurrentReconnectTarget() ||
                     !VpnSettingsStore.Load().AutoReconnect || _disposed)
-                {
                     return;
-                }
 
                 var delaySeconds = GetReconnectDelaySeconds(attempt);
                 StatusChanged?.Invoke($"Связь потеряна. Повторное подключение через {delaySeconds} с…");
                 await Task.Delay(TimeSpan.FromSeconds(delaySeconds), cancellation.Token);
 
-                // The user can disable auto-reconnect while the backoff delay is running.
                 if (_intentionalDisconnect || cancellation.IsCancellationRequested ||
-                    !ReferenceEquals(Volatile.Read(ref _lastServer), server) ||
+                    !IsCurrentReconnectTarget() ||
                     !VpnSettingsStore.Load().AutoReconnect || _disposed)
-                {
                     return;
+
+                var connected = false;
+                foreach (var candidate in candidates)
+                {
+                    if (_intentionalDisconnect || cancellation.IsCancellationRequested ||
+                        !VpnSettingsStore.Load().AutoReconnect || _disposed)
+                        return;
+
+                    try
+                    {
+                        StatusChanged?.Invoke(candidate == server
+                            ? $"Восстанавливаю VPN · попытка {attempt + 1}…"
+                            : $"Основной сервер недоступен. Пробую резервный: {candidate.Name}…");
+                        await ConnectAsync(candidate, cancellation.Token);
+                        connected = true;
+                        break;
+                    }
+                    catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                    catch (InvalidOperationException) when (IsConnected || _pipe is not null)
+                    {
+                        return;
+                    }
+                    catch (Exception exception)
+                    {
+                        StatusChanged?.Invoke($"Сервер {candidate.Name} недоступен: {exception.Message}");
+                    }
                 }
 
-                try
-                {
-                    StatusChanged?.Invoke($"Восстанавливаю VPN · попытка {attempt + 1}…");
-                    await ConnectAsync(server, cancellation.Token);
+                if (connected)
                     return;
-                }
-                catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-                {
-                    return;
-                }
-                catch (InvalidOperationException) when (IsConnected || _pipe is not null)
-                {
-                    return;
-                }
-                catch (Exception exception)
-                {
-                    StatusChanged?.Invoke($"Не удалось восстановить VPN: {exception.Message}");
-                }
 
                 attempt = Math.Min(attempt + 1, ReconnectDelaysSeconds.Count - 1);
             }
