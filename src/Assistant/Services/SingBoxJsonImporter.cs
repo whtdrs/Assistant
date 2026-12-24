@@ -6,7 +6,8 @@ namespace Assistant.Services;
 /// <summary>
 /// Converts a deliberately small, audited subset of sing-box JSON outbounds
 /// into share links consumed by the existing VPN engines. Configurations with a
-/// route section are rejected until routing semantics can be preserved end to end.
+/// route section are rejected by default; the subscription loader opts in only when
+/// the separate strict routing importer can preserve the supported route subset.
 /// Arbitrary sing-box configuration is never forwarded to the elevated broker.
 /// </summary>
 public static class SingBoxJsonImporter
