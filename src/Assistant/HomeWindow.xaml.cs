@@ -290,49 +290,71 @@ public partial class HomeWindow : Window
         if (ReferenceEquals(_activeContentPanel, target) && target.Visibility == Visibility.Visible)
             return;
 
+        UIElement[] panels = [DashboardPanel, SettingsPanel, WindowsSettingsPanelView, VpnPanelView];
+        var panelStates = panels.ToDictionary(panel => panel, panel => new
+        {
+            IsVisible = panel.Visibility == Visibility.Visible,
+            Opacity = panel.Opacity,
+            OffsetX = (panel.RenderTransform as TranslateTransform)?.X ?? 0
+        });
+
         _navigationTransition?.Cancel();
         _navigationTransition?.Dispose();
         var transition = new CancellationTokenSource();
         _navigationTransition = transition;
         var token = transition.Token;
 
-        UIElement[] panels = [DashboardPanel, SettingsPanel, WindowsSettingsPanelView, VpnPanelView];
         var outgoing = _activeContentPanel;
 
-        // Normalize an interrupted transition before starting the next one.
+        // Preserve the live animated values so rapid navigation reversals do not snap.
         foreach (var panel in panels)
         {
+            var state = panelStates[panel];
             panel.BeginAnimation(OpacityProperty, null);
-            panel.Opacity = 1;
-            panel.RenderTransform = Transform.Identity;
+            panel.Opacity = state.Opacity;
+            panel.RenderTransform = new TranslateTransform(state.OffsetX, 0);
+
             if (!ReferenceEquals(panel, outgoing) && !ReferenceEquals(panel, target))
+            {
                 panel.Visibility = Visibility.Collapsed;
+                panel.Opacity = 1;
+                panel.RenderTransform = Transform.Identity;
+            }
         }
 
         if (outgoing is not null && !ReferenceEquals(outgoing, target))
         {
+            var outgoingState = panelStates[outgoing];
             var exitEase = new CubicEase { EasingMode = EasingMode.EaseIn };
-            outgoing.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(150))
-            {
-                EasingFunction = exitEase,
-                FillBehavior = FillBehavior.HoldEnd
-            });
-            outgoing.RenderTransform = new TranslateTransform();
+            outgoing.BeginAnimation(OpacityProperty,
+                new DoubleAnimation(outgoingState.Opacity, 0, TimeSpan.FromMilliseconds(150))
+                {
+                    EasingFunction = exitEase,
+                    FillBehavior = FillBehavior.HoldEnd
+                });
             outgoing.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
-                new DoubleAnimation(0, -9, TimeSpan.FromMilliseconds(180)) { EasingFunction = exitEase });
+                new DoubleAnimation(outgoingState.OffsetX, -9, TimeSpan.FromMilliseconds(180))
+                {
+                    EasingFunction = exitEase
+                });
         }
 
+        var targetState = panelStates[target];
+        var targetStartsVisible = targetState.IsVisible;
+        var targetStartOpacity = targetStartsVisible ? targetState.Opacity : 0;
+        var targetStartX = targetStartsVisible ? targetState.OffsetX : 13;
         target.Visibility = Visibility.Visible;
-        target.Opacity = 0;
-        target.RenderTransform = new TranslateTransform(13, 0);
-        target.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(340))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-            BeginTime = TimeSpan.FromMilliseconds(25),
-            FillBehavior = FillBehavior.HoldEnd
-        });
+        target.Opacity = targetStartOpacity;
+        target.RenderTransform = new TranslateTransform(targetStartX, 0);
+        target.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(targetStartOpacity, 1, TimeSpan.FromMilliseconds(340))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                BeginTime = targetStartsVisible ? TimeSpan.Zero : TimeSpan.FromMilliseconds(25),
+                FillBehavior = FillBehavior.HoldEnd
+            });
         target.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
-            new DoubleAnimation(13, 0, TimeSpan.FromMilliseconds(390))
+            new DoubleAnimation(targetStartX, 0, TimeSpan.FromMilliseconds(390))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
@@ -357,7 +379,7 @@ public partial class HomeWindow : Window
         }
         catch (OperationCanceledException)
         {
-            // The next navigation request takes ownership and normalizes all panels.
+            // The next navigation request takes ownership and continues from the current visual state.
         }
     }
 
