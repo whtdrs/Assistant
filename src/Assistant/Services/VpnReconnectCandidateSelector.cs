@@ -21,6 +21,19 @@ public static class VpnReconnectCandidateSelector
                 StringComparison.Ordinal));
     }
 
+    public static bool IsSameSubscriptionEndpoint(VpnServer left, VpnServer right)
+    {
+        ArgumentNullException.ThrowIfNull(left);
+        ArgumentNullException.ThrowIfNull(right);
+
+        return !string.IsNullOrWhiteSpace(left.SourceSubscriptionId) &&
+            string.Equals(left.SourceSubscriptionId, right.SourceSubscriptionId, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(
+                VpnServerIdentity.CreateFingerprint(left.Address),
+                VpnServerIdentity.CreateFingerprint(right.Address),
+                StringComparison.Ordinal);
+    }
+
     public static IReadOnlyList<VpnServer> Select(
         VpnServer primary,
         IReadOnlyList<VpnServer> fallbackServers)
