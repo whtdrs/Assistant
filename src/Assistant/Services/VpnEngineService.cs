@@ -805,14 +805,8 @@ public sealed class VpnEngineService : IVpnEngine, IVpnReconnectFailover
         Volatile.Write(ref _reconnectCancellation, cancellation);
         var attempt = 0;
 
-        VpnServer[] GetCurrentCandidates()
-        {
-            var fallbackServers = Volatile.Read(ref _reconnectFallbackServers);
-            return new[] { server }.Concat(fallbackServers)
-                .GroupBy(candidate => VpnServerIdentity.CreateFingerprint(candidate.Address), StringComparer.Ordinal)
-                .Select(group => group.First())
-                .ToArray();
-        }
+        IReadOnlyList<VpnServer> GetCurrentCandidates() =>
+            VpnReconnectCandidateSelector.Select(server, Volatile.Read(ref _reconnectFallbackServers));
 
         bool IsCurrentReconnectTarget()
         {
