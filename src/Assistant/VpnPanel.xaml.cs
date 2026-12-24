@@ -799,7 +799,7 @@ public partial class VpnPanel : UserControl
         if (!_engine.IsConnected || _isConnecting || _isDisconnecting ||
             ServersList.SelectedItem is not VpnServer server)
         {
-            ApplyDnsNowButton.Visibility = Visibility.Collapsed;
+            SetAnimatedVisibility(ApplyDnsNowButton, Visibility.Collapsed);
             return;
         }
 
