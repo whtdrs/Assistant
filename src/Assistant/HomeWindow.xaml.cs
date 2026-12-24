@@ -634,7 +634,7 @@ public partial class HomeWindow : Window
         public DispatcherTimer? Timer { get; set; }
     }
 
-    private static readonly ConditionalWeakTable<Canvas, ChartAnimationState> ChartStates = new();
+    private static readonly Dictionary<Canvas, ChartAnimationState> ChartStates = new();
 
     private static void UpdateChart(Canvas canvas, Queue<double> history, double? value, string color)
     {
@@ -665,11 +665,12 @@ public partial class HomeWindow : Window
                 DisplayedValues = (double[])targetValues.Clone(),
                 TargetValues = (double[])targetValues.Clone()
             };
-            ChartStates.Add(canvas, state);
+            ChartStates[canvas] = state;
             canvas.Unloaded += (_, _) =>
             {
                 state.Timer?.Stop();
                 state.Timer = null;
+                ChartStates.Remove(canvas);
             };
         }
 
