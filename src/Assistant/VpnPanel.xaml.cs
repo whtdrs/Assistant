@@ -676,6 +676,7 @@ public partial class VpnPanel : UserControl
         // immediately, without requiring the user to open each subscription first.
         var allServers = _subscriptions
             .SelectMany(subscription => subscription.Servers ?? Array.Empty<VpnServer>())
+            .OrderBy(server => server.LatencyMs ?? int.MaxValue)
             .ToList();
         ServersList.ItemsSource = allServers;
         ApplyServerSearchFilter();
