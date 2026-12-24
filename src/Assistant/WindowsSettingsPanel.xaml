@@ -537,7 +537,8 @@
                               ContentTemplate="{TemplateBinding ContentTemplate}"
                               ContentStringFormat="{TemplateBinding ContentStringFormat}"
                               VerticalAlignment="Center" RecognizesAccessKey="True"/>
-            <Border x:Name="HeaderFocusSurface" BorderBrush="#A855F7" BorderThickness="1"
+            <Border x:Name="HeaderFocusSurface" Grid.Column="0" Grid.ColumnSpan="2"
+                    BorderBrush="#A855F7" BorderThickness="1"
                     CornerRadius="7" Opacity="0" IsHitTestVisible="False"/>
            </Grid>
            <ControlTemplate.Triggers>
