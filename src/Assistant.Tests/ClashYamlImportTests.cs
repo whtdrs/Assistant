@@ -78,6 +78,29 @@ public sealed class ClashYamlImportTests
     }
 
     [Fact]
+    public async Task RejectsClashRoutingInsteadOfSilentlyDroppingRules()
+    {
+        const string yaml = """
+        proxies:
+          - type: trojan
+            server: trojan.example
+            port: 443
+            password: dummy-password
+            tls: true
+        proxy-groups:
+          - name: Auto
+            type: select
+            proxies: [DIRECT, trojan.example]
+        rules:
+          - DOMAIN-SUFFIX,example.com,Auto
+        """;
+        var subscription = new VpnSubscription(Guid.NewGuid(), "clash-routing", yaml, "yaml", DateTimeOffset.UtcNow);
+
+        var exception = await Assert.ThrowsAsync<NotSupportedException>(() => _loader.LoadAsync(subscription));
+        Assert.Contains("маршрутизации", exception.Message);
+    }
+
+    [Fact]
     public async Task ImportsBase64EncodedClashYaml()
     {
         const string yaml = """
