@@ -205,27 +205,44 @@ public partial class VpnPanel : UserControl
 
     private async Task SetVpnSettingsVisibilityAsync(bool visible)
     {
+        var currentOpacity = VpnSettingsView.Opacity;
+        var currentX = (VpnSettingsView.RenderTransform as TranslateTransform)?.X ?? 0;
+
         _vpnSettingsTransition?.Cancel();
         _vpnSettingsTransition?.Dispose();
         var transition = new CancellationTokenSource();
         _vpnSettingsTransition = transition;
         var token = transition.Token;
 
+        VpnSettingsView.BeginAnimation(UIElement.OpacityProperty, null);
+        if (VpnSettingsView.RenderTransform is TranslateTransform currentTransform)
+        {
+            currentTransform.BeginAnimation(TranslateTransform.XProperty, null);
+            currentX = currentTransform.X;
+        }
+
         if (visible)
         {
+            if (VpnSettingsView.Visibility != Visibility.Visible)
+            {
+                currentOpacity = 0;
+                currentX = 12;
+            }
+
             VpnSettingsView.Visibility = Visibility.Visible;
-            VpnSettingsView.Opacity = 0;
-            VpnSettingsView.RenderTransform = new TranslateTransform(12, 0);
+            VpnSettingsView.Opacity = currentOpacity;
+            VpnSettingsView.RenderTransform = new TranslateTransform(currentX, 0);
             VpnSettingsView.BeginAnimation(UIElement.OpacityProperty,
-                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(280))
+                new DoubleAnimation(currentOpacity, 1, TimeSpan.FromMilliseconds(280))
                 {
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
                 });
             VpnSettingsView.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
-                new DoubleAnimation(12, 0, TimeSpan.FromMilliseconds(340))
+                new DoubleAnimation(currentX, 0, TimeSpan.FromMilliseconds(340))
                 {
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
                 });
+
             try
             {
                 await Task.Delay(350, token);
@@ -237,14 +254,18 @@ public partial class VpnPanel : UserControl
             return;
         }
 
+        if (VpnSettingsView.Visibility != Visibility.Visible)
+            return;
+
+        VpnSettingsView.Opacity = currentOpacity;
+        VpnSettingsView.RenderTransform = new TranslateTransform(currentX, 0);
         VpnSettingsView.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(135))
+            new DoubleAnimation(currentOpacity, 0, TimeSpan.FromMilliseconds(135))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
             });
-        VpnSettingsView.RenderTransform = new TranslateTransform();
         VpnSettingsView.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
-            new DoubleAnimation(0, 8, TimeSpan.FromMilliseconds(150))
+            new DoubleAnimation(currentX, 8, TimeSpan.FromMilliseconds(150))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
             });
