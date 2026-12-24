@@ -349,13 +349,13 @@ public partial class HomeWindow : Window
         foreach (var panel in outgoingPanels)
         {
             panel.BeginAnimation(OpacityProperty,
-                new DoubleAnimation(states[panel].Opacity, 0, TimeSpan.FromMilliseconds(150))
+                new DoubleAnimation(states[panel].Opacity, 0, TimeSpan.FromMilliseconds(210))
                 {
                     EasingFunction = exitEase,
                     FillBehavior = FillBehavior.HoldEnd
                 });
             panel.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
-                new DoubleAnimation(states[panel].X, -9, TimeSpan.FromMilliseconds(180))
+                new DoubleAnimation(states[panel].X, -9, TimeSpan.FromMilliseconds(240))
                 {
                     EasingFunction = exitEase
                 });
@@ -369,14 +369,14 @@ public partial class HomeWindow : Window
         target.Opacity = targetStartOpacity;
         target.RenderTransform = new TranslateTransform(targetStartX, 0);
         target.BeginAnimation(OpacityProperty,
-            new DoubleAnimation(targetStartOpacity, 1, TimeSpan.FromMilliseconds(340))
+            new DoubleAnimation(targetStartOpacity, 1, TimeSpan.FromMilliseconds(320))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
                 BeginTime = targetStartsVisible ? TimeSpan.Zero : TimeSpan.FromMilliseconds(25),
                 FillBehavior = FillBehavior.HoldEnd
             });
         target.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
-            new DoubleAnimation(targetStartX, 0, TimeSpan.FromMilliseconds(390))
+            new DoubleAnimation(targetStartX, 0, TimeSpan.FromMilliseconds(360))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
@@ -385,7 +385,7 @@ public partial class HomeWindow : Window
 
         try
         {
-            await Task.Delay(195, token);
+            await Task.Delay(245, token);
             foreach (var panel in outgoingPanels)
             {
                 panel.Visibility = Visibility.Collapsed;
@@ -394,7 +394,7 @@ public partial class HomeWindow : Window
                 panel.Opacity = 1;
             }
 
-            await Task.Delay(235, token);
+            await Task.Delay(140, token);
             target.BeginAnimation(OpacityProperty, null);
             target.RenderTransform = Transform.Identity;
             target.Opacity = 1;
