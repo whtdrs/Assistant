@@ -2453,6 +2453,7 @@ public partial class VpnPanel : UserControl
         var saveButton = new Button
         {
             Content = "Сохранить",
+            Style = (Style)FindResource("VpnActionButton"),
             Width = 112,
             Height = 36,
             IsDefault = true,
@@ -2465,6 +2466,7 @@ public partial class VpnPanel : UserControl
         var cancelButton = new Button
         {
             Content = "Отмена",
+            Style = (Style)FindResource("VpnSecondaryButton"),
             Width = 92,
             Height = 36,
             IsCancel = true,
