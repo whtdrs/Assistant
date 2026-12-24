@@ -28,6 +28,7 @@ public sealed class VpnSubscriptionStorePersistenceTests
             {
                 IsPinned = false,
                 SortOrder = 7,
+                IsExpanded = true,
                 HideServerSettings = true,
                 AllowInsecureConnection = true,
                 RoutingEnabled = true,
@@ -62,6 +63,7 @@ public sealed class VpnSubscriptionStorePersistenceTests
             Assert.Equal(expected.LastUpdatedAt, restored.LastUpdatedAt);
             Assert.Equal(expected.IsPinned, restored.IsPinned);
             Assert.Equal(expected.SortOrder, restored.SortOrder);
+            Assert.Equal(expected.IsExpanded, restored.IsExpanded);
             Assert.Equal(expected.HideServerSettings, restored.HideServerSettings);
             Assert.Equal(expected.AllowInsecureConnection, restored.AllowInsecureConnection);
             Assert.Equal(expected.RoutingEnabled, restored.RoutingEnabled);
