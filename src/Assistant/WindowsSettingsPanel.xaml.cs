@@ -1138,14 +1138,15 @@ public partial class WindowsSettingsPanel : UserControl
             ShowCategory(category);
     }
 
-    private async Task TransitionCategoryAsync(FrameworkElement? outgoing, FrameworkElement incoming)
+    private async Task TransitionCategoryAsync(FrameworkElement incoming)
     {
-        var pageStates = _categoryPages.Values.ToDictionary(page => page, page => new
+        var states = _categoryPages.Values.ToDictionary(p => p, p => new
         {
-            IsVisible = page.Visibility == Visibility.Visible,
-            Opacity = page.Opacity,
-            OffsetX = (page.RenderTransform as TranslateTransform)?.X ?? 0
+            Visible = p.Visibility == Visibility.Visible,
+            Opacity = p.Opacity,
+            X = (p.RenderTransform as TranslateTransform)?.X ?? 0
         });
+        var outgoing = _categoryPages.Values.Where(p => states[p].Visible && !ReferenceEquals(p, incoming)).ToArray();
 
         _categoryTransition?.Cancel();
         _categoryTransition?.Dispose();
@@ -1155,11 +1156,10 @@ public partial class WindowsSettingsPanel : UserControl
 
         foreach (var page in _categoryPages.Values)
         {
-            var state = pageStates[page];
             page.BeginAnimation(UIElement.OpacityProperty, null);
-            page.Opacity = state.Opacity;
-            page.RenderTransform = new TranslateTransform(state.OffsetX, 0);
-            if (!ReferenceEquals(page, outgoing) && !ReferenceEquals(page, incoming))
+            page.Opacity = states[page].Opacity;
+            page.RenderTransform = new TranslateTransform(states[page].X, 0);
+            if (!outgoing.Contains(page) && !ReferenceEquals(page, incoming))
             {
                 page.Visibility = Visibility.Collapsed;
                 page.Opacity = 1;
@@ -1167,7 +1167,7 @@ public partial class WindowsSettingsPanel : UserControl
             }
         }
 
-        if (outgoing is null)
+        if (outgoing.Length == 0)
         {
             foreach (var page in _categoryPages.Values)
                 page.Visibility = ReferenceEquals(page, incoming) ? Visibility.Visible : Visibility.Collapsed;
@@ -1176,34 +1176,29 @@ public partial class WindowsSettingsPanel : UserControl
             return;
         }
 
-        var outgoingState = pageStates[outgoing];
         var exitEase = new CubicEase { EasingMode = EasingMode.EaseIn };
-        outgoing.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(outgoingState.Opacity, 0, TimeSpan.FromMilliseconds(125))
-            {
-                EasingFunction = exitEase
-            });
-        outgoing.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
-            new DoubleAnimation(outgoingState.OffsetX, -7, TimeSpan.FromMilliseconds(150))
-            {
-                EasingFunction = exitEase
-            });
+        foreach (var page in outgoing)
+        {
+            page.BeginAnimation(UIElement.OpacityProperty,
+                new DoubleAnimation(states[page].Opacity, 0, TimeSpan.FromMilliseconds(125)) { EasingFunction = exitEase });
+            page.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(states[page].X, -7, TimeSpan.FromMilliseconds(150)) { EasingFunction = exitEase });
+        }
 
-        var incomingState = pageStates[incoming];
-        var incomingStartsVisible = incomingState.IsVisible;
-        var incomingStartOpacity = incomingStartsVisible ? incomingState.Opacity : 0;
-        var incomingStartX = incomingStartsVisible ? incomingState.OffsetX : 10;
+        var targetState = states[incoming];
+        var startOpacity = targetState.Visible ? targetState.Opacity : 0;
+        var startX = targetState.Visible ? targetState.X : 10;
         incoming.Visibility = Visibility.Visible;
-        incoming.Opacity = incomingStartOpacity;
-        incoming.RenderTransform = new TranslateTransform(incomingStartX, 0);
+        incoming.Opacity = startOpacity;
+        incoming.RenderTransform = new TranslateTransform(startX, 0);
         incoming.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(incomingStartOpacity, 1, TimeSpan.FromMilliseconds(270))
+            new DoubleAnimation(startOpacity, 1, TimeSpan.FromMilliseconds(270))
             {
-                BeginTime = incomingStartsVisible ? TimeSpan.Zero : TimeSpan.FromMilliseconds(15),
+                BeginTime = targetState.Visible ? TimeSpan.Zero : TimeSpan.FromMilliseconds(15),
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
         incoming.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
-            new DoubleAnimation(incomingStartX, 0, TimeSpan.FromMilliseconds(310))
+            new DoubleAnimation(startX, 0, TimeSpan.FromMilliseconds(310))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
@@ -1211,11 +1206,13 @@ public partial class WindowsSettingsPanel : UserControl
         try
         {
             await Task.Delay(155, token);
-            outgoing.Visibility = Visibility.Collapsed;
-            outgoing.BeginAnimation(UIElement.OpacityProperty, null);
-            outgoing.RenderTransform = Transform.Identity;
-            outgoing.Opacity = 1;
-
+            foreach (var page in outgoing)
+            {
+                page.Visibility = Visibility.Collapsed;
+                page.BeginAnimation(UIElement.OpacityProperty, null);
+                page.RenderTransform = Transform.Identity;
+                page.Opacity = 1;
+            }
             await Task.Delay(155, token);
             incoming.BeginAnimation(UIElement.OpacityProperty, null);
             incoming.RenderTransform = Transform.Identity;
@@ -1232,10 +1229,8 @@ public partial class WindowsSettingsPanel : UserControl
         if (!_categoryPages.TryGetValue(category, out var selectedPage))
             return;
 
-        // Track the requested destination so rapid changes reverse the active transition cleanly.
-        var outgoingPage = _activeCategoryPage;
         _activeCategoryPage = selectedPage;
-        _ = TransitionCategoryAsync(outgoingPage, selectedPage);
+        _ = TransitionCategoryAsync(selectedPage);
         CategoryContentScrollViewer?.Dispatcher.BeginInvoke(
             System.Windows.Threading.DispatcherPriority.Loaded,
             new Action(() => CategoryContentScrollViewer?.ScrollToTop()));
@@ -1408,22 +1403,18 @@ public partial class WindowsSettingsPanel : UserControl
         if (!panels.TryGetValue(section, out var incoming))
             return;
 
-        var panelStates = panels.Values.ToDictionary(panel => panel, panel => new
+        var states = panels.Values.ToDictionary(p => p, p => new
         {
-            IsVisible = panel.Visibility == Visibility.Visible,
-            Opacity = panel.Opacity,
-            OffsetX = (panel.RenderTransform as TranslateTransform)?.X ?? 0
+            Visible = p.Visibility == Visibility.Visible,
+            Opacity = p.Opacity,
+            X = (p.RenderTransform as TranslateTransform)?.X ?? 0
         });
+        var outgoing = panels.Values.Where(p => states[p].Visible && !ReferenceEquals(p, incoming)).ToArray();
 
         _resourceSectionTransition?.Cancel();
         _resourceSectionTransition?.Dispose();
         _resourceSectionTransition = new CancellationTokenSource();
         var token = _resourceSectionTransition.Token;
-
-        panels.TryGetValue(_resourceMonitorSection, out var outgoing);
-        if (ReferenceEquals(outgoing, incoming) || outgoing?.Visibility != Visibility.Visible)
-            outgoing = null;
-
         _resourceMonitorSection = section;
 
         if (!IsLoaded)
@@ -1440,11 +1431,10 @@ public partial class WindowsSettingsPanel : UserControl
         {
             foreach (var panel in panels.Values)
             {
-                var state = panelStates[panel];
                 panel.BeginAnimation(OpacityProperty, null);
-                panel.Opacity = state.Opacity;
-                panel.RenderTransform = new TranslateTransform(state.OffsetX, 0);
-                if (!ReferenceEquals(panel, outgoing) && !ReferenceEquals(panel, incoming))
+                panel.Opacity = states[panel].Opacity;
+                panel.RenderTransform = new TranslateTransform(states[panel].X, 0);
+                if (!outgoing.Contains(panel) && !ReferenceEquals(panel, incoming))
                 {
                     panel.Visibility = Visibility.Collapsed;
                     panel.Opacity = 1;
@@ -1452,39 +1442,36 @@ public partial class WindowsSettingsPanel : UserControl
                 }
             }
 
-            if (outgoing is not null)
+            foreach (var panel in outgoing)
             {
-                var outgoingState = panelStates[outgoing];
-                outgoing.BeginAnimation(OpacityProperty,
-                    new DoubleAnimation(outgoingState.Opacity, 0, TimeSpan.FromMilliseconds(115))
+                panel.BeginAnimation(OpacityProperty,
+                    new DoubleAnimation(states[panel].Opacity, 0, TimeSpan.FromMilliseconds(115))
                     {
                         EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
                     });
-                outgoing.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
-                    new DoubleAnimation(outgoingState.OffsetX, -7, TimeSpan.FromMilliseconds(135))
+                panel.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
+                    new DoubleAnimation(states[panel].X, -7, TimeSpan.FromMilliseconds(135))
                     {
                         EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
                     });
             }
 
-            var incomingState = panelStates[incoming];
-            var incomingStartsVisible = incomingState.IsVisible;
-            var incomingStartOpacity = incomingStartsVisible ? incomingState.Opacity : 0;
-            var incomingStartX = incomingStartsVisible ? incomingState.OffsetX : 9;
+            var targetState = states[incoming];
+            var startOpacity = targetState.Visible ? targetState.Opacity : 0;
+            var startX = targetState.Visible ? targetState.X : 9;
             incoming.Visibility = Visibility.Visible;
-            incoming.Opacity = incomingStartOpacity;
-            incoming.RenderTransform = new TranslateTransform(incomingStartX, 0);
+            incoming.Opacity = startOpacity;
+            incoming.RenderTransform = new TranslateTransform(startX, 0);
             incoming.BeginAnimation(OpacityProperty,
-                new DoubleAnimation(incomingStartOpacity, 1, TimeSpan.FromMilliseconds(230))
+                new DoubleAnimation(startOpacity, 1, TimeSpan.FromMilliseconds(230))
                 {
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
                 });
             incoming.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
-                new DoubleAnimation(incomingStartX, 0, TimeSpan.FromMilliseconds(280))
+                new DoubleAnimation(startX, 0, TimeSpan.FromMilliseconds(280))
                 {
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
                 });
-
             _ = CompleteResourceSectionTransitionAsync(outgoing, incoming, token);
         }
 
@@ -1520,19 +1507,18 @@ public partial class WindowsSettingsPanel : UserControl
     }
 
     private async Task CompleteResourceSectionTransitionAsync(
-        FrameworkElement? outgoing, FrameworkElement incoming, CancellationToken token)
+        IReadOnlyList<FrameworkElement> outgoing, FrameworkElement incoming, CancellationToken token)
     {
         try
         {
             await Task.Delay(145, token);
-            if (outgoing is not null)
+            foreach (var panel in outgoing)
             {
-                outgoing.Visibility = Visibility.Collapsed;
-                outgoing.BeginAnimation(OpacityProperty, null);
-                outgoing.Opacity = 1;
-                outgoing.RenderTransform = Transform.Identity;
+                panel.Visibility = Visibility.Collapsed;
+                panel.BeginAnimation(OpacityProperty, null);
+                panel.Opacity = 1;
+                panel.RenderTransform = Transform.Identity;
             }
-
             incoming.BeginAnimation(OpacityProperty, null);
             incoming.Opacity = 1;
             incoming.RenderTransform = Transform.Identity;
