@@ -77,8 +77,8 @@ public sealed record VpnRoutingRule
     {
         // A single terminal dot is a valid absolute-DNS spelling. Multiple dots
         // are malformed and must not be silently collapsed into a different host.
-        var domain = value.EndsWith('.', StringComparison.Ordinal) ? value[..^1] : value;
-        if (domain.EndsWith('.', StringComparison.Ordinal) ||
+        var domain = value.EndsWith(".", StringComparison.Ordinal) ? value[..^1] : value;
+        if (domain.EndsWith(".", StringComparison.Ordinal) ||
             domain.Length is 0 or > MaximumValueLength ||
             domain.Contains('*') || domain.Contains('/') ||
             domain.Any(char.IsWhiteSpace) || domain.Any(char.IsControl))
