@@ -1108,7 +1108,7 @@ public partial class WindowsSettingsPanel : UserControl
                 page.Visibility = Visibility.Collapsed;
         }
 
-        if (outgoing is null || !SystemParameters.ClientAreaAnimation)
+        if (outgoing is null)
         {
             foreach (var page in _categoryPages.Values)
                 page.Visibility = ReferenceEquals(page, incoming) ? Visibility.Visible : Visibility.Collapsed;
@@ -1348,7 +1348,7 @@ public partial class WindowsSettingsPanel : UserControl
         var outgoing = panels.Values.FirstOrDefault(panel =>
             panel.Visibility == Visibility.Visible && !ReferenceEquals(panel, incoming));
 
-        if (!IsLoaded || !SystemParameters.ClientAreaAnimation)
+        if (!IsLoaded)
         {
             foreach (var panel in panels.Values)
             {
@@ -1412,12 +1412,6 @@ public partial class WindowsSettingsPanel : UserControl
     {
         var current = control.GetValue(property) as SolidColorBrush;
         var from = current?.Color ?? target;
-        if (!SystemParameters.ClientAreaAnimation)
-        {
-            control.SetValue(property, new SolidColorBrush(target));
-            return;
-        }
-
         var brush = new SolidColorBrush(from);
         control.SetValue(property, brush);
         brush.BeginAnimation(SolidColorBrush.ColorProperty,
@@ -1862,7 +1856,7 @@ public partial class WindowsSettingsPanel : UserControl
             graph.Values.Dequeue();
 
         var target = graph.Values.ToArray();
-        if (graph.DisplayedValues.Length == 0 || !SystemParameters.ClientAreaAnimation)
+        if (graph.DisplayedValues.Length == 0)
         {
             graph.DisplayedValues = (double[])target.Clone();
             graph.StartValues = (double[])target.Clone();
