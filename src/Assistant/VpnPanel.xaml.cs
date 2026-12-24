@@ -165,14 +165,6 @@ public partial class VpnPanel : UserControl
         _vpnSettingsTransition = transition;
         var token = transition.Token;
 
-        if (!SystemParameters.ClientAreaAnimation)
-        {
-            VpnSettingsView.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-            VpnSettingsView.Opacity = 1;
-            VpnSettingsView.RenderTransform = Transform.Identity;
-            return;
-        }
-
         if (visible)
         {
             VpnSettingsView.Visibility = Visibility.Visible;
@@ -228,13 +220,6 @@ public partial class VpnPanel : UserControl
             return;
 
         AnimatedVpnListItems.GetValue(element, _ => new object());
-        if (!SystemParameters.ClientAreaAnimation)
-        {
-            element.Opacity = 1;
-            element.RenderTransform = Transform.Identity;
-            return;
-        }
-
         // New subscription cards and server rows enter with a short, low-amplitude motion.
         // A weak table prevents recycled/reloaded elements from replaying and avoids retaining them.
         element.Opacity = 0;
@@ -263,40 +248,31 @@ public partial class VpnPanel : UserControl
         _vpnModalTransition = new CancellationTokenSource();
 
         VpnModalOverlay.Visibility = Visibility.Visible;
-        if (!SystemParameters.ClientAreaAnimation)
-        {
-            VpnModalOverlay.Opacity = 1;
-            VpnModalSurface.Opacity = 1;
-            VpnModalSurface.RenderTransform = Transform.Identity;
-        }
-        else
-        {
-            VpnModalOverlay.Opacity = 0;
-            VpnModalOverlay.BeginAnimation(UIElement.OpacityProperty,
-                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(190))
-                {
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-                });
-            VpnModalSurface.Opacity = 0;
-            VpnModalSurface.RenderTransformOrigin = new Point(0.5, 0.5);
-            VpnModalSurface.RenderTransform = new ScaleTransform(0.965, 0.965);
-            VpnModalSurface.BeginAnimation(UIElement.OpacityProperty,
-                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(240))
-                {
-                    BeginTime = TimeSpan.FromMilliseconds(20),
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-                });
-            ((ScaleTransform)VpnModalSurface.RenderTransform).BeginAnimation(ScaleTransform.ScaleXProperty,
-                new DoubleAnimation(0.965, 1, TimeSpan.FromMilliseconds(300))
-                {
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-                });
-            ((ScaleTransform)VpnModalSurface.RenderTransform).BeginAnimation(ScaleTransform.ScaleYProperty,
-                new DoubleAnimation(0.965, 1, TimeSpan.FromMilliseconds(300))
-                {
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-                });
-        }
+        VpnModalOverlay.Opacity = 0;
+        VpnModalOverlay.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(190))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+        VpnModalSurface.Opacity = 0;
+        VpnModalSurface.RenderTransformOrigin = new Point(0.5, 0.5);
+        VpnModalSurface.RenderTransform = new ScaleTransform(0.965, 0.965);
+        VpnModalSurface.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(240))
+            {
+                BeginTime = TimeSpan.FromMilliseconds(20),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+        ((ScaleTransform)VpnModalSurface.RenderTransform).BeginAnimation(ScaleTransform.ScaleXProperty,
+            new DoubleAnimation(0.965, 1, TimeSpan.FromMilliseconds(300))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+        ((ScaleTransform)VpnModalSurface.RenderTransform).BeginAnimation(ScaleTransform.ScaleYProperty,
+            new DoubleAnimation(0.965, 1, TimeSpan.FromMilliseconds(300))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
         VpnModalOverlay.Focus();
     }
 
@@ -1317,7 +1293,7 @@ public partial class VpnPanel : UserControl
     {
         if (e.NewValue is true)
         {
-            if (!SystemParameters.ClientAreaAnimation || _shutdownStarted || _isFluxOrbitSubscribed)
+            if (_shutdownStarted || _isFluxOrbitSubscribed)
                 return;
 
             _lastFluxOrbitFrame = _fluxOrbitClock.Elapsed;
@@ -2378,29 +2354,26 @@ public partial class VpnPanel : UserControl
         if (VpnModalOverlay.Visibility != Visibility.Visible)
             return;
 
-        if (SystemParameters.ClientAreaAnimation)
-        {
-            VpnModalOverlay.BeginAnimation(UIElement.OpacityProperty,
-                new DoubleAnimation(VpnModalOverlay.Opacity, 0, TimeSpan.FromMilliseconds(145))
-                {
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
-                });
-            VpnModalSurface.BeginAnimation(UIElement.OpacityProperty,
-                new DoubleAnimation(VpnModalSurface.Opacity, 0, TimeSpan.FromMilliseconds(125))
-                {
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
-                });
-            if (VpnModalSurface.RenderTransform is ScaleTransform scale)
+        VpnModalOverlay.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(VpnModalOverlay.Opacity, 0, TimeSpan.FromMilliseconds(145))
             {
-                scale.BeginAnimation(ScaleTransform.ScaleXProperty,
-                    new DoubleAnimation(scale.ScaleX, 0.97, TimeSpan.FromMilliseconds(145)));
-                scale.BeginAnimation(ScaleTransform.ScaleYProperty,
-                    new DoubleAnimation(scale.ScaleY, 0.97, TimeSpan.FromMilliseconds(145)));
-            }
-
-            try { await Task.Delay(150, token); }
-            catch (OperationCanceledException) { return; }
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            });
+        VpnModalSurface.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(VpnModalSurface.Opacity, 0, TimeSpan.FromMilliseconds(125))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            });
+        if (VpnModalSurface.RenderTransform is ScaleTransform scale)
+        {
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty,
+                new DoubleAnimation(scale.ScaleX, 0.97, TimeSpan.FromMilliseconds(145)));
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty,
+                new DoubleAnimation(scale.ScaleY, 0.97, TimeSpan.FromMilliseconds(145)));
         }
+
+        try { await Task.Delay(150, token); }
+        catch (OperationCanceledException) { return; }
 
         VpnModalOverlay.Visibility = Visibility.Collapsed;
         VpnModalOverlay.BeginAnimation(UIElement.OpacityProperty, null);
