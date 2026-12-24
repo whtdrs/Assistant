@@ -18,6 +18,7 @@ on:
       - feature/vpn-config-import
       - work/vpn-route-verification
       - work/assistant-vpn-engine-architecture
+      - feature/vpn-assistant-profile-ui-v2
   workflow_dispatch:
 
 permissions:

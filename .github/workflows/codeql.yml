@@ -3,22 +3,22 @@ name: CodeQL
 on:
   push:
     branches:
-          - main
-          - feature/vpn-integration
-          - feature/vpn-singbox-engine
-          - feature/vpn-config-import
-          - work/vpn-route-verification
-          - work/assistant-vpn-engine-architecture
-          - feature/vpn-assistant-profile-ui-v2
+      - main
+      - feature/vpn-integration
+      - feature/vpn-singbox-engine
+      - feature/vpn-config-import
+      - work/vpn-route-verification
+      - work/assistant-vpn-engine-architecture
+      - feature/vpn-assistant-profile-ui-v2
   pull_request:
     branches:
-          - main
-          - feature/vpn-integration
-          - feature/vpn-singbox-engine
-          - feature/vpn-config-import
-          - work/vpn-route-verification
-          - work/assistant-vpn-engine-architecture
-          - feature/vpn-assistant-profile-ui-v2
+      - main
+      - feature/vpn-integration
+      - feature/vpn-singbox-engine
+      - feature/vpn-config-import
+      - work/vpn-route-verification
+      - work/assistant-vpn-engine-architecture
+      - feature/vpn-assistant-profile-ui-v2
   schedule:
     - cron: "23 4 * * 1"
   workflow_dispatch:
