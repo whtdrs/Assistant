@@ -427,7 +427,7 @@
                                     CornerRadius="7" Opacity="0" IsHitTestVisible="False"/>
                             <ContentPresenter x:Name="MenuItemHoverContent"
                                               ContentSource="Header" RecognizesAccessKey="False"
-                                              Foreground="#FFFFFF" VerticalAlignment="Center"
+                                              TextElement.Foreground="#FFFFFF" VerticalAlignment="Center"
                                               Margin="{TemplateBinding Padding}" Opacity="0"
                                               IsHitTestVisible="False"/>
                         </Grid>
