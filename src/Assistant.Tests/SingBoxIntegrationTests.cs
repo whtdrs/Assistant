@@ -259,4 +259,49 @@ public sealed class SingBoxIntegrationTests
             "hysteria2", link, "cloudflare", systemDnsAddresses: null,
             customDnsAddresses: null, routingEnabled: true, routingProcessNames: "../app.exe"));
     }
+    [Fact]
+    public void ImportedRoutingRulesAreMergedWithProcessRoutingAndPreserveActions()
+    {
+        const string link = "hysteria2://secret@example.com:443?sni=example.com";
+        var imported = new[]
+        {
+            VpnRoutingRule.Create(VpnRoutingMatchType.DomainSuffix, "example.com", VpnRoutingAction.Direct),
+            VpnRoutingRule.Create(VpnRoutingMatchType.Domain, "media.example", VpnRoutingAction.Proxy),
+            VpnRoutingRule.Create(VpnRoutingMatchType.DomainKeyword, "ads", VpnRoutingAction.Block)
+        };
+
+        using var document = JsonDocument.Parse(_builder.BuildTunnelConfig(
+            "hysteria2", link, "cloudflare", systemDnsAddresses: null,
+            customDnsAddresses: null, routingEnabled: true,
+            routingProcessNames: "telegram.exe",
+            importedRoutingRules: imported));
+        var rules = document.RootElement.GetProperty("route").GetProperty("rules")
+            .EnumerateArray().ToArray();
+
+        Assert.Equal(4, rules.Length);
+        Assert.Equal("telegram.exe", rules[0].GetProperty("process_name")[0].GetString());
+        Assert.Equal("direct", rules[1].GetProperty("outbound").GetString());
+        Assert.Equal("proxy", rules[2].GetProperty("outbound").GetString());
+        Assert.Equal("reject", rules[3].GetProperty("action").GetString());
+        Assert.False(rules[3].TryGetProperty("outbound", out _));
+    }
+
+    [Fact]
+    public void ImportedRoutingCanRunWithoutProcessRules()
+    {
+        const string link = "hysteria2://secret@example.com:443?sni=example.com";
+        var imported = new[]
+        {
+            VpnRoutingRule.Create(VpnRoutingMatchType.Domain, "example.com", VpnRoutingAction.Direct)
+        };
+
+        using var document = JsonDocument.Parse(_builder.BuildTunnelConfig(
+            "hysteria2", link, "cloudflare", systemDnsAddresses: null,
+            customDnsAddresses: null, routingEnabled: true,
+            routingProcessNames: string.Empty,
+            importedRoutingRules: imported));
+
+        Assert.Single(document.RootElement.GetProperty("route").GetProperty("rules").EnumerateArray());
+    }
+
 }
