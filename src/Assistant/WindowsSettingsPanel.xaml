@@ -137,8 +137,10 @@
       <Grid>
        <Border x:Name="SelectionBorder" Background="#0B0810" BorderBrush="#352044"
                BorderThickness="1" CornerRadius="7"/>
-       <Border x:Name="SelectionFocusRing" BorderBrush="#8B5CF6" BorderThickness="1"
+       <Border x:Name="SelectionHoverRing" BorderBrush="#8B5CF6" BorderThickness="1"
                CornerRadius="7" Opacity="0" IsHitTestVisible="False"/>
+        <Border x:Name="SelectionOpenRing" BorderBrush="#C084FC" BorderThickness="1"
+                CornerRadius="7" Opacity="0" IsHitTestVisible="False"/>
        <Border x:Name="KeyboardFocusRing" BorderBrush="#C084FC" BorderThickness="1"
                CornerRadius="7" Opacity="0" IsHitTestVisible="False"/>
        <ContentPresenter x:Name="SelectionContent" Margin="9,0,30,0"
@@ -177,11 +179,11 @@
       <ControlTemplate.Triggers>
        <Trigger Property="IsMouseOver" Value="True">
         <Trigger.EnterActions><BeginStoryboard><Storyboard>
-         <DoubleAnimation Storyboard.TargetName="SelectionFocusRing" Storyboard.TargetProperty="Opacity"
+         <DoubleAnimation Storyboard.TargetName="SelectionHoverRing" Storyboard.TargetProperty="Opacity"
                           To="0.65" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
         </Storyboard></BeginStoryboard></Trigger.EnterActions>
         <Trigger.ExitActions><BeginStoryboard><Storyboard>
-         <DoubleAnimation Storyboard.TargetName="SelectionFocusRing" Storyboard.TargetProperty="Opacity"
+         <DoubleAnimation Storyboard.TargetName="SelectionHoverRing" Storyboard.TargetProperty="Opacity"
                           To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
         </Storyboard></BeginStoryboard></Trigger.ExitActions>
        </Trigger>
@@ -197,14 +199,14 @@
        </Trigger>
        <Trigger Property="IsDropDownOpen" Value="True">
         <Trigger.EnterActions><BeginStoryboard><Storyboard>
-         <DoubleAnimation Storyboard.TargetName="SelectionFocusRing" Storyboard.TargetProperty="Opacity"
+         <DoubleAnimation Storyboard.TargetName="SelectionOpenRing" Storyboard.TargetProperty="Opacity"
                           To="1" Duration="0:0:0.16" EasingFunction="{StaticResource AssistantMotionEase}"/>
          <DoubleAnimation Storyboard.TargetName="DropDownArrow"
                           Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
                           To="180" Duration="0:0:0.18" EasingFunction="{StaticResource AssistantMotionEase}"/>
         </Storyboard></BeginStoryboard></Trigger.EnterActions>
         <Trigger.ExitActions><BeginStoryboard><Storyboard>
-         <DoubleAnimation Storyboard.TargetName="SelectionFocusRing" Storyboard.TargetProperty="Opacity"
+         <DoubleAnimation Storyboard.TargetName="SelectionOpenRing" Storyboard.TargetProperty="Opacity"
                           To="0" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
          <DoubleAnimation Storyboard.TargetName="DropDownArrow"
                           Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
