@@ -31,6 +31,8 @@ public partial class VpnPanel : UserControl
     private readonly DispatcherTimer _subscriptionUpdateTimer = new() { Interval = TimeSpan.FromMinutes(1) };
     private CancellationTokenSource? _pingCancellation;
     private bool _isPinging;
+    private System.Windows.Point _subscriptionDragStart;
+    private VpnSubscription? _draggedSubscription;
     private Guid? _pingSubscriptionId;
     private DateTimeOffset? _nextAutoUpdateAttemptAt;
     private readonly Stopwatch _fluxOrbitClock = Stopwatch.StartNew();
@@ -480,6 +482,7 @@ public partial class VpnPanel : UserControl
                 ReplaceSubscription(subscription with { Servers = updatedServers });
             }
 
+            _store.Save(_subscriptions);
             RefreshList();
             var reachable = measured.Values.Count(value => value >= 0);
             SubscriptionStatusText.Text = $"Проверка завершена: доступно {reachable} из {measured.Count} серверов. TCP для TCP-узлов, ICMP для UDP-узлов.";
@@ -663,6 +666,7 @@ public partial class VpnPanel : UserControl
         SubscriptionsList.ItemsSource = null;
         SubscriptionsList.ItemsSource = _subscriptions
             .OrderByDescending(item => item.IsPinned)
+            .ThenBy(item => item.SortOrder)
             .ThenByDescending(item => item.AddedAt)
             .ToList();
         EmptySubscriptionsText.Visibility = _subscriptions.Count == 0
@@ -705,6 +709,84 @@ public partial class VpnPanel : UserControl
             SelectedServerText.Text = string.Empty;
 
         UpdateConnectionControls();
+    }
+
+    private void SubscriptionsList_PreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        _subscriptionDragStart = e.GetPosition(SubscriptionsList);
+        _draggedSubscription = FindSubscriptionAt(e.OriginalSource as DependencyObject);
+    }
+
+    private void SubscriptionsList_PreviewMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (e.LeftButton != System.Windows.Input.MouseButtonState.Pressed ||
+            _draggedSubscription is null)
+            return;
+
+        var position = e.GetPosition(SubscriptionsList);
+        if (Math.Abs(position.X - _subscriptionDragStart.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(position.Y - _subscriptionDragStart.Y) < SystemParameters.MinimumVerticalDragDistance)
+            return;
+
+        var dragged = _draggedSubscription;
+        _draggedSubscription = null;
+        System.Windows.DragDrop.DoDragDrop(SubscriptionsList, dragged, System.Windows.DragDropEffects.Move);
+    }
+
+    private void SubscriptionsList_Drop(object sender, System.Windows.DragEventArgs e)
+    {
+        if (e.Data.GetData(typeof(VpnSubscription)) is not VpnSubscription dragged ||
+            FindSubscriptionAt(e.OriginalSource as DependencyObject) is not { } target ||
+            dragged.Id == target.Id || dragged.IsPinned != target.IsPinned)
+            return;
+
+        var previous = _subscriptions.ToList();
+        var orderedGroup = _subscriptions
+            .Where(item => item.IsPinned == dragged.IsPinned)
+            .OrderBy(item => item.SortOrder)
+            .ThenByDescending(item => item.AddedAt)
+            .ToList();
+        var sourceIndex = orderedGroup.FindIndex(item => item.Id == dragged.Id);
+        var targetIndex = orderedGroup.FindIndex(item => item.Id == target.Id);
+        if (sourceIndex < 0 || targetIndex < 0)
+            return;
+
+        orderedGroup.RemoveAt(sourceIndex);
+        orderedGroup.Insert(targetIndex, dragged);
+        for (var index = 0; index < orderedGroup.Count; index++)
+            ReplaceSubscription(orderedGroup[index] with { SortOrder = index });
+
+        try
+        {
+            _store.Save(_subscriptions);
+            RefreshList();
+            SubscriptionsList.SelectedItem = _subscriptions.FirstOrDefault(item => item.Id == dragged.Id);
+            SubscriptionStatusText.Text = "Порядок подписок сохранён.";
+        }
+        catch
+        {
+            _subscriptions.Clear();
+            _subscriptions.AddRange(previous);
+            RefreshList();
+            SubscriptionStatusText.Text = "Не удалось сохранить порядок подписок. Предыдущий порядок восстановлен.";
+        }
+    }
+
+    private VpnSubscription? FindSubscriptionAt(DependencyObject? source)
+    {
+        while (source is not null)
+        {
+            if (source is ListBoxItem item && item.DataContext is VpnSubscription subscription)
+                return subscription;
+
+            source = source is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(source)
+                : source is FrameworkContentElement contentElement
+                    ? contentElement.Parent
+                    : null;
+        }
+
+        return null;
     }
 
     private void RestoreLastSelectedServer()
