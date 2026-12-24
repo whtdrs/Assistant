@@ -864,10 +864,21 @@ public partial class HomeWindow : Window
             if (_isShuttingDown || _isClosingAfterVpnShutdown)
                 return;
 
+            StopLogoGlitch();
             WelcomeOverlay.Visibility = Visibility.Collapsed;
             await VpnPanelView.StartupAsync();
         };
         WelcomeOverlay.BeginAnimation(OpacityProperty, overlayFade);
+    }
+
+    private void StopLogoGlitch()
+    {
+        WelcomeLogoTopTransform.BeginAnimation(TranslateTransform.XProperty, null);
+        WelcomeLogoMiddleTransform.BeginAnimation(TranslateTransform.XProperty, null);
+        WelcomeLogoBottomTransform.BeginAnimation(TranslateTransform.XProperty, null);
+        WelcomeLogoSliceTop.BeginAnimation(OpacityProperty, null);
+        WelcomeLogoSliceMiddle.BeginAnimation(OpacityProperty, null);
+        WelcomeLogoSliceBottom.BeginAnimation(OpacityProperty, null);
     }
 
     private void PlayLogoGlitchOnce()
