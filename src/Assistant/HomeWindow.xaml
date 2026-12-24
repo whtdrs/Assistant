@@ -35,36 +35,19 @@
                             <Border x:Name="NavBorder" Background="{TemplateBinding Background}" CornerRadius="10"/>
                             <Border x:Name="NavHoverSurface" Background="#100B18" CornerRadius="10" Opacity="0" IsHitTestVisible="False"/>
                             <Border x:Name="NavPressedSurface" Background="#1B1028" CornerRadius="10" Opacity="0" IsHitTestVisible="False"/>
-                            <ContentPresenter x:Name="NavBaseContent"
-                                              Content="{TemplateBinding Content}"
-                                              ContentTemplate="{TemplateBinding ContentTemplate}"
-                                              ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"
-                                              ContentStringFormat="{TemplateBinding ContentStringFormat}"
-                                              TextElement.Foreground="{TemplateBinding Foreground}"
+                            <ContentPresenter x:Name="NavContent"
                                               VerticalAlignment="Center"
                                               Margin="{TemplateBinding Padding}"/>
-                            <ContentPresenter x:Name="NavHoverContent"
-                                              Content="{TemplateBinding Content}"
-                                              ContentTemplate="{TemplateBinding ContentTemplate}"
-                                              ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"
-                                              ContentStringFormat="{TemplateBinding ContentStringFormat}"
-                                              TextElement.Foreground="#E9D5FF"
-                                              VerticalAlignment="Center"
-                                              Margin="{TemplateBinding Padding}"
-                                              Opacity="0"
-                                              IsHitTestVisible="False"/>
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Trigger.EnterActions><BeginStoryboard><Storyboard>
                                     <DoubleAnimation Storyboard.TargetName="NavHoverSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
-                                    <DoubleAnimation Storyboard.TargetName="NavBaseContent" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
-                                    <DoubleAnimation Storyboard.TargetName="NavHoverContent" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                    <DoubleAnimation Storyboard.TargetName="NavContent" Storyboard.TargetProperty="Opacity" To="0.82" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
                                 </Storyboard></BeginStoryboard></Trigger.EnterActions>
                                 <Trigger.ExitActions><BeginStoryboard><Storyboard>
                                     <DoubleAnimation Storyboard.TargetName="NavHoverSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
-                                    <DoubleAnimation Storyboard.TargetName="NavBaseContent" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
-                                    <DoubleAnimation Storyboard.TargetName="NavHoverContent" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                    <DoubleAnimation Storyboard.TargetName="NavContent" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
                                 </Storyboard></BeginStoryboard></Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
