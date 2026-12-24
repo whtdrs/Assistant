@@ -114,11 +114,22 @@ public partial class HomeWindow : Window
         }
 
         // Chart states are stored statically for efficient updates. Stop their
-        // dispatcher timers and release the Canvas references when this window closes.
-        foreach (var state in ChartStates.Values)
+        // dispatcher timers, detach canvas lifecycle handlers, and release references
+        // when this window closes.
+        foreach (var entry in ChartStates)
         {
+            var canvas = entry.Key;
+            var state = entry.Value;
             state.Timer?.Stop();
             state.Timer = null;
+
+            if (state.UnloadedHandler is not null)
+                canvas.Unloaded -= state.UnloadedHandler;
+            if (state.VisibilityChangedHandler is not null)
+                canvas.IsVisibleChanged -= state.VisibilityChangedHandler;
+
+            state.UnloadedHandler = null;
+            state.VisibilityChangedHandler = null;
         }
 
         ChartStates.Clear();
