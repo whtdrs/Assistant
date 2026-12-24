@@ -17,7 +17,7 @@
         <SolidColorBrush x:Key="DashboardMuted" Color="#9D91A8"/>
         <SolidColorBrush x:Key="DashboardPurple" Color="#A855F7"/>
 
-        <Style x:Key="NavigationButtonStyle" TargetType="Button">
+        <Style x:Key="NavigationButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Height" Value="46"/>
             <Setter Property="Margin" Value="0,4,0,4"/>
             <Setter Property="Padding" Value="15,0"/>
@@ -88,7 +88,7 @@
             <Setter Property="FontSize" Value="13"/>
         </Style>
 
-        <Style x:Key="ProfileActionButtonStyle" TargetType="Button">
+        <Style x:Key="ProfileActionButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Height" Value="38"/>
             <Setter Property="Padding" Value="16,0"/>
             <Setter Property="Background" Value="#7C3AED"/>
