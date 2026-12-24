@@ -92,6 +92,7 @@ public partial class HomeWindow : Window
     {
         _sensorTimer.Stop();
         StopWelcomeAnimations();
+        CancelContentCardEntrance();
 
         _navigationTransition?.Cancel();
         _navigationTransition?.Dispose();
@@ -346,6 +347,10 @@ public partial class HomeWindow : Window
         if (ReferenceEquals(_activeContentPanel, target) && target.Visibility == Visibility.Visible)
             return;
 
+        // Card entrance animations belong to the panel being left. Stop them before
+        // starting any other navigation so hidden cards never keep animating.
+        CancelContentCardEntrance();
+
         UIElement[] panels = [DashboardPanel, SettingsPanel, WindowsSettingsPanelView, VpnPanelView];
         var states = panels.ToDictionary(panel => panel, panel => new
         {
@@ -440,6 +445,34 @@ public partial class HomeWindow : Window
     }
 
     private long _contentCardEntranceGeneration;
+
+    private void CancelContentCardEntrance()
+    {
+        ++_contentCardEntranceGeneration;
+
+        FrameworkElement[] cards =
+        [
+            CpuMetricCard, GpuMetricCard, RamMetricCard, DiskMetricCard,
+            ProfileAvatarCard, ProfileUsernameCard, ProfilePasswordCard
+        ];
+
+        foreach (var card in cards)
+        {
+            card.BeginAnimation(UIElement.OpacityProperty, null);
+            card.Opacity = 1;
+
+            if (card.RenderTransform is not TransformGroup transformGroup)
+                continue;
+
+            foreach (var transform in transformGroup.Children.OfType<TranslateTransform>())
+            {
+                transform.BeginAnimation(TranslateTransform.XProperty, null);
+                transform.BeginAnimation(TranslateTransform.YProperty, null);
+                transform.X = 0;
+                transform.Y = 0;
+            }
+        }
+    }
 
     private void AnimateCards(FrameworkElement[] cards)
     {
