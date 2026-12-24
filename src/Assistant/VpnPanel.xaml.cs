@@ -1256,15 +1256,17 @@ public partial class VpnPanel : UserControl
             : "Проверяю сервер…");
         try
         {
-            var servers = await _loader.LoadAsync(subscription);
+            var loadResult = await _loader.LoadWithRoutingAsync(subscription);
             var updated = subscription with
             {
-                Servers = servers,                LastUpdatedAt = DateTimeOffset.UtcNow
+                Servers = loadResult.Servers,
+                ImportedRoutingRules = loadResult.RoutingRules,
+                LastUpdatedAt = DateTimeOffset.UtcNow
             };
             ReplaceSubscription(updated);
             _store.Save(_subscriptions);
             RefreshList();
-            SubscriptionStatusText.Text = $"Подписка добавлена. Найдено серверов: {servers.Count}.";
+            SubscriptionStatusText.Text = $"Подписка добавлена. Найдено серверов: {loadResult.Servers.Count}; правил маршрутизации: {loadResult.RoutingRules.Count}.";
         }
         catch (OperationCanceledException)
         {
@@ -1362,13 +1364,14 @@ public partial class VpnPanel : UserControl
                 var current = refreshedSubscriptions[index];
                 try
                 {
-                    var servers = await _loader.LoadAsync(current);
+                    var loadResult = await _loader.LoadWithRoutingAsync(current);
                     refreshedSubscriptions[index] = current with
                     {
-                        Servers = servers,
-                        LastUpdatedAt = DateTimeOffset.UtcNow
+                        Servers = loadResult.Servers,
+                ImportedRoutingRules = loadResult.RoutingRules,
+                LastUpdatedAt = DateTimeOffset.UtcNow
                     };
-                    refreshedServerSets.Add((current.Id, servers));
+                    refreshedServerSets.Add((current.Id, loadResult.Servers));
                     updatedCount++;
                 }
                 catch
@@ -1747,10 +1750,11 @@ public partial class VpnPanel : UserControl
         SetBusy(true, $"Обновляю «{subscription.Name}»…");
         try
         {
-            var servers = await _loader.LoadAsync(previous);
+            var loadResult = await _loader.LoadWithRoutingAsync(previous);
             var updated = previous with
             {
-                Servers = servers,
+                Servers = loadResult.Servers,
+                ImportedRoutingRules = loadResult.RoutingRules,
                 LastUpdatedAt = DateTimeOffset.UtcNow
             };
             _subscriptions[index] = updated;
@@ -1758,7 +1762,7 @@ public partial class VpnPanel : UserControl
             _engine.ReconcileSubscriptionServers(updated.Id, servers);
             RefreshList();
             SubscriptionsList.SelectedItem = updated;
-            SubscriptionStatusText.Text = $"«{updated.Name}»: загружено серверов — {servers.Count}.";
+            SubscriptionStatusText.Text = $"«{updated.Name}»: серверов — {loadResult.Servers.Count}; правил — {loadResult.RoutingRules.Count}.";
         }
         catch (Exception exception)
         {
@@ -2000,11 +2004,12 @@ public partial class VpnPanel : UserControl
                 if (!string.Equals(previous.Address, address, StringComparison.Ordinal) ||
                     previous.AllowInsecureConnection != allowInsecureConnection)
                 {
-                    var servers = await _loader.LoadAsync(updated);
+                    var loadResult = await _loader.LoadWithRoutingAsync(updated);
                     updated = updated with
                     {
-                        Servers = servers,
-                        LastUpdatedAt = DateTimeOffset.UtcNow
+                        Servers = loadResult.Servers,
+                ImportedRoutingRules = loadResult.RoutingRules,
+                LastUpdatedAt = DateTimeOffset.UtcNow
                     };
                 }
 
