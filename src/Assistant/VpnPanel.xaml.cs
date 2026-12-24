@@ -1582,6 +1582,8 @@ public partial class VpnPanel : UserControl
         if (subscription is null)
             return;
 
+        var importedRuleCount = subscription.ImportedRoutingRules?.Count ?? 0;
+
         var enabled = new CheckBox
         {
             Content = "Включить маршрутизацию приложений напрямую",
@@ -1594,9 +1596,9 @@ public partial class VpnPanel : UserControl
         {
             Content = "Игнорировать импорт роутинга",
             IsChecked = subscription.IgnoreImportedRouting,
-            IsEnabled = subscription.ImportedRoutingRules.Count > 0,
-            ToolTip = subscription.ImportedRoutingRules.Count > 0
-                ? $"Игнорировать импортированные правила ({subscription.ImportedRoutingRules.Count})."
+            IsEnabled = importedRuleCount > 0,
+            ToolTip = importedRuleCount > 0
+                ? $"Игнорировать импортированные правила ({importedRuleCount})."
                 : "В этой подписке нет импортированных правил.",
             Foreground = new SolidColorBrush(Color.FromRgb(216, 180, 254)),
             Margin = new Thickness(0, 0, 0, 8),
@@ -1627,7 +1629,7 @@ public partial class VpnPanel : UserControl
         };
         var importNote = new TextBlock
         {
-            Text = $"Импортировано правил: {subscription.ImportedRoutingRules.Count}. Поддерживаются ограниченные правила sing-box; неподдерживаемые конструкции отклоняются при загрузке.",
+            Text = $"Импортировано правил: {importedRuleCount}. Поддерживаются ограниченные правила sing-box и Clash DIRECT/REJECT; неподдерживаемые конструкции отклоняются при загрузке.",
             Foreground = new SolidColorBrush(Color.FromRgb(169, 158, 175)),
             FontSize = 10,
             TextWrapping = TextWrapping.Wrap,
@@ -1671,7 +1673,7 @@ public partial class VpnPanel : UserControl
         {
             var names = processNames.Text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (enabled.IsChecked == true && names.Length == 0 &&
-                subscription.ImportedRoutingRules.Count == 0)
+                importedRuleCount == 0)
             {
                 MessageBox.Show(dialog, "Укажите хотя бы один .exe-процесс или добавьте подписку с поддерживаемыми правилами маршрутизации.", "Assistant VPN", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
