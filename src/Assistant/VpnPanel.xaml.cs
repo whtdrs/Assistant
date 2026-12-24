@@ -1579,11 +1579,12 @@ public partial class VpnPanel : UserControl
         double radiusY,
         double phaseDegrees)
     {
+        if (satellite.RenderTransform is not TranslateTransform transform)
+            return;
+
         var radians = phaseDegrees * Math.PI / 180d;
-        var left = 270d + radiusX * Math.Cos(radians) - satellite.Width / 2d;
-        var top = 170d + radiusY * Math.Sin(radians) - satellite.Height / 2d;
-        System.Windows.Controls.Canvas.SetLeft(satellite, left);
-        System.Windows.Controls.Canvas.SetTop(satellite, top);
+        transform.X = radiusX * Math.Cos(radians);
+        transform.Y = radiusY * Math.Sin(radians);
     }
 
     private void UpdateCockpitVisualState(bool connected)
