@@ -871,46 +871,6 @@
                                 <!-- Retained code-behind targets; the visual no longer uses side cards. -->
                                 <Border x:Name="SelectedNodeCard" Visibility="Collapsed"/>
                                 <Grid x:Name="RouteVpnNodePanel" Visibility="Collapsed"/>
-                                <Grid Width="1" Height="1" Opacity="0" IsHitTestVisible="False">
-                                    <Grid x:Name="FluxOrbitLayer" Width="540" Height="340">
-                                        <Canvas x:Name="FluxOrbitParticles" Width="540" Height="340">
-                                            <Ellipse x:Name="FluxSatellite1" Width="12" Height="12" Canvas.Left="264" Canvas.Top="164">
-                                                <Ellipse.RenderTransform><TranslateTransform/></Ellipse.RenderTransform>
-                                            </Ellipse>
-                                            <Ellipse x:Name="FluxSatellite2" Width="8" Height="8" Canvas.Left="266" Canvas.Top="166">
-                                                <Ellipse.RenderTransform><TranslateTransform/></Ellipse.RenderTransform>
-                                            </Ellipse>
-                                            <Ellipse x:Name="FluxSatellite3" Width="6" Height="6" Canvas.Left="267" Canvas.Top="167">
-                                                <Ellipse.RenderTransform><TranslateTransform/></Ellipse.RenderTransform>
-                                            </Ellipse>
-                                            <Ellipse x:Name="FluxSatellite4" Width="10" Height="10" Canvas.Left="265" Canvas.Top="165">
-                                                <Ellipse.RenderTransform><TranslateTransform/></Ellipse.RenderTransform>
-                                            </Ellipse>
-                                            <Ellipse x:Name="FluxSatellite5" Width="5" Height="5" Canvas.Left="267.5" Canvas.Top="167.5">
-                                                <Ellipse.RenderTransform><TranslateTransform/></Ellipse.RenderTransform>
-                                            </Ellipse>
-                                            <Ellipse x:Name="FluxSatellite6" Width="7" Height="7" Canvas.Left="266.5" Canvas.Top="166.5">
-                                                <Ellipse.RenderTransform><TranslateTransform/></Ellipse.RenderTransform>
-                                            </Ellipse>
-                                            <Ellipse x:Name="FluxSatellite7" Width="4" Height="4" Canvas.Left="268" Canvas.Top="168">
-                                                <Ellipse.RenderTransform><TranslateTransform/></Ellipse.RenderTransform>
-                                            </Ellipse>
-                                            <Ellipse x:Name="FluxSatellite8" Width="5" Height="5" Canvas.Left="267.5" Canvas.Top="167.5">
-                                                <Ellipse.RenderTransform><TranslateTransform/></Ellipse.RenderTransform>
-                                            </Ellipse>
-                                        </Canvas>
-                                    </Grid>
-                                    <Ellipse x:Name="CoreDriftLightA" Width="7" Height="7">
-                                        <Ellipse.RenderTransform>
-                                            <RotateTransform x:Name="CoreSweepRotationA"/>
-                                        </Ellipse.RenderTransform>
-                                    </Ellipse>
-                                    <Ellipse x:Name="CoreDriftLightB" Width="5" Height="5">
-                                        <Ellipse.RenderTransform>
-                                            <RotateTransform x:Name="CoreSweepRotationB"/>
-                                        </Ellipse.RenderTransform>
-                                    </Ellipse>
-                                </Grid>
                             </Grid>
                         </Grid>
 
