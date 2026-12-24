@@ -319,9 +319,8 @@
                                             <Border Background="Transparent" CornerRadius="9" Padding="2">
                                                 <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
                                             </Border>
-                                            <Border x:Name="HeaderFocusSurface" BorderBrush="#A855F7"
-                                                    BorderThickness="1" CornerRadius="9" Opacity="0"
-                                                    IsHitTestVisible="False"/>
+                                            <Border x:Name="HeaderFocusSurface"
+                                                    Style="{StaticResource AssistantExpanderHeaderFocusBorderStyle}"/>
                                         </Grid>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsKeyboardFocused" Value="True">
