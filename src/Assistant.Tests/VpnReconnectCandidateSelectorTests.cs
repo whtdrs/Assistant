@@ -32,6 +32,21 @@ public sealed class VpnReconnectCandidateSelectorTests
     }
 
     [Fact]
+    public void IsSameSubscriptionEndpointMatchesRefreshedServerInstancesByStableIdentity()
+    {
+        const string subscriptionId = "11111111-1111-1111-1111-111111111111";
+        var connectedInstance = Server("Old name", "vless://backup@example.com:443", subscriptionId, 80);
+        var refreshedInstance = Server("Updated name", "vless://backup@example.com:443", subscriptionId, 20);
+        var foreignInstance = Server("Foreign", connectedInstance.Address,
+            "22222222-2222-2222-2222-222222222222", 10);
+
+        Assert.True(VpnReconnectCandidateSelector.IsSameSubscriptionEndpoint(
+            connectedInstance, refreshedInstance));
+        Assert.False(VpnReconnectCandidateSelector.IsSameSubscriptionEndpoint(
+            connectedInstance, foreignInstance));
+    }
+
+    [Fact]
     public void SelectKeepsPrimaryFirstAndSortsSameSubscriptionBackupsByLatency()
     {
         const string subscriptionId = "11111111-1111-1111-1111-111111111111";
