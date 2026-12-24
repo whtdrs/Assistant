@@ -148,7 +148,6 @@ public partial class WindowsSettingsPanel : UserControl
     private bool _shutdownIsRestart;
     private bool _shutdownOperationBusy;
     private CancellationTokenSource? _categoryTransition;
-    private FrameworkElement? _activeCategoryPage;
     private readonly Dictionary<string, FrameworkElement> _categoryPages = new(StringComparer.Ordinal)
     {
         ["Explorer"] = null!, ["Update"] = null!, ["System"] = null!, ["Personalization"] = null!,
@@ -1229,7 +1228,6 @@ public partial class WindowsSettingsPanel : UserControl
         if (!_categoryPages.TryGetValue(category, out var selectedPage))
             return;
 
-        _activeCategoryPage = selectedPage;
         _ = TransitionCategoryAsync(selectedPage);
         CategoryContentScrollViewer?.Dispatcher.BeginInvoke(
             System.Windows.Threading.DispatcherPriority.Loaded,
