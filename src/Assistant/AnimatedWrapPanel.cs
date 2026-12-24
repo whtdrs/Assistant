@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -13,11 +14,19 @@ namespace Assistant;
 /// </summary>
 public sealed class AnimatedWrapPanel : Panel
 {
+    private sealed class ChildAnimationState
+    {
+        public int Generation { get; set; }
+    }
+
     private readonly Dictionary<UIElement, Point> _lastPositions = new();
+    private readonly Dictionary<UIElement, ChildAnimationState> _animationStates = new();
     private bool _hasArranged;
+
     public static readonly DependencyProperty ItemSpacingProperty =
         DependencyProperty.Register(nameof(ItemSpacing), typeof(double), typeof(AnimatedWrapPanel),
             new FrameworkPropertyMetadata(10d, FrameworkPropertyMetadataOptions.AffectsMeasure));
+
     public static readonly DependencyProperty LineSpacingProperty =
         DependencyProperty.Register(nameof(LineSpacing), typeof(double), typeof(AnimatedWrapPanel),
             new FrameworkPropertyMetadata(10d, FrameworkPropertyMetadataOptions.AffectsMeasure));
@@ -40,12 +49,14 @@ public sealed class AnimatedWrapPanel : Panel
             var margin = child is FrameworkElement element ? element.Margin : new Thickness();
             var width = desired.Width + margin.Left + margin.Right;
             var height = desired.Height + margin.Top + margin.Bottom;
+
             if (x > 0 && x + width > maxWidth)
             {
                 x = 0;
                 y += lineHeight + LineSpacing;
                 lineHeight = 0;
             }
+
             x += width + ItemSpacing;
             lineHeight = Math.Max(lineHeight, height);
         }
@@ -80,81 +91,145 @@ public sealed class AnimatedWrapPanel : Panel
             child.Arrange(new Rect(location, desired));
             nextPositions[child] = location;
 
-            if (_hasArranged && _lastPositions.TryGetValue(child, out var previous))
-            {
-                var transform = child.RenderTransform as TranslateTransform;
-                if (transform is null)
-                {
-                    transform = new TranslateTransform();
-                    child.RenderTransform = transform;
-                }
-
-                var fromX = previous.X + transform.X - location.X;
-                var fromY = previous.Y + transform.Y - location.Y;
-                if (Math.Abs(fromX) > 0.5 || Math.Abs(fromY) > 0.5)
-                {
-                    transform.BeginAnimation(TranslateTransform.XProperty, null);
-                    transform.BeginAnimation(TranslateTransform.YProperty, null);
-                    transform.X = fromX;
-                    transform.Y = fromY;
-                    var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
-                    var xAnimation = new DoubleAnimation(fromX, 0, TimeSpan.FromMilliseconds(420))
-                    {
-                        EasingFunction = easing,
-                        FillBehavior = FillBehavior.Stop
-                    };
-                    var yAnimation = new DoubleAnimation(fromY, 0, TimeSpan.FromMilliseconds(420))
-                    {
-                        EasingFunction = easing,
-                        FillBehavior = FillBehavior.Stop
-                    };
-                    xAnimation.Completed += (_, _) => { transform.X = 0; transform.BeginAnimation(TranslateTransform.XProperty, null); };
-                    yAnimation.Completed += (_, _) => { transform.Y = 0; transform.BeginAnimation(TranslateTransform.YProperty, null); };
-                    transform.BeginAnimation(TranslateTransform.XProperty, xAnimation, HandoffBehavior.SnapshotAndReplace);
-                    transform.BeginAnimation(TranslateTransform.YProperty, yAnimation, HandoffBehavior.SnapshotAndReplace);
-                }
-            }
-            else if (_hasArranged)
-            {
-                var transform = new TranslateTransform(9, 0);
-                child.RenderTransform = transform;
-                child.Opacity = 0;
-                var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
-                child.BeginAnimation(UIElement.OpacityProperty,
-                    new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260)) { EasingFunction = easing });
-                var entrance = new DoubleAnimation(9, 0, TimeSpan.FromMilliseconds(320))
-                {
-                    EasingFunction = easing,
-                    FillBehavior = FillBehavior.Stop
-                };
-                entrance.Completed += (_, _) =>
-                {
-                    transform.X = 0;
-                    transform.BeginAnimation(TranslateTransform.XProperty, null);
-                    child.RenderTransform = Transform.Identity;
-                    child.BeginAnimation(UIElement.OpacityProperty, null);
-                    child.Opacity = 1;
-                };
-                transform.BeginAnimation(TranslateTransform.XProperty, entrance);
-            }
+            if (_hasArranged)
+                AnimateChildToPosition(child, location);
 
             x += width + ItemSpacing;
             lineHeight = Math.Max(lineHeight, height);
         }
 
+        foreach (var child in _animationStates.Keys.Where(child => !InternalChildren.Contains(child)).ToArray())
+        {
+            _animationStates[child].Generation++;
+            _animationStates.Remove(child);
+        }
+
         _lastPositions.Clear();
         foreach (var entry in nextPositions)
             _lastPositions[entry.Key] = entry.Value;
+
         _hasArranged = true;
         return finalSize;
+    }
+
+    private void AnimateChildToPosition(UIElement child, Point location)
+    {
+        if (!_animationStates.TryGetValue(child, out var state))
+        {
+            state = new ChildAnimationState();
+            _animationStates.Add(child, state);
+        }
+
+        var generation = ++state.Generation;
+        var transform = child.RenderTransform as TranslateTransform;
+        if (transform is null)
+        {
+            transform = new TranslateTransform();
+            child.RenderTransform = transform;
+        }
+
+        // Read effective animated values before removing clocks so a new layout
+        // animation continues from the currently rendered frame.
+        var currentX = transform.X;
+        var currentY = transform.Y;
+        var currentOpacity = child.Opacity;
+        transform.BeginAnimation(TranslateTransform.XProperty, null);
+        transform.BeginAnimation(TranslateTransform.YProperty, null);
+        child.BeginAnimation(UIElement.OpacityProperty, null);
+        transform.X = currentX;
+        transform.Y = currentY;
+        child.Opacity = currentOpacity;
+
+        if (_lastPositions.TryGetValue(child, out var previous))
+        {
+            var fromX = previous.X + currentX - location.X;
+            var fromY = previous.Y + currentY - location.Y;
+            AnimateOffset(transform, fromX, fromY, state, generation);
+        }
+        else
+        {
+            // Newly visible children enter with a short horizontal movement.
+            AnimateOffset(transform, currentX == 0 ? 9 : currentX, currentY, state, generation);
+        }
+
+        if (currentOpacity < 0.999)
+        {
+            var opacityAnimation = new DoubleAnimation(currentOpacity, 1, TimeSpan.FromMilliseconds(260))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            opacityAnimation.Completed += (_, _) =>
+            {
+                if (state.Generation != generation)
+                    return;
+
+                child.BeginAnimation(UIElement.OpacityProperty, null);
+                child.Opacity = 1;
+            };
+            child.BeginAnimation(UIElement.OpacityProperty, opacityAnimation, HandoffBehavior.SnapshotAndReplace);
+        }
+    }
+
+    private static void AnimateOffset(
+        TranslateTransform transform,
+        double fromX,
+        double fromY,
+        ChildAnimationState state,
+        int generation)
+    {
+        var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var duration = TimeSpan.FromMilliseconds(360);
+
+        if (Math.Abs(fromX) > 0.5)
+        {
+            transform.X = fromX;
+            var animation = new DoubleAnimation(fromX, 0, duration) { EasingFunction = easing };
+            animation.Completed += (_, _) =>
+            {
+                if (state.Generation != generation)
+                    return;
+
+                transform.BeginAnimation(TranslateTransform.XProperty, null);
+                transform.X = 0;
+            };
+            transform.BeginAnimation(TranslateTransform.XProperty, animation, HandoffBehavior.SnapshotAndReplace);
+        }
+        else
+        {
+            transform.BeginAnimation(TranslateTransform.XProperty, null);
+            transform.X = 0;
+        }
+
+        if (Math.Abs(fromY) > 0.5)
+        {
+            transform.Y = fromY;
+            var animation = new DoubleAnimation(fromY, 0, duration) { EasingFunction = easing };
+            animation.Completed += (_, _) =>
+            {
+                if (state.Generation != generation)
+                    return;
+
+                transform.BeginAnimation(TranslateTransform.YProperty, null);
+                transform.Y = 0;
+            };
+            transform.BeginAnimation(TranslateTransform.YProperty, animation, HandoffBehavior.SnapshotAndReplace);
+        }
+        else
+        {
+            transform.BeginAnimation(TranslateTransform.YProperty, null);
+            transform.Y = 0;
+        }
     }
 
     private List<UIElement> GetVisibleChildren()
     {
         var result = new List<UIElement>(InternalChildren.Count);
         foreach (UIElement child in InternalChildren)
+        {
             if (child.Visibility != Visibility.Collapsed)
                 result.Add(child);
+        }
+
         return result;
     }
 }
