@@ -1368,8 +1368,8 @@ public partial class VpnPanel : UserControl
                     refreshedSubscriptions[index] = current with
                     {
                         Servers = loadResult.Servers,
-                ImportedRoutingRules = loadResult.RoutingRules,
-                LastUpdatedAt = DateTimeOffset.UtcNow
+                        ImportedRoutingRules = loadResult.RoutingRules,
+                        LastUpdatedAt = DateTimeOffset.UtcNow
                     };
                     refreshedServerSets.Add((current.Id, loadResult.Servers));
                     updatedCount++;
@@ -1761,7 +1761,7 @@ public partial class VpnPanel : UserControl
             };
             _subscriptions[index] = updated;
             _store.Save(_subscriptions);
-            _engine.ReconcileSubscriptionServers(updated.Id, servers);
+            _engine.ReconcileSubscriptionServers(updated.Id, loadResult.Servers);
             RefreshList();
             SubscriptionsList.SelectedItem = updated;
             SubscriptionStatusText.Text = $"«{updated.Name}»: серверов — {loadResult.Servers.Count}; правил — {loadResult.RoutingRules.Count}.";
