@@ -584,8 +584,7 @@ public partial class HomeWindow : Window
 
             _hardwareMonitor = hardwareMonitor;
             _sensorTimer.Tick += async (_, _) => await RefreshHardwareSnapshotAsync();
-            DashboardPanel_IsVisibleChanged(DashboardPanel, new DependencyPropertyChangedEventArgs(
-                UIElement.IsVisibleProperty, false, DashboardPanel.IsVisible));
+            UpdateHardwarePollingState();
         }
         catch
         {
@@ -594,7 +593,12 @@ public partial class HomeWindow : Window
 
     private void DashboardPanel_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
-        if (e.NewValue is true)
+        UpdateHardwarePollingState();
+    }
+
+    private void UpdateHardwarePollingState()
+    {
+        if (DashboardPanel.IsVisible)
         {
             if (_hardwareMonitor is not null && !_isShuttingDown && !_isClosingAfterVpnShutdown)
             {
