@@ -354,7 +354,7 @@
                                 </StackPanel>
                             </ToggleButton>
                             <ContentPresenter x:Name="ExpandSite" ContentSource="Content"
-                                              Visibility="Collapsed" Opacity="0" Margin="0,5,0,0">
+                                              Visibility="Collapsed" Opacity="1" Margin="0,5,0,0">
                                 <ContentPresenter.RenderTransform>
                                     <TranslateTransform Y="-6"/>
                                 </ContentPresenter.RenderTransform>
