@@ -957,8 +957,7 @@ public partial class VpnPanel : UserControl
             {
                 var fallbackServers = Guid.TryParse(server.SourceSubscriptionId, out var subscriptionId)
                     ? _subscriptions.FirstOrDefault(item => item.Id == subscriptionId)?.Servers
-                        ?.Where(candidate => !ReferenceEquals(candidate, server))
-                        .ToArray() ?? Array.Empty<VpnServer>()
+                        ?.ToArray() ?? Array.Empty<VpnServer>()
                     : Array.Empty<VpnServer>();
                 failover.SetReconnectFallbackServers(server, fallbackServers);
             }
