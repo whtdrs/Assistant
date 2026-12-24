@@ -508,6 +508,7 @@
                Margin="0,0,0,7" Opacity="0.9"/>
        <ToggleButton x:Name="HeaderSite"
                      Grid.Row="1"
+                     Margin="8,0,0,0"
                      IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
                      Focusable="True" FocusVisualStyle="{x:Null}"
                      Background="Transparent" BorderThickness="0"
