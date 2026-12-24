@@ -574,7 +574,12 @@
             </Setter>
         </Style>
 
-        <Style x:Key="VpnInput" TargetType="TextBox">
+        <BlurEffect x:Key="VpnMapBackgroundBlur"
+                 Radius="6"
+                 KernelType="Gaussian"
+                 RenderingBias="Performance"/>
+
+    <Style x:Key="VpnInput" TargetType="TextBox">
             <Setter Property="Height" Value="64"/>
             <Setter Property="Padding" Value="13,10"/>
             <Setter Property="VerticalContentAlignment" Value="Top"/>
@@ -763,6 +768,7 @@
                                        VerticalAlignment="Center"
                                        IsHitTestVisible="False"
                                        Opacity="1"
+                                       Effect="{DynamicResource VpnMapBackgroundBlur}"
                                        RenderOptions.BitmapScalingMode="HighQuality"/>
 
                                 <StackPanel VerticalAlignment="Center"
