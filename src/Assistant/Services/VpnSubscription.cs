@@ -20,7 +20,6 @@ public sealed record VpnSubscription(
     public string RoutingRuleProfileId { get; init; } = "ru-apps-direct";
     public string RoutingProcessNames { get; init; } = string.Empty;
     public IReadOnlyList<VpnRoutingRule> ImportedRoutingRules { get; init; } = Array.Empty<VpnRoutingRule>();
-    [JsonIgnore]
     public bool IsExpanded { get; set; }
 
     [JsonIgnore]
