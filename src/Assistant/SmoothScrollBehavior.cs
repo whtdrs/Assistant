@@ -75,9 +75,17 @@ public static class SmoothScrollBehavior
     private static bool CanScroll(ScrollViewer viewer, int delta)
     {
         const double edgeTolerance = 0.5;
+
+        // During an eased wheel animation VerticalOffset can lag behind the
+        // destination. Use the destination when deciding whether a nested
+        // viewer should consume the wheel event or let its parent handle it.
+        var state = (ScrollAnimationState?)viewer.GetValue(StateProperty);
+        var effectiveOffset = state?.TargetOffset ?? viewer.VerticalOffset;
+        var maxOffset = viewer.ScrollableHeight;
+
         return delta > 0
-            ? viewer.VerticalOffset > edgeTolerance
-            : delta < 0 && viewer.VerticalOffset < viewer.ScrollableHeight - edgeTolerance;
+            ? effectiveOffset > edgeTolerance
+            : delta < 0 && effectiveOffset < maxOffset - edgeTolerance;
     }
 
     private static ScrollViewer? FindNearestScrollViewer(DependencyObject? source)
