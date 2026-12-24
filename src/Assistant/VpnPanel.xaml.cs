@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Assistant.Services;
@@ -18,6 +19,8 @@ public partial class VpnPanel : UserControl
     private readonly VpnSubscriptionLoader _loader = new();
     private readonly IVpnEngine _engine = new VpnEngineService();
     private readonly List<VpnSubscription> _subscriptions = new();
+    private CancellationTokenSource? _vpnSettingsTransition;
+    private CancellationTokenSource? _vpnModalTransition;
     private bool _isRefreshing;
     private bool _isConnecting;
     private bool _isDisconnecting;
@@ -145,14 +148,118 @@ public partial class VpnPanel : UserControl
         }
     }
 
-    private void OpenVpnSettings_Click(object sender, RoutedEventArgs e)
+    private void OpenVpnSettings_Click(object sender, RoutedEventArgs e) =>
+        _ = SetVpnSettingsVisibilityAsync(true);
+
+    private void CloseVpnSettings_Click(object sender, RoutedEventArgs e) =>
+        _ = SetVpnSettingsVisibilityAsync(false);
+
+    private async Task SetVpnSettingsVisibilityAsync(bool visible)
     {
-        VpnSettingsView.Visibility = Visibility.Visible;
+        _vpnSettingsTransition?.Cancel();
+        _vpnSettingsTransition?.Dispose();
+        var transition = new CancellationTokenSource();
+        _vpnSettingsTransition = transition;
+        var token = transition.Token;
+
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            VpnSettingsView.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            VpnSettingsView.Opacity = 1;
+            VpnSettingsView.RenderTransform = Transform.Identity;
+            return;
+        }
+
+        if (visible)
+        {
+            VpnSettingsView.Visibility = Visibility.Visible;
+            VpnSettingsView.Opacity = 0;
+            VpnSettingsView.RenderTransform = new TranslateTransform(12, 0);
+            VpnSettingsView.BeginAnimation(UIElement.OpacityProperty,
+                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(280))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+            VpnSettingsView.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(12, 0, TimeSpan.FromMilliseconds(340))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+            try
+            {
+                await Task.Delay(350, token);
+                VpnSettingsView.BeginAnimation(UIElement.OpacityProperty, null);
+                VpnSettingsView.RenderTransform = Transform.Identity;
+                VpnSettingsView.Opacity = 1;
+            }
+            catch (OperationCanceledException) { }
+            return;
+        }
+
+        VpnSettingsView.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(135))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            });
+        VpnSettingsView.RenderTransform = new TranslateTransform();
+        VpnSettingsView.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
+            new DoubleAnimation(0, 8, TimeSpan.FromMilliseconds(150))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            });
+        try
+        {
+            await Task.Delay(155, token);
+            VpnSettingsView.Visibility = Visibility.Collapsed;
+            VpnSettingsView.BeginAnimation(UIElement.OpacityProperty, null);
+            VpnSettingsView.RenderTransform = Transform.Identity;
+            VpnSettingsView.Opacity = 1;
+        }
+        catch (OperationCanceledException) { }
     }
 
-    private void CloseVpnSettings_Click(object sender, RoutedEventArgs e)
+    private void ShowVpnModal()
     {
-        VpnSettingsView.Visibility = Visibility.Collapsed;
+        _vpnModalTransition?.Cancel();
+        _vpnModalTransition?.Dispose();
+        _vpnModalTransition = new CancellationTokenSource();
+
+        VpnModalOverlay.Visibility = Visibility.Visible;
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            VpnModalOverlay.Opacity = 1;
+            VpnModalSurface.Opacity = 1;
+            VpnModalSurface.RenderTransform = Transform.Identity;
+        }
+        else
+        {
+            VpnModalOverlay.Opacity = 0;
+            VpnModalOverlay.BeginAnimation(UIElement.OpacityProperty,
+                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(190))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+            VpnModalSurface.Opacity = 0;
+            VpnModalSurface.RenderTransformOrigin = new Point(0.5, 0.5);
+            VpnModalSurface.RenderTransform = new ScaleTransform(0.965, 0.965);
+            VpnModalSurface.BeginAnimation(UIElement.OpacityProperty,
+                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(240))
+                {
+                    BeginTime = TimeSpan.FromMilliseconds(20),
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+            ((ScaleTransform)VpnModalSurface.RenderTransform).BeginAnimation(ScaleTransform.ScaleXProperty,
+                new DoubleAnimation(0.965, 1, TimeSpan.FromMilliseconds(300))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+            ((ScaleTransform)VpnModalSurface.RenderTransform).BeginAnimation(ScaleTransform.ScaleYProperty,
+                new DoubleAnimation(0.965, 1, TimeSpan.FromMilliseconds(300))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+        }
+        VpnModalOverlay.Focus();
     }
 
     private void AutoReconnect_Changed(object sender, RoutedEventArgs e)
@@ -1793,8 +1900,7 @@ public partial class VpnPanel : UserControl
         content.Children.Add(editorError);
         content.Children.Add(actions);
         VpnModalContent.Content = content;
-        VpnModalOverlay.Visibility = Visibility.Visible;
-        VpnModalOverlay.Focus();
+        ShowVpnModal();
         cancel.Click += (_, _) => CloseSubscriptionEditor();
         save.Click += (_, _) =>
         {
@@ -2199,9 +2305,47 @@ public partial class VpnPanel : UserControl
 
     }
 
-    private void CloseSubscriptionEditor()
+    private async void CloseSubscriptionEditor()
     {
+        _vpnModalTransition?.Cancel();
+        _vpnModalTransition?.Dispose();
+        var transition = new CancellationTokenSource();
+        _vpnModalTransition = transition;
+        var token = transition.Token;
+
+        if (VpnModalOverlay.Visibility != Visibility.Visible)
+            return;
+
+        if (SystemParameters.ClientAreaAnimation)
+        {
+            VpnModalOverlay.BeginAnimation(UIElement.OpacityProperty,
+                new DoubleAnimation(VpnModalOverlay.Opacity, 0, TimeSpan.FromMilliseconds(145))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+                });
+            VpnModalSurface.BeginAnimation(UIElement.OpacityProperty,
+                new DoubleAnimation(VpnModalSurface.Opacity, 0, TimeSpan.FromMilliseconds(125))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+                });
+            if (VpnModalSurface.RenderTransform is ScaleTransform scale)
+            {
+                scale.BeginAnimation(ScaleTransform.ScaleXProperty,
+                    new DoubleAnimation(scale.ScaleX, 0.97, TimeSpan.FromMilliseconds(145)));
+                scale.BeginAnimation(ScaleTransform.ScaleYProperty,
+                    new DoubleAnimation(scale.ScaleY, 0.97, TimeSpan.FromMilliseconds(145)));
+            }
+
+            try { await Task.Delay(150, token); }
+            catch (OperationCanceledException) { return; }
+        }
+
         VpnModalOverlay.Visibility = Visibility.Collapsed;
+        VpnModalOverlay.BeginAnimation(UIElement.OpacityProperty, null);
+        VpnModalSurface.BeginAnimation(UIElement.OpacityProperty, null);
+        VpnModalOverlay.Opacity = 1;
+        VpnModalSurface.Opacity = 1;
+        VpnModalSurface.RenderTransform = Transform.Identity;
         VpnModalContent.Content = null;
     }
 
