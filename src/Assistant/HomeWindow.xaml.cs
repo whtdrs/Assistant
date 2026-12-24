@@ -155,20 +155,20 @@ public partial class HomeWindow : Window
 
     private async void Dashboard_Click(object sender, RoutedEventArgs e)
     {
-        await NavigateToPanelAsync(DashboardPanel);
         UpdateNavigationSelection(DashboardNavigationButton);
+        await NavigateToPanelAsync(DashboardPanel);
     }
 
     private async void WindowsSettings_Click(object sender, RoutedEventArgs e)
     {
-        await NavigateToPanelAsync(WindowsSettingsPanelView);
         UpdateNavigationSelection(WindowsSettingsNavigationButton);
+        await NavigateToPanelAsync(WindowsSettingsPanelView);
     }
 
     private async void Vpn_Click(object sender, RoutedEventArgs e)
     {
-        await NavigateToPanelAsync(VpnPanelView);
         UpdateNavigationSelection(VpnNavigationButton);
+        await NavigateToPanelAsync(VpnPanelView);
     }
 
     private async void Settings_Click(object sender, RoutedEventArgs e)
@@ -180,13 +180,13 @@ public partial class HomeWindow : Window
             SettingsStatusText.Text = _avatarLoadError ?? string.Empty;
             NewPasswordInput.Clear();
             ConfirmNewPasswordInput.Clear();
-            await NavigateToPanelAsync(SettingsPanel);
             UpdateNavigationSelection(null);
+            await NavigateToPanelAsync(SettingsPanel);
             return;
         }
 
-        await NavigateToPanelAsync(DashboardPanel);
         UpdateNavigationSelection(DashboardNavigationButton);
+        await NavigateToPanelAsync(DashboardPanel);
     }
 
     private void UpdateNavigationSelection(Button? selectedButton)
