@@ -1,0 +1,125 @@
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+
+namespace Assistant;
+
+/// <summary>
+/// Adds eased wheel scrolling to ScrollViewer controls without changing their
+/// layout or replacing their native scrollbars. Nested viewers are handled by
+/// the innermost viewer under the pointer.
+/// </summary>
+public static class SmoothScrollBehavior
+{
+    public static readonly DependencyProperty IsEnabledProperty =
+        DependencyProperty.RegisterAttached("IsEnabled", typeof(bool), typeof(SmoothScrollBehavior),
+            new PropertyMetadata(false, OnIsEnabledChanged));
+
+    private static readonly DependencyProperty StateProperty =
+        DependencyProperty.RegisterAttached("State", typeof(ScrollAnimationState), typeof(SmoothScrollBehavior));
+
+    public static void SetIsEnabled(DependencyObject element, bool value) => element.SetValue(IsEnabledProperty, value);
+    public static bool GetIsEnabled(DependencyObject element) => (bool)element.GetValue(IsEnabledProperty);
+
+    private static void OnIsEnabledChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not ScrollViewer viewer)
+            return;
+
+        if ((bool)e.NewValue)
+            viewer.PreviewMouseWheel += OnPreviewMouseWheel;
+        else
+            viewer.PreviewMouseWheel -= OnPreviewMouseWheel;
+    }
+
+    private static void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (sender is not ScrollViewer viewer || e.Handled ||
+            !SystemParameters.ClientAreaAnimation || viewer.ScrollableHeight <= 0)
+            return;
+
+        if (FindNearestScrollViewer(e.OriginalSource as DependencyObject) != viewer)
+            return;
+
+        var direction = Math.Sign(e.Delta);
+        if ((direction < 0 && viewer.VerticalOffset >= viewer.ScrollableHeight) ||
+            (direction > 0 && viewer.VerticalOffset <= 0))
+            return;
+
+        var state = (ScrollAnimationState?)viewer.GetValue(StateProperty);
+        if (state is null)
+        {
+            state = new ScrollAnimationState(viewer);
+            viewer.SetValue(StateProperty, state);
+        }
+
+        var lines = Math.Max(1, SystemParameters.WheelScrollLines);
+        var distance = lines == int.MaxValue ? 180 : lines * 42d;
+        var target = Math.Clamp(state.TargetOffset - (direction * distance), 0, viewer.ScrollableHeight);
+        state.AnimateTo(target);
+        e.Handled = true;
+    }
+
+    private static ScrollViewer? FindNearestScrollViewer(DependencyObject? source)
+    {
+        while (source is not null)
+        {
+            if (source is ScrollViewer viewer)
+                return viewer;
+            source = source is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(source)
+                : LogicalTreeHelper.GetParent(source);
+        }
+        return null;
+    }
+
+    private sealed class ScrollAnimationState : DependencyObject
+    {
+        private readonly ScrollViewer _viewer;
+        private static readonly DependencyProperty AnimatedOffsetProperty =
+            DependencyProperty.Register(nameof(AnimatedOffset), typeof(double), typeof(ScrollAnimationState),
+                new PropertyMetadata(0d, OnAnimatedOffsetChanged));
+
+        public double AnimatedOffset
+        {
+            get => (double)GetValue(AnimatedOffsetProperty);
+            private set => SetValue(AnimatedOffsetProperty, value);
+        }
+
+        public double TargetOffset { get; private set; }
+
+        public ScrollAnimationState(ScrollViewer viewer)
+        {
+            _viewer = viewer;
+            TargetOffset = viewer.VerticalOffset;
+            AnimatedOffset = viewer.VerticalOffset;
+        }
+
+        public void AnimateTo(double target)
+        {
+            TargetOffset = target;
+            BeginAnimation(AnimatedOffsetProperty, null);
+            var animation = new DoubleAnimation(AnimatedOffset, target, TimeSpan.FromMilliseconds(300))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.Stop
+            };
+            animation.Completed += (_, _) =>
+            {
+                AnimatedOffset = TargetOffset;
+                BeginAnimation(AnimatedOffsetProperty, null);
+                _viewer.ScrollToVerticalOffset(TargetOffset);
+            };
+            BeginAnimation(AnimatedOffsetProperty, animation, HandoffBehavior.SnapshotAndReplace);
+        }
+
+        private static void OnAnimatedOffsetChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            if (d is ScrollAnimationState state)
+                state._viewer.ScrollToVerticalOffset((double)e.NewValue);
+        }
+    }
+}
