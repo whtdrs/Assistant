@@ -72,6 +72,7 @@ public partial class HomeWindow : Window
         // would re-enter Window.Close while WPF is still processing the first close.
         _ = Dispatcher.BeginInvoke(new Action(() =>
         {
+            StopBackgroundAnimations();
             _isClosingAfterVpnShutdown = true;
             Close();
         }), DispatcherPriority.Background);
@@ -83,6 +84,25 @@ public partial class HomeWindow : Window
         PlayWelcomeSequence();
         StartHardwareMonitoring();
         _ = LoadAvatarAsync();
+    }
+
+    private void StopBackgroundAnimations()
+    {
+        _sensorTimer.Stop();
+
+        _navigationTransition?.Cancel();
+        _navigationTransition?.Dispose();
+        _navigationTransition = null;
+
+        // Chart states are stored statically for efficient updates. Stop their
+        // dispatcher timers and release the Canvas references when this window closes.
+        foreach (var state in ChartStates.Values)
+        {
+            state.Timer?.Stop();
+            state.Timer = null;
+        }
+
+        ChartStates.Clear();
     }
 
     private static string GetAvatarInitials(string username)
