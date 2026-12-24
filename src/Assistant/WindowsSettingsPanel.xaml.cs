@@ -1180,12 +1180,10 @@ public partial class WindowsSettingsPanel : UserControl
         foreach (var button in navigationButtons)
         {
             var isSelected = string.Equals(button.Tag as string, category, StringComparison.Ordinal);
-            button.Background = isSelected
-                ? new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#241632"))
-                : System.Windows.Media.Brushes.Transparent;
-            button.Foreground = isSelected
-                ? new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#E9D5FF"))
-                : new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#BFB4C9"));
+            AnimateResourceSectionBrush(button, Control.BackgroundProperty,
+                isSelected ? Color.FromRgb(36, 22, 50) : Colors.Transparent);
+            AnimateResourceSectionBrush(button, Control.ForegroundProperty,
+                isSelected ? Color.FromRgb(233, 213, 255) : Color.FromRgb(191, 180, 201));
         }
 
         // Re-read the actual Windows values whenever a category is opened.
