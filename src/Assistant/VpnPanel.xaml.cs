@@ -16,6 +16,71 @@ namespace Assistant;
 
 public partial class VpnPanel : UserControl
 {
+    private void VpnExpander_Expanded(object sender, RoutedEventArgs e)
+    {
+        if (sender is Expander expander)
+            AnimateExpanderContent(expander, expanded: true);
+    }
+
+    private void VpnExpander_Collapsed(object sender, RoutedEventArgs e)
+    {
+        if (sender is Expander expander)
+            AnimateExpanderContent(expander, expanded: false);
+    }
+
+    private static void AnimateExpanderContent(Expander expander, bool expanded)
+    {
+        expander.ApplyTemplate();
+        if (expander.Template?.FindName("ExpandSite", expander) is not ContentPresenter presenter)
+            return;
+
+        if (presenter.RenderTransform is not TranslateTransform transform)
+        {
+            transform = new TranslateTransform(0, -6);
+            presenter.RenderTransform = transform;
+        }
+
+        var currentOpacity = presenter.Opacity;
+        var currentY = transform.Y;
+        presenter.BeginAnimation(UIElement.OpacityProperty, null);
+        transform.BeginAnimation(TranslateTransform.YProperty, null);
+        presenter.Opacity = currentOpacity;
+        transform.Y = currentY;
+        presenter.Visibility = Visibility.Visible;
+
+        var duration = TimeSpan.FromMilliseconds(expanded ? 245 : 185);
+        var easing = new CubicEase
+        {
+            EasingMode = expanded ? EasingMode.EaseOut : EasingMode.EaseIn
+        };
+        var opacityAnimation = new DoubleAnimation(currentOpacity, expanded ? 1 : 0, duration)
+        {
+            EasingFunction = easing,
+            FillBehavior = FillBehavior.HoldEnd
+        };
+        var offsetAnimation = new DoubleAnimation(currentY, expanded ? 0 : -6, duration)
+        {
+            EasingFunction = easing,
+            FillBehavior = FillBehavior.HoldEnd
+        };
+
+        opacityAnimation.Completed += (_, _) =>
+        {
+            if (expander.IsExpanded != expanded)
+                return;
+
+            presenter.BeginAnimation(UIElement.OpacityProperty, null);
+            transform.BeginAnimation(TranslateTransform.YProperty, null);
+            presenter.Opacity = expanded ? 1 : 0;
+            transform.Y = expanded ? 0 : -6;
+            if (!expanded)
+                presenter.Visibility = Visibility.Collapsed;
+        };
+
+        presenter.BeginAnimation(UIElement.OpacityProperty, opacityAnimation);
+        transform.BeginAnimation(TranslateTransform.YProperty, offsetAnimation);
+    }
+
     private static void SetAnimatedVisibility(FrameworkElement element, Visibility visibility)
     {
         var shouldShow = visibility == Visibility.Visible;
