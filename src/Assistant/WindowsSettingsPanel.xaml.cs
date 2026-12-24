@@ -2789,7 +2789,7 @@ public partial class WindowsSettingsPanel : UserControl
         if (hasBackup)
             _ = RestoreHyperVStartupFromUiAsync();
         else
-            ForceSetAnimatedVisibility(HyperVConfirmationPanel, Visibility.Visible);
+            SetAnimatedVisibility(ForceHyperVConfirmationPanel, Visibility.Visible);
     }
 
     private async Task RestoreHyperVStartupFromUiAsync()
@@ -2803,13 +2803,13 @@ public partial class WindowsSettingsPanel : UserControl
     }
 
     private void CancelForceDisableHyperV_Click(object sender, RoutedEventArgs e) =>
-        ForceSetAnimatedVisibility(HyperVConfirmationPanel, Visibility.Collapsed);
+        SetAnimatedVisibility(ForceHyperVConfirmationPanel, Visibility.Collapsed);
 
     private async void ConfirmForceDisableHyperV_Click(object sender, RoutedEventArgs e)
     {
         if (_operationInProgress || !TryReadHyperVForceDisableBackup(out var hasBackup) || hasBackup)
             return;
-        ForceSetAnimatedVisibility(HyperVConfirmationPanel, Visibility.Collapsed);
+        SetAnimatedVisibility(ForceHyperVConfirmationPanel, Visibility.Collapsed);
         await RunComponentActionAsync(
             "Отключаем запуск гипервизора через BCD...",
             _service.ForceDisableHyperVAsync,
