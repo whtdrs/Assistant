@@ -79,7 +79,14 @@ public sealed class SingBoxIntegrationTests
     public async Task GeneratedTunnelConfigPassesPinnedSingBoxValidatorWhenAvailable(
         string protocol, string link)
     {
-        var config = _builder.BuildTunnelConfig(protocol, link);
+        var config = _builder.BuildTunnelConfig(
+            protocol, link, "cloudflare", systemDnsAddresses: null, customDnsAddresses: null,
+            routingEnabled: true, routingProcessNames: "telegram.exe",
+            importedRoutingRules: new[]
+            {
+                VpnRoutingRule.Create(VpnRoutingMatchType.DomainSuffix, "example.com", VpnRoutingAction.Direct),
+                VpnRoutingRule.Create(VpnRoutingMatchType.DomainKeyword, "ads", VpnRoutingAction.Block)
+            });
 
         using (var document = JsonDocument.Parse(config))
         {
@@ -91,6 +98,9 @@ public sealed class SingBoxIntegrationTests
             Assert.Equal("proxy", root.GetProperty("route").GetProperty("final").GetString());
             Assert.Equal("dns-remote", root.GetProperty("route").GetProperty("default_domain_resolver").GetString());
             Assert.True(root.GetProperty("route").GetProperty("auto_detect_interface").GetBoolean());
+            var routingRules = root.GetProperty("route").GetProperty("rules").EnumerateArray().ToArray();
+            Assert.Equal(3, routingRules.Length);
+            Assert.Equal("reject", routingRules[2].GetProperty("action").GetString());
         }
 
         var executable = Environment.GetEnvironmentVariable("ASSISTANT_SINGBOX_EXE");
