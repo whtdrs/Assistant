@@ -2220,10 +2220,11 @@ public partial class VpnPanel : UserControl
         }
     }
 
-    private async void SubscriptionServer_Click(object sender, RoutedEventArgs e)
+    private void SubscriptionServer_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: VpnServer server } ||
-            _isConnecting || _isDisconnecting || _isRefreshing)
+        // Clicking a server inside a subscription only selects it.
+        // Establishing a VPN tunnel is an explicit action via the main Connect button.
+        if (sender is not Button { Tag: VpnServer server } || _isRefreshing)
             return;
 
         var subscription = _subscriptions.FirstOrDefault(item =>
@@ -2232,7 +2233,7 @@ public partial class VpnPanel : UserControl
             SubscriptionsList.SelectedItem = subscription;
 
         ServersList.SelectedItem = server;
-        await ConnectToServerAsync(server);
+        e.Handled = true;
     }
 
     private void SubscriptionMenuRemove_Click(object sender, RoutedEventArgs e)
