@@ -396,7 +396,8 @@
         </Style>
 
         <Style x:Key="PrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                     <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="15"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Height" Value="48"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -451,7 +452,7 @@
  </Grid>
  <ControlTemplate.Triggers>
   <Trigger Property="IsMouseOver" Value="True">
-   <Setter Property="Foreground" Value="White"/>
+
    <Trigger.EnterActions><BeginStoryboard><Storyboard>
     <DoubleAnimation Storyboard.TargetName="ControlHoverSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
     <DoubleAnimation Storyboard.TargetName="ControlContent" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
