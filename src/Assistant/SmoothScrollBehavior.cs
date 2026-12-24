@@ -76,7 +76,7 @@ public static class SmoothScrollBehavior
         return null;
     }
 
-    private sealed class ScrollAnimationState : DependencyObject
+    private sealed class ScrollAnimationState : Animatable
     {
         private readonly ScrollViewer _viewer;
         private static readonly DependencyProperty AnimatedOffsetProperty =
@@ -117,6 +117,8 @@ public static class SmoothScrollBehavior
             };
             BeginAnimation(AnimatedOffsetProperty, animation, HandoffBehavior.SnapshotAndReplace);
         }
+
+        protected override Freezable CreateInstanceCore() => new ScrollAnimationState(_viewer);
 
         private static void OnAnimatedOffsetChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
