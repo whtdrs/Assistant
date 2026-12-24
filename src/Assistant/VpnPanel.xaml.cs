@@ -35,6 +35,26 @@ public partial class VpnPanel : UserControl
             AnimateExpanderContent(expander, expanded: false);
     }
 
+    private void VpnExpanderHeader_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton header)
+            return;
+
+        DependencyObject? current = header;
+        while (current is not null && current is not Expander)
+            current = current is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(current)
+                : current is FrameworkContentElement contentElement
+                    ? contentElement.Parent
+                    : null;
+
+        if (current is Expander expander)
+        {
+            expander.IsExpanded = header.IsChecked == true;
+            e.Handled = true;
+        }
+    }
+
     private static void AnimateExpanderContent(Expander expander, bool expanded)
     {
         var animationState = ExpanderAnimationStates.GetValue(expander, static _ => new ExpanderAnimationState());
