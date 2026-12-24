@@ -220,6 +220,7 @@ public partial class WindowsSettingsPanel : UserControl
     private bool _resourceExternalIpRequestInProgress;
     private static readonly HttpClient ExternalIpHttpClient = new() { Timeout = TimeSpan.FromSeconds(3) };
     private string _resourceMonitorSection = "Cpu";
+    private string _activeCategory = "System";
     private string _resourceGpuIds = string.Empty;
     private string _resourceNetworkIds = string.Empty;
     private string _resourceDiskIds = string.Empty;
@@ -280,12 +281,9 @@ public partial class WindowsSettingsPanel : UserControl
         {
             _resourceMonitorTimer?.Stop();
             _resourceGraphAnimationTimer?.Stop();
+            _taskManagerRefreshTimer?.Stop();
         };
-        Loaded += (_, _) =>
-        {
-            if (_resourceGraphs.Values.Any(graph => graph.IsAnimating))
-                _resourceGraphAnimationTimer?.Start();
-        };
+        Loaded += (_, _) => ResumeActiveCategoryTimers();
         _taskManagerRefreshTimer = new System.Windows.Threading.DispatcherTimer
         {
             Interval = TimeSpan.FromSeconds(2)
@@ -1232,6 +1230,24 @@ public partial class WindowsSettingsPanel : UserControl
         }
     }
 
+    private void ResumeActiveCategoryTimers()
+    {
+        if (_activeCategory == "Performance" && !_resourceMonitorPaused)
+        {
+            _resourceMonitorTimer?.Start();
+            _ = RefreshResourceMonitorAsync();
+        }
+
+        if (_activeCategory == "TaskManager" && !_taskManagerPaused)
+        {
+            _taskManagerRefreshTimer?.Start();
+            _ = RefreshTaskManagerProcessesAsync();
+        }
+
+        if (_resourceGraphs.Values.Any(graph => graph.IsAnimating))
+            _resourceGraphAnimationTimer?.Start();
+    }
+
     private void CategoryButton_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button button && button.Tag is string category)
@@ -1329,6 +1345,7 @@ public partial class WindowsSettingsPanel : UserControl
         if (!_categoryPages.TryGetValue(category, out var selectedPage))
             return;
 
+        _activeCategory = category;
         _ = TransitionCategoryAsync(selectedPage);
         CategoryContentScrollViewer?.Dispatcher.BeginInvoke(
             System.Windows.Threading.DispatcherPriority.Loaded,
