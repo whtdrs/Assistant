@@ -10,6 +10,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using Polyline = System.Windows.Shapes.Polyline;
 using Assistant.Services;
 
@@ -97,6 +99,7 @@ public partial class WindowsSettingsPanel : UserControl
     private DateTimeOffset _shutdownDeadline;
     private bool _shutdownIsRestart;
     private bool _shutdownOperationBusy;
+    private CancellationTokenSource? _categoryTransition;
     private readonly Dictionary<string, FrameworkElement> _categoryPages = new(StringComparer.Ordinal)
     {
         ["Explorer"] = null!, ["Update"] = null!, ["System"] = null!, ["Personalization"] = null!,
@@ -1072,17 +1075,82 @@ public partial class WindowsSettingsPanel : UserControl
             ShowCategory(category);
     }
 
+    private async Task TransitionCategoryAsync(FrameworkElement? outgoing, FrameworkElement incoming)
+    {
+        _categoryTransition?.Cancel();
+        _categoryTransition?.Dispose();
+        var transition = new CancellationTokenSource();
+        _categoryTransition = transition;
+        var token = transition.Token;
+
+        foreach (var page in _categoryPages.Values)
+        {
+            page.BeginAnimation(UIElement.OpacityProperty, null);
+            page.RenderTransform = Transform.Identity;
+            page.Opacity = 1;
+            if (!ReferenceEquals(page, outgoing) && !ReferenceEquals(page, incoming))
+                page.Visibility = Visibility.Collapsed;
+        }
+
+        if (outgoing is null || !SystemParameters.ClientAreaAnimation)
+        {
+            foreach (var page in _categoryPages.Values)
+                page.Visibility = ReferenceEquals(page, incoming) ? Visibility.Visible : Visibility.Collapsed;
+            incoming.Opacity = 1;
+            incoming.RenderTransform = Transform.Identity;
+            return;
+        }
+
+        var exitEase = new CubicEase { EasingMode = EasingMode.EaseIn };
+        outgoing.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(125)) { EasingFunction = exitEase });
+        outgoing.RenderTransform = new TranslateTransform();
+        outgoing.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
+            new DoubleAnimation(0, -7, TimeSpan.FromMilliseconds(150)) { EasingFunction = exitEase });
+
+        incoming.Visibility = Visibility.Visible;
+        incoming.Opacity = 0;
+        incoming.RenderTransform = new TranslateTransform(10, 0);
+        incoming.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(270))
+            {
+                BeginTime = TimeSpan.FromMilliseconds(15),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+        incoming.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
+            new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(310))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+
+        try
+        {
+            await Task.Delay(145, token);
+            outgoing.Visibility = Visibility.Collapsed;
+            outgoing.BeginAnimation(UIElement.OpacityProperty, null);
+            outgoing.RenderTransform = Transform.Identity;
+            outgoing.Opacity = 1;
+
+            await Task.Delay(180, token);
+            incoming.BeginAnimation(UIElement.OpacityProperty, null);
+            incoming.RenderTransform = Transform.Identity;
+            incoming.Opacity = 1;
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer category selection normalizes and owns the transition.
+        }
+    }
+
     private void ShowCategory(string category)
     {
         if (!_categoryPages.TryGetValue(category, out var selectedPage))
             return;
 
-        // Exactly one category page is visible at a time. Scroll only after
-        // WPF has measured the newly visible page; otherwise the previous
-        // page can retain the old vertical offset.
-        foreach (var page in _categoryPages.Values)
-            page.Visibility = Visibility.Collapsed;
-        selectedPage.Visibility = Visibility.Visible;
+        // Animate the page swap while keeping only the selected category interactive.
+        var outgoingPage = _categoryPages.Values.FirstOrDefault(page =>
+            page.Visibility == Visibility.Visible && !ReferenceEquals(page, selectedPage));
+        _ = TransitionCategoryAsync(outgoingPage, selectedPage);
         CategoryContentScrollViewer?.Dispatcher.BeginInvoke(
             System.Windows.Threading.DispatcherPriority.Loaded,
             new Action(() => CategoryContentScrollViewer?.ScrollToTop()));
