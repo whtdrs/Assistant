@@ -46,7 +46,12 @@
                                    Foreground="#C4A0E8" FontSize="10" FontWeight="Bold"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         <Border x:Name="GermanFlagFrame" CornerRadius="3" BorderBrush="#403047"
-                                BorderThickness="0.5" Visibility="Collapsed" ClipToBounds="True">
+                                BorderThickness="0.5" ClipToBounds="True">
+                            <Border.Style>
+                                <Style TargetType="{x:Type Border}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </Style>
+                            </Border.Style>
                             <Grid>
                                 <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                                 <Border Grid.Row="0" Background="#171717"/>
@@ -55,7 +60,12 @@
                             </Grid>
                         </Border>
                         <Border x:Name="NetherlandsFlagFrame" CornerRadius="3" BorderBrush="#403047"
-                                BorderThickness="0.5" Visibility="Collapsed" ClipToBounds="True">
+                                BorderThickness="0.5" ClipToBounds="True">
+                            <Border.Style>
+                                <Style TargetType="{x:Type Border}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </Style>
+                            </Border.Style>
                             <Grid>
                                 <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                                 <Border Grid.Row="0" Background="#AE1C28"/>
