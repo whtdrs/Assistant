@@ -122,6 +122,7 @@ public sealed class SingBoxRoutingImporterTests
 
         Assert.Throws<NotSupportedException>(() => SingBoxRoutingImporter.Parse(json));
     }
+
     [Fact]
     public void RejectsDuplicateJsonProperties()
     {
@@ -142,8 +143,11 @@ public sealed class SingBoxRoutingImporterTests
     public void RejectsMoreThanConfiguredRuleValueLimit()
     {
         var values = string.Join(",", Enumerable.Range(0, 129)
-            .Select(index => $"\"host{index}.example\""));
-        var json = BuildConfig($"{{ \"action\": \"route\", \"domain\": [{values}], \"outbound\": \"direct\" }}");
+            .Select(index => string.Concat("\"", "host", index, ".example", "\"")));
+        var rule = string.Concat(
+            "{ \"action\": \"route\", \"domain\": [", values,
+            "], \"outbound\": \"direct\" }");
+        var json = BuildConfig(rule);
 
         Assert.Throws<InvalidOperationException>(() => SingBoxRoutingImporter.Parse(json));
     }
@@ -155,5 +159,4 @@ public sealed class SingBoxRoutingImporterTests
 
         Assert.Throws<InvalidOperationException>(() => SingBoxRoutingImporter.Parse(json));
     }
-
 }
