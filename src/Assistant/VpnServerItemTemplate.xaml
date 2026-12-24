@@ -125,6 +125,5 @@
                     HorizontalAlignment="Left" Background="#E9D5FF"
                     CornerRadius="2" Opacity="0" IsHitTestVisible="False"/>
         </Grid>
-riggers>
     </DataTemplate>
 </ResourceDictionary>
