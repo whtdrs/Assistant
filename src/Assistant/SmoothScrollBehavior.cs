@@ -97,6 +97,7 @@ public static class SmoothScrollBehavior
     {
         private readonly ScrollViewer _viewer;
         private bool _applyingAnimatedOffset;
+        private long _animationGeneration;
 
         private static readonly DependencyProperty AnimatedOffsetProperty =
             DependencyProperty.Register(nameof(AnimatedOffset), typeof(double), typeof(ScrollAnimationState),
@@ -120,6 +121,7 @@ public static class SmoothScrollBehavior
 
         public void AnimateTo(double target)
         {
+            var generation = ++_animationGeneration;
             var currentOffset = AnimatedOffset;
             BeginAnimation(AnimatedOffsetProperty, null);
             AnimatedOffset = currentOffset;
@@ -132,7 +134,10 @@ public static class SmoothScrollBehavior
             };
             animation.Completed += (_, _) =>
             {
-                AnimatedOffset = TargetOffset;
+                if (generation != _animationGeneration)
+                    return;
+
+                AnimatedOffset = target;
                 BeginAnimation(AnimatedOffsetProperty, null);
             };
             BeginAnimation(AnimatedOffsetProperty, animation, HandoffBehavior.SnapshotAndReplace);
@@ -140,6 +145,7 @@ public static class SmoothScrollBehavior
 
         public void StopTracking()
         {
+            _animationGeneration++;
             _viewer.ScrollChanged -= Viewer_ScrollChanged;
             BeginAnimation(AnimatedOffsetProperty, null);
         }
@@ -151,6 +157,7 @@ public static class SmoothScrollBehavior
 
             // Scrollbar dragging, keyboard navigation and external ScrollTo calls
             // must become the new origin for the next animated wheel movement.
+            _animationGeneration++;
             BeginAnimation(AnimatedOffsetProperty, null);
             TargetOffset = _viewer.VerticalOffset;
             AnimatedOffset = TargetOffset;
