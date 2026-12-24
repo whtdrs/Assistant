@@ -443,6 +443,22 @@
                                                       ShadowDepth="0" Opacity="0.34"/>
                                 </Border.Effect>
                             </Border>
+                            <Border x:Name="ThumbHoverOverlay"
+                                    Margin="2,1"
+                                    CornerRadius="5"
+                                    Background="{StaticResource AssistantScrollThumbHoverBrush}"
+                                    BorderBrush="#E9D5FF"
+                                    BorderThickness="0.7"
+                                    Opacity="0"
+                                    IsHitTestVisible="False"/>
+                            <Border x:Name="ThumbDragOverlay"
+                                    Margin="2,1"
+                                    CornerRadius="5"
+                                    Background="{StaticResource AssistantScrollThumbDragBrush}"
+                                    BorderBrush="#FFFFFF"
+                                    BorderThickness="0.7"
+                                    Opacity="0"
+                                    IsHitTestVisible="False"/>
                             <Border x:Name="ThumbHighlight"
                                     Margin="4,2"
                                     Height="1"
@@ -453,22 +469,62 @@
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ThumbSurface" Property="Background"
-                                        Value="{StaticResource AssistantScrollThumbHoverBrush}"/>
-                                <Setter TargetName="ThumbSurface" Property="BorderBrush" Value="#E9D5FF"/>
-                                <Setter TargetName="ThumbSurface" Property="Effect">
-                                    <Setter.Value>
-                                        <DropShadowEffect Color="#A855F7" BlurRadius="14"
-                                                          ShadowDepth="0" Opacity="0.55"/>
-                                    </Setter.Value>
-                                </Setter>
-                                <Setter TargetName="ThumbHighlight" Property="Opacity" Value="0.9"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="ThumbHoverOverlay"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="1" Duration="0:0:0.14"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                            <DoubleAnimation Storyboard.TargetName="ThumbHighlight"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="0.9" Duration="0:0:0.14"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="ThumbHoverOverlay"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="0:0:0.12"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                            <DoubleAnimation Storyboard.TargetName="ThumbHighlight"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="0.55" Duration="0:0:0.12"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsDragging" Value="True">
-                                <Setter TargetName="ThumbSurface" Property="Background"
-                                        Value="{StaticResource AssistantScrollThumbDragBrush}"/>
-                                <Setter TargetName="ThumbSurface" Property="BorderBrush" Value="#FFFFFF"/>
-                                <Setter TargetName="ThumbHighlight" Property="Opacity" Value="1"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="ThumbDragOverlay"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="1" Duration="0:0:0.08"/>
+                                            <DoubleAnimation Storyboard.TargetName="ThumbHighlight"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="1" Duration="0:0:0.08"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="ThumbDragOverlay"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="0:0:0.12"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                            <DoubleAnimation Storyboard.TargetName="ThumbHighlight"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="0.9" Duration="0:0:0.12"
+                                                             EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="ThumbSurface" Property="Opacity" Value="0.22"/>
