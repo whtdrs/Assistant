@@ -41,7 +41,7 @@
                         </Border>
                         <TextBlock Text="{Binding LatencyLabel}" ToolTip="{Binding LatencyHistoryLabel}" Foreground="#C4A0E8"
                                    FontSize="9" VerticalAlignment="Center" Margin="8,0,0,0"
-                                   ToolTip="{Binding LatencyMethod}"/>
+                                   />
                         <TextBlock Text="  PRIVATE NODE" Foreground="#85748F"
                                    FontSize="8" VerticalAlignment="Center"/>
                     </StackPanel>
