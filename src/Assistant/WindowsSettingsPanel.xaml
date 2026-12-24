@@ -552,10 +552,10 @@
                            VerticalAlignment="Center"/>
         </StackPanel>
        </ToggleButton>
-       <Border x:Name="SectionDivider" Grid.Row="2" Height="1"
-               Background="#30243B" Margin="0,7,0,8" Opacity="0.9"/>
+       <Border x:Name="SectionDivider" Grid.Row="3" Height="1"
+               Background="#30243B" Margin="0,8,0,0" Opacity="0.9"/>
        <ContentPresenter x:Name="ExpandSite"
-                         Grid.Row="3"
+                         Grid.Row="2"
                          Content="{TemplateBinding Content}"
                          ContentTemplate="{TemplateBinding ContentTemplate}"
                          ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"
