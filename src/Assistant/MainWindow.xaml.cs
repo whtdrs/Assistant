@@ -23,9 +23,6 @@ public partial class MainWindow : Window
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
-        if (!SystemParameters.ClientAreaAnimation)
-            return;
-
         if (Resources["CardEntrance"] is Storyboard storyboard)
             storyboard.Begin(this);
 
@@ -35,9 +32,6 @@ public partial class MainWindow : Window
     private void PlayLogoGlitchOnce()
     {
         if (_logoGlitchPlayed)
-            return;
-
-        if (!SystemParameters.ClientAreaAnimation)
             return;
 
         _logoGlitchPlayed = true;
@@ -105,29 +99,6 @@ public partial class MainWindow : Window
         var incoming = register ? RegisterPanel : LoginPanel;
         var outgoingSwitch = register ? LoginSwitchPanel : RegisterSwitchPanel;
         var incomingSwitch = register ? RegisterSwitchPanel : LoginSwitchPanel;
-
-        if (!SystemParameters.ClientAreaAnimation)
-        {
-            _isRegisterMode = register;
-            HeadingText.Text = register ? "Создать аккаунт" : "Добро пожаловать в Assistant";
-            DescriptionText.Text = register
-                ? "Придумайте логин и надёжный пароль."
-                : "Войдите в аккаунт, чтобы продолжить.";
-            StatusText.Text = string.Empty;
-            HeadingText.Opacity = 1;
-            DescriptionText.Opacity = 1;
-            StatusText.Opacity = 1;
-            outgoing.Visibility = Visibility.Collapsed;
-            outgoing.Opacity = 1;
-            incoming.Visibility = Visibility.Visible;
-            incoming.Opacity = 1;
-            outgoingSwitch.Visibility = Visibility.Collapsed;
-            outgoingSwitch.Opacity = 1;
-            incomingSwitch.Visibility = Visibility.Visible;
-            incomingSwitch.Opacity = 1;
-            _isModeTransitioning = false;
-            return;
-        }
 
         var easingOut = new CubicEase { EasingMode = EasingMode.EaseIn };
         var easingIn = new CubicEase { EasingMode = EasingMode.EaseOut };
