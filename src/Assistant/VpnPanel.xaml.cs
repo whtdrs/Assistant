@@ -386,18 +386,29 @@ public partial class VpnPanel : UserControl
         element.Opacity = 0;
         var entranceTransform = new TranslateTransform(0, 7);
         element.RenderTransform = entranceTransform;
-        element.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(210))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-                FillBehavior = FillBehavior.Stop
-            });
-        entranceTransform.BeginAnimation(TranslateTransform.YProperty,
-            new DoubleAnimation(7, 0, TimeSpan.FromMilliseconds(250))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-                FillBehavior = FillBehavior.Stop
-            });
+        var opacityEntrance = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(210))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        opacityEntrance.Completed += (_, _) =>
+        {
+            element.BeginAnimation(UIElement.OpacityProperty, null);
+            element.Opacity = 1;
+        };
+        element.BeginAnimation(UIElement.OpacityProperty, opacityEntrance);
+
+        var offsetEntrance = new DoubleAnimation(7, 0, TimeSpan.FromMilliseconds(250))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        offsetEntrance.Completed += (_, _) =>
+        {
+            entranceTransform.BeginAnimation(TranslateTransform.YProperty, null);
+            entranceTransform.Y = 0;
+        };
+        entranceTransform.BeginAnimation(TranslateTransform.YProperty, offsetEntrance);
         element.Opacity = 1;
         entranceTransform.Y = 0;
     }
