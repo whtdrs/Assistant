@@ -432,6 +432,7 @@ public partial class VpnPanel : UserControl
         entranceTransform.BeginAnimation(TranslateTransform.YProperty, offsetEntrance);
         element.Opacity = 1;
         entranceTransform.Y = 0;
+        UpdateSubscriptionServerSelectionVisuals();
     }
 
     private void ShowVpnModal()
@@ -1241,6 +1242,66 @@ public partial class VpnPanel : UserControl
         }
 
         UpdateConnectionControls();
+        UpdateSubscriptionServerSelectionVisuals();
+    }
+
+    private void UpdateSubscriptionServerSelectionVisuals()
+    {
+        if (SubscriptionsList is null)
+            return;
+
+        var selected = ServersList?.SelectedItem as VpnServer;
+        var selectedFingerprint = selected is null
+            ? null
+            : VpnServerIdentity.CreateFingerprint(selected.Address);
+        var selectedSubscriptionId = selected?.SourceSubscriptionId;
+
+        void Visit(DependencyObject parent)
+        {
+            for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, index);
+                if (child is Button button && button.Tag is VpnServer candidate &&
+                    button.Content is ContentControl content &&
+                    content.ContentTemplate is { } template)
+                {
+                    var isSelected = selected is not null &&
+                        string.Equals(candidate.SourceSubscriptionId, selectedSubscriptionId,
+                            StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(VpnServerIdentity.CreateFingerprint(candidate.Address),
+                            selectedFingerprint, StringComparison.OrdinalIgnoreCase);
+
+                    if (template.FindName("ServerCard", content) is Border card)
+                    {
+                        card.Background = isSelected
+                            ? new SolidColorBrush(Color.FromRgb(43, 22, 64))
+                            : new SolidColorBrush(Color.FromRgb(9, 6, 15));
+                        card.BorderBrush = isSelected
+                            ? new SolidColorBrush(Color.FromRgb(216, 180, 254))
+                            : new SolidColorBrush(Color.FromRgb(40, 27, 53));
+                        card.BorderThickness = isSelected
+                            ? new Thickness(1.5)
+                            : new Thickness(1);
+                    }
+
+                    if (template.FindName("ServerSelectedOverlay", content) is Border overlay)
+                    {
+                        overlay.BeginAnimation(UIElement.OpacityProperty, null);
+                        overlay.Opacity = isSelected ? 0.18 : 0;
+                    }
+
+                    if (template.FindName("ServerSelectedMarker", content) is Border marker)
+                    {
+                        marker.BeginAnimation(UIElement.OpacityProperty, null);
+                        marker.Opacity = isSelected ? 1 : 0;
+                    }
+                }
+
+                Visit(child);
+            }
+        }
+
+        Visit(SubscriptionsList);
     }
 
     private async void ConnectVpn_Click(object sender, RoutedEventArgs e)    {
