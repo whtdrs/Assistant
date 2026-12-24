@@ -61,12 +61,18 @@ public sealed class VpnProxyInboundConfigBuilderTests
     }
 
     [Theory]
-    [InlineData("")]
     [InlineData("[]")]
     [InlineData("{}")]
     public void RejectsInvalidCoreConfiguration(string json)
     {
         Assert.Throws<InvalidOperationException>(() =>
             VpnProxyInboundConfigBuilder.BuildXraySocksConfig(json, 23456));
+    }
+
+    [Fact]
+    public void RejectsEmptyCoreConfiguration()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            VpnProxyInboundConfigBuilder.BuildXraySocksConfig(string.Empty, 23456));
     }
 }
