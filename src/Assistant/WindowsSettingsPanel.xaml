@@ -509,7 +509,8 @@
                       ContentTemplateSelector="{TemplateBinding HeaderTemplateSelector}"
                       ContentStringFormat="{TemplateBinding HeaderStringFormat}"
                       IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
-                      Focusable="True" Background="Transparent" BorderThickness="0"
+                      Focusable="True" FocusVisualStyle="{x:Null}"
+                      Background="Transparent" BorderThickness="0"
                       Foreground="{TemplateBinding Foreground}" Padding="{TemplateBinding Padding}"
                       HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                       HorizontalAlignment="Stretch">
