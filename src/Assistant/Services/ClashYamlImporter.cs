@@ -126,18 +126,45 @@ public static class ClashYamlImporter
             throw new InvalidOperationException("Clash rules должен быть YAML-массивом.");
         if (rules.Children.Count > 256)
             throw new InvalidOperationException("Clash содержит более 256 правил маршрутизации.");
+        if (rules.Children.Count == 0)
+            return Array.Empty<VpnRoutingRule>();
 
+        // The current runtime maps Proxy to the selected tunnel. Preserve Clash's
+        // fallback only when the profile has one proxy and an explicit terminal MATCH
+        // that targets that same proxy. Groups and multi-proxy selection are rejected.
+        if (GetNode(root, "proxies") is not YamlSequenceNode proxies ||
+            proxies.Children.Count != 1 ||
+            proxies.Children[0] is not YamlMappingNode onlyProxy ||
+            string.IsNullOrWhiteSpace(GetString(onlyProxy, "name")))
+            throw new NotSupportedException(
+                "Clash routing import requires exactly one named proxy so proxy targets can map to the selected VPN server.");
+
+        var proxyName = GetString(onlyProxy, "name")!;
         var result = new List<VpnRoutingRule>();
-        foreach (var item in rules.Children)
+        var hasTerminalMatch = false;
+
+        for (var index = 0; index < rules.Children.Count; index++)
         {
-            if (item is not YamlScalarNode scalar || string.IsNullOrWhiteSpace(scalar.Value))
+            if (rules.Children[index] is not YamlScalarNode scalar || string.IsNullOrWhiteSpace(scalar.Value))
                 throw new NotSupportedException("Поддерживаются только простые строковые Clash rules.");
 
             var parts = scalar.Value.Split(',');
-            if (parts.Length != 3)
-                throw new NotSupportedException("Clash rule должен иметь ровно три поля: тип, значение и DIRECT/REJECT.");
+            var ruleType = parts[0].Trim().ToUpperInvariant();
+            if (ruleType == "MATCH")
+            {
+                if (index != rules.Children.Count - 1 ||
+                    parts.Length != 2 ||
+                    !parts[1].Trim().Equals(proxyName, StringComparison.OrdinalIgnoreCase))
+                    throw new NotSupportedException(
+                        "Последнее Clash rule должно быть MATCH с единственным proxy из подписки.");
+                hasTerminalMatch = true;
+                continue;
+            }
 
-            var matchType = parts[0].Trim().ToUpperInvariant() switch
+            if (parts.Length != 3)
+                throw new NotSupportedException("Clash rule должен иметь ровно три поля: тип, значение и цель.");
+
+            var matchType = ruleType switch
             {
                 "DOMAIN" => VpnRoutingMatchType.Domain,
                 "DOMAIN-SUFFIX" => VpnRoutingMatchType.DomainSuffix,
@@ -148,18 +175,24 @@ public static class ClashYamlImporter
                     $"Clash rule type «{parts[0].Trim()}» пока не поддерживается.")
             };
 
-            var action = parts[2].Trim().ToUpperInvariant() switch
+            var target = parts[2].Trim();
+            var action = target.ToUpperInvariant() switch
             {
                 "DIRECT" => VpnRoutingAction.Direct,
                 "REJECT" => VpnRoutingAction.Block,
+                _ when target.Equals(proxyName, StringComparison.OrdinalIgnoreCase) => VpnRoutingAction.Proxy,
                 _ => throw new NotSupportedException(
-                    "Для безопасного импорта Clash пока поддерживаются только цели DIRECT и REJECT; proxy targets, группы и MATCH требуют отдельной модели.")
+                    "Clash proxy target должен ссылаться на единственный proxy из подписки; группы и другие цели не поддерживаются.")
             };
 
             result.Add(VpnRoutingRule.Create(matchType, parts[1], action));
             if (result.Count > 512)
                 throw new InvalidOperationException("Количество импортированных правил маршрутизации превышает лимит 512.");
         }
+
+        if (!hasTerminalMatch)
+            throw new NotSupportedException(
+                "Clash routing import requires a terminal MATCH rule targeting the single imported proxy.");
 
         return result.AsReadOnly();
     }
