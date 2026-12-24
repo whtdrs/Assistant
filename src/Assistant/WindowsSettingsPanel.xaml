@@ -553,11 +553,7 @@
               <Storyboard>
                <DoubleAnimation Storyboard.TargetName="HeaderArrow"
                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
-                                To="180" Duration="0:0:0.20">
-                <DoubleAnimation.EasingFunction>
-                 <CubicEase EasingMode="EaseOut"/>
-                </DoubleAnimation.EasingFunction>
-               </DoubleAnimation>
+                                To="180" Duration="0:0:0.18" EasingFunction="{StaticResource AssistantMotionEase}"/>
               </Storyboard>
              </BeginStoryboard>
             </Trigger.EnterActions>
@@ -566,11 +562,7 @@
               <Storyboard>
                <DoubleAnimation Storyboard.TargetName="HeaderArrow"
                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
-                                To="0" Duration="0:0:0.18">
-                <DoubleAnimation.EasingFunction>
-                 <CubicEase EasingMode="EaseOut"/>
-                </DoubleAnimation.EasingFunction>
-               </DoubleAnimation>
+                                To="0" Duration="0:0:0.16" EasingFunction="{StaticResource AssistantMotionEase}"/>
               </Storyboard>
              </BeginStoryboard>
             </Trigger.ExitActions>
