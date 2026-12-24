@@ -16,6 +16,13 @@ namespace Assistant;
 
 public partial class VpnPanel : UserControl
 {
+    private sealed class ExpanderAnimationState
+    {
+        public long Generation { get; set; }
+    }
+
+    private static readonly ConditionalWeakTable<Expander, ExpanderAnimationState> ExpanderAnimationStates = new();
+
     private void VpnExpander_Expanded(object sender, RoutedEventArgs e)
     {
         if (sender is Expander expander)
@@ -30,6 +37,9 @@ public partial class VpnPanel : UserControl
 
     private static void AnimateExpanderContent(Expander expander, bool expanded)
     {
+        var animationState = ExpanderAnimationStates.GetValue(expander, static _ => new ExpanderAnimationState());
+        var generation = ++animationState.Generation;
+
         expander.ApplyTemplate();
         if (expander.Template?.FindName("ExpandSite", expander) is not ContentPresenter presenter)
             return;
@@ -66,7 +76,7 @@ public partial class VpnPanel : UserControl
 
         opacityAnimation.Completed += (_, _) =>
         {
-            if (expander.IsExpanded != expanded)
+            if (animationState.Generation != generation || expander.IsExpanded != expanded)
                 return;
 
             presenter.BeginAnimation(UIElement.OpacityProperty, null);
