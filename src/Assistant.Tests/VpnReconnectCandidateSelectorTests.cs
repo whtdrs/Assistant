@@ -47,6 +47,15 @@ public sealed class VpnReconnectCandidateSelectorTests
     }
 
     [Fact]
+    public void IsSameSubscriptionEndpointSupportsStandaloneServersWithoutSubscriptionIds()
+    {
+        var first = Server("First", "vless://standalone@example.com:443", string.Empty, 50);
+        var refreshed = Server("Renamed", first.Address, string.Empty, 30);
+
+        Assert.True(VpnReconnectCandidateSelector.IsSameSubscriptionEndpoint(first, refreshed));
+    }
+
+    [Fact]
     public void SelectKeepsPrimaryFirstAndSortsSameSubscriptionBackupsByLatency()
     {
         const string subscriptionId = "11111111-1111-1111-1111-111111111111";
