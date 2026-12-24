@@ -42,8 +42,8 @@
                         Background="#170D22" BorderBrush="#4B3262" BorderThickness="1"
                         VerticalAlignment="Center" Padding="5">
                     <Grid>
-                        <TextBlock x:Name="CountryCodeFallback" Text="{Binding CountryCode}"
-                                   Foreground="#C4A0E8" FontSize="9" FontWeight="Bold"
+                        <TextBlock x:Name="CountryCodeFallback" Text="{Binding CountryCode, FallbackValue=??, TargetNullValue=??}"
+                                   Foreground="#C4A0E8" FontSize="11" FontWeight="Bold"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         <Border x:Name="GermanFlagFrame" CornerRadius="3" BorderBrush="#403047"
                                 BorderThickness="0.5" Visibility="Collapsed" ClipToBounds="True">
@@ -63,20 +63,20 @@
                 </Border>
                 <StackPanel Grid.Column="4" VerticalAlignment="Center">
                     <TextBlock Text="{Binding DisplayName}" Foreground="#F5EFFA"
-                               FontSize="11" FontWeight="SemiBold"
+                               FontSize="13" FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis"/>
                     <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
                         <Border Background="#241333" BorderBrush="#65418A"
                                 BorderThickness="1" CornerRadius="5"
                                 Padding="6,2" VerticalAlignment="Center">
                             <TextBlock Text="{Binding Protocol}" Foreground="#E3C8FF"
-                                       FontSize="8" FontWeight="SemiBold"/>
+                                       FontSize="10" FontWeight="SemiBold"/>
                         </Border>
                         <TextBlock Text="{Binding LatencyLabel}" ToolTip="{Binding LatencyHistoryLabel}" Foreground="#C4A0E8"
-                                   FontSize="9" VerticalAlignment="Center" Margin="8,0,0,0"
+                                   FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0"
                                    />
                         <TextBlock Text="  PRIVATE NODE" Foreground="#85748F"
-                                   FontSize="8" VerticalAlignment="Center"/>
+                                   FontSize="9" VerticalAlignment="Center"/>
                     </StackPanel>
                 </StackPanel>
                 <Border Grid.Column="5" Width="26" Height="26" CornerRadius="13"
