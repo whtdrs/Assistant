@@ -12,6 +12,7 @@ public sealed record VpnSubscription(
     IReadOnlyList<VpnServer>? Servers = null)
 {
     public bool IsPinned { get; init; } = true;
+    public int SortOrder { get; init; }
     public bool HideServerSettings { get; init; }
     public bool AllowInsecureConnection { get; init; }
     public bool RoutingEnabled { get; init; }
@@ -59,7 +60,6 @@ public sealed record VpnServer(
     [JsonIgnore]
     public string DisplayName => VpnServerCountry.GetDisplayName(Name);
 
-    [JsonIgnore]
     public int? LatencyMs { get; init; }
 
     [JsonIgnore]
