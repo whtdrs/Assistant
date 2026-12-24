@@ -955,6 +955,9 @@ public partial class VpnPanel : UserControl
         {
             if (_engine is IVpnReconnectFailover failover)
             {
+                // A manual connection request takes precedence over an automatic retry.
+                // Cancel its delay or in-flight preparation before acquiring the engine gate.
+                failover.CancelPendingReconnect();
                 var fallbackServers = Guid.TryParse(server.SourceSubscriptionId, out var subscriptionId)
                     ? _subscriptions.FirstOrDefault(item => item.Id == subscriptionId)?.Servers
                         ?.ToArray() ?? Array.Empty<VpnServer>()
