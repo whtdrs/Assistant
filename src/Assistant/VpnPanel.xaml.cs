@@ -1594,8 +1594,10 @@ public partial class VpnPanel : UserControl
         {
             Content = "Игнорировать импорт роутинга",
             IsChecked = subscription.IgnoreImportedRouting,
-            IsEnabled = false,
-            ToolTip = "Недоступно: импортированные правила пока не загружаются.",
+            IsEnabled = subscription.ImportedRoutingRules.Count > 0,
+            ToolTip = subscription.ImportedRoutingRules.Count > 0
+                ? $"Игнорировать импортированные правила ({subscription.ImportedRoutingRules.Count})."
+                : "В этой подписке нет импортированных правил.",
             Foreground = new SolidColorBrush(Color.FromRgb(216, 180, 254)),
             Margin = new Thickness(0, 0, 0, 8),
             FontSize = 12
@@ -1625,7 +1627,7 @@ public partial class VpnPanel : UserControl
         };
         var importNote = new TextBlock
         {
-            Text = "Примечание: текущий импортёр Assistant пока не загружает правила маршрутизации из подписок. Переключатель сохранён для совместимости, но сейчас нечего игнорировать.",
+            Text = $"Импортировано правил: {subscription.ImportedRoutingRules.Count}. Поддерживаются ограниченные правила sing-box; неподдерживаемые конструкции отклоняются при загрузке.",
             Foreground = new SolidColorBrush(Color.FromRgb(169, 158, 175)),
             FontSize = 10,
             TextWrapping = TextWrapping.Wrap,
@@ -1668,9 +1670,10 @@ public partial class VpnPanel : UserControl
         save.Click += (_, _) =>
         {
             var names = processNames.Text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (enabled.IsChecked == true && names.Length == 0)
+            if (enabled.IsChecked == true && names.Length == 0 &&
+                subscription.ImportedRoutingRules.Count == 0)
             {
-                MessageBox.Show(dialog, "Укажите хотя бы один .exe-процесс для маршрутизации.", "Assistant VPN", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(dialog, "Укажите хотя бы один .exe-процесс или добавьте подписку с поддерживаемыми правилами маршрутизации.", "Assistant VPN", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             var index = _subscriptions.FindIndex(item => item.Id == subscription.Id);
@@ -1680,8 +1683,7 @@ public partial class VpnPanel : UserControl
             var updated = previous with
             {
                 RoutingEnabled = enabled.IsChecked == true,
-                // Imported routing rules are not parsed yet; keep the stored value unchanged.
-                IgnoreImportedRouting = previous.IgnoreImportedRouting,
+                IgnoreImportedRouting = ignoreImported.IsChecked == true,
                 RoutingRuleProfileId = "ru-apps-direct",
                 RoutingProcessNames = string.Join(';', names)
             };
