@@ -156,17 +156,48 @@
             <Setter Property="Foreground" Value="#F5EFFA"/>
             <Setter Property="BorderBrush" Value="#573875"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="6"/>
+            <Setter Property="Padding" Value="5"/>
             <Setter Property="HasDropShadow" Value="True"/>
             <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ContextMenu}">
+                        <Border Background="#100B18" BorderBrush="#573875"
+                                BorderThickness="1" CornerRadius="11" Padding="5"
+                                SnapsToDevicePixels="True">
+                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style TargetType="{x:Type MenuItem}">
             <Setter Property="Foreground" Value="#E9D5FF"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Padding" Value="13,9"/>
+            <Setter Property="Padding" Value="13,10"/>
             <Setter Property="FontSize" Value="12"/>
-            <Setter Property="MinWidth" Value="176"/>
+            <Setter Property="MinWidth" Value="194"/>
             <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type MenuItem}">
+                        <Border x:Name="MenuItemSurface" Background="{TemplateBinding Background}"
+                                CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="MenuItemSurface" Property="Background" Value="#28163A"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.42"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style x:Key="VpnInput" TargetType="TextBox">
@@ -970,6 +1001,23 @@
                                Margin="3,0,3,12"/>
                 </StackPanel>
             </ScrollViewer>
+        </Grid>
+        <Grid x:Name="VpnModalOverlay" Grid.RowSpan="3" Panel.ZIndex="80"
+              Visibility="Collapsed" Background="#B8000000" Focusable="True"
+              PreviewKeyDown="VpnModalOverlay_PreviewKeyDown"
+              MouseDown="VpnModalOverlay_MouseDown">
+            <Border Width="520" MaxWidth="620" MaxHeight="680"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="#09070E" BorderBrush="#563477" BorderThickness="1"
+                    CornerRadius="18" Padding="22">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="30" ShadowDepth="8" Opacity="0.48" Color="#000000"/>
+                </Border.Effect>
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <ContentControl x:Name="VpnModalContent"/>
+                </ScrollViewer>
+            </Border>
         </Grid>
     </Grid>
 </UserControl>
