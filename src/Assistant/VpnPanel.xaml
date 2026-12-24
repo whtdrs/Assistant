@@ -320,7 +320,7 @@
                                                 <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
                                             </Border>
                                             <Border x:Name="HeaderFocusSurface"
-                                                    Style="{StaticResource AssistantExpanderHeaderFocusBorderStyle}"/>
+                                                    Style="{StaticResource AssistantExpanderHeaderFocusSurfaceStyle}"/>
                                         </Grid>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsKeyboardFocused" Value="True">
