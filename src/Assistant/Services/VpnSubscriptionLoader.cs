@@ -240,8 +240,6 @@ public sealed class VpnSubscriptionLoader
             var routingRules = routingDocument.RootElement.TryGetProperty("route", out _)
                 ? SingBoxRoutingImporter.Parse(candidate)
                 : Array.Empty<VpnRoutingRule>();
-                ? SingBoxRoutingImporter.Parse(candidate)
-                : Array.Empty<VpnRoutingRule>();
             return new VpnSubscriptionLoadResult(servers, routingRules);
         }
         if (LooksLikeClashYaml(candidate))
