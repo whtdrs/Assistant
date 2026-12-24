@@ -38,6 +38,7 @@ public sealed class VpnEngineService : IVpnEngine, IVpnReconnectFailover
     private volatile bool _disposed;
     private volatile bool _intentionalDisconnect;
     private VpnServer? _lastServer;
+    private VpnServer? _reconnectPrimaryServer;
     private VpnServer[] _reconnectFallbackServers = Array.Empty<VpnServer>();
     private CancellationTokenSource? _reconnectCancellation;
     private CancellationTokenSource? _connectionPreparationCancellation;
@@ -374,6 +375,7 @@ public sealed class VpnEngineService : IVpnEngine, IVpnReconnectFailover
                 return;
 
             Volatile.Write(ref _lastServer, null);
+            Volatile.Write(ref _reconnectPrimaryServer, null);
             Volatile.Write(ref _reconnectFallbackServers, Array.Empty<VpnServer>());
             if (!IsConnected)
                 preparationCancellation = _connectionPreparationCancellation;
@@ -417,12 +419,20 @@ public sealed class VpnEngineService : IVpnEngine, IVpnReconnectFailover
             return;
         }
 
-        var fingerprint = VpnServerIdentity.CreateFingerprint(server.Address);
-        var stillAvailable = availableServers.Any(candidate =>
+        var reconnectPrimary = Volatile.Read(ref _reconnectPrimaryServer) ?? server;
+        var primaryFingerprint = VpnServerIdentity.CreateFingerprint(reconnectPrimary.Address);
+        var primaryStillAvailable = availableServers.Any(candidate =>
             candidate is not null &&
             string.Equals(candidate.SourceSubscriptionId, subscriptionId.ToString("D"),
                 StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(VpnServerIdentity.CreateFingerprint(candidate.Address), fingerprint,
+            string.Equals(VpnServerIdentity.CreateFingerprint(candidate.Address), primaryFingerprint,
+                StringComparison.Ordinal));
+        var activeServerFingerprint = VpnServerIdentity.CreateFingerprint(server.Address);
+        var activeServerStillAvailable = availableServers.Any(candidate =>
+            candidate is not null &&
+            string.Equals(candidate.SourceSubscriptionId, subscriptionId.ToString("D"),
+                StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(VpnServerIdentity.CreateFingerprint(candidate.Address), activeServerFingerprint,
                 StringComparison.Ordinal));
 
         var refreshedCandidates = availableServers
@@ -433,7 +443,7 @@ public sealed class VpnEngineService : IVpnEngine, IVpnReconnectFailover
             .Select(group => group.First())
             .ToArray();
 
-        if (stillAvailable)
+        if (activeServerStillAvailable && primaryStillAvailable)
         {
             // Refresh the complete candidate set, not only the old entries. This makes
             // newly added subscription endpoints available to the next recovery cycle
@@ -442,8 +452,10 @@ public sealed class VpnEngineService : IVpnEngine, IVpnReconnectFailover
             return;
         }
 
-        // A successful subscription refresh removed or changed the selected endpoint.
-        // Do not let a reconnect use credentials that are no longer in the subscription.
+        // The active endpoint or the original preferred endpoint was removed. The
+        // reconnect loop always retains its original primary for later cycles, so
+        // continuing with a stale anchor could reuse credentials no longer in the feed.
+        // Keep an already active tunnel running, but disable automatic recovery.
         ClearReconnectTarget(server);
     }
 
@@ -452,6 +464,7 @@ public sealed class VpnEngineService : IVpnEngine, IVpnReconnectFailover
         ArgumentNullException.ThrowIfNull(primary);
         ArgumentNullException.ThrowIfNull(fallbackServers);
 
+        Volatile.Write(ref _reconnectPrimaryServer, primary);
         var sourceId = primary.SourceSubscriptionId;
         if (string.IsNullOrWhiteSpace(sourceId))
         {
