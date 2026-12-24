@@ -3,14 +3,13 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
+using System.Windows.Media.Media3D;
 
 namespace Assistant;
 
 /// <summary>
-/// Adds eased wheel scrolling to ScrollViewer controls without changing their
-/// layout or replacing their native scrollbars. Nested viewers are handled by
-/// the innermost viewer under the pointer.
+/// Provides continuous, velocity-based wheel scrolling for ScrollViewer controls.
+/// Wheel input updates a destination; a single render-loop spring follows it.
 /// </summary>
 public static class SmoothScrollBehavior
 {
@@ -39,7 +38,7 @@ public static class SmoothScrollBehavior
         viewer.PreviewMouseWheel -= OnPreviewMouseWheel;
         viewer.Unloaded -= OnViewerUnloaded;
         if (viewer.GetValue(StateProperty) is ScrollAnimationState state)
-            state.StopTracking();
+            state.Dispose();
         viewer.ClearValue(StateProperty);
     }
 
@@ -49,14 +48,13 @@ public static class SmoothScrollBehavior
             return;
 
         if (viewer.GetValue(StateProperty) is ScrollAnimationState state)
-            state.StopTracking();
+            state.Dispose();
         viewer.ClearValue(StateProperty);
     }
 
     private static void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (sender is not ScrollViewer viewer || e.Handled ||
-            viewer.ScrollableHeight <= 0)
+        if (sender is not ScrollViewer viewer || e.Handled || viewer.ScrollableHeight <= 0)
             return;
 
         var nearestViewer = FindNearestScrollViewer(e.OriginalSource as DependencyObject);
@@ -68,8 +66,6 @@ public static class SmoothScrollBehavior
         if (!CanScroll(viewer, e.Delta))
             return;
 
-        var direction = Math.Sign(e.Delta);
-
         var state = (ScrollAnimationState?)viewer.GetValue(StateProperty);
         if (state is null)
         {
@@ -77,20 +73,18 @@ public static class SmoothScrollBehavior
             viewer.SetValue(StateProperty, state);
         }
 
-        var lines = Math.Max(1, SystemParameters.WheelScrollLines);
-        var distance = lines == int.MaxValue ? 192 : lines * 48d;
-        var target = Math.Clamp(state.TargetOffset - (direction * distance), 0, viewer.ScrollableHeight);
-        state.AnimateTo(target);
+        var lines = SystemParameters.WheelScrollLines;
+        var distance = lines == 0 ? 0 : lines == int.MaxValue ? 192 : Math.Max(1, lines) * 48d;
+        if (distance <= 0)
+            return;
+
+        state.AddWheelInput(-Math.Sign(e.Delta) * distance);
         e.Handled = true;
     }
 
     private static bool CanScroll(ScrollViewer viewer, int delta)
     {
         const double edgeTolerance = 0.5;
-
-        // During an eased wheel animation VerticalOffset can lag behind the
-        // destination. Use the destination when deciding whether a nested
-        // viewer should consume the wheel event or let its parent handle it.
         var state = (ScrollAnimationState?)viewer.GetValue(StateProperty);
         var effectiveOffset = state?.TargetOffset ?? viewer.VerticalOffset;
         var maxOffset = viewer.ScrollableHeight;
@@ -106,112 +100,158 @@ public static class SmoothScrollBehavior
         {
             if (source is ScrollViewer viewer)
                 return viewer;
-            source = source is Visual or System.Windows.Media.Media3D.Visual3D
+
+            source = source is Visual or Visual3D
                 ? VisualTreeHelper.GetParent(source)
                 : LogicalTreeHelper.GetParent(source);
         }
+
         return null;
     }
 
-    private sealed class ScrollAnimationState : Animatable
+    private sealed class ScrollAnimationState : IDisposable
     {
+        private const double SpringFrequency = 17.0;
+        private const double PositionEpsilon = 0.35;
+        private const double VelocityEpsilon = 3.0;
+
         private readonly ScrollViewer _viewer;
-        private bool _applyingAnimatedOffset;
-        private long _animationGeneration;
-
-        private static readonly DependencyProperty AnimatedOffsetProperty =
-            DependencyProperty.Register(nameof(AnimatedOffset), typeof(double), typeof(ScrollAnimationState),
-                new PropertyMetadata(0d, OnAnimatedOffsetChanged));
-
-        public double AnimatedOffset
-        {
-            get => (double)GetValue(AnimatedOffsetProperty);
-            private set => SetValue(AnimatedOffsetProperty, value);
-        }
+        private TimeSpan? _lastRenderTime;
+        private double _position;
+        private double _velocity;
+        private bool _isApplyingOffset;
+        private bool _isRendering;
 
         public double TargetOffset { get; private set; }
 
         public ScrollAnimationState(ScrollViewer viewer)
         {
             _viewer = viewer;
-            TargetOffset = viewer.VerticalOffset;
-            AnimatedOffset = viewer.VerticalOffset;
+            _position = viewer.VerticalOffset;
+            TargetOffset = _position;
             _viewer.ScrollChanged += Viewer_ScrollChanged;
         }
 
-        public void AnimateTo(double target)
+        public void AddWheelInput(double delta)
         {
-            var generation = ++_animationGeneration;
-            var currentOffset = AnimatedOffset;
-            BeginAnimation(AnimatedOffsetProperty, null);
-            AnimatedOffset = currentOffset;
-            TargetOffset = target;
-
-            var animation = new DoubleAnimation(currentOffset, target, TimeSpan.FromMilliseconds(Math.Clamp(170 + Math.Abs(target - currentOffset) * 0.22, 190, 250)))
+            TargetOffset = Math.Clamp(TargetOffset + delta, 0, _viewer.ScrollableHeight);
+            if (Math.Abs(TargetOffset - _position) < PositionEpsilon &&
+                Math.Abs(_velocity) < VelocityEpsilon)
             {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-                FillBehavior = FillBehavior.Stop
-            };
-            animation.Completed += (_, _) =>
-            {
-                if (generation != _animationGeneration)
-                    return;
+                StopRendering();
+                return;
+            }
 
-                AnimatedOffset = target;
-                BeginAnimation(AnimatedOffsetProperty, null);
-            };
-            BeginAnimation(AnimatedOffsetProperty, animation, HandoffBehavior.SnapshotAndReplace);
+            StartRendering();
         }
 
-        public void StopTracking()
+        private void StartRendering()
         {
-            _animationGeneration++;
-            _viewer.ScrollChanged -= Viewer_ScrollChanged;
-            BeginAnimation(AnimatedOffsetProperty, null);
+            if (_isRendering)
+                return;
+
+            _isRendering = true;
+            _lastRenderTime = null;
+            CompositionTarget.Rendering += OnRendering;
+        }
+
+        private void StopRendering()
+        {
+            if (!_isRendering)
+                return;
+
+            CompositionTarget.Rendering -= OnRendering;
+            _isRendering = false;
+            _lastRenderTime = null;
+        }
+
+        private void OnRendering(object? sender, EventArgs e)
+        {
+            if (_viewer.IsLoaded is false)
+            {
+                StopRendering();
+                return;
+            }
+
+            if (e is not System.Windows.Media.RenderingEventArgs renderingArgs)
+                return;
+
+            var now = renderingArgs.RenderingTime;
+            var deltaTime = _lastRenderTime is null
+                ? 1.0 / 60.0
+                : Math.Clamp((now - _lastRenderTime.Value).TotalSeconds, 1.0 / 240.0, 0.05);
+            _lastRenderTime = now;
+
+            // Exact critically damped spring integration. Unlike restarting an
+            // easing animation for every wheel tick, this preserves velocity.
+            var omega = SpringFrequency;
+            var displacement = _position - TargetOffset;
+            var helper = _velocity + omega * displacement;
+            var decay = Math.Exp(-omega * deltaTime);
+
+            var nextDisplacement = (displacement + helper * deltaTime) * decay;
+            var nextVelocity = (_velocity - omega * helper * deltaTime) * decay;
+            _position = TargetOffset + nextDisplacement;
+            _velocity = nextVelocity;
+
+            if (Math.Abs(TargetOffset - _position) <= PositionEpsilon &&
+                Math.Abs(_velocity) <= VelocityEpsilon)
+            {
+                _position = TargetOffset;
+                _velocity = 0;
+                ApplyOffset(_position);
+                StopRendering();
+                return;
+            }
+
+            ApplyOffset(_position);
+        }
+
+        private void ApplyOffset(double offset)
+        {
+            _isApplyingOffset = true;
+            try
+            {
+                _viewer.ScrollToVerticalOffset(Math.Clamp(offset, 0, _viewer.ScrollableHeight));
+            }
+            finally
+            {
+                _isApplyingOffset = false;
+            }
         }
 
         private void Viewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
         {
-            if (_applyingAnimatedOffset)
+            if (_isApplyingOffset)
                 return;
 
-            // Extent/viewport changes are not user scrolling. Keep the active
-            // animation alive, but clamp its destination to the new scroll range.
-            if (Math.Abs(e.VerticalChange) < 0.01)
+            if (Math.Abs(e.VerticalChange) > 0.01)
             {
-                var clampedTarget = Math.Clamp(TargetOffset, 0, _viewer.ScrollableHeight);
-                if (Math.Abs(clampedTarget - TargetOffset) >= 0.01)
-                    AnimateTo(clampedTarget);
+                // Scrollbar dragging, keyboard navigation and external scrolling
+                // immediately become the new spring origin.
+                _position = _viewer.VerticalOffset;
+                TargetOffset = _position;
+                _velocity = 0;
+                StopRendering();
                 return;
             }
 
-            // Scrollbar dragging, keyboard navigation and external ScrollTo calls
-            // must become the new origin for the next animated wheel movement.
-            _animationGeneration++;
-            BeginAnimation(AnimatedOffsetProperty, null);
-            TargetOffset = _viewer.VerticalOffset;
-            AnimatedOffset = TargetOffset;
-        }
-
-        private void ApplyAnimatedOffset(double offset)
-        {
-            _applyingAnimatedOffset = true;
-            try
+            // Keep the destination valid if content or viewport dimensions change.
+            var clampedTarget = Math.Clamp(TargetOffset, 0, _viewer.ScrollableHeight);
+            if (Math.Abs(clampedTarget - TargetOffset) > 0.01)
             {
-                _viewer.ScrollToVerticalOffset(offset);
-            }
-            finally
-            {
-                _applyingAnimatedOffset = false;
+                TargetOffset = clampedTarget;
+                _position = Math.Clamp(_position, 0, _viewer.ScrollableHeight);
+                _velocity = 0;
+                if (Math.Abs(TargetOffset - _position) > PositionEpsilon)
+                    StartRendering();
             }
         }
 
-        protected override Freezable CreateInstanceCore() => new ScrollAnimationState(_viewer);
-
-        private static void OnAnimatedOffsetChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        public void Dispose()
         {
-            if (d is ScrollAnimationState state)
-                state.ApplyAnimatedOffset((double)e.NewValue);
+            StopRendering();
+            _viewer.ScrollChanged -= Viewer_ScrollChanged;
         }
     }
 }
