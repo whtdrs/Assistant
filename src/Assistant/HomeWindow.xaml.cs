@@ -412,6 +412,9 @@ public partial class HomeWindow : Window
 
         _activeContentPanel = target;
 
+        if (ReferenceEquals(target, SettingsPanel))
+            AnimateProfileCards();
+
         try
         {
             await Task.Delay(245, token);
@@ -431,6 +434,63 @@ public partial class HomeWindow : Window
         catch (OperationCanceledException)
         {
             // The next navigation request takes ownership and continues from the current visual state.
+        }
+    }
+
+    private long _profileEntranceGeneration;
+
+    private void AnimateProfileCards()
+    {
+        var generation = ++_profileEntranceGeneration;
+        FrameworkElement[] cards = [ProfileAvatarCard, ProfileUsernameCard, ProfilePasswordCard];
+
+        for (var index = 0; index < cards.Length; index++)
+        {
+            var card = cards[index];
+            card.BeginAnimation(UIElement.OpacityProperty, null);
+            if (card.RenderTransform is TranslateTransform previousTransform)
+            {
+                previousTransform.BeginAnimation(TranslateTransform.YProperty, null);
+            }
+
+            var transform = new TranslateTransform(0, 9);
+            card.RenderTransform = transform;
+            card.Opacity = 0;
+
+            var delay = TimeSpan.FromMilliseconds(index * 65);
+            var duration = TimeSpan.FromMilliseconds(245);
+            var fade = new DoubleAnimation(0, 1, duration)
+            {
+                BeginTime = delay,
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.Stop
+            };
+            fade.Completed += (_, _) =>
+            {
+                if (generation != _profileEntranceGeneration)
+                    return;
+
+                card.BeginAnimation(UIElement.OpacityProperty, null);
+                card.Opacity = 1;
+            };
+
+            var slide = new DoubleAnimation(9, 0, duration)
+            {
+                BeginTime = delay,
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.Stop
+            };
+            slide.Completed += (_, _) =>
+            {
+                if (generation != _profileEntranceGeneration)
+                    return;
+
+                transform.BeginAnimation(TranslateTransform.YProperty, null);
+                transform.Y = 0;
+            };
+
+            card.BeginAnimation(UIElement.OpacityProperty, fade);
+            transform.BeginAnimation(TranslateTransform.YProperty, slide);
         }
     }
 
