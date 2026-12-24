@@ -120,6 +120,13 @@
                                           Background="Transparent" BorderThickness="0" Padding="0"
                                           HorizontalContentAlignment="Left" FocusVisualStyle="{x:Null}"
                                           Cursor="Hand">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="{x:Type ToggleButton}">
+                                        <Border Background="Transparent" CornerRadius="9" Padding="2">
+                                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                        </Border>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <Border x:Name="ChevronSurface" Width="18" Height="18"
                                             CornerRadius="9" Background="#171020"

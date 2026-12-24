@@ -40,26 +40,11 @@
                 </Border>
                 <Border Grid.Column="2" Width="34" Height="34" CornerRadius="10"
                         Background="#170D22" BorderBrush="#4B3262" BorderThickness="1"
-                        VerticalAlignment="Center" Padding="5">
-                    <Grid>
-                        <TextBlock x:Name="CountryCodeFallback" Text="{Binding CountryCode, FallbackValue=??, TargetNullValue=??}"
-                                   Foreground="#C4A0E8" FontSize="11" FontWeight="Bold"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        <Border x:Name="GermanFlagFrame" CornerRadius="3" BorderBrush="#403047"
-                                BorderThickness="0.5" Visibility="Collapsed" ClipToBounds="True">
-                            <Grid>
-                                <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                                <Border Grid.Row="0" Background="#171717"/><Border Grid.Row="1" Background="#DD2535"/><Border Grid.Row="2" Background="#F4C430"/>
-                            </Grid>
-                        </Border>
-                        <Border x:Name="NetherlandsFlagFrame" CornerRadius="3" BorderBrush="#403047"
-                                BorderThickness="0.5" Visibility="Collapsed" ClipToBounds="True">
-                            <Grid>
-                                <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                                <Border Grid.Row="0" Background="#AE1C28"/><Border Grid.Row="1" Background="#FFFFFF"/><Border Grid.Row="2" Background="#21468B"/>
-                            </Grid>
-                        </Border>
-                    </Grid>
+                        VerticalAlignment="Center">
+                    <TextBlock Text="{Binding CountryFlag}"
+                               FontFamily="Segoe UI Emoji" FontSize="20"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               ToolTip="{Binding CountryCode}"/>
                 </Border>
                 <StackPanel Grid.Column="4" VerticalAlignment="Center">
                     <TextBlock Text="{Binding DisplayName}" Foreground="#F5EFFA"
@@ -91,14 +76,6 @@
             </Grid>
         </Border>
         <DataTemplate.Triggers>
-            <DataTrigger Binding="{Binding CountryCode}" Value="DE">
-                <Setter TargetName="CountryCodeFallback" Property="Visibility" Value="Collapsed"/>
-                <Setter TargetName="GermanFlagFrame" Property="Visibility" Value="Visible"/>
-            </DataTrigger>
-            <DataTrigger Binding="{Binding CountryCode}" Value="NL">
-                <Setter TargetName="CountryCodeFallback" Property="Visibility" Value="Collapsed"/>
-                <Setter TargetName="NetherlandsFlagFrame" Property="Visibility" Value="Visible"/>
-            </DataTrigger>
             <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}, Path=IsSelected}" Value="True">
                 <Setter TargetName="ServerCard" Property="BorderBrush" Value="#76509A"/>
                 <Setter TargetName="SelectionRail" Property="Opacity" Value="0.85"/>
