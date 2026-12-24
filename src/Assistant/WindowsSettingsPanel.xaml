@@ -109,6 +109,8 @@
       <Grid>
        <Border x:Name="SelectionBorder" Background="#0B0810" BorderBrush="#352044"
                BorderThickness="1" CornerRadius="7"/>
+       <Border x:Name="SelectionFocusRing" BorderBrush="#8B5CF6" BorderThickness="1"
+               CornerRadius="7" Opacity="0" IsHitTestVisible="False"/>
        <ContentPresenter x:Name="SelectionContent" Margin="9,0,30,0"
                          VerticalAlignment="Center" HorizontalAlignment="Left"
                          IsHitTestVisible="False"
@@ -119,7 +121,9 @@
              Stroke="#A78BFA" StrokeThickness="2" StrokeStartLineCap="Round"
              StrokeEndLineCap="Round" HorizontalAlignment="Right"
              VerticalAlignment="Center" Margin="0,0,11,0"
-             IsHitTestVisible="False"/>
+             IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
+        <Path.RenderTransform><RotateTransform Angle="0"/></Path.RenderTransform>
+       </Path>
        <ToggleButton x:Name="DropDownToggle" Focusable="False" ClickMode="Press"
                      IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
                      Background="Transparent" BorderThickness="0">
@@ -142,13 +146,30 @@
       </Grid>
       <ControlTemplate.Triggers>
        <Trigger Property="IsMouseOver" Value="True">
-        <Setter TargetName="SelectionBorder" Property="BorderBrush" Value="#8B5CF6"/>
+        <Trigger.EnterActions><BeginStoryboard><Storyboard>
+         <DoubleAnimation Storyboard.TargetName="SelectionFocusRing" Storyboard.TargetProperty="Opacity"
+                          To="0.65" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+        </Storyboard></BeginStoryboard></Trigger.EnterActions>
+        <Trigger.ExitActions><BeginStoryboard><Storyboard>
+         <DoubleAnimation Storyboard.TargetName="SelectionFocusRing" Storyboard.TargetProperty="Opacity"
+                          To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+        </Storyboard></BeginStoryboard></Trigger.ExitActions>
        </Trigger>
        <Trigger Property="IsDropDownOpen" Value="True">
-        <Setter TargetName="SelectionBorder" Property="BorderBrush" Value="#8B5CF6"/>
-        <Setter TargetName="DropDownArrow" Property="RenderTransform">
-         <Setter.Value><RotateTransform Angle="180" CenterX="4" CenterY="2"/></Setter.Value>
-        </Setter>
+        <Trigger.EnterActions><BeginStoryboard><Storyboard>
+         <DoubleAnimation Storyboard.TargetName="SelectionFocusRing" Storyboard.TargetProperty="Opacity"
+                          To="1" Duration="0:0:0.16" EasingFunction="{StaticResource AssistantMotionEase}"/>
+         <DoubleAnimation Storyboard.TargetName="DropDownArrow"
+                          Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                          To="180" Duration="0:0:0.18" EasingFunction="{StaticResource AssistantMotionEase}"/>
+        </Storyboard></BeginStoryboard></Trigger.EnterActions>
+        <Trigger.ExitActions><BeginStoryboard><Storyboard>
+         <DoubleAnimation Storyboard.TargetName="SelectionFocusRing" Storyboard.TargetProperty="Opacity"
+                          To="0" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+         <DoubleAnimation Storyboard.TargetName="DropDownArrow"
+                          Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                          To="0" Duration="0:0:0.16" EasingFunction="{StaticResource AssistantMotionEase}"/>
+        </Storyboard></BeginStoryboard></Trigger.ExitActions>
        </Trigger>
        <Trigger Property="IsEnabled" Value="False">
         <Setter TargetName="SelectionBorder" Property="Opacity" Value="0.5"/>
