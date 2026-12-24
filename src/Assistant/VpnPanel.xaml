@@ -229,11 +229,28 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template"><Setter.Value>
                 <ControlTemplate TargetType="{x:Type Button}">
-                    <Border x:Name="BackSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12">
+                    <Grid>
+                        <Border x:Name="BackSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12"/>
+                        <Border x:Name="BackHover" Background="#A855F7" Opacity="0" CornerRadius="12" IsHitTestVisible="False"/>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="BackSurface" Property="BorderBrush" Value="#A855F7"/><Setter TargetName="BackSurface" Property="Background" Value="#1B1026"/></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="BackHover" Storyboard.TargetProperty="Opacity" To="0.10" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                            </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="BackHover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                            </Storyboard></BeginStoryboard></Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="BackHover" Storyboard.TargetProperty="Opacity" To="0.19" Duration="0:0:0.07"/>
+                            </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="BackHover" Storyboard.TargetProperty="Opacity" To="0.10" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                            </Storyboard></BeginStoryboard></Trigger.ExitActions>
+                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value></Setter>
@@ -329,16 +346,29 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="10">
+                        <Grid>
+                            <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="10"/>
+                            <Border x:Name="HoverSurface" Background="#FFFFFF" Opacity="0" CornerRadius="10" IsHitTestVisible="False"/>
+                            <Border x:Name="PressedSurface" Background="#170A25" Opacity="0" CornerRadius="10" IsHitTestVisible="False"/>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                               Margin="{TemplateBinding Padding}"/>
-                        </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Surface" Property="Background" Value="#914CF5"/>
+                                <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="HoverSurface" Storyboard.TargetProperty="Opacity" To="0.10" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="HoverSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                </Storyboard></BeginStoryboard></Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Surface" Property="Opacity" Value="0.82"/>
+                                <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="PressedSurface" Storyboard.TargetProperty="Opacity" To="0.18" Duration="0:0:0.07"/>
+                                </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="PressedSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                </Storyboard></BeginStoryboard></Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Surface" Property="Opacity" Value="0.38"/>
@@ -514,18 +544,30 @@
                     BorderBrush="#39264B" BorderThickness="1" Cursor="Hand">
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="GearSurface" Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12">
+                        <Grid>
+                            <Border x:Name="GearSurface" Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12"/>
+                            <Border x:Name="GearHover" Background="#A855F7" Opacity="0" CornerRadius="12" IsHitTestVisible="False"/>
+                            <Border x:Name="GearPressed" Background="#170A25" Opacity="0" CornerRadius="12" IsHitTestVisible="False"/>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="GearSurface" Property="Background" Value="#241333"/>
-                                <Setter TargetName="GearSurface" Property="BorderBrush" Value="#8B5CF6"/>
+                                <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="GearHover" Storyboard.TargetProperty="Opacity" To="0.12" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="GearHover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                </Storyboard></BeginStoryboard></Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="GearSurface" Property="Opacity" Value="0.7"/>
+                                <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="GearPressed" Storyboard.TargetProperty="Opacity" To="0.18" Duration="0:0:0.07"/>
+                                </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="GearPressed" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                </Storyboard></BeginStoryboard></Trigger.ExitActions>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -596,6 +638,12 @@
                                                                  Fill="{TemplateBinding Background}"
                                                                  Stroke="{TemplateBinding BorderBrush}"
                                                                  StrokeThickness="{TemplateBinding BorderThickness}"/>
+                                                        <Ellipse x:Name="PowerHoverSurface" Margin="1"
+                                                                 Fill="#FFFFFF" Opacity="0"
+                                                                 IsHitTestVisible="False"/>
+                                                        <Ellipse x:Name="PowerPressedSurface" Margin="1"
+                                                                 Fill="#170A25" Opacity="0"
+                                                                 IsHitTestVisible="False"/>
                                                         <Ellipse x:Name="PowerInnerRing" Margin="8"
                                                                  Stroke="#49345F" StrokeThickness="1"
                                                                  Fill="Transparent"/>
@@ -604,13 +652,22 @@
                                                     </Grid>
                                                     <ControlTemplate.Triggers>
                                                         <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="PowerHalo" Property="Stroke" Value="#9A7BB8"/>
-                                                            <Setter TargetName="PowerHalo" Property="Opacity" Value="1"/>
-                                                            <Setter TargetName="PowerSurface" Property="Stroke" Value="#E9D5FF"/>
-                                                            <Setter TargetName="PowerInnerRing" Property="Stroke" Value="#A879D7"/>
+                                                            <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="PowerHoverSurface" Storyboard.TargetProperty="Opacity" To="0.075" Duration="0:0:0.16" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                                                <DoubleAnimation Storyboard.TargetName="PowerHalo" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.16" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                                            </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                                            <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="PowerHoverSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                                                <DoubleAnimation Storyboard.TargetName="PowerHalo" Storyboard.TargetProperty="Opacity" To="0.82" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                                            </Storyboard></BeginStoryboard></Trigger.ExitActions>
                                                         </Trigger>
                                                         <Trigger Property="IsPressed" Value="True">
-                                                            <Setter TargetName="PowerSurface" Property="Opacity" Value="0.78"/>
+                                                            <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="PowerPressedSurface" Storyboard.TargetProperty="Opacity" To="0.20" Duration="0:0:0.07"/>
+                                                            </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                                            <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="PowerPressedSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.13" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                                            </Storyboard></BeginStoryboard></Trigger.ExitActions>
                                                         </Trigger>
                                                         <Trigger Property="IsEnabled" Value="False">
                                                             <Setter TargetName="PowerSurface" Property="Opacity" Value="0.88"/>
