@@ -50,7 +50,7 @@ public static class ClashYamlImporter
             GetNode(root, "proxy-groups") is not null ||
             (!allowRouting && GetNode(root, "rules") is not null))
             throw new NotSupportedException(
-                "Clash rule-providers и proxy-groups не поддерживаются; без них правила должны быть загружены через routing-aware import.");
+                "Clash rule-providers и proxy-groups не поддерживаются: их семантику маршрутизации нельзя безопасно сохранить.");
 
         if (GetNode(root, "proxies") is not YamlSequenceNode proxies)
             throw new InvalidOperationException("В Clash YAML отсутствует массив proxies.");
