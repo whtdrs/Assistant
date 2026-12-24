@@ -354,7 +354,7 @@ public partial class VpnPanel : UserControl
         VpnSettingsView.Opacity = currentOpacity;
         VpnSettingsView.RenderTransform = new TranslateTransform(currentX, 0);
         VpnSettingsView.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(currentOpacity, 0, TimeSpan.FromMilliseconds(135))
+            new DoubleAnimation(currentOpacity, 0, TimeSpan.FromMilliseconds(185))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
             });
