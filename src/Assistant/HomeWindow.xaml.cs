@@ -672,6 +672,8 @@ public partial class HomeWindow : Window
         public System.Windows.Shapes.Path? StrokePath { get; set; }
         public SolidColorBrush? StrokeBrush { get; set; }
         public LinearGradientBrush? FillBrush { get; set; }
+        public RoutedEventHandler? UnloadedHandler { get; set; }
+        public DependencyPropertyChangedEventHandler? VisibilityChangedHandler { get; set; }
     }
 
     private static readonly Dictionary<Canvas, ChartAnimationState> ChartStates = new();
@@ -706,13 +708,27 @@ public partial class HomeWindow : Window
                 TargetValues = (double[])targetValues.Clone()
             };
             ChartStates[canvas] = state;
-            canvas.Unloaded += (_, _) =>
+            state.UnloadedHandler = (_, _) =>
             {
                 state.Timer?.Stop();
                 state.Timer = null;
-                ChartStates.Remove(canvas);
+
+                // Detach both lifecycle handlers. Canvas instances can be unloaded and
+                // loaded again; retaining this closure would let an obsolete chart state
+                // redraw over the new state and accumulate event subscriptions.
+                if (state.UnloadedHandler is not null)
+                    canvas.Unloaded -= state.UnloadedHandler;
+                if (state.VisibilityChangedHandler is not null)
+                    canvas.IsVisibleChanged -= state.VisibilityChangedHandler;
+
+                state.UnloadedHandler = null;
+                state.VisibilityChangedHandler = null;
+
+                if (ChartStates.TryGetValue(canvas, out var currentState) &&
+                    ReferenceEquals(currentState, state))
+                    ChartStates.Remove(canvas);
             };
-            canvas.IsVisibleChanged += (_, args) =>
+            state.VisibilityChangedHandler = (_, args) =>
             {
                 if (args.NewValue is true)
                 {
@@ -725,6 +741,9 @@ public partial class HomeWindow : Window
                 state.Timer = null;
                 state.DisplayedValues = (double[])state.TargetValues.Clone();
             };
+
+            canvas.Unloaded += state.UnloadedHandler;
+            canvas.IsVisibleChanged += state.VisibilityChangedHandler;
         }
 
         state.Timer?.Stop();
