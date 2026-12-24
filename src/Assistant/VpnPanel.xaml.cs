@@ -70,6 +70,13 @@ public partial class VpnPanel : UserControl
             transform = new TranslateTransform(0, -6);
             presenter.RenderTransform = transform;
         }
+        else if (transform.IsFrozen)
+        {
+            // Control templates may provide frozen transforms. Animation clocks require
+            // a mutable instance, so clone it before reading or changing animated values.
+            transform = transform.Clone();
+            presenter.RenderTransform = transform;
+        }
 
         var currentOpacity = presenter.Opacity;
         var currentY = transform.Y;
