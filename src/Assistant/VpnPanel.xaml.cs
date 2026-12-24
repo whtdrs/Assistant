@@ -218,6 +218,9 @@ public partial class VpnPanel : UserControl
     public VpnPanel()
     {
         InitializeComponent();
+        Loaded += VpnPanel_Loaded;
+        Unloaded += VpnPanel_Unloaded;
+        SizeChanged += VpnPanel_SizeChanged;
         LoadNetworkMapImage();
         var vpnSettings = VpnSettingsStore.Load();
         VpnEngineModeCombo.SelectedValue = vpnSettings.EngineMode;
@@ -433,6 +436,51 @@ public partial class VpnPanel : UserControl
         element.Opacity = 1;
         entranceTransform.Y = 0;
         UpdateSubscriptionServerSelectionVisuals();
+    }
+
+    private Window? _modalOwnerWindow;
+
+    private void VpnPanel_Loaded(object sender, RoutedEventArgs e)
+    {
+        _modalOwnerWindow = Window.GetWindow(this);
+        if (_modalOwnerWindow is not null)
+        {
+            _modalOwnerWindow.SizeChanged -= ModalOwnerWindow_SizeChanged;
+            _modalOwnerWindow.SizeChanged += ModalOwnerWindow_SizeChanged;
+        }
+        UpdateVpnModalCentering();
+    }
+
+    private void VpnPanel_Unloaded(object sender, RoutedEventArgs e)
+    {
+        if (_modalOwnerWindow is not null)
+            _modalOwnerWindow.SizeChanged -= ModalOwnerWindow_SizeChanged;
+        _modalOwnerWindow = null;
+    }
+
+    private void VpnPanel_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateVpnModalCentering();
+
+    private void ModalOwnerWindow_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateVpnModalCentering();
+
+    private void UpdateVpnModalCentering()
+    {
+        var window = _modalOwnerWindow ?? Window.GetWindow(this);
+        if (window is null || !IsLoaded || ActualWidth <= 0 || window.ActualWidth <= 0)
+            return;
+
+        try
+        {
+            var panelOrigin = TransformToAncestor(window).Transform(new Point(0, 0));
+            var windowCenterInPanel = window.ActualWidth / 2 - panelOrigin.X;
+            var horizontalOffset = windowCenterInPanel - ActualWidth / 2;
+            VpnModalSurface.Margin = new Thickness(horizontalOffset * 2, 0, 0, 0);
+        }
+        catch (InvalidOperationException)
+        {
+            // The visual tree may be reconnecting during navigation; Loaded/SizeChanged retries.
+        }
     }
 
     private static FrameworkElement CreateSubscriptionToggleRow(CheckBox toggle, string label, Thickness margin)
