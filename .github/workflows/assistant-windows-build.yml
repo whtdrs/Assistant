@@ -206,3 +206,114 @@ jobs:
       - name: Test real WFP filtering on disposable Windows runner
         shell: pwsh
         run: .\scripts\test-vpn-wfp-runtime.ps1
+
+  extract-icons:
+    name: Extract remaining original app icons
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 27 && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout PR head
+        uses: actions/checkout@v7
+        with:
+          ref: feature/peripheral-software-catalog
+          persist-credentials: true
+
+      - name: Install catalog apps and extract signed executable icons
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Add-Type -AssemblyName System.Drawing
+          if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+            throw 'WinGet is unavailable on this Windows runner.'
+          }
+
+          $apps = @(
+            @{ Id='NZXT.CAM'; File='nzxt-cam.ico'; Publisher='(?i)NZXT'; Root='(?i)NZXT CAM'; Product='(?i)NZXT CAM' },
+            @{ Id='WhirlwindFX.SignalRgb'; File='signalrgb.ico'; Publisher='(?i)WhirlwindFX'; Root='(?i)WhirlwindFX'; Product='(?i)SignalRGB' },
+            @{ Id='Dell.DisplayAndPeripheralManager'; File='dell-ddpm.ico'; Publisher='(?i)Dell'; Root='(?i)Dell'; Product='(?i)Dell Display and Peripheral Manager|DDPM' },
+            @{ Id='Highresolution.X-MouseButtonControl'; File='x-mouse-button-control.ico'; Publisher='(?i)Highresolution'; Root='(?i)Highresolution'; Product='(?i)X-Mouse Button Control|XMouseButtonControl' },
+            @{ Id='Akko.CloudDriver'; File='akko-cloud-driver.ico'; Publisher='(?i)Akko'; Root='(?i)Akko'; Product='(?i)Akko Cloud Driver' }
+          )
+
+          $outDir = Join-Path $PWD 'src/Assistant/Assets/ProgramIcons'
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $sourceLines = @()
+          $scanRoots = @($env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { Test-Path $_ }
+
+          foreach ($app in $apps) {
+            Write-Host "::group::Install $($app.Id)"
+            & winget install --id $app.Id --exact --source winget --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
+            Write-Host "WinGet exit code: $LASTEXITCODE"
+            Start-Sleep -Seconds 10
+
+            $searchDirs = @()
+            foreach ($root in $scanRoots) {
+              Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue |
+                Where-Object { $_.FullName -match $app.Root } |
+                ForEach-Object { $searchDirs += $_.FullName }
+            }
+
+            $candidates = @()
+            foreach ($dir in ($searchDirs | Select-Object -Unique)) {
+              Get-ChildItem -LiteralPath $dir -Filter '*.exe' -File -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
+                try {
+                  $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($_.FullName)
+                  $meta = "$($version.CompanyName) $($version.ProductName) $($version.FileDescription)"
+                  if (($meta -match $app.Publisher) -and (($_.FullName -match $app.Root) -or ($meta -match $app.Product))) {
+                    $signature = Get-AuthenticodeSignature -LiteralPath $_.FullName
+                    if ($signature.Status -eq 'Valid' -and $signature.SignerCertificate.Subject -match $app.Publisher) {
+                      $candidates += [pscustomobject]@{
+                        Path=$_.FullName
+                        Product=$version.ProductName
+                        Description=$version.FileDescription
+                        Signer=$signature.SignerCertificate.Subject
+                      }
+                    }
+                  }
+                } catch { Write-Host "Skipped executable: $($_.Exception.Message)" }
+              }
+            }
+
+            $candidate = $candidates | Sort-Object @{Expression={ if (("$($_.Product) $($_.Description)") -match $app.Product) { 0 } else { 1 } }}, @{Expression={$_.Path.Length}} | Select-Object -First 1
+            if ($candidate) {
+              try {
+                $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($candidate.Path)
+                if ($icon) {
+                  $destination = Join-Path $outDir $app.File
+                  $stream = [IO.File]::Create($destination)
+                  try { $icon.Save($stream) } finally { $stream.Dispose(); $icon.Dispose() }
+                  $hash = (Get-FileHash -LiteralPath $candidate.Path -Algorithm SHA256).Hash
+                  $sourceLines += ('- **{0}** → `{1}`; extracted from signed executable `{2}`; signer: `{3}`; executable SHA-256: `{4}`.' -f $app.Id, $app.File, $candidate.Path, $candidate.Signer, $hash)
+                  Write-Host "Extracted original icon from $($candidate.Path)"
+                }
+              } catch { Write-Warning "Icon extraction failed for $($app.Id): $($_.Exception.Message)" }
+            } else {
+              Write-Warning "No matching signed executable found for $($app.Id); no substitute will be created."
+            }
+            Write-Host "::endgroup::"
+          }
+
+          if ($sourceLines.Count -gt 0) {
+            $sourceFile = Join-Path $outDir 'SOURCES.md'
+            Add-Content -LiteralPath $sourceFile -Value "`n## Icons extracted from signed installed applications`n"
+            Add-Content -LiteralPath $sourceFile -Value $sourceLines
+          } else {
+            Write-Warning 'No additional verified application icons were extracted.'
+          }
+
+      - name: Commit extracted icons to PR branch
+        shell: pwsh
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add src/Assistant/Assets/ProgramIcons
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host 'No verified icon files to commit.'
+            exit 0
+          }
+          git commit -m 'Add icons extracted from signed application binaries [icons]'
+          git push origin HEAD:feature/peripheral-software-catalog
