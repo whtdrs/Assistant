@@ -266,9 +266,9 @@ public partial class ForNewWindowsPanel : UserControl
         public bool IsBusy { get => _isBusy; set { _isBusy = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); OnPropertyChanged(nameof(StateBackground)); OnPropertyChanged(nameof(StateBorderColor)); OnPropertyChanged(nameof(ActionButtonBackground)); OnPropertyChanged(nameof(CanRunAction)); } }
         public string ActionText => !IsStateKnown ? "Ожидание" : IsBusy ? "Подождите…" : IsInstalled ? (IsRemovable ? "Удалить" : "Системный компонент") : "Установить";
         public string StateDescription => !IsStateKnown ? "ПРОВЕРКА…" : IsBusy ? "ВЫПОЛНЯЕТСЯ" : IsInstalled ? (IsRemovable ? "УСТАНОВЛЕНО" : "КОМПОНЕНТ WINDOWS") : "НЕ УСТАНОВЛЕНО";
-        public string StateColor => !IsStateKnown ? "#8F8499" : IsBusy ? "#C4A5E8" : IsInstalled ? "#4ADE80" : "#B99AD8";
-        public string StateBackground => !IsStateKnown || IsBusy ? "#1B1423" : IsInstalled ? "#102419" : "#17121F";
-        public string StateBorderColor => !IsStateKnown || IsBusy ? "#3A2A4B" : IsInstalled ? "#245B37" : "#382A49";
+        public string StateColor => !IsStateKnown ? "#8F8499" : IsBusy ? "#C4A5E8" : IsInstalled ? (IsRemovable ? "#4ADE80" : "#60A5FA") : "#A1A1AA";
+        public string StateBackground => !IsStateKnown || IsBusy ? "#1B1423" : IsInstalled ? (IsRemovable ? "#102419" : "#101F33") : "#19191F";
+        public string StateBorderColor => !IsStateKnown || IsBusy ? "#3A2A4B" : IsInstalled ? (IsRemovable ? "#245B37" : "#244B78") : "#3A3A45";
         public string ActionButtonBackground => !IsStateKnown || IsBusy ? "#6840A0" : IsInstalled ? (IsRemovable ? "#B42332" : "#45404B") : "#168447";
         public bool CanRunAction => IsStateKnown && !IsBusy && (!IsInstalled || IsRemovable);
         public event PropertyChangedEventHandler? PropertyChanged;
