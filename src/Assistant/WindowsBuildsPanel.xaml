@@ -182,7 +182,7 @@
                     Background="#0B0810" BorderBrush="#392447" BorderThickness="1"
                     CornerRadius="14" Padding="12" Margin="0,-7,0,20">
                 <StackPanel>
-                    <wv2:WebView2 x:Name="VideoPlayer" Height="390"
+                    <wv2:WebView2CompositionControl x:Name="VideoPlayer" Height="390"
                                   HorizontalAlignment="Stretch" DefaultBackgroundColor="#09070D"/>
                     <TextBlock x:Name="VideoPlayerStatus" Foreground="#A99BB4"
                                FontSize="10" Margin="2,8,2,0" TextWrapping="Wrap"/>
