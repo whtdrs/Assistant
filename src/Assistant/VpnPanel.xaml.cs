@@ -157,7 +157,7 @@ public partial class VpnPanel : UserControl
 
             element.Visibility = Visibility.Visible;
             element.Opacity = currentOpacity;
-            var fadeIn = new DoubleAnimation(currentOpacity, 1, TimeSpan.FromMilliseconds(175))
+            var fadeIn = new DoubleAnimation(currentOpacity, 1, AssistantMotion.StandardDuration)
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             };
@@ -174,7 +174,7 @@ public partial class VpnPanel : UserControl
         }
 
         element.Opacity = currentOpacity;
-        var fadeOut = new DoubleAnimation(currentOpacity, 0, TimeSpan.FromMilliseconds(185))
+        var fadeOut = new DoubleAnimation(currentOpacity, 0, AssistantMotion.StandardDuration)
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         };
@@ -351,12 +351,12 @@ public partial class VpnPanel : UserControl
             VpnSettingsView.Opacity = currentOpacity;
             VpnSettingsView.RenderTransform = new TranslateTransform(currentX, 0);
             VpnSettingsView.BeginAnimation(UIElement.OpacityProperty,
-                new DoubleAnimation(currentOpacity, 1, TimeSpan.FromMilliseconds(280))
+                new DoubleAnimation(currentOpacity, 1, AssistantMotion.TransitionDuration)
                 {
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
                 });
             VpnSettingsView.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
-                new DoubleAnimation(currentX, 0, TimeSpan.FromMilliseconds(340))
+                new DoubleAnimation(currentX, 0, AssistantMotion.TransitionDuration)
                 {
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
                 });
@@ -378,12 +378,12 @@ public partial class VpnPanel : UserControl
         VpnSettingsView.Opacity = currentOpacity;
         VpnSettingsView.RenderTransform = new TranslateTransform(currentX, 0);
         VpnSettingsView.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(currentOpacity, 0, TimeSpan.FromMilliseconds(185))
+            new DoubleAnimation(currentOpacity, 0, AssistantMotion.StandardDuration)
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
             });
         VpnSettingsView.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
-            new DoubleAnimation(currentX, 8, TimeSpan.FromMilliseconds(205))
+            new DoubleAnimation(currentX, 8, AssistantMotion.StandardDuration)
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
             });
@@ -410,7 +410,7 @@ public partial class VpnPanel : UserControl
         element.Opacity = 0;
         var entranceTransform = new TranslateTransform(0, 7);
         element.RenderTransform = entranceTransform;
-        var opacityEntrance = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(210))
+        var opacityEntrance = new DoubleAnimation(0, 1, AssistantMotion.StandardDuration)
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
             FillBehavior = FillBehavior.Stop
@@ -422,7 +422,7 @@ public partial class VpnPanel : UserControl
         };
         element.BeginAnimation(UIElement.OpacityProperty, opacityEntrance);
 
-        var offsetEntrance = new DoubleAnimation(7, 0, TimeSpan.FromMilliseconds(250))
+        var offsetEntrance = new DoubleAnimation(7, 0, AssistantMotion.StandardDuration)
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
             FillBehavior = FillBehavior.Stop
@@ -534,7 +534,7 @@ public partial class VpnPanel : UserControl
         VpnModalOverlay.Visibility = Visibility.Visible;
         VpnModalOverlay.Opacity = overlayOpacity;
         VpnModalOverlay.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(overlayOpacity, 1, TimeSpan.FromMilliseconds(190))
+            new DoubleAnimation(overlayOpacity, 1, AssistantMotion.StandardDuration)
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
@@ -544,18 +544,18 @@ public partial class VpnPanel : UserControl
         var scale = new ScaleTransform(currentScale, currentScale);
         VpnModalSurface.RenderTransform = scale;
         VpnModalSurface.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(surfaceOpacity, 1, TimeSpan.FromMilliseconds(240))
+            new DoubleAnimation(surfaceOpacity, 1, AssistantMotion.StandardDuration)
             {
                 BeginTime = TimeSpan.FromMilliseconds(20),
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
         scale.BeginAnimation(ScaleTransform.ScaleXProperty,
-            new DoubleAnimation(currentScale, 1, TimeSpan.FromMilliseconds(300))
+            new DoubleAnimation(currentScale, 1, AssistantMotion.TransitionDuration)
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
         scale.BeginAnimation(ScaleTransform.ScaleYProperty,
-            new DoubleAnimation(currentScale, 1, TimeSpan.FromMilliseconds(300))
+            new DoubleAnimation(currentScale, 1, AssistantMotion.TransitionDuration)
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
@@ -2642,21 +2642,21 @@ public partial class VpnPanel : UserControl
             return;
 
         VpnModalOverlay.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(VpnModalOverlay.Opacity, 0, TimeSpan.FromMilliseconds(145))
+            new DoubleAnimation(VpnModalOverlay.Opacity, 0, AssistantMotion.StandardDuration)
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
             });
         VpnModalSurface.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(VpnModalSurface.Opacity, 0, TimeSpan.FromMilliseconds(125))
+            new DoubleAnimation(VpnModalSurface.Opacity, 0, AssistantMotion.QuickDuration)
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
             });
         if (VpnModalSurface.RenderTransform is ScaleTransform scale)
         {
             scale.BeginAnimation(ScaleTransform.ScaleXProperty,
-                new DoubleAnimation(scale.ScaleX, 0.97, TimeSpan.FromMilliseconds(145)));
+                new DoubleAnimation(scale.ScaleX, 0.97, AssistantMotion.StandardDuration));
             scale.BeginAnimation(ScaleTransform.ScaleYProperty,
-                new DoubleAnimation(scale.ScaleY, 0.97, TimeSpan.FromMilliseconds(145)));
+                new DoubleAnimation(scale.ScaleY, 0.97, AssistantMotion.StandardDuration));
         }
 
         try { await Task.Delay(150, token); }
