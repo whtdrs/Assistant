@@ -16,7 +16,6 @@ public sealed class WingetPackageService
 {
     public static IReadOnlyList<WingetPackage> Packages { get; } =
     [
-        // Browsers
         new("Google Chrome", "Быстрый браузер от Google.", "Google.Chrome", "Браузеры"),
         new("Mozilla Firefox", "Браузер с открытым исходным кодом.", "Mozilla.Firefox", "Браузеры"),
         new("Brave", "Браузер с блокировкой рекламы и трекеров.", "Brave.Brave", "Браузеры"),
@@ -33,47 +32,7 @@ public sealed class WingetPackageService
         new("Thorium", "Оптимизированная сборка Chromium для Windows x64 AVX2.", "Alex313031.Thorium.AVX2", "Браузеры"),
         new("Ungoogled Chromium", "Chromium без интеграций Google.", "eloston.ungoogled-chromium", "Браузеры"),
         new("Falkon", "Лёгкий браузер проекта KDE.", "KDE.Falkon", "Браузеры"),
-        new("Pale Moon", "Независимый браузер на собственной платформе.", "MoonchildProductions.PaleMoon", "Браузеры"),
-
-        // Programs
-        new("7-Zip", "Архиватор с поддержкой популярных форматов.", "7zip.7zip", "Программы"),
-        new("Google Drive", "Синхронизация файлов с Google Drive.", "Google.GoogleDrive", "Программы"),
-        new("Discord", "Голосовое общение и сообщества.", "Discord.Discord", "Программы"),
-        new("Telegram Desktop", "Настольный клиент Telegram.", "Telegram.TelegramDesktop", "Программы"),
-        new("Steam", "Игровая платформа и библиотека игр.", "Valve.Steam", "Программы"),
-        new("Spotify", "Музыкальный клиент.", "Spotify.Spotify", "Программы"),
-        new("VLC", "Медиаплеер с поддержкой множества форматов.", "VideoLAN.VLC", "Программы"),
-        new("OBS Studio", "Запись экрана и трансляции.", "OBSProject.OBSStudio", "Программы"),
-        new("ShareX", "Скриншоты и захват экрана.", "ShareX.ShareX", "Программы"),
-        new("Everything", "Быстрый поиск файлов по имени.", "voidtools.Everything", "Программы"),
-        new("Notepad++", "Текстовый редактор для разработчиков.", "Notepad++.Notepad++", "Программы"),
-        new("SumatraPDF", "Лёгкая программа для чтения документов.", "SumatraPDF.SumatraPDF", "Программы"),
-        new("IrfanView", "Просмотр и базовая обработка изображений.", "IrfanSkiljan.IrfanView", "Программы"),
-        new("Paint.NET", "Редактор растровой графики.", "dotPDN.PaintDotNet", "Программы"),
-
-        // Libraries and runtimes
-        new(".NET Desktop Runtime 10", "Среда выполнения для настольных .NET-приложений.", "Microsoft.DotNet.DesktopRuntime.10", "Библиотеки"),
-        new(".NET Runtime 10", "Среда выполнения .NET 10.", "Microsoft.DotNet.Runtime.10", "Библиотеки"),
-        new("Microsoft Visual C++ Redistributable (x64)", "Библиотеки Visual C++ для 64-разрядных приложений.", "Microsoft.VCRedist.2015+.x64", "Библиотеки"),
-        new("Microsoft Visual C++ Redistributable (x86)", "Библиотеки Visual C++ для 32-разрядных приложений.", "Microsoft.VCRedist.2015+.x86", "Библиотеки"),
-                new("Microsoft Edge WebView2 Runtime", "Среда WebView2 для приложений со встроенным веб-интерфейсом.", "Microsoft.EdgeWebView2Runtime", "Библиотеки"),
-        new("Java  LTS (Temurin)", "Среда выполнения Java от Eclipse Adoptium.", "EclipseAdoptium.Temurin.21.JRE", "Библиотеки"),
-        new("Node.js LTS", "Среда выполнения JavaScript.", "OpenJS.NodeJS.LTS", "Библиотеки"),
-        new("Python 3", "Интерпретатор Python.", "Python.Python.3.13", "Библиотеки"),
-
-        // Utilities and software
-        new("Visual Studio Code", "Редактор кода с поддержкой расширений.", "Microsoft.VisualStudioCode", "Софты"),
-        new("Git", "Система контроля версий.", "Git.Git", "Софты"),
-        new("GitHub Desktop", "Графический клиент GitHub.", "GitHub.GitHubDesktop", "Софты"),
-        new("PowerToys", "Набор системных утилит Microsoft.", "Microsoft.PowerToys", "Софты"),
-        new("Windows Terminal", "Современный терминал Windows.", "Microsoft.WindowsTerminal", "Софты"),
-        new("Everything", "Поиск файлов и папок.", "voidtools.Everything", "Софты"),
-        new("Revo Uninstaller", "Управление установленными программами.", "RevoUninstaller.RevoUninstaller", "Софты"),
-        new("CrystalDiskInfo", "Просмотр состояния накопителей.", "CrystalDewWorld.CrystalDiskInfo", "Софты"),
-        new("HWiNFO", "Диагностика и мониторинг оборудования.", "REALiX.HWiNFO", "Софты"),
-        new("Fan Control", "Управление вентиляторами ПК.", "Rem0o.FanControl", "Софты"),
-        new("ShareX", "Захват экрана и обмен изображениями.", "ShareX.ShareX", "Софты"),
-        new("Rufus", "Создание загрузочных USB-накопителей.", "Rufus.Rufus", "Софты")
+        new("Pale Moon", "Независимый браузер на собственной платформе.", "MoonchildProductions.PaleMoon", "Браузеры")
     ];
 
     public async Task<int> InstallAsync(WingetPackage package)
