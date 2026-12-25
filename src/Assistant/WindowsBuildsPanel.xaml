@@ -113,10 +113,10 @@
                 <StackPanel>
                     <Grid Height="172" Margin="0,0,0,12">
                         <Border CornerRadius="8" Background="#21152F" ClipToBounds="True">
-                            <Image Source="{Binding ImageUrl, NotifyOnSourceUpdated=True}"
+                            <Image Source="{Binding ImageUrl, NotifyOnTargetUpdated=True}"
                                    Stretch="UniformToFill"
                                    Loaded="BuildCover_Loaded"
-                                   SourceUpdated="BuildCover_SourceUpdated"/>
+                                   TargetUpdated="BuildCover_TargetUpdated"/>
                         </Border>
                         <Border x:Name="SoonBadge" Visibility="Collapsed"
                                 Background="#A34BF0" CornerRadius="6"
