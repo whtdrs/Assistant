@@ -115,8 +115,14 @@ public partial class WindowsBuildsPanel : UserControl
             VideoPlayer.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
             VideoPlayer.CoreWebView2.Settings.AreDevToolsEnabled = false;
             VideoPlayer.CoreWebView2.Settings.IsStatusBarEnabled = false;
-            VideoPlayer.Source = new Uri($"https://www.youtube-nocookie.com/embed/{videoId}?autoplay=1&rel=0");
-            VideoPlayerStatus.Text = "Видео воспроизводится внутри Assistant.";
+            var playerUri = new Uri($"https://www.youtube.com/embed/{videoId}?autoplay=1&rel=0");
+            var request = VideoPlayer.CoreWebView2.Environment.CreateWebResourceRequest(
+                playerUri.AbsoluteUri,
+                "GET",
+                null,
+                "Referer: https://github.com/whtdrs/Assistant/\r\n");
+            VideoPlayer.CoreWebView2.NavigateWithWebResourceRequest(request);
+            VideoPlayerStatus.Text = "Видео загружается внутри Assistant.";
         }
         catch (Exception ex)
         {
