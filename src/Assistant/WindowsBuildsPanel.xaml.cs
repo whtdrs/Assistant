@@ -1,6 +1,5 @@
 using System;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -125,8 +124,14 @@ public partial class WindowsBuildsPanel : UserControl
 
     private void Details_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: WindowsBuildInfo build } && !string.IsNullOrWhiteSpace(build.DetailsUrl))
-            OpenExternal(build.DetailsUrl);
+        if (sender is FrameworkElement { Tag: WindowsBuildInfo build })
+            new WindowsBuildDetailsWindow(build) { Owner = Window.GetWindow(this) }.ShowDialog();
+    }
+
+    private void DetailsText_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: WindowsBuildInfo build })
+            new WindowsBuildDetailsWindow(build) { Owner = Window.GetWindow(this) }.ShowDialog();
     }
 
     private void PrimaryDownload_Click(object sender, RoutedEventArgs e)
@@ -134,22 +139,17 @@ public partial class WindowsBuildsPanel : UserControl
         if (sender is not Button { Tag: WindowsBuildInfo build } || build.Downloads.Count == 0)
             return;
 
-        if (build.Downloads.Count == 1)
-        {
-            OpenExternal(build.Downloads[0].Url);
-            return;
-        }
-
-        DownloadsItemsControl.ItemsSource = build.Downloads;
-        DownloadsSection.Visibility = Visibility.Visible;
-        CatalogStatusText.Text = $"Выберите источник загрузки для «{build.Title}».";
-        DownloadsSection.BringIntoView();
+        new WindowsBuildDetailsWindow(build) { Owner = Window.GetWindow(this) }.ShowDialog();
     }
 
     private void Download_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: WindowsBuildDownload download })
-            OpenExternal(download.Url);
+        {
+            var build = _allBuilds.FirstOrDefault(x => x.Downloads.Contains(download));
+            if (build is not null)
+                new WindowsBuildDetailsWindow(build) { Owner = Window.GetWindow(this) }.ShowDialog();
+        }
     }
 
     private static void OpenExternal(string url)
