@@ -354,7 +354,7 @@ public sealed class WindowsBuildCatalogService
                 uri.Scheme != Uri.UriSchemeHttps)
                 continue;
 
-            var label = GetDownloadLabel(uri, CleanTitle(anchor.TextContent));
+            var label = GetDownloadLabel(uri, CleanTitle($"{anchor.TextContent} {anchor.GetAttribute("aria-label")} {anchor.GetAttribute("title")} {anchor.QuerySelector("img")?.GetAttribute("alt")}"));
             if (label is not null)
                 downloads.Add(new WindowsBuildDownload { Label = label, Url = uri.AbsoluteUri });
         }
