@@ -14,6 +14,22 @@ internal static class AppDataPaths
     public static string Logs(params string[] parts) => Ensure(Path.Combine([Root, "Logs", .. parts]));
     public static string Temporary(params string[] parts) => Ensure(Path.Combine([Root, "Temp", .. parts]));
 
+    public static void MigrateLegacyDirectory(string legacyPath, string destinationPath)
+    {
+        if (Directory.Exists(destinationPath) || !Directory.Exists(legacyPath)) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(destinationPath)!);
+        CopyDirectory(legacyPath, destinationPath);
+    }
+
+    private static void CopyDirectory(string source, string destination)
+    {
+        Directory.CreateDirectory(destination);
+        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.TopDirectoryOnly))
+            File.Copy(file, Path.Combine(destination, Path.GetFileName(file)), overwrite: false);
+        foreach (var directory in Directory.EnumerateDirectories(source, "*", SearchOption.TopDirectoryOnly))
+            CopyDirectory(directory, Path.Combine(destination, Path.GetFileName(directory)));
+    }
+
     public static void MigrateLegacyFile(string legacyPath, string destinationPath)
     {
         if (File.Exists(destinationPath) || !File.Exists(legacyPath)) return;
