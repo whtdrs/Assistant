@@ -109,7 +109,7 @@ public partial class WindowsBuildsPanel : UserControl
     {
         VideoPlayerTitle.Text = title;
         VideoPlayerStatus.Text = "Подключаю видеоплеер…";
-        VideoPlayerPanel.Visibility = Visibility.Visible;
+        VideoPlayerPanel.IsExpanded = true;
 
         try
         {
