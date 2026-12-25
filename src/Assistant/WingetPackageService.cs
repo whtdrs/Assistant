@@ -54,9 +54,9 @@ public sealed class WingetPackageService
         // Libraries and runtimes
         new(".NET Desktop Runtime 10", "Среда выполнения для настольных .NET-приложений.", "Microsoft.DotNet.DesktopRuntime.10", "Библиотеки"),
         new(".NET Runtime 10", "Среда выполнения .NET 10.", "Microsoft.DotNet.Runtime.10", "Библиотеки"),
-        new("Microsoft Visual C++ Redistributable", "Библиотеки Visual C++ для запуска приложений.", "Microsoft.VCRedist.2015+.x64", "Библиотеки"),
-        new("DirectX Runtime", "Дополнительные компоненты DirectX для старых игр и программ.", "Microsoft.DirectX", "Библиотеки"),
-        new("Microsoft Edge WebView2 Runtime", "Среда WebView2 для приложений со встроенным веб-интерфейсом.", "Microsoft.EdgeWebView2Runtime", "Библиотеки"),
+        new("Microsoft Visual C++ Redistributable (x64)", "Библиотеки Visual C++ для 64-разрядных приложений.", "Microsoft.VCRedist.2015+.x64", "Библиотеки"),
+        new("Microsoft Visual C++ Redistributable (x86)", "Библиотеки Visual C++ для 32-разрядных приложений.", "Microsoft.VCRedist.2015+.x86", "Библиотеки"),
+                new("Microsoft Edge WebView2 Runtime", "Среда WebView2 для приложений со встроенным веб-интерфейсом.", "Microsoft.EdgeWebView2Runtime", "Библиотеки"),
         new("Java  LTS (Temurin)", "Среда выполнения Java от Eclipse Adoptium.", "EclipseAdoptium.Temurin.21.JRE", "Библиотеки"),
         new("Node.js LTS", "Среда выполнения JavaScript.", "OpenJS.NodeJS.LTS", "Библиотеки"),
         new("Python 3", "Интерпретатор Python.", "Python.Python.3.13", "Библиотеки"),
@@ -69,11 +69,11 @@ public sealed class WingetPackageService
         new("Windows Terminal", "Современный терминал Windows.", "Microsoft.WindowsTerminal", "Софты"),
         new("Everything", "Поиск файлов и папок.", "voidtools.Everything", "Софты"),
         new("Revo Uninstaller", "Управление установленными программами.", "RevoUninstaller.RevoUninstaller", "Софты"),
-        new("CrystalDiskInfo", "Просмотр состояния накопителей.", " CrystalDewWorld.CrystalDiskInfo", "Софты"),
+        new("CrystalDiskInfo", "Просмотр состояния накопителей.", "CrystalDewWorld.CrystalDiskInfo", "Софты"),
         new("HWiNFO", "Диагностика и мониторинг оборудования.", "REALiX.HWiNFO", "Софты"),
         new("Fan Control", "Управление вентиляторами ПК.", "Rem0o.FanControl", "Софты"),
         new("ShareX", "Захват экрана и обмен изображениями.", "ShareX.ShareX", "Софты"),
-        new("Everything Toolbar", "Панель быстрого поиска Windows.", "glzr-io.glazewm", "Софты")
+        new("Rufus", "Создание загрузочных USB-накопителей.", "Rufus.Rufus", "Софты")
     ];
 
     public async Task<int> InstallAsync(WingetPackage package)
