@@ -351,20 +351,25 @@ public sealed class WindowsBuildCatalogService
         {
             var href = anchor.GetAttribute("href") ?? string.Empty;
             if (!Uri.TryCreate(new Uri(build.DetailsUrl), href, out var uri) ||
-                uri.Scheme != Uri.UriSchemeHttps ||
-                !uri.Host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase))
+                uri.Scheme != Uri.UriSchemeHttps)
                 continue;
 
-            downloads.Add(new WindowsBuildDownload
-            {
-                Label = "Скачать с PixelDrain",
-                Url = uri.AbsoluteUri
-            });
+            var label = uri.Host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase)
+                ? "Скачать с PixelDrain"
+                : uri.Host.Contains("mediafire", StringComparison.OrdinalIgnoreCase)
+                    ? "Скачать с MediaFire"
+                    : uri.Host.Equals("drive.google.com", StringComparison.OrdinalIgnoreCase) ||
+                      uri.Host.Equals("docs.google.com", StringComparison.OrdinalIgnoreCase)
+                        ? "Скачать с Google Drive"
+                        : null;
+
+            if (label is not null)
+                downloads.Add(new WindowsBuildDownload { Label = label, Url = uri.AbsoluteUri });
         }
 
         build.Downloads = downloads
             .GroupBy(x => x.Url, StringComparer.OrdinalIgnoreCase)
-            .Select(x => x.First()).Take(1).ToList();
+            .Select(x => x.First()).ToList();
     }
 
     private async Task SaveCacheAsync(List<WindowsBuildInfo> builds, CancellationToken token)
