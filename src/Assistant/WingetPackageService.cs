@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using Microsoft.Win32;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -105,9 +106,115 @@ public sealed class WingetPackageService
                     installed.Add(package.PackageId);
             }
         }
+        foreach (var package in Packages)
+        {
+            if (IsApplicationRegistered(package))
+                installed.Add(package.PackageId);
+        }
+
         if (DotNetFramework35Installer.IsInstalled())
             installed.Add("Assistant.DotNetFramework35");
         return installed;
+    }
+
+    private static bool IsApplicationRegistered(WingetPackage package)
+    {
+        if (package.Category == "Библиотеки")
+            return false;
+
+        var names = GetRegisteredApplicationNames();
+        return names.Any(displayName => MatchesDisplayName(package, displayName));
+    }
+
+    private static IEnumerable<string> GetRegisteredApplicationNames()
+    {
+        var uninstallPaths = new[]
+        {
+            (RegistryHive.LocalMachine, RegistryView.Registry64),
+            (RegistryHive.LocalMachine, RegistryView.Registry32),
+            (RegistryHive.CurrentUser, RegistryView.Registry64),
+            (RegistryHive.CurrentUser, RegistryView.Registry32)
+        };
+
+        foreach (var (hive, view) in uninstallPaths)
+        {
+            using var baseKey = RegistryKey.OpenBaseKey(hive, view);
+            using var uninstallKey = baseKey.OpenSubKey(@"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall");
+            if (uninstallKey is null)
+                continue;
+
+            foreach (var subKeyName in uninstallKey.GetSubKeyNames())
+            {
+                using var appKey = uninstallKey.OpenSubKey(subKeyName);
+                var displayName = appKey?.GetValue("DisplayName") as string;
+                if (!string.IsNullOrWhiteSpace(displayName))
+                    yield return displayName.Trim();
+            }
+        }
+    }
+
+    private static bool MatchesDisplayName(WingetPackage package, string displayName)
+    {
+        var name = displayName.Trim();
+        if (package.PackageId.Equals("Opera.OperaGX", StringComparison.OrdinalIgnoreCase))
+            return name.Contains("Opera GX", StringComparison.OrdinalIgnoreCase);
+
+        if (package.PackageId.Equals("Opera.Opera", StringComparison.OrdinalIgnoreCase))
+            return name.Contains("Opera", StringComparison.OrdinalIgnoreCase) &&
+                   !name.Contains("Opera GX", StringComparison.OrdinalIgnoreCase);
+
+        if (package.PackageId.Equals("Mozilla.Firefox", StringComparison.OrdinalIgnoreCase))
+            return name.Contains("Mozilla Firefox", StringComparison.OrdinalIgnoreCase) ||
+                   name.Equals("Firefox", StringComparison.OrdinalIgnoreCase);
+
+        if (package.PackageId.Equals("Yandex.Browser", StringComparison.OrdinalIgnoreCase))
+            return name.Contains("Яндекс", StringComparison.OrdinalIgnoreCase) ||
+                   name.Contains("Yandex", StringComparison.OrdinalIgnoreCase);
+
+        if (package.PackageId.Equals("Microsoft.Edge", StringComparison.OrdinalIgnoreCase))
+            return name.Contains("Microsoft Edge", StringComparison.OrdinalIgnoreCase);
+
+        if (package.PackageId.Equals("Google.Chrome", StringComparison.OrdinalIgnoreCase))
+            return name.Contains("Google Chrome", StringComparison.OrdinalIgnoreCase);
+
+        if (package.PackageId.Equals("Brave.Brave", StringComparison.OrdinalIgnoreCase))
+            return name.Contains("Brave", StringComparison.OrdinalIgnoreCase);
+
+        if (package.PackageId.Equals("Vivaldi.Vivaldi", StringComparison.OrdinalIgnoreCase))
+            return name.Contains("Vivaldi", StringComparison.OrdinalIgnoreCase);
+
+        if (package.PackageId.Equals("TorProject.TorBrowser", StringComparison.OrdinalIgnoreCase))
+            return name.Contains("Tor Browser", StringComparison.OrdinalIgnoreCase);
+
+        if (package.PackageId.Equals("LibreWolf.LibreWolf", StringComparison.OrdinalIgnoreCase))
+            return name.Contains("LibreWolf", StringComparison.OrdinalIgnoreCase);
+
+        if (package.PackageId.Equals("Ablaze.Floorp", StringComparison.OrdinalIgnoreCase))
+            return name.Contains("Floorp", StringComparison.OrdinalIgnoreCase);
+
+        if (package.PackageId.Equals("Waterfox.Waterfox", StringComparison.OrdinalIgnoreCase))
+            return name.Contains("Waterfox", StringComparison.OrdinalIgnoreCase);
+
+        if (package.PackageId.Equals("MullvadVPN.MullvadBrowser", StringComparison.OrdinalIgnoreCase))
+            return name.Contains("Mullvad Browser", StringComparison.OrdinalIgnoreCase);
+
+        if (package.PackageId.Equals("Zen-Team.Zen-Browser", StringComparison.OrdinalIgnoreCase))
+            return name.Contains("Zen Browser", StringComparison.OrdinalIgnoreCase);
+
+        if (package.PackageId.Equals("Alex313031.Thorium", StringComparison.OrdinalIgnoreCase))
+            return name.Contains("Thorium", StringComparison.OrdinalIgnoreCase);
+
+        if (package.PackageId.Equals("eloston.ungoogled-chromium", StringComparison.OrdinalIgnoreCase))
+            return name.Contains("Ungoogled Chromium", StringComparison.OrdinalIgnoreCase);
+
+        if (package.PackageId.Equals("KDE.Falkon", StringComparison.OrdinalIgnoreCase))
+            return name.Equals("Falkon", StringComparison.OrdinalIgnoreCase);
+
+        if (package.PackageId.Equals("MoonchildProductions.PaleMoon", StringComparison.OrdinalIgnoreCase))
+            return name.Contains("Pale Moon", StringComparison.OrdinalIgnoreCase);
+
+        return name.Equals(package.Name, StringComparison.OrdinalIgnoreCase) ||
+               name.StartsWith(package.Name + " ", StringComparison.OrdinalIgnoreCase);
     }
 
     public async Task<int> InstallAsync(WingetPackage package)
