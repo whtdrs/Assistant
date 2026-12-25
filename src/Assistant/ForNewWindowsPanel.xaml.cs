@@ -37,7 +37,6 @@ public partial class ForNewWindowsPanel : UserControl
     private void ProgramsCategory_Click(object sender, RoutedEventArgs e) => SelectCategory("Программы");
     private void LibrariesCategory_Click(object sender, RoutedEventArgs e) => SelectCategory("Библиотеки");
     private void SoftwareCategory_Click(object sender, RoutedEventArgs e) => SelectCategory("Софты");
-    private void InstalledCategory_Click(object sender, RoutedEventArgs e) => SelectCategory("Установлено");
 
     private void SelectCategory(string category)
     {
@@ -55,8 +54,7 @@ public partial class ForNewWindowsPanel : UserControl
             (BrowsersCategoryButton, category == "Браузеры"),
             (ProgramsCategoryButton, category == "Программы"),
             (LibrariesCategoryButton, category == "Библиотеки"),
-            (SoftwareCategoryButton, category == "Софты"),
-            (InstalledCategoryButton, category == "Установлено")
+            (SoftwareCategoryButton, category == "Софты")
         })
         {
             button.Background = isSelected ? activeBackground : inactiveBackground;
@@ -79,23 +77,14 @@ public partial class ForNewWindowsPanel : UserControl
 
         var searchQuery = PackageSearchBox?.Text?.Trim() ?? string.Empty;
         var isSearching = searchQuery.Length > 0;
-        var packages = _selectedCategory == "Установлено"
-            ? _entries.Where(entry => entry.IsStateKnown && entry.IsInstalled &&
-                                      (!isSearching ||
-                                       entry.Package.Name.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
-                                       entry.Package.Description.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
-                                       entry.Package.PackageId.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
-                                       entry.Package.Category.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
-                                       entry.Package.Section.Contains(searchQuery, StringComparison.OrdinalIgnoreCase))).ToList()
-            : isSearching
-                ? _entries.Where(entry =>
-                    entry.Package.Name.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
-                    entry.Package.Description.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
-                    entry.Package.PackageId.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
-                    entry.Package.Category.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
-                    entry.Package.Section.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)).ToList()
-                : _entries.Where(entry => entry.Package.Category == _selectedCategory &&
-                                          (!entry.IsStateKnown || !entry.IsInstalled)).ToList();
+        var packages = isSearching
+            ? _entries.Where(entry =>
+                entry.Package.Name.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                entry.Package.Description.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                entry.Package.PackageId.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                entry.Package.Category.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                entry.Package.Section.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)).ToList()
+            : _entries.Where(entry => entry.Package.Category == _selectedCategory).ToList();
 
         ClearPackageSearchButton.Visibility = isSearching ? Visibility.Visible : Visibility.Collapsed;
         SearchEmptyText.Visibility = isSearching && packages.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
