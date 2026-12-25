@@ -23,6 +23,7 @@ public sealed class WindowsBuildDownload
 {
     public string Label { get; set; } = "Скачать";
     public string Url { get; set; } = string.Empty;
+    public string SectionTitle { get; set; } = string.Empty;
 }
 
 public sealed class WindowsBuildInfo

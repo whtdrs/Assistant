@@ -1003,13 +1003,28 @@ public partial class WindowsBuildsPanel : UserControl
 
             var label = GetDownloadLabel(uri, candidate.LabelText, candidate.SectionHeading);
             if (label is not null)
-                result.Add(new WindowsBuildDownload { Label = label, Url = uri.AbsoluteUri });
+                result.Add(new WindowsBuildDownload { Label = label, Url = uri.AbsoluteUri, SectionTitle = GetDownloadSectionTitle(candidate.SectionHeading, pageUri) });
         }
 
         return result
-            .GroupBy(x => x.Url, StringComparer.OrdinalIgnoreCase)
+            // A host URL may intentionally be reused by different editions/languages.
+            // Keep one entry per provider URL inside each exact website section.
+            .GroupBy(x => $"{x.SectionTitle}\u001f{x.Url}", StringComparer.OrdinalIgnoreCase)
             .Select(group => group.First())
             .ToList();
+    }
+
+    private static string GetDownloadSectionTitle(string heading, Uri pageUri)
+    {
+        heading = Clean(heading);
+        if (heading.StartsWith("Скачать", StringComparison.OrdinalIgnoreCase))
+            return heading;
+
+        // Some older detail pages omit a separate heading above their download links.
+        var pageTitle = Path.GetFileName(pageUri.AbsolutePath)
+            .Replace('_', ' ')
+            .Trim();
+        return $"Скачать {pageTitle}";
     }
 
     private static string? GetDownloadLabel(Uri uri, string anchorText, string sectionHeading)
@@ -1033,13 +1048,7 @@ public partial class WindowsBuildsPanel : UserControl
         if (provider is null)
             return null;
 
-        var variant = sectionHeading.Contains("без Windows Defender", StringComparison.OrdinalIgnoreCase)
-            ? " · без Defender"
-            : sectionHeading.Contains("с Windows Defender", StringComparison.OrdinalIgnoreCase)
-                ? " · с Defender"
-                : string.Empty;
-
-        return "Скачать с " + provider + variant;
+        return "Скачать с " + provider;
     }
 
     private static bool IsMegaHost(string url) =>
@@ -1155,44 +1164,28 @@ public partial class WindowsBuildsPanel : UserControl
         IReadOnlyList<WindowsBuildDownload> sources,
         string buildTitle)
     {
+        // Preserve the exact order and wording of headings from Adderly's page.
+        // This automatically supports new language/Defender variants without app updates.
         var groups = sources
-            .GroupBy(source =>
-                source.Label.Contains("без Defender", StringComparison.OrdinalIgnoreCase) ? "Без Windows Defender" :
-                source.Label.Contains("с Defender", StringComparison.OrdinalIgnoreCase) ? "С Windows Defender" :
-                string.Empty)
-            .OrderBy(group => group.Key == "С Windows Defender" ? 0 :
-                              group.Key == "Без Windows Defender" ? 1 : 0)
+            .GroupBy(source => string.IsNullOrWhiteSpace(source.SectionTitle)
+                ? $"Скачать {buildTitle}"
+                : source.SectionTitle.Trim(),
+                StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         foreach (var group in groups)
         {
-            if (groups.Count > 1 || !string.IsNullOrWhiteSpace(group.Key))
+            container.Children.Add(new TextBlock
             {
-                var heading = new TextBlock
-                {
-                    Text = string.IsNullOrWhiteSpace(group.Key)
-                        ? $"Скачать {buildTitle}"
-                        : $"Скачать {buildTitle} {group.Key}",
-                    FontSize = 21,
-                    FontWeight = FontWeights.Bold,
-                    Foreground = Brush("#F8F3FC"),
-                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-                    Margin = new Thickness(0, 13, 0, 11)
-                };
-                container.Children.Add(heading);
-            }
-            else
-            {
-                container.Children.Add(new TextBlock
-                {
-                    Text = $"Скачать {buildTitle}",
-                    FontSize = 21,
-                    FontWeight = FontWeights.Bold,
-                    Foreground = Brush("#F8F3FC"),
-                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-                    Margin = new Thickness(0, 13, 0, 11)
-                });
-            }
+                Text = group.Key,
+                FontSize = 21,
+                FontWeight = FontWeights.Bold,
+                Foreground = Brush("#F8F3FC"),
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                TextAlignment = TextAlignment.Center,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 13, 0, 11)
+            });
 
             var row = new WrapPanel
             {
@@ -1246,65 +1239,122 @@ public partial class WindowsBuildsPanel : UserControl
         return host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? host[4..] : host;
     }
 
-    private static Button CreateProviderDownloadButton(string provider)
+    private static UIElement CreateProviderIcon(string provider)
     {
-        var isPrimary = provider.Equals("MediaFire", StringComparison.OrdinalIgnoreCase);
-        var iconText = provider switch
+        if (provider.Equals("MediaFire", StringComparison.OrdinalIgnoreCase))
         {
-            "MediaFire" => "↗",
-            "PixelDrain" => "◉",
-            "MEGA" => "M",
-            "Google Drive" => "G",
-            _ => "↗"
-        };
-
-        var iconColor = provider switch
-        {
-            "MediaFire" => Brush("#32C8F4"),
-            "PixelDrain" => Brush("#E9E7F0"),
-            "MEGA" => Brushes.White,
-            "Google Drive" => Brush("#A7C7FF"),
-            _ => Brush("#D8B4FE")
-        };
-
-        var icon = new Border
-        {
-            Width = 22,
-            Height = 22,
-            CornerRadius = new CornerRadius(11),
-            Background = provider == "MEGA" ? Brush("#E53935") :
-                         provider == "Google Drive" ? Brush("#252033") : Brushes.Transparent,
-            Child = new TextBlock
+            var icon = new Grid { Width = 24, Height = 24 };
+            icon.Children.Add(new System.Windows.Shapes.Path
             {
-                Text = iconText,
-                Foreground = iconColor,
-                FontSize = provider == "PixelDrain" ? 20 : 15,
+                Data = Geometry.Parse("M 4,17 C 1,17 1,12 5,11 C 6,5 14,4 17,9 C 21,9 22,15 18,17 Z"),
+                Fill = Brush("#27B9E8"),
+                Stretch = Stretch.Fill,
+                Margin = new Thickness(1, 2, 1, 2)
+            });
+            icon.Children.Add(new TextBlock
+            {
+                Text = "↗",
+                Foreground = Brush("#10202B"),
+                FontSize = 10,
                 FontWeight = FontWeights.Bold,
                 HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
                 VerticalAlignment = System.Windows.VerticalAlignment.Center,
-                TextAlignment = TextAlignment.Center
-            },
-            VerticalAlignment = System.Windows.VerticalAlignment.Center
-        };
+                Margin = new Thickness(2, 3, 0, 0)
+            });
+            return icon;
+        }
 
-        var label = new TextBlock
+        if (provider.Equals("PixelDrain", StringComparison.OrdinalIgnoreCase))
         {
-            Text = $"Скачать с {provider}",
-            Foreground = Brush("#F8F3FC"),
-            FontSize = 14,
-            FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = System.Windows.VerticalAlignment.Center
-        };
+            var icon = new Grid { Width = 23, Height = 23 };
+            icon.Children.Add(new System.Windows.Shapes.Ellipse
+            {
+                Margin = new Thickness(2),
+                Stroke = Brush("#EAE8F0"),
+                StrokeThickness = 1.7
+            });
+            icon.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M 11.5,4 L 11.5,19 M 4,11.5 L 19,11.5 M 6.2,6.2 L 16.8,16.8 M 16.8,6.2 L 6.2,16.8"),
+                Stroke = Brush("#EAE8F0"),
+                StrokeThickness = 1.35,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round
+            });
+            return icon;
+        }
 
+        if (provider.Equals("MEGA", StringComparison.OrdinalIgnoreCase))
+        {
+            return new Border
+            {
+                Width = 22,
+                Height = 22,
+                CornerRadius = new CornerRadius(11),
+                Background = Brush("#E53935"),
+                Child = new TextBlock
+                {
+                    Text = "M",
+                    Foreground = Brushes.White,
+                    FontSize = 14,
+                    FontWeight = FontWeights.Bold,
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                    VerticalAlignment = System.Windows.VerticalAlignment.Center,
+                    TextAlignment = TextAlignment.Center
+                }
+            };
+        }
+
+        if (provider.Equals("Google Drive", StringComparison.OrdinalIgnoreCase))
+        {
+            var icon = new Grid { Width = 23, Height = 23 };
+            icon.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M 8,2 L 13,2 L 22,18 L 17,18 Z"),
+                Fill = Brush("#34A853")
+            });
+            icon.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M 8,2 L 13,2 L 5,18 L 0,18 Z"),
+                Fill = Brush("#4285F4")
+            });
+            icon.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M 5,14 L 19,14 L 22,19 L 2,19 Z"),
+                Fill = Brush("#FBBC04")
+            });
+            return icon;
+        }
+
+        return new TextBlock
+        {
+            Text = "↗",
+            Foreground = Brush("#D8B4FE"),
+            FontSize = 18,
+            VerticalAlignment = System.Windows.VerticalAlignment.Center,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Center
+        };
+    }
+
+    private static Button CreateProviderDownloadButton(string provider)
+    {
+        var isPrimary = provider.Equals("MediaFire", StringComparison.OrdinalIgnoreCase);
         var content = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
             VerticalAlignment = System.Windows.VerticalAlignment.Center
         };
-        content.Children.Add(icon);
+        content.Children.Add(CreateProviderIcon(provider));
         content.Children.Add(new Border { Width = 10 });
-        content.Children.Add(label);
+        content.Children.Add(new TextBlock
+        {
+            Text = $"Скачать с {provider}",
+            Foreground = Brush("#F8F3FC"),
+            FontSize = 14,
+            FontWeight = FontWeights.SemiBold,
+            VerticalAlignment = System.Windows.VerticalAlignment.Center
+        });
 
         var button = new Button
         {
