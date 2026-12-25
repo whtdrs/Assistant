@@ -30,7 +30,7 @@ internal static class DotNetFramework35Installer
         return await EnableWindowsFeatureAsync().ConfigureAwait(false);
     }
 
-    private static bool IsInstalled()
+    public static bool IsInstalled()
     {
         using var baseKey = RegistryKey.OpenBaseKey(
             RegistryHive.LocalMachine,
