@@ -13,7 +13,8 @@ public sealed record WingetPackage(
     string Category,
     string IconUrl,
     double IconSize = 42,
-    bool HasWhiteIconBackground = false);
+    bool HasWhiteIconBackground = false,
+    bool IsOperaIcon = false);
 
 public sealed class WingetPackageService
 {
@@ -30,7 +31,7 @@ public sealed class WingetPackageService
         new("Brave", "Браузер с блокировкой рекламы и трекеров.", "Brave.Brave", "Браузеры", Icon("brave")),
         new("Microsoft Edge", "Браузер Microsoft на базе Chromium.", "Microsoft.Edge", "Браузеры", Icon("microsoft-edge")),
         new("Яндекс Браузер", "Браузер Яндекса с сервисами и защитой Protect.", "Yandex.Browser", "Браузеры", "pack://application:,,,/Assets/BrowserIcons/yandex.png", 42, true),
-        new("Opera", "Браузер со встроенными дополнительными функциями.", "Opera.Opera", "Браузеры", "pack://application:,,,/Assets/BrowserIcons/opera.png"),
+        new("Opera", "Браузер со встроенными дополнительными функциями.", "Opera.Opera", "Браузеры", "pack://application:,,,/Assets/BrowserIcons/opera.png", 34, false, true),
         new("Opera GX", "Браузер с игровыми функциями и настройками ресурсов.", "Opera.OperaGX", "Браузеры", "https://images.weserv.nl/?url=cdn.simpleicons.org%2Foperagx%2FFA1E4E&w=128&h=128&fit=contain&output=png&bg=transparent"),
         new("Vivaldi", "Гибко настраиваемый браузер.", "Vivaldi.Vivaldi", "Браузеры", Icon("vivaldi")),
         new("Tor Browser", "Браузер для работы через сеть Tor.", "TorProject.TorBrowser", "Браузеры", Favicon("www.torproject.org")),
