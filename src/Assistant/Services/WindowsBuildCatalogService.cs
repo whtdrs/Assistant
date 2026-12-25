@@ -1,4 +1,5 @@
 using AngleSharp.Html.Parser;
+using AngleSharp.Dom;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -144,6 +145,7 @@ public sealed class WindowsBuildCatalogService
 
             title = Regex.Replace(title, @"\s*\(Windows.*$", string.Empty, RegexOptions.IgnoreCase).Trim();
             var containerText = CleanTitle(anchor.ParentElement?.TextContent ?? string.Empty);
+            var coverImage = FindCardImage(anchor, title, new Uri(MainUrl));
             var version = ExtractVersion(containerText + " " + title);
             var buildNumber = ExtractBuildNumber(containerText);
             var description = ExtractShortDescription(containerText, title);
@@ -163,6 +165,7 @@ public sealed class WindowsBuildCatalogService
                     ? "PRO EDITION" : "LITE / MINI",
                 Description = description,
                 StatusLabel = group == WindowsBuildGroup.Current ? "АКТУАЛЬНАЯ" : "АРХИВ",
+                ImageUrl = coverImage,
                 DetailsUrl = uri.AbsoluteUri
             });
         }
@@ -210,6 +213,7 @@ public sealed class WindowsBuildCatalogService
                     ? "Запланированная сборка. Подробности появятся после публикации."
                     : Limit(description, 210),
                 StatusLabel = "СКОРО",
+                ImageUrl = FindCardImage(heading, title, new Uri(MainUrl)),
                 DetailsUrl = string.Empty
             });
         }
@@ -217,6 +221,47 @@ public sealed class WindowsBuildCatalogService
         return builds.Count > 0
             ? builds
             : CreateFallbackCatalog().Where(x => x.Group == WindowsBuildGroup.Planned).ToList();
+    }
+
+    private static string FindCardImage(IElement element, string title, Uri pageUri)
+    {
+        static string ReadSource(IElement image) =>
+            image.GetAttribute("data-src")
+            ?? image.GetAttribute("data-lazy-src")
+            ?? image.GetAttribute("data-original")
+            ?? image.GetAttribute("src")
+            ?? string.Empty;
+
+        var normalizedTitle = CleanTitle(title);
+        var candidates = new List<IElement>();
+        var current = element;
+        for (var depth = 0; current is not null && depth < 5; depth++, current = current.ParentElement)
+        {
+            var images = current.QuerySelectorAll("img").ToList();
+            var exact = images.FirstOrDefault(image =>
+                CleanTitle(image.GetAttribute("alt") ?? string.Empty)
+                    .Contains(normalizedTitle, StringComparison.OrdinalIgnoreCase));
+            if (exact is not null)
+                candidates.Insert(0, exact);
+
+            if (depth == 0)
+                candidates.AddRange(images);
+            else if (CleanTitle(current.TextContent).Contains(normalizedTitle, StringComparison.OrdinalIgnoreCase))
+                candidates.AddRange(images);
+        }
+
+        foreach (var image in candidates.Distinct())
+        {
+            var source = ReadSource(image);
+            if (string.IsNullOrWhiteSpace(source) || source.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (Uri.TryCreate(pageUri, source, out var imageUri)
+                && imageUri.Scheme == Uri.UriSchemeHttps
+                && imageUri.Host.Equals("adderly.top", StringComparison.OrdinalIgnoreCase))
+                return imageUri.AbsoluteUri;
+        }
+
+        return string.Empty;
     }
 
     private static async Task EnrichFromDetailsAsync(WindowsBuildInfo build, CancellationToken token)
@@ -227,25 +272,20 @@ public sealed class WindowsBuildCatalogService
         if (!string.IsNullOrWhiteSpace(heading?.TextContent))
             build.Title = CleanTitle(heading.TextContent);
 
-        var image = document.QuerySelectorAll("img")
-            .Select(element => new
-            {
-                Source = element.GetAttribute("data-src")
-                    ?? element.GetAttribute("data-lazy-src")
-                    ?? element.GetAttribute("src"),
-                Alt = element.GetAttribute("alt") ?? string.Empty
-            })
-            .Where(item => !string.IsNullOrWhiteSpace(item.Source)
-                && !item.Source.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(item => item.Alt.Contains("Рабочий стол MakuOS", StringComparison.OrdinalIgnoreCase))
-            .Select(item => item.Source)
-            .FirstOrDefault();
-        if (!string.IsNullOrWhiteSpace(image)
-            && Uri.TryCreate(new Uri(build.DetailsUrl), image, out var imageUri)
-            && imageUri.Scheme == Uri.UriSchemeHttps
-            && imageUri.Host.Equals("adderly.top", StringComparison.OrdinalIgnoreCase))
+        // Detail pages primarily contain gallery screenshots. Never use those as catalogue covers.
+        // Prefer the cover explicitly exposed through social preview metadata, and keep the
+        // listing-card image when it was already found on /builds or /makuos_legacy.
+        if (string.IsNullOrWhiteSpace(build.ImageUrl))
         {
-            build.ImageUrl = imageUri.AbsoluteUri;
+            var image = document.QuerySelector("meta[property='og:image']")?.GetAttribute("content")
+                ?? document.QuerySelector("meta[name='twitter:image']")?.GetAttribute("content");
+            if (!string.IsNullOrWhiteSpace(image)
+                && Uri.TryCreate(new Uri(build.DetailsUrl), image, out var imageUri)
+                && imageUri.Scheme == Uri.UriSchemeHttps
+                && imageUri.Host.Equals("adderly.top", StringComparison.OrdinalIgnoreCase))
+            {
+                build.ImageUrl = imageUri.AbsoluteUri;
+            }
         }
 
         var bodyText = CleanTitle(document.Body?.TextContent ?? string.Empty);
