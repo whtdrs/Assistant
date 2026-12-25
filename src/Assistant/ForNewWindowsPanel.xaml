@@ -196,6 +196,8 @@
                                                FontSize="11" TextWrapping="Wrap" Margin="0,5,0,6"/>
                                     <TextBlock Text="{Binding PackageId}" Foreground="#74687D"
                                                FontSize="10" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Category}" Foreground="#8D7B9B"
+                                               FontSize="9" Margin="0,3,0,0"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2" Orientation="Horizontal"
                                             VerticalAlignment="Center" HorizontalAlignment="Right"
@@ -237,22 +239,70 @@
                            HorizontalAlignment="Left" TextAlignment="Left"/>
             </StackPanel>
 
-            <Border Background="#08060B" BorderBrush="#241A2D" BorderThickness="1"
-                    CornerRadius="13" Padding="7" HorizontalAlignment="Left" Margin="0,0,0,22">
-                <WrapPanel>
-                    <Button x:Name="BrowsersCategoryButton" Content="Браузеры"
-                            Style="{StaticResource CategoryButtonStyle}" Background="#28163B"
-                            BorderBrush="#563477" Foreground="#F0E5FF"
-                            Click="BrowsersCategory_Click"/>
-                    <Button x:Name="ProgramsCategoryButton" Content="Программы"
-                            Style="{StaticResource CategoryButtonStyle}" Click="ProgramsCategory_Click"/>
-                    <Button x:Name="LibrariesCategoryButton" Content="Библиотеки"
-                            Style="{StaticResource CategoryButtonStyle}" Click="LibrariesCategory_Click"/>
-                    <Button x:Name="SoftwareCategoryButton" Content="Софты"
-                            Style="{StaticResource CategoryButtonStyle}" Margin="0"
-                            Click="SoftwareCategory_Click"/>
-                </WrapPanel>
-            </Border>
+            <Grid Margin="0,0,0,22">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Background="#08060B" BorderBrush="#241A2D"
+                        BorderThickness="1" CornerRadius="13" Padding="7"
+                        HorizontalAlignment="Left">
+                    <WrapPanel>
+                        <Button x:Name="BrowsersCategoryButton" Content="Браузеры"
+                                Style="{StaticResource CategoryButtonStyle}" Background="#28163B"
+                                BorderBrush="#563477" Foreground="#F0E5FF"
+                                Click="BrowsersCategory_Click"/>
+                        <Button x:Name="ProgramsCategoryButton" Content="Программы"
+                                Style="{StaticResource CategoryButtonStyle}" Click="ProgramsCategory_Click"/>
+                        <Button x:Name="LibrariesCategoryButton" Content="Библиотеки"
+                                Style="{StaticResource CategoryButtonStyle}" Click="LibrariesCategory_Click"/>
+                        <Button x:Name="SoftwareCategoryButton" Content="Софты"
+                                Style="{StaticResource CategoryButtonStyle}" Margin="0"
+                                Click="SoftwareCategory_Click"/>
+                    </WrapPanel>
+                </Border>
+
+                <Border Grid.Column="1" Background="#0B0810" BorderBrush="#30243B"
+                        BorderThickness="1" CornerRadius="12" Height="48"
+                        Margin="14,0,0,0" Padding="13,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Path Data="M11,2 A9,9 0 1 0 11,20 A9,9 0 1 0 11,2 M17.5,17.5 L23,23"
+                              Stroke="#9D8BAF" StrokeThickness="1.8" Width="19" Height="19"
+                              Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <Grid Grid.Column="1" VerticalAlignment="Center">
+                            <TextBox x:Name="PackageSearchBox" Background="Transparent"
+                                     Foreground="#F0E5FF" CaretBrush="#C084FC"
+                                     BorderThickness="0" FontSize="13"
+                                     VerticalContentAlignment="Center"
+                                     TextChanged="PackageSearchBox_TextChanged"/>
+                            <TextBlock Text="Поиск по всему каталогу…"
+                                       Foreground="#74687D" FontSize="13"
+                                       VerticalAlignment="Center" IsHitTestVisible="False">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=PackageSearchBox}" Value="">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                        <Button x:Name="ClearPackageSearchButton" Grid.Column="2"
+                                Content="×" Foreground="#A99BB4" Background="Transparent"
+                                BorderThickness="0" FontSize="19" Width="26" Height="30"
+                                Cursor="Hand" Click="ClearPackageSearch_Click"
+                                Visibility="Collapsed"/>
+                    </Grid>
+                </Border>
+            </Grid>
 
             <Button x:Name="RefreshStatusButton" Content="Обновить статус установок"
                     Style="{StaticResource CategoryButtonStyle}" Click="RefreshStatus_Click"
@@ -266,6 +316,9 @@
                        Foreground="{StaticResource PanelMuted}" FontSize="12"
                        Margin="2,0,0,17"/>
 
+            <TextBlock x:Name="SearchEmptyText" Text="Ничего не найдено. Попробуйте изменить запрос."
+                       Foreground="#A99BB4" FontSize="13" Margin="3,8,0,18"
+                       Visibility="Collapsed"/>
             <ItemsControl x:Name="PackagesItemsControl">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
