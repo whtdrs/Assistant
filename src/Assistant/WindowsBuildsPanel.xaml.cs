@@ -978,14 +978,14 @@ public partial class WindowsBuildsPanel : UserControl
                 var value = element.GetAttribute(attribute);
                 if (string.IsNullOrWhiteSpace(value)) continue;
                 var decoded = value.Replace("\\/", "/", StringComparison.Ordinal).Replace("\\u0026", "&", StringComparison.OrdinalIgnoreCase).Replace("&amp;", "&", StringComparison.OrdinalIgnoreCase);
-                var matches = Regex.Matches(decoded, @"https?://[^\s""'<>\\)]+", RegexOptions.IgnoreCase);
+                var matches = Regex.Matches(decoded, @"https?://[^\s""'<>)]+", RegexOptions.IgnoreCase);
                 if (matches.Count > 0)
                     foreach (Match match in matches) candidates.Add((match.Value.TrimEnd('.', ',', ';'), labelText));
                 else if (attribute != "onclick" && Uri.TryCreate(pageUri, decoded, out var resolved))
                     candidates.Add((resolved.AbsoluteUri, labelText));
             }
         }
-        var embedded = Regex.Matches(html.Replace("\\/", "/", StringComparison.Ordinal).Replace("\\u0026", "&", StringComparison.OrdinalIgnoreCase), @"https?://[^\s""'<>\\)]+", RegexOptions.IgnoreCase);
+        var embedded = Regex.Matches(html.Replace("\\/", "/", StringComparison.Ordinal).Replace("\\u0026", "&", StringComparison.OrdinalIgnoreCase), @"https?://[^\s""'<>)]+", RegexOptions.IgnoreCase);
         foreach (Match match in embedded) candidates.Add((match.Value.TrimEnd('.', ',', ';'), string.Empty));
         foreach (var candidate in candidates)
         {
