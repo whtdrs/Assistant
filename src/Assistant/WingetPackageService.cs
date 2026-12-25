@@ -99,7 +99,7 @@ public sealed class WingetPackageService
         {
             var result = await RunWingetAsync("list", "--disable-interactivity", "--accept-source-agreements")
                 .ConfigureAwait(false);
-            foreach (var line in result.Output.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries))
+            foreach (var line in result.Output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 var columns = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
                 foreach (var package in Packages)
