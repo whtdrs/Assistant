@@ -679,13 +679,6 @@ public partial class WindowsBuildsPanel : UserControl
         if (!ShowPreDownloadDialog())
             return;
 
-        if (source.Url.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase))
-        {
-            if (_downloadStatus is not null)
-                _downloadStatus.Text = "Magnet-ссылку нельзя получить как обычный файл. Для неё требуется встроенный торрент-движок; внешний клиент не запускается.";
-            return;
-        }
-
         var directUrl = ResolveDirectDownload(source.Url);
         if (directUrl is null)
         {
