@@ -150,27 +150,36 @@ public partial class WindowsBuildsPanel : UserControl
         ArchiveBuildsItemsControl.ItemsSource = _allBuilds.Where(x => x.Group == WindowsBuildGroup.Archive).ToList();
     }
 
-    private void BuildCover_TargetUpdated(object sender, System.Windows.Data.DataTransferEventArgs e)
+    private void BuildCover_Loaded(object sender, RoutedEventArgs e)
     {
-        if (sender is not Image image ||
-            image.DataContext is not WindowsBuildInfo { StatusLabel: "СКОРО" } ||
-            image.Source is not BitmapSource source)
+        if (sender is Image image)
+            ApplyPlannedCoverFilter(image);
+    }
+
+    private void BuildCover_SourceUpdated(object sender, DataTransferEventArgs e)
+    {
+        if (sender is Image image)
+            ApplyPlannedCoverFilter(image);
+    }
+
+    private static void ApplyPlannedCoverFilter(Image image)
+    {
+        if (image.DataContext is not WindowsBuildInfo { Group: WindowsBuildGroup.Planned } ||
+            image.Source is not BitmapSource source ||
+            ReferenceEquals(image.Source, image.Tag))
             return;
 
         try
         {
-            var grayscale = new FormatConvertedBitmap();
-            grayscale.BeginInit();
-            grayscale.Source = source;
-            grayscale.DestinationFormat = PixelFormats.Gray8;
-            grayscale.EndInit();
+            var grayscale = new FormatConvertedBitmap(source, PixelFormats.Gray8, null, 0);
             grayscale.Freeze();
             image.Source = grayscale;
-            image.Opacity = 0.88;
+            image.Tag = grayscale;
+            image.Opacity = 1.0;
         }
         catch
         {
-            // Keep the original cover if WPF cannot convert this image source.
+            // Preserve the original cover if the image format cannot be converted.
         }
     }
 
