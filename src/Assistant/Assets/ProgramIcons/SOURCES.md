@@ -82,7 +82,7 @@ The .NET 6 and .NET 9 entries are explicitly marked as out-of-support compatibil
 
 ## Logitech Onboard Memory Manager and Logitech Gaming Software
 
-- Onboard Memory Manager uses the Logitech G application mark already bundled as `logitech-ghub.png`. The same G mark is shown on the OMM download page and in the utility screenshot: https://support.logi.com/hc/en-us/articles/38103470390935-Onboard-Memory-Manager
+- Onboard Memory Manager reuses `logitech-ghub.png`: the utility screenshot shows the same black circular Logitech G mark. Screenshot reference: https://study-melody.tistory.com/98. Logitech's official support page confirms the OMM product and current Windows support: https://support.logi.com/hc/en-us/articles/30988271291415-Onboard-Memory-Manager
 - Logitech Gaming Software icon: `logitech-lgs.jpg`, from the Chocolatey package icon resource: https://github.com/angryhussord/choco_logitechgaming/blob/9a25aa38053916bdf36b19536acafb8e0b8c5907/lgs-icon.jpg
 - Logitech's LGS guide documents the Logitech G application icon and interface: https://www.logitech.com/assets/51813/19/lgs-guide.pdf
 
