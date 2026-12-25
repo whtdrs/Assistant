@@ -233,7 +233,7 @@
             <StackPanel Margin="0,0,0,24">
                 <TextBlock Text="Для новой винды" Foreground="#F5EFFA"
                            FontSize="28" FontWeight="Bold" FontFamily="Segoe UI Semibold"/>
-                <TextBlock Text="Каталог приложений и компонентов. Установка выполняется через WinGet в тихом режиме."
+                <TextBlock Text="Приложения и компоненты для новой системы: WinGet, Microsoft Store и официальные сайты производителей."
                            Foreground="{StaticResource PanelMuted}" FontSize="13"
                            TextWrapping="Wrap" Margin="0,8,0,0" MaxWidth="900"
                            HorizontalAlignment="Left" TextAlignment="Left"/>
