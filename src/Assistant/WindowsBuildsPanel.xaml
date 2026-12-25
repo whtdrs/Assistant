@@ -5,6 +5,7 @@
              Background="Transparent"
              SnapsToDevicePixels="True">
     <UserControl.Resources>
+        <local:PlannedBuildImageConverter x:Key="PlannedBuildImageConverter"/>
         <SolidColorBrush x:Key="BuildText" Color="#F5EFFA"/>
         <SolidColorBrush x:Key="BuildMuted" Color="#9D91A8"/>
         <Style x:Key="BuildActionButton" TargetType="Button">
@@ -113,10 +114,14 @@
                 <StackPanel>
                     <Grid Height="172" Margin="0,0,0,12">
                         <Border CornerRadius="8" Background="#21152F" ClipToBounds="True">
-                            <Image Source="{Binding ImageUrl, NotifyOnTargetUpdated=True}"
-                                   Stretch="UniformToFill"
-                                   Loaded="BuildCover_Loaded"
-                                   TargetUpdated="BuildCover_TargetUpdated"/>
+                            <Image Stretch="UniformToFill">
+                                <Image.Source>
+                                    <MultiBinding Converter="{StaticResource PlannedBuildImageConverter}">
+                                        <Binding Path="ImageUrl"/>
+                                        <Binding Path="Group"/>
+                                    </MultiBinding>
+                                </Image.Source>
+                            </Image>
                         </Border>
                         <Border x:Name="SoonBadge" Visibility="Collapsed"
                                 Background="#A34BF0" CornerRadius="6"
