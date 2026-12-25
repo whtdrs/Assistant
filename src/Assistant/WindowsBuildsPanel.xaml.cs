@@ -143,6 +143,115 @@ public partial class WindowsBuildsPanel : UserControl
                 duration) { EasingFunction = easing });
     }
 
+    private void BuildCard_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        AnimateBuildCard(sender as Border, isHovered: true);
+    }
+
+    private void BuildCard_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        AnimateBuildCard(sender as Border, isHovered: false);
+    }
+
+    private static void AnimateBuildCard(Border? card, bool isHovered)
+    {
+        if (card is null)
+            return;
+
+        const int durationMs = 210;
+        var duration = TimeSpan.FromMilliseconds(durationMs);
+        var easing = new System.Windows.Media.Animation.CubicEase
+        {
+            EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut
+        };
+
+        if (card.RenderTransform is not TranslateTransform translate || translate.IsFrozen)
+        {
+            translate = card.RenderTransform is TranslateTransform frozen
+                ? frozen.Clone()
+                : new TranslateTransform();
+            card.RenderTransform = translate;
+        }
+
+        translate.BeginAnimation(
+            TranslateTransform.YProperty,
+            new System.Windows.Media.Animation.DoubleAnimation(
+                isHovered ? -3.5 : 0, duration) { EasingFunction = easing });
+
+        if (card.BorderBrush is not SolidColorBrush borderBrush)
+        {
+            borderBrush = Brush("#30203D");
+            card.BorderBrush = borderBrush;
+        }
+        else if (borderBrush.IsFrozen)
+        {
+            borderBrush = borderBrush.Clone();
+            card.BorderBrush = borderBrush;
+        }
+
+        borderBrush.BeginAnimation(
+            SolidColorBrush.ColorProperty,
+            new System.Windows.Media.Animation.ColorAnimation(
+                isHovered ? Color.FromRgb(0x9B, 0x5C, 0xD8) : Color.FromRgb(0x30, 0x20, 0x3D),
+                duration) { EasingFunction = easing });
+
+        if (card.Background is not SolidColorBrush backgroundBrush)
+        {
+            backgroundBrush = Brush("#1A0B26");
+            card.Background = backgroundBrush;
+        }
+        else if (backgroundBrush.IsFrozen)
+        {
+            backgroundBrush = backgroundBrush.Clone();
+            card.Background = backgroundBrush;
+        }
+
+        backgroundBrush.BeginAnimation(
+            SolidColorBrush.ColorProperty,
+            new System.Windows.Media.Animation.ColorAnimation(
+                isHovered ? Color.FromRgb(0x22, 0x10, 0x32) : Color.FromRgb(0x1A, 0x0B, 0x26),
+                duration) { EasingFunction = easing });
+
+        var image = FindDescendant<Image>(card);
+        if (image is null)
+            return;
+
+        if (image.RenderTransform is not ScaleTransform scale || scale.IsFrozen)
+        {
+            scale = image.RenderTransform is ScaleTransform frozenScale
+                ? frozenScale.Clone()
+                : new ScaleTransform(1, 1);
+            image.RenderTransform = scale;
+        }
+
+        image.RenderTransformOrigin = new System.Windows.Point(0.5, 0.5);
+        scale.BeginAnimation(
+            ScaleTransform.ScaleXProperty,
+            new System.Windows.Media.Animation.DoubleAnimation(
+                isHovered ? 1.035 : 1, duration) { EasingFunction = easing });
+        scale.BeginAnimation(
+            ScaleTransform.ScaleYProperty,
+            new System.Windows.Media.Animation.DoubleAnimation(
+                isHovered ? 1.035 : 1, duration) { EasingFunction = easing });
+    }
+
+    private static T? FindDescendant<T>(DependencyObject parent) where T : DependencyObject
+    {
+        var count = VisualTreeHelper.GetChildrenCount(parent);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T match)
+                return match;
+
+            var nested = FindDescendant<T>(child);
+            if (nested is not null)
+                return nested;
+        }
+
+        return null;
+    }
+
     private async void Refresh_Click(object sender, RoutedEventArgs e)
     {
         await RefreshAsync();
