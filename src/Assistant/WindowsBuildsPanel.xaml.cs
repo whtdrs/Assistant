@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using CG.Web.MegaApiClient;
 using Microsoft.Win32;
