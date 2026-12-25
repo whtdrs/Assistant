@@ -25,8 +25,15 @@ public static class VpnSettingsStore
         AppDataPaths.VpnData("settings.json"));
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
+    private static readonly string LegacySettingsPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Assistant", "Vpn", "settings.json");
 
-    public static VpnSettings Load() => Load(SettingsPath);
+    public static VpnSettings Load()
+    {
+        AppDataPaths.MigrateLegacyFile(LegacySettingsPath, SettingsPath);
+        return Load(SettingsPath);
+    }
 
     internal static VpnSettings Load(string settingsPath)
     {
