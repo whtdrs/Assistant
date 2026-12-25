@@ -243,6 +243,28 @@ public sealed class WindowsSettingsService
     private static readonly string HideNonRemovableFoldersBackupDirectory = AppDataPaths.Backups("WindowsSettings", "non-removable-folders-backup");
     private static readonly string VbsConfigurationBackupPath = AppDataPaths.Backups("WindowsSettings", "vbs-configuration-backup.json");
 
+    static WindowsSettingsService()
+    {
+        var legacyRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant");
+        var legacyWindowsSettings = Path.Combine(legacyRoot, "WindowsSettings");
+        var migrations = new (string Legacy, string Current)[]
+        {
+            (Path.Combine(legacyRoot, "power-timer-backup.json"), PowerTimerBackupPath),
+            (Path.Combine(legacyWindowsSettings, "ultimate-performance-backup.txt"), UltimatePerformanceBackupPath),
+            (Path.Combine(legacyWindowsSettings, "advanced-boot-options-backup.txt"), AdvancedBootOptionsBackupPath),
+            (Path.Combine(legacyWindowsSettings, "windows-update-pause-backup.json"), WindowsUpdatePauseBackupPath),
+            (Path.Combine(legacyWindowsSettings, "windows-update-disable-backup.json"), WindowsUpdateDisableBackupPath),
+            (Path.Combine(legacyWindowsSettings, "target-release-version-backup.json"), TargetReleaseVersionBackupPath),
+            (Path.Combine(legacyWindowsSettings, "edge-update-disable-backup.json"), EdgeUpdateDisableBackupPath),
+            (Path.Combine(legacyWindowsSettings, "vbs-configuration-backup.json"), VbsConfigurationBackupPath),
+            (Path.Combine(legacyWindowsSettings, "hyperv-force-disable-backup.json"), HyperVForceDisableBackupPath),
+            (Path.Combine(legacyRoot, "telemetry-backup.json"), AppDataPaths.Backups("WindowsSettings", "telemetry-backup.json")),
+            (Path.Combine(legacyRoot, "paging-file-backup.json"), PagingFileBackupPath)
+        };
+        foreach (var migration in migrations)
+            AppDataPaths.MigrateLegacyFile(migration.Legacy, migration.Current);
+    }
+
     private static void EnsureVbsBackupDoesNotConflict(string operation)
     {
         if (FileExistsStrict(VbsConfigurationBackupPath))
