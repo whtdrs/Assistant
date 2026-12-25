@@ -257,12 +257,9 @@ public partial class WindowsBuildsPanel : UserControl
             for (var imageIndex = 0; imageIndex < _galleryImageUris.Count; imageIndex++)
             {
                 var capturedIndex = imageIndex;
-                var bitmap = new BitmapImage();
-                bitmap.BeginInit();
-                bitmap.UriSource = _galleryImageUris[capturedIndex];
-                bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                bitmap.EndInit();
-                bitmap.Freeze();
+                BitmapImage? bitmap = null;
+                try { bitmap = await LoadGalleryBitmapAsync(_galleryImageUris[capturedIndex]); }
+                catch { /* One unavailable screenshot must not break the build details page. */ }
 
                 var image = new Image
                 {
@@ -379,6 +376,19 @@ public partial class WindowsBuildsPanel : UserControl
             downloadHeading.BringIntoView();
     }
 
+    private static async Task<BitmapImage> LoadGalleryBitmapAsync(Uri uri)
+    {
+        var bytes = await Http.GetByteArrayAsync(uri);
+        using var stream = new MemoryStream(bytes);
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.StreamSource = stream;
+        bitmap.EndInit();
+        bitmap.Freeze();
+        return bitmap;
+    }
+
     private void ShowImageViewer(int index)
     {
         if (_galleryImageUris.Count == 0 || index < 0 || index >= _galleryImageUris.Count)
@@ -394,16 +404,20 @@ public partial class WindowsBuildsPanel : UserControl
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
             Margin = new Thickness(0, 0, 0, 24)
         };
-        void UpdateImage()
+        async void UpdateImage()
         {
-            var bitmap = new BitmapImage();
-            bitmap.BeginInit();
-            bitmap.UriSource = _galleryImageUris[_galleryImageIndex];
-            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.EndInit();
-            bitmap.Freeze();
-            image.Source = bitmap;
-            counter.Text = $"{_galleryImageIndex + 1} / {_galleryImageUris.Count}";
+            var requestedIndex = _galleryImageIndex;
+            counter.Text = $"Загрузка изображения…  {requestedIndex + 1} / {_galleryImageUris.Count}";
+            try
+            {
+                image.Source = await LoadGalleryBitmapAsync(_galleryImageUris[requestedIndex]);
+                if (requestedIndex != _galleryImageIndex) return;
+                counter.Text = $"{_galleryImageIndex + 1} / {_galleryImageUris.Count}";
+            }
+            catch (Exception ex)
+            {
+                counter.Text = $"Не удалось загрузить изображение: {ex.Message}";
+            }
         }
 
         Button MakeViewerButton(string content, HorizontalAlignment alignment, Action click)
