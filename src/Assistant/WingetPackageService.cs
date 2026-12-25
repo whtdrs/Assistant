@@ -83,6 +83,7 @@ public sealed class WingetPackageService
         new("Eclipse Temurin JRE 21", "Среда выполнения Java 21 для приложений, которым требуется Java.", "EclipseAdoptium.Temurin.21.JRE", "Библиотеки", "", 40, false, false, false, "", "#FFFFFF", "Java 21", "#6C33AF", true, "Совместимость и дополнительные среды"),
         new("Eclipse Temurin JRE 8", "Java 8 для старых приложений и игр, которым требуется именно эта версия.", "EclipseAdoptium.Temurin.8.JRE", "Библиотеки", "", 40, false, false, false, "", "#FFFFFF", "Java 8", "#6C33AF", true, "Совместимость и дополнительные среды"),
         new("Eclipse Temurin JRE 17", "Java 17 для приложений и игр, которым требуется именно эта версия.", "EclipseAdoptium.Temurin.17.JRE", "Библиотеки", "", 40, false, false, false, "", "#FFFFFF", "Java 17", "#6C33AF", true, "Совместимость и дополнительные среды"),
+        new(".NET Framework 3.5", "Компонент совместимости для старых программ и игр. Способ установки автоматически выбирается по версии Windows.", "Assistant.DotNetFramework35", "Библиотеки", "", 40, false, false, false, "", "#FFFFFF", ".NET", "#512BD4", true, "Совместимость и дополнительные среды"),
         new("Eclipse Temurin JRE 25", "Актуальная среда выполнения Java 25 для совместимых приложений.", "EclipseAdoptium.Temurin.25.JRE", "Библиотеки", "", 40, false, false, false, "", "#FFFFFF", "Java 25", "#6C33AF", true, "Совместимость и дополнительные среды"),
     ];
 

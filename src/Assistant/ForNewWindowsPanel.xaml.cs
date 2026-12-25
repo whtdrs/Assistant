@@ -112,7 +112,9 @@ public partial class ForNewWindowsPanel : UserControl
         {
             await _packageService.InstallAsync(package);
             button.Content = "Готово";
-            InstallStatusText.Text = $"{package.Name}: WinGet завершил установку успешно.";
+            InstallStatusText.Text = package.PackageId == "Assistant.DotNetFramework35"
+                ? " .NET Framework 3.5 установлен или уже присутствует в системе. При необходимости перезагрузите Windows."
+                : "WinGet завершил установку успешно: " + package.Name + ".";
         }
         catch (System.ComponentModel.Win32Exception)
         {
