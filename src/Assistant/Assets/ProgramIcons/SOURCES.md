@@ -2,7 +2,7 @@
 
 The program catalog uses original application icon assets where the upstream project publishes them:
 
-- 7-Zip: https://github.com/ip7z/7zip/blob/main/CPP/7zip/UI/FileManager/7zipLogo.ico
+- 7-Zip: https://github.com/ip7z/7zip/blob/main/CPP/7zip/UI/FileManager/FM.ico
 - ShareX: https://github.com/ShareX/ShareX/blob/develop/ShareX.HelpersLib/Resources/ShareX_Icon.ico
 - Everything: https://github.com/voidtools/everything_shell_extension/blob/main/EverythingShell/res/Everything.ico
 - VLC: https://github.com/videolan/vlc/blob/master/share/icons/vlc.ico
