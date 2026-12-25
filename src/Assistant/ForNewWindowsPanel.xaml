@@ -193,7 +193,7 @@
                                     <Image Source="{Binding IconUrl}"
                                            Width="{Binding IconSize}" Height="{Binding IconSize}" Margin="3"
                                            Stretch="Uniform" VerticalAlignment="Center"
-                                           HorizontalAlignment="Center"/>                            </Image>
+                                           HorizontalAlignment="Center"/>
                                 </Grid>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="{Binding Name}" Foreground="#E9D5FF"
