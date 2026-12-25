@@ -72,22 +72,38 @@ public partial class WindowsBuildsPanel : UserControl
         _refreshCancellation?.Dispose();
         _refreshCancellation = new CancellationTokenSource();
         var token = _refreshCancellation.Token;
-        LoadingText.Visibility = Visibility.Visible;
+
+        // Show the last saved catalogue immediately instead of making the user wait
+        // for the website before seeing anything.
+        if (_allBuilds.Count == 0)
+        {
+            try
+            {
+                var cached = await _catalogService.LoadCachedAsync(token);
+                if (token.IsCancellationRequested) return;
+                if (cached.Count > 0)
+                {
+                    ApplyBuilds(cached);
+                    CatalogStatusText.Text = "Показан сохранённый каталог. Проверяю обновления…";
+                    CatalogUpdatedText.Text = _catalogService.LastUpdatedAt is DateTime cachedAt
+                        ? $"Обновлено: {cachedAt.ToLocalTime():dd.MM.yyyy HH:mm}"
+                        : string.Empty;
+                }
+            }
+            catch (OperationCanceledException) { return; }
+        }
+
+        LoadingText.Visibility = _allBuilds.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyText.Visibility = Visibility.Collapsed;
-        CatalogStatusText.Text = "Проверяю сайт автора и обновляю список…";
+        CatalogStatusText.Text = _allBuilds.Count > 0
+            ? "Проверяю обновления каталога…"
+            : "Подключаюсь к каталогу сборок…";
 
         try
         {
             var builds = await _catalogService.LoadAsync(token);
             if (token.IsCancellationRequested) return;
-            _allBuilds.Clear();
-            foreach (var build in builds.OrderBy(x => x.Group).ThenBy(x => x.SortOrder))
-                _allBuilds.Add(build);
-
-            CurrentBuildsItemsControl.ItemsSource = _allBuilds.Where(x => x.Group == WindowsBuildGroup.Current).ToList();
-            PlannedBuildsItemsControl.ItemsSource = _allBuilds.Where(x => x.Group == WindowsBuildGroup.Planned).ToList();
-            ArchiveBuildsItemsControl.ItemsSource = _allBuilds.Where(x => x.Group == WindowsBuildGroup.Archive).ToList();
-            EmptyText.Visibility = _allBuilds.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            ApplyBuilds(builds);
 
             CatalogStatusText.Text = _catalogService.LastLoadWasCached
                 ? _catalogService.LastLoadUsedFallback
@@ -97,20 +113,32 @@ public partial class WindowsBuildsPanel : UserControl
             CatalogUpdatedText.Text = _catalogService.LastUpdatedAt is DateTime updated
                 ? $"Обновлено: {updated.ToLocalTime():dd.MM.yyyy HH:mm}"
                 : string.Empty;
-            ApplyCategory(_selectedGroup);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             CatalogStatusText.Text = $"Не удалось загрузить каталог: {ex.Message}";
-            _allBuilds.Clear();
-            EmptyText.Visibility = Visibility.Visible;
+            if (_allBuilds.Count == 0)
+                EmptyText.Visibility = Visibility.Visible;
         }
         finally
         {
             if (!token.IsCancellationRequested)
                 LoadingText.Visibility = Visibility.Collapsed;
         }
+    }
+
+    private void ApplyBuilds(IReadOnlyList<WindowsBuildInfo> builds)
+    {
+        _allBuilds.Clear();
+        foreach (var build in builds.OrderBy(x => x.Group).ThenBy(x => x.SortOrder))
+            _allBuilds.Add(build);
+
+        CurrentBuildsItemsControl.ItemsSource = _allBuilds.Where(x => x.Group == WindowsBuildGroup.Current).ToList();
+        PlannedBuildsItemsControl.ItemsSource = _allBuilds.Where(x => x.Group == WindowsBuildGroup.Planned).ToList();
+        ArchiveBuildsItemsControl.ItemsSource = _allBuilds.Where(x => x.Group == WindowsBuildGroup.Archive).ToList();
+        EmptyText.Visibility = _allBuilds.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ApplyCategory(_selectedGroup);
     }
 
     private void ApplyCategory(WindowsBuildGroup group)
