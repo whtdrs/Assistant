@@ -191,8 +191,7 @@
                                         </Ellipse.Style>
                                     </Ellipse>
                                     <Ellipse Width="27" Height="34" Stroke="#F51B43"
-                                             StrokeThickness="6" Fill="Transparent"
-                                             Visibility="Collapsed">
+                                             StrokeThickness="6" Fill="Transparent">
                                         <Ellipse.Style>
                                             <Style TargetType="Ellipse">
                                                 <Setter Property="Visibility" Value="Collapsed"/>
