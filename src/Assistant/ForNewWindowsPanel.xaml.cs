@@ -312,6 +312,8 @@ public partial class ForNewWindowsPanel : UserControl
         public string Name => Package.Name;
         public string Description => Package.Description;
         public string PackageId => Package.IsExternalLink ? "Официальный источник" : Package.PackageId;
+        public bool IsMicrosoftStoreLink => Uri.TryCreate(Package.OfficialUrl, UriKind.Absolute, out var sourceUri) &&
+            sourceUri.Host.Equals("apps.microsoft.com", StringComparison.OrdinalIgnoreCase);
         public string Category => Package.Category;
         public string IconUrl => Package.IconUrl;
         public double IconSize => Package.IconSize;
@@ -326,8 +328,8 @@ public partial class ForNewWindowsPanel : UserControl
         public bool IsRemovable { get => _isRemovable; set { _isRemovable = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(CanRunAction)); OnPropertyChanged(nameof(ActionButtonBackground)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); OnPropertyChanged(nameof(StateBackground)); OnPropertyChanged(nameof(StateBorderColor)); } }
         public bool IsStateKnown { get => _isStateKnown; set { _isStateKnown = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); OnPropertyChanged(nameof(StateBackground)); OnPropertyChanged(nameof(StateBorderColor)); OnPropertyChanged(nameof(ActionButtonBackground)); OnPropertyChanged(nameof(CanRunAction)); } }
         public bool IsBusy { get => _isBusy; set { _isBusy = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); OnPropertyChanged(nameof(StateBackground)); OnPropertyChanged(nameof(StateBorderColor)); OnPropertyChanged(nameof(ActionButtonBackground)); OnPropertyChanged(nameof(CanRunAction)); } }
-        public string ActionText => Package.IsExternalLink ? (IsBusy ? "Открытие…" : "Открыть") : !IsArchitectureSupported ? "Только ARM64" : !IsStateKnown ? "Ожидание" : IsBusy ? "Подождите…" : IsInstalled ? (IsRemovable ? "Удалить" : "Недоступно") : "Установить";
-        public string StateDescription => Package.IsExternalLink ? "ОФИЦИАЛЬНЫЙ ИСТОЧНИК" : !IsArchitectureSupported ? "ТРЕБУЕТСЯ ARM64" : !IsStateKnown ? "ПРОВЕРКА…" : IsBusy ? "ВЫПОЛНЯЕТСЯ" : IsInstalled ? "УСТАНОВЛЕНО" : "НЕ УСТАНОВЛЕНО";
+        public string ActionText => Package.IsExternalLink ? (IsBusy ? "Открытие…" : IsMicrosoftStoreLink ? "Открыть Microsoft Store" : "Открыть сайт") : !IsArchitectureSupported ? "Только ARM64" : !IsStateKnown ? "Ожидание" : IsBusy ? "Подождите…" : IsInstalled ? (IsRemovable ? "Удалить" : "Недоступно") : "Установить";
+        public string StateDescription => Package.IsExternalLink ? (IsMicrosoftStoreLink ? "MICROSOFT STORE" : "ОФИЦИАЛЬНЫЙ САЙТ") : !IsArchitectureSupported ? "ТРЕБУЕТСЯ ARM64" : !IsStateKnown ? "ПРОВЕРКА…" : IsBusy ? "ВЫПОЛНЯЕТСЯ" : IsInstalled ? "УСТАНОВЛЕНО" : "НЕ УСТАНОВЛЕНО";
         public string StateColor => Package.IsExternalLink ? "#C4A5E8" : !IsArchitectureSupported ? "#60A5FA" : !IsStateKnown ? "#8F8499" : IsBusy ? "#C4A5E8" : IsInstalled ? (IsRemovable ? "#4ADE80" : "#60A5FA") : "#A1A1AA";
         public string StateBackground => Package.IsExternalLink ? "#241832" : !IsArchitectureSupported ? "#101F33" : !IsStateKnown || IsBusy ? "#1B1423" : IsInstalled ? (IsRemovable ? "#102419" : "#101F33") : "#19191F";
         public string StateBorderColor => Package.IsExternalLink ? "#65418A" : !IsArchitectureSupported ? "#244B78" : !IsStateKnown || IsBusy ? "#3A2A4B" : IsInstalled ? (IsRemovable ? "#245B37" : "#244B78") : "#3A3A45";
