@@ -971,7 +971,8 @@ public partial class WindowsBuildsPanel : UserControl
         // Walk the document in source order so each download link stays associated
         // with its own section (for example, Defender enabled / disabled).
         foreach (var element in document.QuerySelectorAll(
-            "h1,h2,h3,a[href],a[data-href],a[data-url],button[data-href],button[data-url],[data-download-url],[onclick]"))
+            "h1,h2,h3,a[href],a[data-href],a[data-url],button[data-href],button[data-url]," +
+            "[data-download-url],[data-link],[data-download],[data-file],[formaction],[onclick]"))
         {
             if (element.TagName is "H1" or "H2" or "H3")
             {
@@ -985,7 +986,10 @@ public partial class WindowsBuildsPanel : UserControl
             }
 
             var labelText = Clean($"{element.TextContent} {element.GetAttribute("aria-label")} {element.GetAttribute("title")} {element.QuerySelector("img")?.GetAttribute("alt")}");
-            foreach (var attribute in new[] { "href", "data-href", "data-url", "data-download-url", "onclick" })
+            foreach (var attribute in new[] {
+                "href", "data-href", "data-url", "data-download-url",
+                "data-link", "data-download", "data-file", "formaction", "onclick"
+            })
             {
                 var value = element.GetAttribute(attribute);
                 if (string.IsNullOrWhiteSpace(value)) continue;
