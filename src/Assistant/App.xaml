@@ -6,7 +6,6 @@
     <Application.Resources>
         <!-- Native ScrollViewer with eased mouse-wheel motion throughout Assistant. -->
         <Style TargetType="{x:Type ScrollViewer}">
-            <Setter Property="local:SmoothScrollBehavior.IsEnabled" Value="True"/>
         </Style>
 
         <!-- Assistant design tokens: shared by every future screen. -->
