@@ -2,6 +2,7 @@ using AngleSharp.Html.Parser;
 using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Globalization;
@@ -433,17 +434,24 @@ public partial class WindowsBuildsPanel : UserControl
             {
                 var href = anchor.GetAttribute("href") ?? "";
                 var label = Clean(anchor.TextContent);
-                if (href.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase))
-                    pageDownloads.Add(new WindowsBuildDownload { Label = "Торрент · Magnet", Url = href });
-                else if (Uri.TryCreate(pageUri, href, out var downloadUri) && downloadUri.Scheme == Uri.UriSchemeHttps &&
-                         (downloadUri.Host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase) ||
-                          downloadUri.Host.Contains("drive.google", StringComparison.OrdinalIgnoreCase) ||
-                          downloadUri.Host.Contains("mega.nz", StringComparison.OrdinalIgnoreCase) ||
-                          downloadUri.Host.Contains("mediafire", StringComparison.OrdinalIgnoreCase)))
-                    pageDownloads.Add(new WindowsBuildDownload { Label = label.Length > 0 ? label : downloadUri.Host, Url = downloadUri.AbsoluteUri });
+                if (Uri.TryCreate(pageUri, href, out var downloadUri) &&
+                downloadUri.Scheme == Uri.UriSchemeHttps &&
+                downloadUri.Host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase))
+            {
+                pageDownloads.Add(new WindowsBuildDownload
+                {
+                    Label = "Скачать с PixelDrain",
+                    Url = downloadUri.AbsoluteUri
+                });
+            }
             }
 
-            var sources = pageDownloads.Count > 0 ? pageDownloads : build.Downloads;
+            var sources = (pageDownloads.Count > 0 ? pageDownloads : build.Downloads)
+                .Where(x => Uri.TryCreate(x.Url, UriKind.Absolute, out var sourceUri) &&
+                            sourceUri.Scheme == Uri.UriSchemeHttps &&
+                            sourceUri.Host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase))
+                .Take(1)
+                .ToList();
             if (sources.Count == 0)
             {
                 downloadHeading.Text = "Загрузка пока недоступна";
@@ -453,7 +461,7 @@ public partial class WindowsBuildsPanel : UserControl
             {
                 foreach (var source in sources.DistinctBy(x => x.Url))
                 {
-                    var button = MakeButton(source.Label, secondary: false);
+                    var button = MakeButton("Скачать с PixelDrain", secondary: false);
                     button.Margin = new Thickness(0, 0, 9, 9);
                     button.Click += async (_, _) => await DownloadInsideAppAsync(source);
                     downloadButtons.Children.Add(button);
@@ -469,9 +477,12 @@ public partial class WindowsBuildsPanel : UserControl
             }
             else
             {
-                foreach (var source in build.Downloads)
+                foreach (var source in build.Downloads.Where(x =>
+                    Uri.TryCreate(x.Url, UriKind.Absolute, out var sourceUri) &&
+                    sourceUri.Scheme == Uri.UriSchemeHttps &&
+                    sourceUri.Host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase)).Take(1))
                 {
-                    var button = MakeButton(source.Label);
+                    var button = MakeButton("Скачать с PixelDrain", secondary: false);
                     button.Click += async (_, _) => await DownloadInsideAppAsync(source);
                     downloadButtons.Children.Add(button);
                 }
@@ -656,6 +667,18 @@ public partial class WindowsBuildsPanel : UserControl
 
     private async Task DownloadInsideAppAsync(WindowsBuildDownload source)
     {
+        if (!Uri.TryCreate(source.Url, UriKind.Absolute, out var sourceUri) ||
+            sourceUri.Scheme != Uri.UriSchemeHttps ||
+            !sourceUri.Host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase))
+        {
+            if (_downloadStatus is not null)
+                _downloadStatus.Text = "Доступна только загрузка с PixelDrain.";
+            return;
+        }
+
+        if (!ShowPreDownloadDialog())
+            return;
+
         if (source.Url.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase))
         {
             if (_downloadStatus is not null)
@@ -721,6 +744,143 @@ public partial class WindowsBuildsPanel : UserControl
         {
             if (_downloadStatus is not null) _downloadStatus.Text = $"Ошибка загрузки: {ex.Message}";
         }
+    }
+
+    private bool ShowPreDownloadDialog()
+    {
+        var dialog = new Window
+        {
+            Title = "Перед загрузкой MakuOS",
+            Width = 520,
+            Height = 520,
+            MinWidth = 520,
+            MaxWidth = 520,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Owner = Window.GetWindow(this),
+            WindowStyle = WindowStyle.None,
+            AllowsTransparency = true,
+            Background = Brushes.Transparent,
+            ResizeMode = ResizeMode.NoResize,
+            ShowInTaskbar = false
+        };
+
+        var surface = new Border
+        {
+            Background = Brush("#1A0D24"),
+            BorderBrush = Brush("#382348"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(26),
+            Effect = new System.Windows.Media.Effects.DropShadowEffect
+            {
+                Color = Colors.Black, BlurRadius = 28, ShadowDepth = 0, Opacity = 0.55
+            }
+        };
+        var layout = new StackPanel();
+        layout.Children.Add(new TextBlock
+        {
+            Text = "Перед загрузкой MakuOS",
+            Foreground = Brush("#F8F3FC"),
+            FontSize = 23,
+            FontWeight = FontWeights.Bold,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 2, 0, 16)
+        });
+        layout.Children.Add(new TextBlock
+        {
+            Text = "Чтобы не возникало лишних вопросов, убедитесь, что вы знаете, как переустанавливать Windows, и заранее подготовьте драйверы для интернета. Я снял два ролика на YouTube, которые помогут вам установить Windows.",
+            Foreground = Brush("#C9BBD3"),
+            FontSize = 14,
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+            LineHeight = 22,
+            Margin = new Thickness(0, 0, 0, 14)
+        });
+
+        Button CreateVideoButton(string title, string url)
+        {
+            var button = MakeButton(title, secondary: true);
+            button.Height = 48;
+            button.HorizontalContentAlignment = HorizontalAlignment.Center;
+            button.Margin = new Thickness(0, 0, 0, 8);
+            button.Click += (_, _) =>
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(dialog, $"Не удалось открыть видео: {ex.Message}", "Assistant",
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            };
+            return button;
+        }
+
+        layout.Children.Add(CreateVideoButton(
+            "Как переустановить Windows без флешки?",
+            "https://www.youtube.com/watch?v=nBvSLOUS03Y"));
+        layout.Children.Add(CreateVideoButton(
+            "Как установить Windows правильно?",
+            "https://www.youtube.com/watch?v=ckCrrp2WuMc"));
+
+        var acknowledgement = new CheckBox
+        {
+            Content = "Я ознакомился с роликами - знаю как переустанавливать Windows, имею драйвера, и готов к загрузке образа.",
+            Foreground = Brush("#F1EAF7"),
+            FontSize = 13,
+            FontWeight = FontWeights.Medium,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0),
+            Padding = new Thickness(4)
+        };
+        var acknowledgementFrame = new Border
+        {
+            Background = Brush("#110817"),
+            BorderBrush = Brush("#24152F"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(12),
+            Margin = new Thickness(0, 10, 0, 16),
+            Child = acknowledgement
+        };
+        layout.Children.Add(acknowledgementFrame);
+
+        var actions = new Grid();
+        actions.ColumnDefinitions.Add(new ColumnDefinition());
+        actions.ColumnDefinitions.Add(new ColumnDefinition());
+        var continueButton = MakeButton("Продолжить", secondary: false);
+        continueButton.Height = 44;
+        continueButton.Margin = new Thickness(0, 0, 7, 0);
+        continueButton.IsEnabled = false;
+        continueButton.Opacity = 0.45;
+        continueButton.Click += (_, _) => dialog.DialogResult = true;
+        acknowledgement.Checked += (_, _) =>
+        {
+            continueButton.IsEnabled = true;
+            continueButton.Opacity = 1;
+        };
+        acknowledgement.Unchecked += (_, _) =>
+        {
+            continueButton.IsEnabled = false;
+            continueButton.Opacity = 0.45;
+        };
+        Grid.SetColumn(continueButton, 0);
+        actions.Children.Add(continueButton);
+
+        var cancelButton = MakeButton("Отмена", secondary: true);
+        cancelButton.Height = 44;
+        cancelButton.Margin = new Thickness(7, 0, 0, 0);
+        cancelButton.Click += (_, _) => dialog.DialogResult = false;
+        Grid.SetColumn(cancelButton, 1);
+        actions.Children.Add(cancelButton);
+        layout.Children.Add(actions);
+
+        surface.Child = layout;
+        dialog.Content = surface;
+        return dialog.ShowDialog() == true;
     }
 
     private static string? ResolveDirectDownload(string url)
