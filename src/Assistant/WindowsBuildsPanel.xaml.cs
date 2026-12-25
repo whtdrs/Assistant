@@ -388,17 +388,12 @@ public partial class WindowsBuildsPanel : UserControl
         finally { GalleryLoadLimiter.Release(); }
     }
 
-    private static async Task SetGalleryThumbnailAsync(Image image, int index)
+    private async Task SetGalleryThumbnailAsync(Image image, int index)
     {
-        if (index < 0) return;
-        // The image task is created once and shared by the thumbnail and full-screen viewer.
-        var owner = Window.GetWindow(image);
-        if (owner is null) return;
+        if (index < 0 || index >= _galleryImageTasks.Count) return;
         try
         {
-            var panel = FindAncestorPanel(image);
-            if (panel is null) return;
-            var bitmap = await panel._galleryImageTasks[index];
+            var bitmap = await _galleryImageTasks[index];
             image.Source = bitmap;
         }
         catch { }
@@ -420,16 +415,6 @@ public partial class WindowsBuildsPanel : UserControl
             if (index == _galleryImageIndex)
                 counter.Text = $"Не удалось загрузить изображение  ·  {index + 1} / {_galleryImageUris.Count}";
         }
-    }
-
-    private static WindowsBuildsPanel? FindAncestorPanel(DependencyObject? element)
-    {
-        while (element is not null)
-        {
-            if (element is WindowsBuildsPanel panel) return panel;
-            element = VisualTreeHelper.GetParent(element);
-        }
-        return null;
     }
 
     private static async Task<BitmapImage> LoadGalleryBitmapAsync(Uri uri)
