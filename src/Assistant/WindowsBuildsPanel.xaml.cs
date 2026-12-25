@@ -173,31 +173,34 @@ public partial class WindowsBuildsPanel : UserControl
         back.Content = new StackPanel
         {
             Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
                 new TextBlock
                 {
                     Text = "‹",
-                    FontSize = 23,
-                    FontWeight = FontWeights.Light,
+                    FontSize = 30,
+                    FontWeight = FontWeights.Normal,
                     Foreground = Brush("#D8B4FE"),
-                    Margin = new Thickness(0, -3, 9, 0),
+                    Margin = new Thickness(0, -4, 10, 0),
                     VerticalAlignment = VerticalAlignment.Center
                 },
                 new TextBlock
                 {
                     Text = "Все сборки",
-                    FontSize = 12,
+                    FontSize = 14,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = Brush("#F5EFFA"),
                     VerticalAlignment = VerticalAlignment.Center
                 }
             }
         };
-        back.Height = 42;
-        back.MinWidth = 142;
-        back.Padding = new Thickness(15, 0, 18, 0);
+        back.Height = 44;
+        back.MinWidth = 0;
+        back.Padding = new Thickness(0);
+        back.HorizontalContentAlignment = HorizontalAlignment.Left;
+        back.VerticalContentAlignment = VerticalAlignment.Center;
         back.Background = Brushes.Transparent;
         back.BorderBrush = Brushes.Transparent;
         back.BorderThickness = new Thickness(0);
