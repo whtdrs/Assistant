@@ -441,7 +441,7 @@
 
             </Grid>
 
-            <ScrollViewer local:SmoothScrollBehavior.IsEnabled="True" Grid.Row="2" VerticalScrollBarVisibility="Auto"
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
                     <Grid>
@@ -528,7 +528,7 @@
                 <TextBlock Text="Управление ником, паролем и фотографией профиля"
                            Foreground="{StaticResource DashboardMuted}" FontSize="13" Margin="0,6,0,0"/>
             </StackPanel>
-            <ScrollViewer local:SmoothScrollBehavior.IsEnabled="True" Grid.Row="2" VerticalScrollBarVisibility="Auto"
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Width="760" HorizontalAlignment="Left">
                     <Border x:Name="ProfileAvatarCard" Style="{StaticResource MetricCardStyle}" Margin="0,0,0,14">
