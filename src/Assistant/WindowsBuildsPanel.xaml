@@ -155,7 +155,8 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <ScrollViewer x:Name="MainScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer x:Name="MainScrollViewer" local:SmoothScrollBehavior.IsEnabled="True"
+                  CanContentScroll="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
 
         <StackPanel>
             <Grid Margin="0,0,0,22">
