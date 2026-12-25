@@ -18,17 +18,20 @@ public sealed class WingetPackageService
     private static string Icon(string name) =>
         $"https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main/png/{name}.png";
 
+    private static string Favicon(string domain) =>
+        $"https://www.google.com/s2/favicons?domain={domain}&sz=128";
+
     public static IReadOnlyList<WingetPackage> Packages { get; } =
     [
         new("Google Chrome", "Быстрый браузер от Google.", "Google.Chrome", "Браузеры", Icon("google-chrome")),
-        new("Mozilla Firefox", "Браузер с открытым исходным кодом.", "Mozilla.Firefox", "Браузеры", Icon("firefox")),
+        new("Mozilla Firefox", "Браузер с открытым исходным кодом.", "Mozilla.Firefox", "Браузеры", Favicon("www.waterfox.com")),
         new("Brave", "Браузер с блокировкой рекламы и трекеров.", "Brave.Brave", "Браузеры", Icon("brave")),
         new("Microsoft Edge", "Браузер Microsoft на базе Chromium.", "Microsoft.Edge", "Браузеры", Icon("microsoft-edge")),
         new("Яндекс Браузер", "Браузер Яндекса с сервисами и защитой Protect.", "Yandex.Browser", "Браузеры", Icon("yandex")),
         new("Opera", "Браузер со встроенными дополнительными функциями.", "Opera.Opera", "Браузеры", Icon("opera")),
         new("Opera GX", "Браузер с игровыми функциями и настройками ресурсов.", "Opera.OperaGX", "Браузеры", Icon("opera")),
         new("Vivaldi", "Гибко настраиваемый браузер.", "Vivaldi.Vivaldi", "Браузеры", Icon("vivaldi")),
-        new("Tor Browser", "Браузер для работы через сеть Tor.", "TorProject.TorBrowser", "Браузеры", Icon("tor")),
+        new("Tor Browser", "Браузер для работы через сеть Tor.", "TorProject.TorBrowser", "Браузеры", Favicon("www.torproject.org")),
         new("LibreWolf", "Firefox-сборка с упором на приватность.", "LibreWolf.LibreWolf", "Браузеры", Icon("librewolf")),
         new("Floorp", "Настраиваемый браузер на базе Firefox.", "Ablaze.Floorp", "Браузеры", Icon("floorp")),
         new("Waterfox", "Браузер на базе Firefox.", "Waterfox.Waterfox", "Браузеры", Icon("firefox")),
