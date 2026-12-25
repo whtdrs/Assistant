@@ -433,24 +433,26 @@ public partial class WindowsBuildsPanel : UserControl
             foreach (var anchor in document.QuerySelectorAll("a[href]"))
             {
                 var href = anchor.GetAttribute("href") ?? "";
-                var label = Clean(anchor.TextContent);
-                if (Uri.TryCreate(pageUri, href, out var downloadUri) &&
-                downloadUri.Scheme == Uri.UriSchemeHttps &&
-                downloadUri.Host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase))
-            {
-                pageDownloads.Add(new WindowsBuildDownload
-                {
-                    Label = "Скачать с PixelDrain",
-                    Url = downloadUri.AbsoluteUri
-                });
-            }
-            }
+                if (!Uri.TryCreate(pageUri, href, out var downloadUri) ||
+                    downloadUri.Scheme != Uri.UriSchemeHttps)
+                    continue;
+
+                var host = downloadUri.Host;
+                var label = host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase)
+                    ? "Скачать с PixelDrain"
+                    : host.Contains("mediafire", StringComparison.OrdinalIgnoreCase)
+                        ? "Скачать с MediaFire"
+                        : host.Equals("drive.google.com", StringComparison.OrdinalIgnoreCase) ||
+                          host.Equals("docs.google.com", StringComparison.OrdinalIgnoreCase)
+                            ? "Скачать с Google Drive"
+                            : null;
+
+                if (label is not null)
+                    pageDownloads.Add(new WindowsBuildDownload { Label = label, Url = downloadUri.AbsoluteUri });
 
             var sources = (pageDownloads.Count > 0 ? pageDownloads : build.Downloads)
-                .Where(x => Uri.TryCreate(x.Url, UriKind.Absolute, out var sourceUri) &&
-                            sourceUri.Scheme == Uri.UriSchemeHttps &&
-                            sourceUri.Host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase))
-                .Take(1)
+                .Where(x => IsSupportedDownloadHost(x.Url))
+                .DistinctBy(x => x.Url)
                 .ToList();
             if (sources.Count == 0)
             {
@@ -461,7 +463,7 @@ public partial class WindowsBuildsPanel : UserControl
             {
                 foreach (var source in sources.DistinctBy(x => x.Url))
                 {
-                    var button = MakeButton("Скачать с PixelDrain", secondary: false);
+                    var button = MakeButton(source.Label, secondary: false);
                     button.Margin = new Thickness(0, 0, 9, 9);
                     button.Click += async (_, _) => await DownloadInsideAppAsync(source);
                     downloadButtons.Children.Add(button);
@@ -477,10 +479,7 @@ public partial class WindowsBuildsPanel : UserControl
             }
             else
             {
-                foreach (var source in build.Downloads.Where(x =>
-                    Uri.TryCreate(x.Url, UriKind.Absolute, out var sourceUri) &&
-                    sourceUri.Scheme == Uri.UriSchemeHttps &&
-                    sourceUri.Host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase)).Take(1))
+                foreach (var source in build.Downloads.Where(x => IsSupportedDownloadHost(x.Url)).DistinctBy(x => x.Url))
                 {
                     var button = MakeButton("Скачать с PixelDrain", secondary: false);
                     button.Click += async (_, _) => await DownloadInsideAppAsync(source);
@@ -667,12 +666,10 @@ public partial class WindowsBuildsPanel : UserControl
 
     private async Task DownloadInsideAppAsync(WindowsBuildDownload source)
     {
-        if (!Uri.TryCreate(source.Url, UriKind.Absolute, out var sourceUri) ||
-            sourceUri.Scheme != Uri.UriSchemeHttps ||
-            !sourceUri.Host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase))
+        if (!IsSupportedDownloadHost(source.Url))
         {
             if (_downloadStatus is not null)
-                _downloadStatus.Text = "Доступна только загрузка с PixelDrain.";
+                _downloadStatus.Text = "Ссылка ведёт на неподдерживаемый хостинг.";
             return;
         }
 
@@ -879,17 +876,33 @@ public partial class WindowsBuildsPanel : UserControl
         return dialog.ShowDialog() == true;
     }
 
+    private static bool IsSupportedDownloadHost(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+        uri.Scheme == Uri.UriSchemeHttps &&
+        (uri.Host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase) ||
+         uri.Host.Contains("mediafire", StringComparison.OrdinalIgnoreCase) ||
+         uri.Host.Equals("drive.google.com", StringComparison.OrdinalIgnoreCase) ||
+         uri.Host.Equals("docs.google.com", StringComparison.OrdinalIgnoreCase));
+
     private static string? ResolveDirectDownload(string url)
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
-            uri.Scheme != Uri.UriSchemeHttps ||
-            !uri.Host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase))
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
             return null;
 
-        var match = Regex.Match(uri.AbsolutePath, @"/(?:u|file)/([A-Za-z0-9]+)");
-        return match.Success
-            ? $"https://pixeldrain.com/api/file/{match.Groups[1].Value}?download"
-            : null;
+        if (uri.Host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase))
+        {
+            var match = Regex.Match(uri.AbsolutePath, @"/(?:u|file)/([A-Za-z0-9]+)");
+            return match.Success ? $"https://pixeldrain.com/api/file/{match.Groups[1].Value}?download" : null;
+        }
+
+        if (uri.Host.Equals("drive.google.com", StringComparison.OrdinalIgnoreCase) ||
+            uri.Host.Equals("docs.google.com", StringComparison.OrdinalIgnoreCase))
+        {
+            var id = Regex.Match(uri.AbsoluteUri, @"(?:/d/|[?&]id=)([A-Za-z0-9_-]{10,})");
+            return id.Success ? $"https://drive.usercontent.google.com/download?id={id.Groups[1].Value}&export=download&confirm=t" : null;
+        }
+
+        return null;
     }
 
     private static string GuessFileName(string url)
