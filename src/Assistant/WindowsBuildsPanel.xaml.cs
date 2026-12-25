@@ -1,4 +1,3 @@
-using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using Microsoft.Win32;
 using System;
@@ -301,8 +300,8 @@ public partial class WindowsBuildsPanel : UserControl
         var gallery = new ScrollViewer
         {
             Content = galleryItems,
-            HorizontalScrollBarVisibility = ScrollBarSystem.Windows.Visibility.Auto,
-            VerticalScrollBarVisibility = ScrollBarSystem.Windows.Visibility.Disabled,
+            HorizontalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Disabled,
             PanningMode = System.Windows.Controls.PanningMode.HorizontalOnly,
             MaxHeight = 450,
             Focusable = false
@@ -558,7 +557,7 @@ public partial class WindowsBuildsPanel : UserControl
             _ = UpdateViewerImageAsync(requestedIndex, image, counter);
         }
 
-        Button MakeViewerGlyph(string content, HorizontalAlignment alignment, Action click, bool top = false)
+        Button MakeViewerGlyph(string content, System.Windows.HorizontalAlignment alignment, Action click, bool top = false)
         {
             var button = new Button
             {
