@@ -43,3 +43,7 @@ The following package identifiers were checked against the community WinGet mani
 - Eclipse Temurin JRE 21: https://github.com/microsoft/winget-pkgs/tree/master/manifests/e/EclipseAdoptium/Temurin/21/JRE
 
 The .NET 6 and .NET 9 entries are explicitly marked as out-of-support compatibility runtimes; they are not recommended for new applications.
+
+- .NET Desktop Runtime 11: official .NET WinGet package identifier documented by Microsoft: https://learn.microsoft.com/en-us/dotnet/core/install/windows
+
+.NET support status reference (Microsoft): https://learn.microsoft.com/en-us/dotnet/articles/core/versions/lts-current
