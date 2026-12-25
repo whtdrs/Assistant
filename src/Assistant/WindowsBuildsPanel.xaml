@@ -210,8 +210,11 @@
                                    Foreground="#C5B6D1" FontSize="12" TextWrapping="Wrap"
                                    Margin="0,12,0,18" MaxWidth="620"/>
                         <StackPanel Orientation="Horizontal">
-                            <Button Content="Открыть сайт автора  ↗" Style="{StaticResource BuildActionButton}"
-                                    Click="OpenSource_Click"/>
+                            <Border Background="#21152F" BorderBrush="#49305F" BorderThickness="1"
+                                    CornerRadius="9" Padding="14,10">
+                                <TextBlock Text="Каталог и карточки доступны внутри Assistant"
+                                           Foreground="#D8B4FE" FontSize="10" FontWeight="SemiBold"/>
+                            </Border>
                             <TextBlock Text="Обновление каталога с adderly.top" Foreground="#9D91A8"
                                        FontSize="10" VerticalAlignment="Center" Margin="13,0,0,0"/>
                         </StackPanel>
