@@ -37,7 +37,12 @@ public sealed class WingetPackageService
         new("Thorium", "Оптимизированная сборка Chromium для Windows x64.", "Alex313031.Thorium", "Браузеры", "pack://application:,,,/Assets/BrowserIcons/thorium.png"),
         new("Ungoogled Chromium", "Chromium без интеграций Google.", "eloston.ungoogled-chromium", "Браузеры", "pack://application:,,,/Assets/BrowserIcons/chromium.png"),
         new("Falkon", "Лёгкий браузер проекта KDE.", "KDE.Falkon", "Браузеры", "pack://application:,,,/Assets/BrowserIcons/falkon.png"),
-        new("Pale Moon", "Независимый браузер на собственной платформе.", "MoonchildProductions.PaleMoon", "Браузеры", "pack://application:,,,/Assets/BrowserIcons/palemoon.png")
+        new("Pale Moon", "Независимый браузер на собственной платформе.", "MoonchildProductions.PaleMoon", "Браузеры", "pack://application:,,,/Assets/BrowserIcons/palemoon.png"),
+        new("7-Zip", "Архиватор для 7z, ZIP, RAR и других форматов.", "7zip.7zip", "Программы", ""),
+        new("ShareX", "Скриншоты, захват областей и запись экрана.", "ShareX.ShareX", "Программы", ""),
+        new("Everything", "Мгновенный поиск файлов и папок в Windows.", "voidtools.Everything", "Программы", ""),
+        new("VLC media player", "Универсальный проигрыватель видео и аудио.", "VideoLAN.VLC", "Программы", ""),
+        new("OBS Studio", "Запись экрана, захват видео и прямые трансляции.", "OBSProject.OBSStudio", "Программы", "")
     ];
 
     public async Task<int> InstallAsync(WingetPackage package)
