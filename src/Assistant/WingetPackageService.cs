@@ -61,6 +61,7 @@ public sealed class WingetPackageService
         new("DirectX End-User Runtime (June 2010)", "Legacy-компоненты DirectX для старых игр: D3DX9/10/11, HLSL Compiler, XAudio 2.7, XInput 1.3, XACT и Managed DirectX 1.1. Не обновляет DirectX 12 в Windows.", "Microsoft.DirectX", "Библиотеки", "", 40, false, false, false, "", "#FFFFFF", "DX", "#6C33AF", true, "Игровые библиотеки"),
         new("Visual C++ 2015–2022 (x64)", "Среды выполнения Visual C++ для 64-разрядных приложений.", "Microsoft.VCRedist.2015+.x64", "Библиотеки", "", 40, false, false, false, "", "#FFFFFF", "VC++", "#6C33AF", true, "Базовые компоненты"),
         new("Visual C++ 2015–2022 (x86)", "Среды выполнения Visual C++ для 32-разрядных приложений, в том числе на Windows x64.", "Microsoft.VCRedist.2015+.x86", "Библиотеки", "", 40, false, false, false, "", "#FFFFFF", "VC++", "#6C33AF", true, "Базовые компоненты"),
+        new("Visual C++ 2015–2022 (ARM64)", "Среда выполнения Visual C++ для нативных ARM64-приложений. Устанавливайте только на устройствах Windows ARM64.", "Microsoft.VCRedist.2015+.arm64", "Библиотеки", "", 40, false, false, false, "", "#FFFFFF", "VC++", "#6C33AF", true, "Базовые компоненты"),
         new("Visual C++ 2013 (x64)", "Библиотеки Visual C++ 2013 для совместимости со старыми приложениями и играми (x64).", "Microsoft.VCRedist.2013.x64", "Библиотеки", "", 40, false, false, false, "", "#FFFFFF", "VC++", "#6C33AF", true, "Совместимость и дополнительные среды"),
         new("Visual C++ 2013 (x86)", "Библиотеки Visual C++ 2013 для совместимости со старыми приложениями и играми (x86).", "Microsoft.VCRedist.2013.x86", "Библиотеки", "", 40, false, false, false, "", "#FFFFFF", "VC++", "#6C33AF", true, "Совместимость и дополнительные среды"),
         new("Visual C++ 2012 (x64)", "Библиотеки Visual C++ 2012 для совместимости со старыми приложениями и играми (x64).", "Microsoft.VCRedist.2012.x64", "Библиотеки", "", 40, false, false, false, "", "#FFFFFF", "VC++", "#6C33AF", true, "Совместимость и дополнительные среды"),
@@ -175,6 +176,10 @@ public sealed class WingetPackageService
         if (package.PackageId.Equals("Yandex.Browser", StringComparison.OrdinalIgnoreCase))
             return name.Contains("Яндекс", StringComparison.OrdinalIgnoreCase) ||
                    name.Contains("Yandex", StringComparison.OrdinalIgnoreCase);
+
+        if (package.PackageId.Equals("Microsoft.VCRedist.2015+.arm64", StringComparison.OrdinalIgnoreCase))
+            return name.Contains("Visual C++", StringComparison.OrdinalIgnoreCase) &&
+                   name.Contains("ARM64", StringComparison.OrdinalIgnoreCase);
 
         if (package.PackageId.Equals("Microsoft.Edge", StringComparison.OrdinalIgnoreCase))
             return name.Contains("Microsoft Edge", StringComparison.OrdinalIgnoreCase);
