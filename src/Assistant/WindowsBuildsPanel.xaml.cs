@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Globalization;
 using System.Linq;
 using System.Net.Http;
 using System.Text.RegularExpressions;
@@ -11,10 +12,37 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 namespace Assistant;
+
+public sealed class PlannedBuildImageConverter : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+    {
+        if (values.Length < 2 || values[0] is not string imageUrl ||
+            !Uri.TryCreate(imageUrl, UriKind.Absolute, out var uri) ||
+            uri.Scheme != Uri.UriSchemeHttps)
+            return DependencyProperty.UnsetValue;
+
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.UriSource = uri;
+        bitmap.CacheOption = BitmapCacheOption.OnDemand;
+        bitmap.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+        bitmap.EndInit();
+
+        if (values[1] is WindowsBuildGroup.Planned)
+            return new FormatConvertedBitmap(bitmap, PixelFormats.Gray8, null, 0);
+
+        return bitmap;
+    }
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
 
 public partial class WindowsBuildsPanel : UserControl
 {
@@ -148,65 +176,6 @@ public partial class WindowsBuildsPanel : UserControl
         CurrentBuildsItemsControl.ItemsSource = _allBuilds.Where(x => x.Group == WindowsBuildGroup.Current).ToList();
         PlannedBuildsItemsControl.ItemsSource = _allBuilds.Where(x => x.Group == WindowsBuildGroup.Planned).ToList();
         ArchiveBuildsItemsControl.ItemsSource = _allBuilds.Where(x => x.Group == WindowsBuildGroup.Archive).ToList();
-    }
-
-    private void BuildCover_Loaded(object sender, RoutedEventArgs e)
-    {
-        if (sender is Image image)
-            QueuePlannedCoverFilter(image);
-    }
-
-    private void BuildCover_TargetUpdated(object sender, System.Windows.Data.DataTransferEventArgs e)
-    {
-        if (sender is Image image)
-            QueuePlannedCoverFilter(image);
-    }
-
-    private static void QueuePlannedCoverFilter(Image image)
-    {
-        if (image.DataContext is not WindowsBuildInfo { Group: WindowsBuildGroup.Planned })
-            return;
-
-        if (image.Source is BitmapImage bitmap && bitmap.IsDownloading)
-        {
-            // Keep the image control with this exact download. The event fires after
-            // WPF has received the bytes, unlike SourceUpdated (which is target-to-source).
-            EventHandler completed = null!;
-            completed = (_, _) =>
-            {
-                bitmap.DownloadCompleted -= completed;
-                image.Dispatcher.BeginInvoke(
-                    System.Windows.Threading.DispatcherPriority.Render,
-                    new Action(() => ApplyPlannedCoverFilter(image)));
-            };
-            bitmap.DownloadCompleted += completed;
-            return;
-        }
-
-        image.Dispatcher.BeginInvoke(
-            System.Windows.Threading.DispatcherPriority.Render,
-            new Action(() => ApplyPlannedCoverFilter(image)));
-    }
-
-    private static void ApplyPlannedCoverFilter(Image image)
-    {
-        if (image.DataContext is not WindowsBuildInfo { Group: WindowsBuildGroup.Planned } ||
-            image.Source is not BitmapSource source ||
-            image.Tag is BitmapSource alreadyFiltered && ReferenceEquals(image.Source, alreadyFiltered))
-            return;
-
-        try
-        {
-            var grayscale = new FormatConvertedBitmap(source, PixelFormats.Gray8, null, 0);
-            grayscale.Freeze();
-            image.Source = grayscale;
-            image.Tag = grayscale;
-            image.Opacity = 1.0;
-        }
-        catch
-        {
-            // Preserve the original image if WPF cannot convert this source.
-        }
     }
 
     private async void BuildCard_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
