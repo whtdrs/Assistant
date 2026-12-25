@@ -85,3 +85,8 @@ The .NET 6 and .NET 9 entries are explicitly marked as out-of-support compatibil
 - Onboard Memory Manager uses the Logitech G application mark already bundled as `logitech-ghub.png`. The same G mark is shown on the OMM download page and in the utility screenshot: https://support.logi.com/hc/en-us/articles/38103470390935-Onboard-Memory-Manager
 - Logitech Gaming Software icon: `logitech-lgs.jpg`, from the Chocolatey package icon resource: https://github.com/angryhussord/choco_logitechgaming/blob/9a25aa38053916bdf36b19536acafb8e0b8c5907/lgs-icon.jpg
 - Logitech's LGS guide documents the Logitech G application icon and interface: https://www.logitech.com/assets/51813/19/lgs-guide.pdf
+
+## SteelSeries GG
+
+- Icon: `steelseries-gg.png`, from the SteelSeries Engine/GG Chocolatey package icon resource: https://github.com/chtof/chocolatey-packages/blob/master/automatic/steelseries-engine/steelseries-engine.png
+- Cross-check: SteelSeries' own support screenshot shows the same target-shaped GG application mark: https://support.steelseries.com/hc/en-us/articles/40574441562765-Restart-Guide-GG-Software
