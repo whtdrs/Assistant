@@ -52,9 +52,10 @@ internal static class DotNetFramework35Installer
     private static async Task<int> EnableWindowsFeatureAsync()
     {
         const string script =
-            "$p = Start-Process -FilePath ($env:SystemRoot + '\\System32\\dism.exe') " +
+            "try { $p = Start-Process -FilePath ($env:SystemRoot + '\\System32\\dism.exe') " +
             "-ArgumentList '/Online /Enable-Feature /FeatureName:NetFx3 /All /NoRestart' " +
-            "-Verb RunAs -Wait -PassThru; exit $p.ExitCode";
+            "-Verb RunAs -Wait -PassThru } catch { " +
+            "if ($_.Exception.NativeErrorCode -eq 1223) { exit 1223 }; throw }; exit $p.ExitCode";
 
         var startInfo = new ProcessStartInfo
         {
