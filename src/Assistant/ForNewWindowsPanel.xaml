@@ -318,6 +318,20 @@
             <TextBlock x:Name="SearchEmptyText" Text="Ничего не найдено. Попробуйте изменить запрос."
                        Foreground="#A99BB4" FontSize="13" Margin="3,8,0,18"
                        Visibility="Collapsed"/>
+
+            <StackPanel x:Name="InstalledPackagesSection" Visibility="Collapsed" Margin="0,0,0,16">
+                <TextBlock Text="Установлено" Foreground="#E9D5FF"
+                           FontSize="16" FontWeight="SemiBold"
+                           Margin="2,8,0,12"/>
+                <ItemsControl x:Name="InstalledPackagesItemsControl">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <StaticResource ResourceKey="PackageCardTemplate"/>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
             <ItemsControl x:Name="PackagesItemsControl">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
