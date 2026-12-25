@@ -57,8 +57,7 @@ public partial class WindowsBuildsPanel : UserControl
     private static readonly HttpClient CoverHttp = CreateCoverHttpClient();
     private static readonly ConcurrentDictionary<string, Lazy<Task<BitmapSource?>>> CoverLoads = new(StringComparer.Ordinal);
     private static readonly SemaphoreSlim CoverLoadLimiter = new(4, 4);
-    private static readonly string CoverCacheDirectory = Path.Combine(
-        AppContext.BaseDirectory, "Cache", "WindowsBuildCovers");
+    private static readonly string CoverCacheDirectory = AppDataPaths.Cache("WindowsBuildCovers");
     private readonly WindowsBuildCatalogService _catalogService = new();
     private readonly ObservableCollection<WindowsBuildInfo> _allBuilds = [];
     private readonly UIElement _catalogView;
