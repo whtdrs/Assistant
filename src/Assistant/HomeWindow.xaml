@@ -94,7 +94,7 @@
                         <BeginStoryboard>
                             <Storyboard>
                                 <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"
-                                                 To="1.004" Duration="{StaticResource AssistantMotionStandardDuration}"
+                                                 To="1.02" Duration="{StaticResource AssistantMotionStandardDuration}"
                                                  EasingFunction="{StaticResource AssistantMotionEase}"/>
                                 <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"
                                                  To="1.004" Duration="{StaticResource AssistantMotionStandardDuration}"
