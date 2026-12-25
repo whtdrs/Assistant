@@ -22,8 +22,7 @@ public sealed record VpnSettings(
 public static class VpnSettingsStore
 {
     private static readonly string SettingsPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "Vpn", "settings.json");
+        AppDataPaths.VpnData("settings.json"));
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 
