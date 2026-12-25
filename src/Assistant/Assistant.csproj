@@ -101,6 +101,7 @@
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
     <PackageReference Include="AngleSharp" Version="1.5.0" />
     <PackageReference Include="MegaApiClient" Version="1.10.5" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 
 </Project>
