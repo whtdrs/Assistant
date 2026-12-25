@@ -63,3 +63,8 @@ The .NET 6 and .NET 9 entries are explicitly marked as out-of-support compatibil
 
 - Icon: `logi-options-plus.png`, sourced from the Chocolatey community package icon repository: https://github.com/virtualex-itv/chocolatey-packages/blob/6e0ab2474d0021afcfdc4ae12e4561efc3cd54e8/icons/logioptionsplus.png
 - The icon visually matches the Logi Options+ application icon shown with the extracted `logioptionsplus.exe` product metadata in this application record: https://vulndetect.org/topic/2591/added-logitech-options-replace-logitech-options-for-new-hardware
+
+## Razer Synapse 4
+
+- Icon: `razer-synapse-4.png`, from the Razer Synapse 4 logo asset distributed with the Chocolatey community package: https://github.com/Zoullx/chocolatey-packages/blob/d1cfdf77e62b8901cc3fc9e768d8ff8d1aa9f1d5/razer-synapse-4/razer-synapse-4.png
+- Razer's own installer requests the Synapse product logo from its official asset host: https://manifest-assets.razersynapse.com/Synapse/logo.png
