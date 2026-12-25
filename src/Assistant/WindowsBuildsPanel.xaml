@@ -137,11 +137,10 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <Button Content="{Binding Title}" Tag="{Binding}" Click="Details_Click"
-                                HorizontalAlignment="Left" Background="Transparent" BorderThickness="0"
-                                Padding="0" Cursor="Hand" Foreground="#F5EFFA" FontSize="14"
-                                FontWeight="SemiBold" HorizontalContentAlignment="Left"
-                                ToolTip="Открыть подробную информацию о сборке"/>
+                        <TextBlock Text="{Binding Title}" Tag="{Binding}" MouseLeftButtonUp="DetailsText_Click"
+                                   Cursor="Hand" Foreground="#F5EFFA" FontSize="14"
+                                   FontWeight="SemiBold" TextWrapping="Wrap"
+                                   ToolTipService.IsEnabled="False"/>
                         <TextBlock Grid.Column="1" Text="{Binding StatusLabel}" Foreground="#C4A5E8"
                                    FontSize="9" VerticalAlignment="Center" Margin="8,0,0,0"/>
                     </Grid>
