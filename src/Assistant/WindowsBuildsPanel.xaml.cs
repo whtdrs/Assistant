@@ -47,8 +47,6 @@ public sealed class PlannedBuildImageConverter : IMultiValueConverter
 
 public partial class WindowsBuildsPanel : UserControl
 {
-    // Shared motion tokens for the Windows builds surface.
-    private const int MotionDurationMs = 220;
     private const double HoverImageScale = 1.04;
     private const double HoverCardLift = 3.0;
 
@@ -109,7 +107,7 @@ public partial class WindowsBuildsPanel : UserControl
         {
             EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut
         };
-        var duration = TimeSpan.FromMilliseconds(MotionDurationMs);
+        var duration = AssistantMotion.StandardDuration;
 
         if (image.RenderTransform is not ScaleTransform scale || scale.IsFrozen)
         {
