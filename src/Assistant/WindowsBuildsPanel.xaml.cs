@@ -677,7 +677,7 @@ public partial class WindowsBuildsPanel : UserControl
         if (!ShowPreDownloadDialog())
             return;
 
-        var directUrl = ResolveDirectDownload(source.Url);
+        var directUrl = await ResolveDirectDownloadAsync(source.Url);
         if (directUrl is null)
         {
             if (_downloadStatus is not null)
