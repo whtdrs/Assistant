@@ -23,7 +23,11 @@ public sealed record WingetPackage(
     string IconLabel = "",
     string IconBackgroundColor = "Transparent",
     bool HasTextIcon = false,
-    string Section = "");
+    string Section = "",
+    string OfficialUrl = "")
+{
+    public bool IsExternalLink => !string.IsNullOrWhiteSpace(OfficialUrl);
+}
 
 public sealed class WingetPackageService
 {
@@ -105,6 +109,14 @@ public sealed class WingetPackageService
         new("MSI Center", "Фирменный центр управления совместимыми устройствами MSI: системные функции, настройки и инструменты оборудования.", "MSI.MSICenter", "Софты", "", 40, false, false, false, "", "#FFFFFF", "MSI", "#E60012", true),
         new("Dell Display and Peripheral Manager", "Настройка совместимых мониторов и периферии Dell: клавиатур, мышей, веб-камер и аудиоустройств.", "Dell.DisplayAndPeripheralManager", "Софты", "", 40, false, false, false, "", "#FFFFFF", "DELL", "#0076CE", true),
         new("X-Mouse Button Control", "Расширенная настройка дополнительных кнопок мыши, назначение действий и отдельных профилей для приложений.", "Highresolution.X-MouseButtonControl", "Софты", "", 40, false, false, false, "", "#FFFFFF", "XM", "#6C33AF", true),
+        new("HyperX NGENUITY", "Современная программа HyperX для настройки совместимых мышей, клавиатур, гарнитур и подсветки. На официальной странице выберите загрузку NGENUITY.", "External.HyperX.NGENUITY", "Софты", "", 40, false, false, false, "", "#FFFFFF", "HX", "#3978D8", true, "Периферия и конфигураторы", "https://hyperx.com/pages/ngenuity"),
+        new("HyperX NGENUITY Legacy", "Предыдущая версия HyperX NGENUITY (2020–2025) для старых совместимых устройств. Не устанавливайте одновременно с новой версией.", "External.HyperX.NGENUITY.Legacy", "Софты", "", 40, false, false, false, "", "#FFFFFF", "HX", "#285A9E", true, "Периферия и конфигураторы", "https://hyperx.com/pages/ngenuity"),
+        new("Glorious CORE", "Настройка совместимых устройств Glorious: RGB, макросы, назначение клавиш, DPI и частота опроса.", "External.Glorious.CORE", "Софты", "", 40, false, false, false, "", "#FFFFFF", "G", "#E5A72A", true, "Периферия и конфигураторы", "https://www.gloriousgaming.com/pages/software"),
+        new("Wootility", "Настройка клавиатур Wooting. Официальная страница содержит веб-версию и загрузку настольного приложения.", "External.Wooting.Wootility", "Софты", "", 40, false, false, false, "", "#FFFFFF", "W", "#E7E7E7", true, "Периферия и конфигураторы", "https://wooting.io/wootility"),
+        new("Keychron Launcher", "Веб-конфигуратор клавиатур и мышей Keychron: переназначение клавиш, макросы, подсветка и обновление прошивки.", "External.Keychron.Launcher", "Софты", "", 40, false, false, false, "", "#FFFFFF", "K", "#D5A34A", true, "Периферия и конфигураторы", "https://launcher.keychron.com/"),
+        new("Bloody 7", "Фирменная утилита Bloody 7 для совместимых устройств A4Tech/Bloody. На официальной странице выберите модель устройства и соответствующую версию ПО.", "External.Bloody.Bloody7", "Софты", "", 40, false, false, false, "", "#FFFFFF", "B", "#D52B32", true, "Периферия и конфигураторы", "https://www.bloody.com/en/download.php"),
+        new("HP OMEN Gaming Hub", "Приложение HP для игровых функций и настройки поддерживаемых ПК и аксессуаров. Установка доступна через Microsoft Store.", "External.HP.OMENGamingHub", "Софты", "", 40, false, false, false, "", "#FFFFFF", "OMEN", "#D94B4B", true, "Периферия и конфигураторы", "https://apps.microsoft.com/detail/9NQDW009T0T5"),
+        new("Lunacy", "Открывает конфигуратор Lunacy в браузере. Это веб-сервис, установка настольной программы не выполняется.", "External.Lunacy.Configurator", "Софты", "", 40, false, false, false, "", "#FFFFFF", "L", "#8B5CF6", true, "Периферия и конфигураторы", "https://app.lunacy.ru/"),
         new("Eclipse Temurin JRE 25", "Актуальная среда выполнения Java 25 для совместимых приложений.", "EclipseAdoptium.Temurin.25.JRE", "Библиотеки", "", 40, false, false, false, "", "#FFFFFF", "Java 25", "#6C33AF", true, "Совместимость и дополнительные среды"),
     ];
 
@@ -137,7 +149,7 @@ public sealed class WingetPackageService
         var registeredApplications = GetRegisteredApplicationNames().ToList();
         foreach (var package in Packages)
         {
-            if (package.Category != "Библиотеки" &&
+            if (!package.IsExternalLink && package.Category != "Библиотеки" &&
                 registeredApplications.Any(displayName => MatchesDisplayName(package, displayName)))
                 installed.Add(package.PackageId);
         }
