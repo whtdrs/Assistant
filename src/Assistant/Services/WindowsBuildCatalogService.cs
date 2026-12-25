@@ -224,40 +224,80 @@ public sealed class WindowsBuildCatalogService
 
     private static string FindCardImage(IElement element, string title, Uri pageUri)
     {
-        static string ReadSource(IElement image) =>
-            image.GetAttribute("data-src")
-            ?? image.GetAttribute("data-lazy-src")
-            ?? image.GetAttribute("data-original")
-            ?? image.GetAttribute("src")
-            ?? string.Empty;
-
-        var normalizedTitle = CleanTitle(title);
-        var candidates = new List<IElement>();
-        var current = element;
-        for (var depth = 0; current is not null && depth < 5; depth++, current = current.ParentElement)
+        static string ReadSource(IElement image)
         {
-            var images = current.QuerySelectorAll("img").ToList();
-            var exact = images.FirstOrDefault(image =>
-                CleanTitle(image.GetAttribute("alt") ?? string.Empty)
-                    .Contains(normalizedTitle, StringComparison.OrdinalIgnoreCase));
-            if (exact is not null)
-                candidates.Insert(0, exact);
+            foreach (var attribute in new[] { "data-src", "data-lazy-src", "data-original", "data-original-src", "src" })
+            {
+                var value = image.GetAttribute(attribute);
+                if (!string.IsNullOrWhiteSpace(value))
+                    return value.Trim();
+            }
 
-            if (depth == 0)
-                candidates.AddRange(images);
-            else if (CleanTitle(current.TextContent).Contains(normalizedTitle, StringComparison.OrdinalIgnoreCase))
-                candidates.AddRange(images);
+            var srcSet = image.GetAttribute("srcset") ?? image.GetAttribute("data-srcset");
+            if (!string.IsNullOrWhiteSpace(srcSet))
+            {
+                var first = srcSet.Split(',')
+                    .Select(x => x.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault())
+                    .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x));
+                if (!string.IsNullOrWhiteSpace(first))
+                    return first;
+            }
+
+            return string.Empty;
         }
 
-        foreach (var image in candidates.Distinct())
+        // Walk from the title/link to the nearest card-like ancestor. This avoids
+        // accidentally taking the first image from a whole section containing several cards.
+        var ancestors = new List<IElement>();
+        var current = element;
+        for (var depth = 0; current is not null && depth < 8; depth++, current = current.ParentElement)
+            ancestors.Add(current);
+
+        foreach (var ancestor in ancestors)
         {
-            var source = ReadSource(image);
-            if (string.IsNullOrWhiteSpace(source) || source.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+            var images = ancestor.QuerySelectorAll("img").ToList();
+            if (images.Count == 0)
                 continue;
-            if (Uri.TryCreate(pageUri, source, out var imageUri)
-                && imageUri.Scheme == Uri.UriSchemeHttps
-                && imageUri.Host.Equals("adderly.top", StringComparison.OrdinalIgnoreCase))
-                return imageUri.AbsoluteUri;
+
+            var exact = images.FirstOrDefault(image =>
+            {
+                var alt = CleanTitle(image.GetAttribute("alt") ?? string.Empty);
+                return alt.Length > 0 &&
+                    (alt.Contains(CleanTitle(title), StringComparison.OrdinalIgnoreCase) ||
+                     CleanTitle(title).Contains(alt, StringComparison.OrdinalIgnoreCase));
+            });
+
+            var candidates = exact is not null
+                ? new[] { exact }.Concat(images.Where(x => !ReferenceEquals(x, exact)))
+                : images;
+
+            foreach (var image in candidates)
+            {
+                var source = ReadSource(image);
+                if (string.IsNullOrWhiteSpace(source) ||
+                    source.StartsWith("data:", StringComparison.OrdinalIgnoreCase) ||
+                    source.StartsWith("blob:", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (Uri.TryCreate(pageUri, source, out var imageUri) &&
+                    imageUri.Scheme == Uri.UriSchemeHttps)
+                    return imageUri.AbsoluteUri;
+            }
+
+            // Stop at the first ancestor that actually contains card imagery.
+            // Moving farther up risks borrowing a neighboring build's cover.
+            if (images.Count > 0)
+                break;
+        }
+
+        // Some cards use CSS background images instead of img elements.
+        foreach (var ancestor in ancestors)
+        {
+            var style = ancestor.GetAttribute("style") ?? string.Empty;
+            var match = Regex.Match(style, @"background-image\s*:\s*url\(['\""]?(?<url>[^'\"")]+)", RegexOptions.IgnoreCase);
+            if (match.Success && Uri.TryCreate(pageUri, match.Groups["url"].Value.Trim(), out var backgroundUri) &&
+                backgroundUri.Scheme == Uri.UriSchemeHttps)
+                return backgroundUri.AbsoluteUri;
         }
 
         return string.Empty;
