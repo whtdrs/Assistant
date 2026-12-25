@@ -73,3 +73,9 @@ The .NET 6 and .NET 9 entries are explicitly marked as out-of-support compatibil
 
 - Icon: `roccat-swarm.png`, from the ROCCAT Swarm package icon resource hosted in the Cossey storage repository: https://github.com/Cossey/storage/blob/b42db7c4f60ee86ff3e7e43bb3dc43e526bc3dcc/images/logos/roccatswarm.png
 - Cross-check: the same blue five-hexagon artwork is used as the ROCCAT Swarm application logo in the software listing: https://downloaden.de/downloads/roccat-swarm/
+
+## HyperX NGENUITY
+
+- Icon: `hyperx-ngenuity.png`, the NGENUITY mark from the public icon asset collection: https://github.com/daltonmenezes/assets/blob/master/images/icons/ngenuity.png
+- Cross-check: the same circular N mark with the NGENUITY wordmark is shown in HyperX software documentation: https://hyperx.com/pages/ngenuity and in the HyperX RGB lighting guide.
+- Shared by NGENUITY and NGENUITY Legacy because both Windows versions use the same NGENUITY identity.
