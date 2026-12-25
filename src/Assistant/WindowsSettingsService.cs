@@ -233,33 +233,43 @@ public sealed class WindowsSettingsService
         "StartMenuExperienceHost", "SearchHost", "ApplicationFrameHost",
         "TextInputHost", "explorer", "Assistant"
     };
-    private static readonly string PowerTimerBackupPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "power-timer-backup.json");
-    private static readonly string UltimatePerformanceBackupPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "WindowsSettings", "ultimate-performance-backup.txt");
-    private static readonly string AdvancedBootOptionsBackupPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "WindowsSettings", "advanced-boot-options-backup.txt");
-    private static readonly string WindowsUpdatePauseBackupPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "WindowsSettings", "windows-update-pause-backup.json");
-    private static readonly string WindowsUpdateDisableBackupPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "WindowsSettings", "windows-update-disable-backup.json");
-    private static readonly string TargetReleaseVersionBackupPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "WindowsSettings", "target-release-version-backup.json");
-    private static readonly string EdgeUpdateDisableBackupPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "WindowsSettings", "edge-update-disable-backup.json");
-    private static readonly string HideNonRemovableFoldersBackupDirectory = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "WindowsSettings", "non-removable-folders-backup");
-    private static readonly string VbsConfigurationBackupPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "WindowsSettings", "vbs-configuration-backup.json");
+    private static readonly string PowerTimerBackupPath = AppDataPaths.Backups("WindowsSettings", "power-timer-backup.json");
+    private static readonly string UltimatePerformanceBackupPath = AppDataPaths.Backups("WindowsSettings", "ultimate-performance-backup.txt");
+    private static readonly string AdvancedBootOptionsBackupPath = AppDataPaths.Backups("WindowsSettings", "advanced-boot-options-backup.txt");
+    private static readonly string WindowsUpdatePauseBackupPath = AppDataPaths.Backups("WindowsSettings", "windows-update-pause-backup.json");
+    private static readonly string WindowsUpdateDisableBackupPath = AppDataPaths.Backups("WindowsSettings", "windows-update-disable-backup.json");
+    private static readonly string TargetReleaseVersionBackupPath = AppDataPaths.Backups("WindowsSettings", "target-release-version-backup.json");
+    private static readonly string EdgeUpdateDisableBackupPath = AppDataPaths.Backups("WindowsSettings", "edge-update-disable-backup.json");
+    private static readonly string HideNonRemovableFoldersBackupDirectory = AppDataPaths.Backups("WindowsSettings", "non-removable-folders-backup");
+    private static readonly string VbsConfigurationBackupPath = AppDataPaths.Backups("WindowsSettings", "vbs-configuration-backup.json");
+
+    static WindowsSettingsService()
+    {
+        var legacyRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant");
+        var legacyWindowsSettings = Path.Combine(legacyRoot, "WindowsSettings");
+        var migrations = new (string Legacy, string Current)[]
+        {
+            (Path.Combine(legacyRoot, "power-timer-backup.json"), PowerTimerBackupPath),
+            (Path.Combine(legacyWindowsSettings, "ultimate-performance-backup.txt"), UltimatePerformanceBackupPath),
+            (Path.Combine(legacyWindowsSettings, "advanced-boot-options-backup.txt"), AdvancedBootOptionsBackupPath),
+            (Path.Combine(legacyWindowsSettings, "windows-update-pause-backup.json"), WindowsUpdatePauseBackupPath),
+            (Path.Combine(legacyWindowsSettings, "windows-update-disable-backup.json"), WindowsUpdateDisableBackupPath),
+            (Path.Combine(legacyWindowsSettings, "target-release-version-backup.json"), TargetReleaseVersionBackupPath),
+            (Path.Combine(legacyWindowsSettings, "edge-update-disable-backup.json"), EdgeUpdateDisableBackupPath),
+            (Path.Combine(legacyWindowsSettings, "vbs-configuration-backup.json"), VbsConfigurationBackupPath),
+            (Path.Combine(legacyWindowsSettings, "hyperv-force-disable-backup.json"), HyperVForceDisableBackupPath),
+            (Path.Combine(legacyRoot, "telemetry-backup.json"), AppDataPaths.Backups("WindowsSettings", "telemetry-backup.json")),
+            (Path.Combine(legacyRoot, "paging-file-backup.json"), PagingFileBackupPath)
+        };
+        foreach (var migration in migrations)
+            AppDataPaths.MigrateLegacyFile(migration.Legacy, migration.Current);
+        AppDataPaths.MigrateLegacyDirectory(
+            Path.Combine(legacyWindowsSettings, "non-removable-folders-backup"),
+            HideNonRemovableFoldersBackupDirectory);
+        AppDataPaths.MigrateLegacyDirectory(
+            Path.Combine(legacyWindowsSettings, "DuplicateDriveFix"),
+            DuplicateDriveFixBackupDirectory);
+    }
 
     private static void EnsureVbsBackupDoesNotConflict(string operation)
     {
@@ -400,9 +410,7 @@ public sealed class WindowsSettingsService
     }
 
 
-    private static string DuplicateDriveFixBackupDirectory => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "WindowsSettings", "DuplicateDriveFix");
+    private static string DuplicateDriveFixBackupDirectory => AppDataPaths.Backups("WindowsSettings", "DuplicateDriveFix");
 
     private static readonly string[] DuplicateDriveNamespaceKeys =
     [
@@ -6252,9 +6260,7 @@ catch {{
 
     public async Task SetTelemetryRestrictedAsync(bool restricted)
     {
-        var backupPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Assistant", "telemetry-backup.json").Replace("'", "''");
+        var backupPath = AppDataPaths.Backups("WindowsSettings", "telemetry-backup.json").Replace("'", "''");
         var script = "$backupPath = '" + backupPath + "'" + Environment.NewLine +
             "$restricted = " + (restricted ? "$true" : "$false") + Environment.NewLine + @"
 $targets = @(
@@ -7370,8 +7376,7 @@ if ($failures.Count -gt 0) {
         if (string.IsNullOrWhiteSpace(documents))
             throw new DirectoryNotFoundException("Не удалось определить папку «Документы».");
 
-        var reportDirectory = Path.Combine(documents, "Assistant Reports");
-        Directory.CreateDirectory(reportDirectory);
+        var reportDirectory = AppDataPaths.Reports();
         var reportPath = Path.Combine(reportDirectory, "battery-report-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".html");
         var startInfo = new ProcessStartInfo
         {
@@ -8377,9 +8382,7 @@ catch {
         }
     }
 
-    private static string HyperVForceDisableBackupPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "WindowsSettings", "hyperv-force-disable-backup.json");
+    private static string HyperVForceDisableBackupPath => AppDataPaths.Backups("WindowsSettings", "hyperv-force-disable-backup.json");
 
     public bool HasHyperVForceDisableBackup() => FileExistsStrict(HyperVForceDisableBackupPath);
 
@@ -8624,9 +8627,7 @@ Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
     public Task CleanupWinSxsResetBaseAsync() => RunElevatedPowerShellAsync(
         "dism.exe /Online /Cleanup-Image /StartComponentCleanup /ResetBase");
 
-    private static string PagingFileBackupPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "paging-file-backup.json");
+    private static string PagingFileBackupPath => AppDataPaths.Backups("WindowsSettings", "paging-file-backup.json");
 
     public bool HasPagingFileBackup => FileExistsStrict(PagingFileBackupPath);
 
@@ -9654,7 +9655,7 @@ if (Get-Process -Name OneDrive -ErrorAction SilentlyContinue) {
     }
     private static async Task<string> RunElevatedPowerShellWithOutputAsync(string script)
     {
-        var outputPath = Path.Combine(Path.GetTempPath(), $"assistant-bcd-{Guid.NewGuid():N}.txt");
+        var outputPath = AppDataPaths.Temporary($"assistant-bcd-{Guid.NewGuid():N}.txt");
         var escapedOutputPath = outputPath.Replace("'", "''");
         script = "$ErrorActionPreference = 'Stop'; try { $captured = & { " + script +
             " }; $captured | Out-File -LiteralPath '" + escapedOutputPath + "' -Encoding Unicode -Force } " +

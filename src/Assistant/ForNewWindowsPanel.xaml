@@ -36,11 +36,11 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Trigger.EnterActions><BeginStoryboard><Storyboard>
                                     <DoubleAnimation Storyboard.TargetName="TabHover" Storyboard.TargetProperty="Opacity"
-                                                     To="0.10" Duration="0:0:0.14"/>
+                                                     To="0.10" Duration="{StaticResource AssistantMotionStandardDuration}"/>
                                 </Storyboard></BeginStoryboard></Trigger.EnterActions>
                                 <Trigger.ExitActions><BeginStoryboard><Storyboard>
                                     <DoubleAnimation Storyboard.TargetName="TabHover" Storyboard.TargetProperty="Opacity"
-                                                     To="0" Duration="0:0:0.12"/>
+                                                     To="0" Duration="{StaticResource AssistantMotionStandardDuration}"/>
                                 </Storyboard></BeginStoryboard></Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
@@ -82,11 +82,11 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Trigger.EnterActions><BeginStoryboard><Storyboard>
                                     <DoubleAnimation Storyboard.TargetName="ButtonHover" Storyboard.TargetProperty="Opacity"
-                                                     To="0.12" Duration="0:0:0.14"/>
+                                                     To="0.12" Duration="{StaticResource AssistantMotionStandardDuration}"/>
                                 </Storyboard></BeginStoryboard></Trigger.EnterActions>
                                 <Trigger.ExitActions><BeginStoryboard><Storyboard>
                                     <DoubleAnimation Storyboard.TargetName="ButtonHover" Storyboard.TargetProperty="Opacity"
-                                                     To="0" Duration="0:0:0.12"/>
+                                                     To="0" Duration="{StaticResource AssistantMotionStandardDuration}"/>
                                 </Storyboard></BeginStoryboard></Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
@@ -124,13 +124,13 @@
                                 <EventTrigger RoutedEvent="MouseEnter">
                                     <BeginStoryboard><Storyboard>
                                         <ColorAnimation Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)"
-                                                        To="#65418A" Duration="0:0:0.16"/>
+                                                        To="#65418A" Duration="{StaticResource AssistantMotionStandardDuration}"/>
                                     </Storyboard></BeginStoryboard>
                                 </EventTrigger>
                                 <EventTrigger RoutedEvent="MouseLeave">
                                     <BeginStoryboard><Storyboard>
                                         <ColorAnimation Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)"
-                                                        To="#30243B" Duration="0:0:0.18"/>
+                                                        To="#30243B" Duration="{StaticResource AssistantMotionStandardDuration}"/>
                                     </Storyboard></BeginStoryboard>
                                 </EventTrigger>
                             </Border.Triggers>

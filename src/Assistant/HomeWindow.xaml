@@ -43,28 +43,28 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsKeyboardFocusWithin" Value="True">
                                 <Trigger.EnterActions><BeginStoryboard><Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName="NavFocusSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                    <DoubleAnimation Storyboard.TargetName="NavFocusSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource AssistantMotionStandardDuration}" EasingFunction="{StaticResource AssistantMotionEase}"/>
                                 </Storyboard></BeginStoryboard></Trigger.EnterActions>
                                 <Trigger.ExitActions><BeginStoryboard><Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName="NavFocusSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                    <DoubleAnimation Storyboard.TargetName="NavFocusSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource AssistantMotionStandardDuration}" EasingFunction="{StaticResource AssistantMotionEase}"/>
                                 </Storyboard></BeginStoryboard></Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Trigger.EnterActions><BeginStoryboard><Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName="NavHoverSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
-                                    <DoubleAnimation Storyboard.TargetName="NavContent" Storyboard.TargetProperty="Opacity" To="0.82" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                    <DoubleAnimation Storyboard.TargetName="NavHoverSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource AssistantMotionStandardDuration}" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                    <DoubleAnimation Storyboard.TargetName="NavContent" Storyboard.TargetProperty="Opacity" To="0.82" Duration="{StaticResource AssistantMotionStandardDuration}" EasingFunction="{StaticResource AssistantMotionEase}"/>
                                 </Storyboard></BeginStoryboard></Trigger.EnterActions>
                                 <Trigger.ExitActions><BeginStoryboard><Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName="NavHoverSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
-                                    <DoubleAnimation Storyboard.TargetName="NavContent" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                    <DoubleAnimation Storyboard.TargetName="NavHoverSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource AssistantMotionStandardDuration}" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                    <DoubleAnimation Storyboard.TargetName="NavContent" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource AssistantMotionStandardDuration}" EasingFunction="{StaticResource AssistantMotionEase}"/>
                                 </Storyboard></BeginStoryboard></Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Trigger.EnterActions><BeginStoryboard><Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName="NavPressedSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.07"/>
+                                    <DoubleAnimation Storyboard.TargetName="NavPressedSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource AssistantMotionQuickDuration}"/>
                                 </Storyboard></BeginStoryboard></Trigger.EnterActions>
                                 <Trigger.ExitActions><BeginStoryboard><Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName="NavPressedSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                    <DoubleAnimation Storyboard.TargetName="NavPressedSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource AssistantMotionStandardDuration}" EasingFunction="{StaticResource AssistantMotionEase}"/>
                                 </Storyboard></BeginStoryboard></Trigger.ExitActions>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -94,10 +94,10 @@
                         <BeginStoryboard>
                             <Storyboard>
                                 <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"
-                                                 To="1.004" Duration="0:0:0.18"
+                                                 To="1.02" Duration="{StaticResource AssistantMotionStandardDuration}"
                                                  EasingFunction="{StaticResource AssistantMotionEase}"/>
                                 <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"
-                                                 To="1.004" Duration="0:0:0.18"
+                                                 To="1.004" Duration="{StaticResource AssistantMotionStandardDuration}"
                                                  EasingFunction="{StaticResource AssistantMotionEase}"/>
                             </Storyboard>
                         </BeginStoryboard>
@@ -106,10 +106,10 @@
                         <BeginStoryboard>
                             <Storyboard>
                                 <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"
-                                                 To="1" Duration="0:0:0.16"
+                                                 To="1" Duration="{StaticResource AssistantMotionStandardDuration}"
                                                  EasingFunction="{StaticResource AssistantMotionEase}"/>
                                 <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"
-                                                 To="1" Duration="0:0:0.16"
+                                                 To="1" Duration="{StaticResource AssistantMotionStandardDuration}"
                                                  EasingFunction="{StaticResource AssistantMotionEase}"/>
                             </Storyboard>
                         </BeginStoryboard>
@@ -173,26 +173,26 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsKeyboardFocusWithin" Value="True">
                                 <Trigger.EnterActions><BeginStoryboard><Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName="ActionFocusSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                    <DoubleAnimation Storyboard.TargetName="ActionFocusSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource AssistantMotionStandardDuration}" EasingFunction="{StaticResource AssistantMotionEase}"/>
                                 </Storyboard></BeginStoryboard></Trigger.EnterActions>
                                 <Trigger.ExitActions><BeginStoryboard><Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName="ActionFocusSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                    <DoubleAnimation Storyboard.TargetName="ActionFocusSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource AssistantMotionStandardDuration}" EasingFunction="{StaticResource AssistantMotionEase}"/>
                                 </Storyboard></BeginStoryboard></Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Trigger.EnterActions><BeginStoryboard><Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName="ActionHoverSurface" Storyboard.TargetProperty="Opacity" To="0.10" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                    <DoubleAnimation Storyboard.TargetName="ActionHoverSurface" Storyboard.TargetProperty="Opacity" To="0.10" Duration="{StaticResource AssistantMotionStandardDuration}" EasingFunction="{StaticResource AssistantMotionEase}"/>
                                 </Storyboard></BeginStoryboard></Trigger.EnterActions>
                                 <Trigger.ExitActions><BeginStoryboard><Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName="ActionHoverSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                    <DoubleAnimation Storyboard.TargetName="ActionHoverSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource AssistantMotionStandardDuration}" EasingFunction="{StaticResource AssistantMotionEase}"/>
                                 </Storyboard></BeginStoryboard></Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Trigger.EnterActions><BeginStoryboard><Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName="ActionPressedSurface" Storyboard.TargetProperty="Opacity" To="0.16" Duration="0:0:0.07"/>
+                                    <DoubleAnimation Storyboard.TargetName="ActionPressedSurface" Storyboard.TargetProperty="Opacity" To="0.16" Duration="{StaticResource AssistantMotionQuickDuration}"/>
                                 </Storyboard></BeginStoryboard></Trigger.EnterActions>
                                 <Trigger.ExitActions><BeginStoryboard><Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName="ActionPressedSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                    <DoubleAnimation Storyboard.TargetName="ActionPressedSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource AssistantMotionStandardDuration}" EasingFunction="{StaticResource AssistantMotionEase}"/>
                                 </Storyboard></BeginStoryboard></Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
@@ -256,12 +256,33 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                             <Viewbox Grid.Column="0" Width="19" Height="19" Stretch="Uniform"
                                      HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <Path Data="M3,2 H8 V7 H3 Z M12,2 H17 V7 H12 Z M3,11 H8 V16 H3 Z M12,11 H17 V16 H12 Z M10,14 V20 M7.5,17.5 L10,20 L12.5,17.5"
-                                      Fill="Transparent" Stroke="#C084FC" StrokeThickness="1.5"
-                                      StrokeLineJoin="Round" StrokeStartLineCap="Round"
-                                      StrokeEndLineCap="Round"/>
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="M4,4.5 H20 V13.5 H4 Z M4,7.5 H20 M12,9.5 V17.5 M8.8,14.5 L12,17.7 L15.2,14.5 M7,20 H17"
+                                          Fill="Transparent" Stroke="#C084FC" StrokeThickness="1.55"
+                                          StrokeLineJoin="Round" StrokeStartLineCap="Round"
+                                          StrokeEndLineCap="Round"/>
+                                </Canvas>
                             </Viewbox>
                             <TextBlock Grid.Column="1" Text="Для новой винды" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                        </Grid>
+                    </Button>
+                    <Button x:Name="WindowsBuildsNavigationButton" Style="{StaticResource NavigationButtonStyle}" Click="WindowsBuilds_Click">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Viewbox Grid.Column="0" Width="19" Height="19" Stretch="Uniform"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="M2.8,4.5 H21.2 V17 H2.8 Z M8.2,20 H15.8 M12,17 V20"
+                                          Fill="Transparent" Stroke="#C084FC" StrokeThickness="1.45"
+                                          StrokeLineJoin="Round" StrokeStartLineCap="Round"
+                                          StrokeEndLineCap="Round"/>
+                                    <Path Data="M6,7.3 L10.8,6.6 V10.9 H6 Z M12,6.4 L18,5.5 V10.9 H12 Z M6,12 H10.8 V16 L6,15.3 Z M12,12 H18 V16.8 L12,16 Z"
+                                          Fill="Transparent" Stroke="#C084FC" StrokeThickness="1.25"
+                                          StrokeLineJoin="Round"/>
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock Grid.Column="1" Text="Сборки Windows" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" Margin="12,0,0,0"/>
                         </Grid>
                     </Button>
                     <Button x:Name="WindowsSettingsNavigationButton" Style="{StaticResource NavigationButtonStyle}" Click="WindowsSettings_Click">
@@ -319,26 +340,26 @@
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsKeyboardFocused" Value="True">
                                         <Trigger.EnterActions><BeginStoryboard><Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="SettingsFocusSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14"/>
+                                            <DoubleAnimation Storyboard.TargetName="SettingsFocusSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource AssistantMotionStandardDuration}"/>
                                         </Storyboard></BeginStoryboard></Trigger.EnterActions>
                                         <Trigger.ExitActions><BeginStoryboard><Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="SettingsFocusSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                            <DoubleAnimation Storyboard.TargetName="SettingsFocusSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource AssistantMotionStandardDuration}"/>
                                         </Storyboard></BeginStoryboard></Trigger.ExitActions>
                                     </Trigger>
                                     <Trigger Property="IsMouseOver" Value="True">
                                         <Trigger.EnterActions><BeginStoryboard><Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="SettingsHoverSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                            <DoubleAnimation Storyboard.TargetName="SettingsHoverSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource AssistantMotionStandardDuration}" EasingFunction="{StaticResource AssistantMotionEase}"/>
                                         </Storyboard></BeginStoryboard></Trigger.EnterActions>
                                         <Trigger.ExitActions><BeginStoryboard><Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="SettingsHoverSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                            <DoubleAnimation Storyboard.TargetName="SettingsHoverSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource AssistantMotionStandardDuration}" EasingFunction="{StaticResource AssistantMotionEase}"/>
                                         </Storyboard></BeginStoryboard></Trigger.ExitActions>
                                     </Trigger>
                                     <Trigger Property="IsPressed" Value="True">
                                         <Trigger.EnterActions><BeginStoryboard><Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="SettingsPressedSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.07"/>
+                                            <DoubleAnimation Storyboard.TargetName="SettingsPressedSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource AssistantMotionQuickDuration}"/>
                                         </Storyboard></BeginStoryboard></Trigger.EnterActions>
                                         <Trigger.ExitActions><BeginStoryboard><Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="SettingsPressedSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                            <DoubleAnimation Storyboard.TargetName="SettingsPressedSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource AssistantMotionStandardDuration}" EasingFunction="{StaticResource AssistantMotionEase}"/>
                                         </Storyboard></BeginStoryboard></Trigger.ExitActions>
                                     </Trigger>
                                 </ControlTemplate.Triggers>
@@ -363,26 +384,26 @@
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsKeyboardFocused" Value="True">
                                         <Trigger.EnterActions><BeginStoryboard><Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="SignOutFocusSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14"/>
+                                            <DoubleAnimation Storyboard.TargetName="SignOutFocusSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource AssistantMotionStandardDuration}"/>
                                         </Storyboard></BeginStoryboard></Trigger.EnterActions>
                                         <Trigger.ExitActions><BeginStoryboard><Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="SignOutFocusSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                            <DoubleAnimation Storyboard.TargetName="SignOutFocusSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource AssistantMotionStandardDuration}"/>
                                         </Storyboard></BeginStoryboard></Trigger.ExitActions>
                                     </Trigger>
                                     <Trigger Property="IsMouseOver" Value="True">
                                         <Trigger.EnterActions><BeginStoryboard><Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="SignOutHoverSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                            <DoubleAnimation Storyboard.TargetName="SignOutHoverSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource AssistantMotionStandardDuration}" EasingFunction="{StaticResource AssistantMotionEase}"/>
                                         </Storyboard></BeginStoryboard></Trigger.EnterActions>
                                         <Trigger.ExitActions><BeginStoryboard><Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="SignOutHoverSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                            <DoubleAnimation Storyboard.TargetName="SignOutHoverSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource AssistantMotionStandardDuration}" EasingFunction="{StaticResource AssistantMotionEase}"/>
                                         </Storyboard></BeginStoryboard></Trigger.ExitActions>
                                     </Trigger>
                                     <Trigger Property="IsPressed" Value="True">
                                         <Trigger.EnterActions><BeginStoryboard><Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="SignOutPressedSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.07"/>
+                                            <DoubleAnimation Storyboard.TargetName="SignOutPressedSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource AssistantMotionQuickDuration}"/>
                                         </Storyboard></BeginStoryboard></Trigger.EnterActions>
                                         <Trigger.ExitActions><BeginStoryboard><Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="SignOutPressedSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" EasingFunction="{StaticResource AssistantMotionEase}"/>
+                                            <DoubleAnimation Storyboard.TargetName="SignOutPressedSurface" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource AssistantMotionStandardDuration}" EasingFunction="{StaticResource AssistantMotionEase}"/>
                                         </Storyboard></BeginStoryboard></Trigger.ExitActions>
                                     </Trigger>
                                     <Trigger Property="IsEnabled" Value="False">
@@ -424,7 +445,7 @@
 
             </Grid>
 
-            <ScrollViewer local:SmoothScrollBehavior.IsEnabled="True" Grid.Row="2" VerticalScrollBarVisibility="Auto"
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
                     <Grid>
@@ -511,7 +532,7 @@
                 <TextBlock Text="Управление ником, паролем и фотографией профиля"
                            Foreground="{StaticResource DashboardMuted}" FontSize="13" Margin="0,6,0,0"/>
             </StackPanel>
-            <ScrollViewer local:SmoothScrollBehavior.IsEnabled="True" Grid.Row="2" VerticalScrollBarVisibility="Auto"
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Width="760" HorizontalAlignment="Left">
                     <Border x:Name="ProfileAvatarCard" Style="{StaticResource MetricCardStyle}" Margin="0,0,0,14">
@@ -586,6 +607,9 @@
         </Grid>
 
         <local:ForNewWindowsPanel x:Name="ForNewWindowsPanelView" Grid.Column="1"
+                                  Margin="34,28,34,28" Visibility="Collapsed"/>
+
+        <local:WindowsBuildsPanel x:Name="WindowsBuildsPanelView" Grid.Column="1"
                                   Margin="34,28,34,28" Visibility="Collapsed"/>
 
         <local:WindowsSettingsPanel x:Name="WindowsSettingsPanelView" Grid.Column="1"

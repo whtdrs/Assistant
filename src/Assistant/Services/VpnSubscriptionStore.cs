@@ -11,10 +11,12 @@ public sealed class VpnSubscriptionStore
     private readonly string _storePath;
 
     public VpnSubscriptionStore()
-        : this(Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Assistant", "Vpn", "subscriptions.dat"))
+        : this(AppDataPaths.VpnData("subscriptions.dat"))
     {
+        var legacyPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Assistant", "Vpn", "subscriptions.dat");
+        AppDataPaths.MigrateLegacyFile(legacyPath, _storePath);
     }
 
     internal VpnSubscriptionStore(string storePath)

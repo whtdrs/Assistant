@@ -17,9 +17,7 @@ public sealed class SingBoxCoreInstaller
     private const string Version = "1.14.10";
     private const int MaximumArchiveBytes = 50 * 1024 * 1024;
 
-    private static readonly string RootPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "Vpn", "SingBox");
+    private static readonly string RootPath = AppDataPaths.Cache("Vpn", "SingBox");
 
     private static readonly HttpClient Http = new(new HttpClientHandler
     {

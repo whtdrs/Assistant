@@ -135,7 +135,7 @@ public partial class WindowsSettingsPanel : UserControl
 
             element.Visibility = Visibility.Visible;
             element.Opacity = currentOpacity;
-            var fadeIn = new DoubleAnimation(currentOpacity, 1, TimeSpan.FromMilliseconds(165))
+            var fadeIn = new DoubleAnimation(currentOpacity, 1, AssistantMotion.StandardDuration)
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             };
@@ -152,7 +152,7 @@ public partial class WindowsSettingsPanel : UserControl
         }
 
         element.Opacity = currentOpacity;
-        var fadeOut = new DoubleAnimation(currentOpacity, 0, TimeSpan.FromMilliseconds(125))
+        var fadeOut = new DoubleAnimation(currentOpacity, 0, AssistantMotion.QuickDuration)
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         };
@@ -1296,9 +1296,9 @@ public partial class WindowsSettingsPanel : UserControl
         foreach (var page in outgoing)
         {
             page.BeginAnimation(UIElement.OpacityProperty,
-                new DoubleAnimation(states[page].Opacity, 0, TimeSpan.FromMilliseconds(185)) { EasingFunction = exitEase });
+                new DoubleAnimation(states[page].Opacity, 0, AssistantMotion.StandardDuration) { EasingFunction = exitEase });
             page.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
-                new DoubleAnimation(states[page].X, -7, TimeSpan.FromMilliseconds(205)) { EasingFunction = exitEase });
+                new DoubleAnimation(states[page].X, -7, AssistantMotion.StandardDuration) { EasingFunction = exitEase });
         }
 
         var targetState = states[incoming];
@@ -1308,13 +1308,13 @@ public partial class WindowsSettingsPanel : UserControl
         incoming.Opacity = startOpacity;
         incoming.RenderTransform = new TranslateTransform(startX, 0);
         incoming.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(startOpacity, 1, TimeSpan.FromMilliseconds(270))
+            new DoubleAnimation(startOpacity, 1, AssistantMotion.TransitionDuration)
             {
                 BeginTime = targetState.Visible ? TimeSpan.Zero : TimeSpan.FromMilliseconds(15),
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
         incoming.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
-            new DoubleAnimation(startX, 0, TimeSpan.FromMilliseconds(310))
+            new DoubleAnimation(startX, 0, AssistantMotion.TransitionDuration)
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
@@ -1561,12 +1561,12 @@ public partial class WindowsSettingsPanel : UserControl
             foreach (var panel in outgoing)
             {
                 panel.BeginAnimation(OpacityProperty,
-                    new DoubleAnimation(states[panel].Opacity, 0, TimeSpan.FromMilliseconds(115))
+                    new DoubleAnimation(states[panel].Opacity, 0, AssistantMotion.QuickDuration)
                     {
                         EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
                     });
                 panel.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
-                    new DoubleAnimation(states[panel].X, -7, TimeSpan.FromMilliseconds(135))
+                    new DoubleAnimation(states[panel].X, -7, AssistantMotion.QuickDuration)
                     {
                         EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
                     });
@@ -1579,12 +1579,12 @@ public partial class WindowsSettingsPanel : UserControl
             incoming.Opacity = startOpacity;
             incoming.RenderTransform = new TranslateTransform(startX, 0);
             incoming.BeginAnimation(OpacityProperty,
-                new DoubleAnimation(startOpacity, 1, TimeSpan.FromMilliseconds(230))
+                new DoubleAnimation(startOpacity, 1, AssistantMotion.StandardDuration)
                 {
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
                 });
             incoming.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
-                new DoubleAnimation(startX, 0, TimeSpan.FromMilliseconds(280))
+                new DoubleAnimation(startX, 0, AssistantMotion.TransitionDuration)
                 {
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
                 });
@@ -1614,7 +1614,7 @@ public partial class WindowsSettingsPanel : UserControl
         var brush = new SolidColorBrush(from);
         control.SetValue(property, brush);
         brush.BeginAnimation(SolidColorBrush.ColorProperty,
-            new ColorAnimation(from, target, TimeSpan.FromMilliseconds(170))
+            new ColorAnimation(from, target, AssistantMotion.StandardDuration)
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
                 FillBehavior = FillBehavior.Stop
