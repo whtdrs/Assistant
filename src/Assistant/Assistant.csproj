@@ -100,6 +100,7 @@
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
     <PackageReference Include="AngleSharp" Version="1.5.0" />
+    <PackageReference Include="MegaApiClient" Version="1.10.5" />
   </ItemGroup>
 
 </Project>
