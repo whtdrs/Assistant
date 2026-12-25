@@ -68,3 +68,8 @@ The .NET 6 and .NET 9 entries are explicitly marked as out-of-support compatibil
 
 - Icon: `razer-synapse-4.png`, from the Razer Synapse 4 logo asset distributed with the Chocolatey community package: https://github.com/Zoullx/chocolatey-packages/blob/d1cfdf77e62b8901cc3fc9e768d8ff8d1aa9f1d5/razer-synapse-4/razer-synapse-4.png
 - Razer's own installer requests the Synapse product logo from its official asset host: https://manifest-assets.razersynapse.com/Synapse/logo.png
+
+## ROCCAT Swarm
+
+- Icon: `roccat-swarm.png`, from the ROCCAT Swarm package icon resource hosted in the Cossey storage repository: https://github.com/Cossey/storage/blob/b42db7c4f60ee86ff3e7e43bb3dc43e526bc3dcc/images/logos/roccatswarm.png
+- Cross-check: the same blue five-hexagon artwork is used as the ROCCAT Swarm application logo in the software listing: https://downloaden.de/downloads/roccat-swarm/
