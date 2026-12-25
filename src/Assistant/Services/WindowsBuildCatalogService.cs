@@ -172,7 +172,7 @@ public sealed class WindowsBuildCatalogService
 
     private static List<WindowsBuildInfo> ParsePlanned(string html)
     {
-        var document = Parser.ParseDocument(html);
+        var document = new HtmlParser().ParseDocument(html);
         var plannedHeading = document.QuerySelectorAll("h1,h2,h3")
             .FirstOrDefault(x => x.TextContent.Contains("планах на 2027", StringComparison.OrdinalIgnoreCase));
         if (plannedHeading is null)
@@ -221,7 +221,7 @@ public sealed class WindowsBuildCatalogService
     private static async Task EnrichFromDetailsAsync(WindowsBuildInfo build, CancellationToken token)
     {
         var html = await Http.GetStringAsync(build.DetailsUrl, token);
-        var document = Parser.ParseDocument(html);
+        var document = new HtmlParser().ParseDocument(html);
         var heading = document.QuerySelector("h1");
         if (!string.IsNullOrWhiteSpace(heading?.TextContent))
             build.Title = CleanTitle(heading.TextContent);
