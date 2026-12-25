@@ -49,3 +49,6 @@ The .NET 6 and .NET 9 entries are explicitly marked as out-of-support compatibil
 .NET support status reference (Microsoft): https://learn.microsoft.com/en-us/dotnet/articles/core/versions/lts-current
 
 - Microsoft XNA Framework Redistributable 4.0 Refresh: WinGet package identifier `Microsoft.XNARedist`; package download shown in the WinGet package issue: https://github.com/microsoft/winget-pkgs/issues/85901
+
+- Project Aurora: https://github.com/Aurora-RGB/Aurora/blob/master/Project-Aurora/Project-Aurora/Resources/aurora_icon.ico
+- OpenRGB: https://github.com/CalcProgrammer1/OpenRGB/blob/master/qt/OpenRGB.ico
