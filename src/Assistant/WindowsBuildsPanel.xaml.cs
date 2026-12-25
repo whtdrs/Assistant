@@ -210,19 +210,7 @@ public partial class WindowsBuildsPanel : UserControl
             }
         };
 
-        var galleryFrame = new Grid { ClipToBounds = true };
-        galleryFrame.Children.Add(gallery);
-        var previousImage = MakeGalleryArrow("‹", HorizontalAlignment.Left);
-        previousImage.Margin = new Thickness(10, 0, 0, 0);
-        previousImage.Click += (_, _) =>
-            gallery.ScrollToHorizontalOffset(Math.Max(0, gallery.HorizontalOffset - 544));
-        var nextImage = MakeGalleryArrow("›", HorizontalAlignment.Right);
-        nextImage.Margin = new Thickness(0, 0, 10, 0);
-        nextImage.Click += (_, _) =>
-            gallery.ScrollToHorizontalOffset(Math.Min(gallery.ScrollableWidth, gallery.HorizontalOffset + 544));
-        galleryFrame.Children.Add(previousImage);
-        galleryFrame.Children.Add(nextImage);
-        _detailView.Children.Add(galleryFrame);
+        _detailView.Children.Add(gallery);
         var loading = MakeParagraph("Загружаю описание и оригинальные скриншоты рабочего стола…");
         _detailView.Children.Add(loading);
 
@@ -633,21 +621,6 @@ public partial class WindowsBuildsPanel : UserControl
         pressed.Setters.Add(new Setter(Control.BackgroundProperty, Brush("#4A2674")));
         template.Triggers.Add(pressed);
         button.Template = template;
-        return button;
-    }
-
-    private static Button MakeGalleryArrow(string glyph, HorizontalAlignment alignment)
-    {
-        var button = MakeButton(glyph, secondary: true);
-        button.Width = 42;
-        button.Height = 54;
-        button.Padding = new Thickness(0);
-        button.FontSize = 27;
-        button.FontWeight = FontWeights.Normal;
-        button.HorizontalAlignment = alignment;
-        button.VerticalAlignment = VerticalAlignment.Center;
-        button.Opacity = 0.96;
-        button.ToolTip = glyph == "‹" ? "Предыдущие скриншоты" : "Следующие скриншоты";
         return button;
     }
 
