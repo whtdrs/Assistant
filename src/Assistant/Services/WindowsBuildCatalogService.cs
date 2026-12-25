@@ -49,9 +49,7 @@ public sealed class WindowsBuildCatalogService
     private const string ArchiveUrl = "https://adderly.top/makuos_legacy";
     private static readonly HttpClient Http = CreateClient();
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
-    private readonly string _cachePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "WindowsBuildsCache.json");
+    private readonly string _cachePath = AppDataPaths.Cache("WindowsBuildsCache.json");
 
     public bool LastLoadWasCached { get; private set; }
     public bool LastLoadUsedFallback { get; private set; }
