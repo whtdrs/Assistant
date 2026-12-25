@@ -19,9 +19,7 @@ public sealed class XrayCoreInstaller
     private const string Version = "26.11.9";
     private const int MaximumArchiveBytes = 50 * 1024 * 1024;
     private const int MaximumRedirects = 3;
-    private static readonly string RootPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "Vpn", "Engine");
+    private static readonly string RootPath = AppDataPaths.Cache("Vpn", "Engine");
 
     private static readonly HttpClient Http = new(new HttpClientHandler
     {
