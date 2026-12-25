@@ -127,8 +127,8 @@ public partial class MainWindow : Window
 
         var easingOut = new CubicEase { EasingMode = EasingMode.EaseIn };
         var easingIn = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var fadeOutDuration = TimeSpan.FromMilliseconds(170);
-        var fadeInDuration = TimeSpan.FromMilliseconds(300);
+        var fadeOutDuration = AssistantMotion.StandardDuration;
+        var fadeInDuration = AssistantMotion.TransitionDuration;
         var startingCardHeight = MainCard.ActualHeight;
 
         void AnimateCardHeight()
@@ -144,7 +144,7 @@ public partial class MainWindow : Window
 
             MainCard.Height = startingCardHeight;
             var heightAnimation = new DoubleAnimation(
-                startingCardHeight, targetHeight, TimeSpan.FromMilliseconds(280))
+                startingCardHeight, targetHeight, AssistantMotion.TransitionDuration)
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
                 FillBehavior = FillBehavior.HoldEnd
@@ -275,7 +275,7 @@ public partial class MainWindow : Window
         incoming.Visibility = Visibility.Visible;
         incoming.Opacity = 0;
 
-        var duration = TimeSpan.FromMilliseconds(145);
+        var duration = AssistantMotion.StandardDuration;
         var easing = new CubicEase { EasingMode = EasingMode.EaseInOut };
         var incomingFade = new DoubleAnimation(0, 1, duration) { EasingFunction = easing };
         incomingFade.Completed += (_, _) =>
@@ -300,7 +300,7 @@ public partial class MainWindow : Window
 
         // Hidden password: eye-off. Visible password: clean eye.
         var eyeSlashTarget = showPassword ? 0d : 1d;
-        var eyeSlashAnimation = new DoubleAnimation(EyeSlash.Opacity, eyeSlashTarget, TimeSpan.FromMilliseconds(160))
+        var eyeSlashAnimation = new DoubleAnimation(EyeSlash.Opacity, eyeSlashTarget, AssistantMotion.StandardDuration)
         {
             EasingFunction = easing,
             FillBehavior = FillBehavior.Stop
@@ -310,7 +310,7 @@ public partial class MainWindow : Window
             EyeSlash.BeginAnimation(UIElement.OpacityProperty, null);
             EyeSlash.Opacity = eyeSlashTarget;
         };
-        var eyeOpenAnimation = new DoubleAnimation(EyeOpen.Opacity, 1, TimeSpan.FromMilliseconds(160))
+        var eyeOpenAnimation = new DoubleAnimation(EyeOpen.Opacity, 1, AssistantMotion.StandardDuration)
         {
             EasingFunction = easing,
             FillBehavior = FillBehavior.Stop
