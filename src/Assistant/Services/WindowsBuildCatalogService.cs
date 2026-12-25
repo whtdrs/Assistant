@@ -228,11 +228,18 @@ public sealed class WindowsBuildCatalogService
             build.Title = CleanTitle(heading.TextContent);
 
         var image = document.QuerySelectorAll("img")
-            .Select(element => element.GetAttribute("data-src")
-                ?? element.GetAttribute("data-lazy-src")
-                ?? element.GetAttribute("src"))
-            .FirstOrDefault(source => !string.IsNullOrWhiteSpace(source)
-                && !source.StartsWith("data:", StringComparison.OrdinalIgnoreCase));
+            .Select(element => new
+            {
+                Source = element.GetAttribute("data-src")
+                    ?? element.GetAttribute("data-lazy-src")
+                    ?? element.GetAttribute("src"),
+                Alt = element.GetAttribute("alt") ?? string.Empty
+            })
+            .Where(item => !string.IsNullOrWhiteSpace(item.Source)
+                && !item.Source.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(item => item.Alt.Contains("Рабочий стол MakuOS", StringComparison.OrdinalIgnoreCase))
+            .Select(item => item.Source)
+            .FirstOrDefault();
         if (!string.IsNullOrWhiteSpace(image)
             && Uri.TryCreate(new Uri(build.DetailsUrl), image, out var imageUri)
             && imageUri.Scheme == Uri.UriSchemeHttps
