@@ -177,14 +177,10 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <Border Width="46" Height="46" CornerRadius="13"
-                                        Background="#171020" BorderBrush="#30243B"
-                                        BorderThickness="1" VerticalAlignment="Center"
-                                        Margin="0,0,14,0">
-                                    <Image Source="{Binding IconUrl}" Width="30" Height="30"
-                                           Stretch="Uniform" HorizontalAlignment="Center"
-                                           VerticalAlignment="Center"/>
-                                </Border>
+                                <Image Grid.Column="0" Source="{Binding IconUrl}"
+                                       Width="42" Height="42" Margin="0,0,14,0"
+                                       Stretch="Uniform" VerticalAlignment="Center"
+                                       HorizontalAlignment="Center"/>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="{Binding Name}" Foreground="#E9D5FF"
                                                FontSize="14" FontWeight="SemiBold"/>
