@@ -160,7 +160,7 @@ public partial class WindowsBuildsPanel : UserControl
         if (card is null)
             return;
 
-        var duration = TimeSpan.FromMilliseconds(MotionDurationMs);
+        var duration = AssistantMotion.StandardDuration;
         var easing = new System.Windows.Media.Animation.CubicEase
         {
             EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut
@@ -390,7 +390,7 @@ public partial class WindowsBuildsPanel : UserControl
             }
 
             var fadeOut = new System.Windows.Media.Animation.DoubleAnimation(
-                1, 0, TimeSpan.FromMilliseconds(MotionDurationMs))
+                1, 0, AssistantMotion.StandardDuration)
             {
                 EasingFunction = new System.Windows.Media.Animation.CubicEase
                 {
@@ -398,7 +398,7 @@ public partial class WindowsBuildsPanel : UserControl
                 }
             };
             var slideOut = new System.Windows.Media.Animation.DoubleAnimation(
-                0, -8, TimeSpan.FromMilliseconds(MotionDurationMs))
+                0, -8, AssistantMotion.StandardDuration)
             {
                 EasingFunction = new System.Windows.Media.Animation.CubicEase
                 {
@@ -426,7 +426,7 @@ public partial class WindowsBuildsPanel : UserControl
         MainScrollViewer.UpdateLayout();
 
         var fadeIn = new System.Windows.Media.Animation.DoubleAnimation(
-            0, 1, TimeSpan.FromMilliseconds(MotionDurationMs))
+            0, 1, AssistantMotion.StandardDuration)
         {
             EasingFunction = new System.Windows.Media.Animation.CubicEase
             {
@@ -434,7 +434,7 @@ public partial class WindowsBuildsPanel : UserControl
             }
         };
         var slideIn = new System.Windows.Media.Animation.DoubleAnimation(
-            10, 0, TimeSpan.FromMilliseconds(MotionDurationMs))
+            10, 0, AssistantMotion.StandardDuration)
         {
             EasingFunction = new System.Windows.Media.Animation.CubicEase
             {
