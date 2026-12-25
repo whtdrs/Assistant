@@ -41,6 +41,14 @@ public partial class WindowsBuildsPanel : UserControl
         _catalogView = MainScrollViewer.Content as UIElement
             ?? throw new InvalidOperationException("Catalog view was not initialized.");
         BuildsItemsControl.ItemsSource = _allBuilds;
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.Escape && _imageViewerReturnContent is not null)
+            {
+                CloseImageViewer();
+                e.Handled = true;
+            }
+        };
         Unloaded += (_, _) =>
         {
             _refreshCancellation?.Cancel();
@@ -161,9 +169,39 @@ public partial class WindowsBuildsPanel : UserControl
         MainScrollViewer.Content = _detailView;
         MainScrollViewer.ScrollToTop();
 
-        var back = MakeButton("←  Все сборки", secondary: true);
+        var back = MakeButton("Все сборки", secondary: true);
+        back.Content = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = "‹",
+                    FontSize = 23,
+                    FontWeight = FontWeights.Light,
+                    Foreground = Brush("#D8B4FE"),
+                    Margin = new Thickness(0, -3, 9, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                },
+                new TextBlock
+                {
+                    Text = "Все сборки",
+                    FontSize = 12,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = Brush("#F5EFFA"),
+                    VerticalAlignment = VerticalAlignment.Center
+                }
+            }
+        };
+        back.Height = 42;
+        back.MinWidth = 142;
+        back.Padding = new Thickness(15, 0, 18, 0);
+        back.Background = Brush("#120D19");
+        back.BorderBrush = Brush("#49305F");
         back.HorizontalAlignment = HorizontalAlignment.Left;
-        back.Margin = new Thickness(0, 0, 0, 20);
+        back.Margin = new Thickness(0, 0, 0, 22);
         back.Click += (_, _) =>
         {
             _downloadCancellation?.Cancel();
