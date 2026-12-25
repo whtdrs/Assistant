@@ -26,9 +26,7 @@ public sealed class Tun2ProxyPackageInstaller
         AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
     }) { Timeout = TimeSpan.FromMinutes(2) };
 
-    private static readonly string RootPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "Vpn", "Tun2Proxy", "Packages");
+    private static readonly string RootPath = AppDataPaths.Cache("Vpn", "Tun2Proxy", "Packages");
 
     public async Task<(string Tun2ProxyArchivePath, string WintunArchivePath)> EnsurePackagesAvailableAsync(
         CancellationToken cancellationToken = default)
