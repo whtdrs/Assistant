@@ -113,8 +113,10 @@
                 </Border.Triggers>
                 <StackPanel>
                     <Grid Height="172" Margin="0,0,0,12">
-                        <Border CornerRadius="8" Background="#21152F" ClipToBounds="True">
-                            <Image Stretch="UniformToFill">
+                        <Border CornerRadius="10" Background="#21152F" ClipToBounds="True"
+                                SnapsToDevicePixels="True" UseLayoutRounding="True">
+                            <Image Stretch="UniformToFill" SnapsToDevicePixels="True"
+                                   RenderOptions.BitmapScalingMode="HighQuality">
                                 <Image.Source>
                                     <MultiBinding Converter="{StaticResource PlannedBuildImageConverter}">
                                         <Binding Path="ImageUrl"/>
