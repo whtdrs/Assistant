@@ -177,10 +177,24 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <Image Grid.Column="0" Source="{Binding IconUrl}"
-                                       Width="{Binding IconSize}" Height="{Binding IconSize}" Margin="0,0,14,0"
-                                       Stretch="Uniform" VerticalAlignment="Center"
-                                       HorizontalAlignment="Center"/>
+                                <Grid Grid.Column="0" Width="48" Height="48" Margin="0,0,14,0">
+                                    <Ellipse Width="44" Height="44" Fill="White" Visibility="Collapsed">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Name}" Value="Яндекс Браузер">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                    <Image Source="{Binding IconUrl}"
+                                           Width="{Binding IconSize}" Height="{Binding IconSize}"
+                                           Stretch="Uniform" VerticalAlignment="Center"
+                                           HorizontalAlignment="Center"/>
+                                </Grid>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="{Binding Name}" Foreground="#E9D5FF"
                                                FontSize="14" FontWeight="SemiBold"/>
