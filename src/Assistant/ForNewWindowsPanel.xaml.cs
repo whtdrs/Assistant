@@ -110,11 +110,21 @@ public partial class ForNewWindowsPanel : UserControl
 
         try
         {
-            await _packageService.InstallAsync(package);
+            var exitCode = await _packageService.InstallAsync(package);
             button.Content = "Готово";
-            InstallStatusText.Text = package.PackageId == "Assistant.DotNetFramework35"
-                ? " .NET Framework 3.5 установлен или уже присутствует в системе. При необходимости перезагрузите Windows."
-                : "WinGet завершил установку успешно: " + package.Name + ".";
+
+            if (exitCode is 3010 or 1641)
+            {
+                InstallStatusText.Text = $"{package.Name}: установка завершена. Для применения изменений требуется перезагрузка Windows.";
+            }
+            else if (package.PackageId == "Assistant.DotNetFramework35")
+            {
+                InstallStatusText.Text = ".NET Framework 3.5 установлен или уже присутствует в системе.";
+            }
+            else
+            {
+                InstallStatusText.Text = $"WinGet завершил установку успешно: {package.Name}.";
+            }
         }
         catch (System.ComponentModel.Win32Exception)
         {

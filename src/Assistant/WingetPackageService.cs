@@ -90,6 +90,10 @@ public sealed class WingetPackageService
     public async Task<int> InstallAsync(WingetPackage package)
     {
         ArgumentNullException.ThrowIfNull(package);
+
+        if (package.PackageId == "Assistant.DotNetFramework35")
+            return await DotNetFramework35Installer.InstallAsync().ConfigureAwait(false);
+
         if (string.IsNullOrWhiteSpace(package.PackageId) ||
             package.PackageId.Contains(' ') ||
             package.PackageId.StartsWith('-'))
