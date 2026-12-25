@@ -150,6 +150,30 @@ public partial class WindowsBuildsPanel : UserControl
         ArchiveBuildsItemsControl.ItemsSource = _allBuilds.Where(x => x.Group == WindowsBuildGroup.Archive).ToList();
     }
 
+    private void BuildCover_TargetUpdated(object sender, System.Windows.Data.DataTransferEventArgs e)
+    {
+        if (sender is not Image image ||
+            image.DataContext is not WindowsBuildInfo { StatusLabel: "СКОРО" } ||
+            image.Source is not BitmapSource source)
+            return;
+
+        try
+        {
+            var grayscale = new FormatConvertedBitmap();
+            grayscale.BeginInit();
+            grayscale.Source = source;
+            grayscale.DestinationFormat = PixelFormats.Gray8;
+            grayscale.EndInit();
+            grayscale.Freeze();
+            image.Source = grayscale;
+            image.Opacity = 0.88;
+        }
+        catch
+        {
+            // Keep the original cover if WPF cannot convert this image source.
+        }
+    }
+
     private async void BuildCard_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: WindowsBuildInfo build })
