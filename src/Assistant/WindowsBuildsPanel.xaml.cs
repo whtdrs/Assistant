@@ -29,6 +29,9 @@ public partial class WindowsBuildsPanel : UserControl
     private WindowsBuildInfo? _selectedBuild;
     private ProgressBar? _downloadProgress;
     private TextBlock? _downloadStatus;
+    private List<Uri> _galleryImageUris = [];
+    private int _galleryImageIndex;
+    private UIElement? _imageViewerReturnContent;
 
     public WindowsBuildsPanel()
     {
@@ -182,6 +185,8 @@ public partial class WindowsBuildsPanel : UserControl
 
         var galleryTitle = MakeHeading("Галерея сборки");
         _detailView.Children.Add(galleryTitle);
+        _galleryImageUris = [];
+        _galleryImageIndex = 0;
         var galleryItems = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -194,6 +199,14 @@ public partial class WindowsBuildsPanel : UserControl
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             PanningMode = System.Windows.Controls.PanningMode.HorizontalOnly,
             MaxHeight = 450
+        };
+        gallery.PreviewMouseWheel += (_, e) =>
+        {
+            if (Math.Abs(e.Delta) > 0)
+            {
+                gallery.ScrollToHorizontalOffset(gallery.HorizontalOffset - e.Delta);
+                e.Handled = true;
+            }
         };
         _detailView.Children.Add(gallery);
         var loading = MakeParagraph("Загружаю описание и оригинальные скриншоты рабочего стола…");
@@ -240,21 +253,38 @@ public partial class WindowsBuildsPanel : UserControl
                 .DistinctBy(uri => uri!.AbsoluteUri)
                 .ToList();
 
-            foreach (var imageUri in screenshots)
+            _galleryImageUris = screenshots.Select(uri => uri!).ToList();
+            for (var imageIndex = 0; imageIndex < _galleryImageUris.Count; imageIndex++)
             {
+                var capturedIndex = imageIndex;
+                var bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.UriSource = _galleryImageUris[capturedIndex];
+                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.EndInit();
+                bitmap.Freeze();
+
                 var image = new Image
                 {
-                    Source = new BitmapImage(imageUri!),
+                    Source = bitmap,
                     Stretch = Stretch.Uniform,
                     Width = 520,
-                    Height = 292
+                    Height = 292,
+                    Cursor = System.Windows.Input.Cursors.Hand
                 };
                 var frame = new Border
                 {
                     Background = Brush("#100B17"), BorderBrush = Brush("#49305F"),
                     BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(13),
                     Padding = new Thickness(7), Margin = new Thickness(0, 0, 12, 12),
-                    Child = image
+                    Child = image,
+                    Cursor = System.Windows.Input.Cursors.Hand,
+                    ToolTip = "Открыть изображение"
+                };
+                frame.MouseLeftButtonUp += (_, e) =>
+                {
+                    e.Handled = true;
+                    ShowImageViewer(capturedIndex);
                 };
                 galleryItems.Children.Add(frame);
             }
@@ -347,6 +377,92 @@ public partial class WindowsBuildsPanel : UserControl
 
         if (focusDownloads)
             downloadHeading.BringIntoView();
+    }
+
+    private void ShowImageViewer(int index)
+    {
+        if (_galleryImageUris.Count == 0 || index < 0 || index >= _galleryImageUris.Count)
+            return;
+
+        _galleryImageIndex = index;
+        _imageViewerReturnContent = MainScrollViewer.Content as UIElement;
+        var root = new Grid { Background = Brush("#F5000000") };
+        var image = new Image { Stretch = Stretch.Uniform, Margin = new Thickness(72, 58, 72, 64) };
+        var counter = new TextBlock
+        {
+            Foreground = Brush("#E9D5FF"), FontSize = 12, FontWeight = FontWeights.SemiBold,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(0, 0, 0, 24)
+        };
+        void UpdateImage()
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.UriSource = _galleryImageUris[_galleryImageIndex];
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.EndInit();
+            bitmap.Freeze();
+            image.Source = bitmap;
+            counter.Text = $"{_galleryImageIndex + 1} / {_galleryImageUris.Count}";
+        }
+
+        Button MakeViewerButton(string content, HorizontalAlignment alignment, Action click)
+        {
+            var button = MakeButton(content, secondary: true);
+            button.HorizontalAlignment = alignment;
+            button.VerticalAlignment = VerticalAlignment.Center;
+            button.Margin = new Thickness(18);
+            button.Click += (_, _) => click();
+            return button;
+        }
+
+        var close = MakeButton("✕", secondary: true);
+        close.Width = 42;
+        close.Height = 42;
+        close.HorizontalAlignment = HorizontalAlignment.Right;
+        close.VerticalAlignment = VerticalAlignment.Top;
+        close.Margin = new Thickness(0, 18, 18, 0);
+        close.Click += (_, _) => CloseImageViewer();
+        root.Children.Add(image);
+        root.Children.Add(counter);
+        root.Children.Add(MakeViewerButton("‹", HorizontalAlignment.Left, () =>
+        {
+            _galleryImageIndex = (_galleryImageIndex - 1 + _galleryImageUris.Count) % _galleryImageUris.Count;
+            UpdateImage();
+        }));
+        root.Children.Add(MakeViewerButton("›", HorizontalAlignment.Right, () =>
+        {
+            _galleryImageIndex = (_galleryImageIndex + 1) % _galleryImageUris.Count;
+            UpdateImage();
+        }));
+        root.Children.Add(close);
+        root.KeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.Escape) CloseImageViewer();
+            else if (e.Key == System.Windows.Input.Key.Left)
+            {
+                _galleryImageIndex = (_galleryImageIndex - 1 + _galleryImageUris.Count) % _galleryImageUris.Count;
+                UpdateImage();
+            }
+            else if (e.Key == System.Windows.Input.Key.Right)
+            {
+                _galleryImageIndex = (_galleryImageIndex + 1) % _galleryImageUris.Count;
+                UpdateImage();
+            }
+        };
+        root.Focusable = true;
+        MainScrollViewer.Content = root;
+        root.Focus();
+        UpdateImage();
+    }
+
+    private void CloseImageViewer()
+    {
+        if (_imageViewerReturnContent is not null)
+        {
+            MainScrollViewer.Content = _imageViewerReturnContent;
+            _imageViewerReturnContent = null;
+        }
     }
 
     private async Task DownloadInsideAppAsync(WindowsBuildDownload source)
