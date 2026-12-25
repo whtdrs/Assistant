@@ -156,7 +156,7 @@ public partial class WindowsBuildsPanel : UserControl
             QueuePlannedCoverFilter(image);
     }
 
-    private void BuildCover_SourceUpdated(object sender, System.Windows.Data.DataTransferEventArgs e)
+    private void BuildCover_TargetUpdated(object sender, System.Windows.Data.DataTransferEventArgs e)
     {
         if (sender is Image image)
             QueuePlannedCoverFilter(image);
@@ -167,58 +167,25 @@ public partial class WindowsBuildsPanel : UserControl
         if (image.DataContext is not WindowsBuildInfo { Group: WindowsBuildGroup.Planned })
             return;
 
-        // WPF can assign the BitmapImage before its network download has completed.
-        // Wait for DownloadCompleted so every cover receives the same treatment.
         if (image.Source is BitmapImage bitmap && bitmap.IsDownloading)
         {
-            bitmap.DownloadCompleted -= PlannedCoverDownloadCompleted;
-            bitmap.DownloadCompleted += PlannedCoverDownloadCompleted;
+            // Keep the image control with this exact download. The event fires after
+            // WPF has received the bytes, unlike SourceUpdated (which is target-to-source).
+            EventHandler completed = null!;
+            completed = (_, _) =>
+            {
+                bitmap.DownloadCompleted -= completed;
+                image.Dispatcher.BeginInvoke(
+                    System.Windows.Threading.DispatcherPriority.Render,
+                    new Action(() => ApplyPlannedCoverFilter(image)));
+            };
+            bitmap.DownloadCompleted += completed;
             return;
         }
 
         image.Dispatcher.BeginInvoke(
-            System.Windows.Threading.DispatcherPriority.Loaded,
+            System.Windows.Threading.DispatcherPriority.Render,
             new Action(() => ApplyPlannedCoverFilter(image)));
-    }
-
-    private static void PlannedCoverDownloadCompleted(object? sender, EventArgs e)
-    {
-        if (sender is not BitmapImage bitmap)
-            return;
-
-        bitmap.DownloadCompleted -= PlannedCoverDownloadCompleted;
-        foreach (var image in FindVisualImages(bitmap))
-            image.Dispatcher.BeginInvoke(
-                System.Windows.Threading.DispatcherPriority.Loaded,
-                new Action(() => ApplyPlannedCoverFilter(image)));
-    }
-
-    private static IEnumerable<Image> FindVisualImages(BitmapImage source)
-    {
-        // DownloadCompleted is shared by WPF's image cache. Locate every visible
-        // image control using this source so duplicate covers are filtered as well.
-        foreach (var window in Application.Current.Windows.OfType<Window>())
-        {
-            foreach (var image in FindVisualChildren<Image>(window))
-            {
-                if (ReferenceEquals(image.Source, source) &&
-                    image.DataContext is WindowsBuildInfo { Group: WindowsBuildGroup.Planned })
-                    yield return image;
-            }
-        }
-    }
-
-    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject root) where T : DependencyObject
-    {
-        var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
-        for (var index = 0; index < count; index++)
-        {
-            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, index);
-            if (child is T match)
-                yield return match;
-            foreach (var descendant in FindVisualChildren<T>(child))
-                yield return descendant;
-        }
     }
 
     private static void ApplyPlannedCoverFilter(Image image)
@@ -230,11 +197,7 @@ public partial class WindowsBuildsPanel : UserControl
 
         try
         {
-            var grayscale = new FormatConvertedBitmap();
-            grayscale.BeginInit();
-            grayscale.Source = source;
-            grayscale.DestinationFormat = PixelFormats.Gray8;
-            grayscale.EndInit();
+            var grayscale = new FormatConvertedBitmap(source, PixelFormats.Gray8, null, 0);
             grayscale.Freeze();
             image.Source = grayscale;
             image.Tag = grayscale;
@@ -242,7 +205,7 @@ public partial class WindowsBuildsPanel : UserControl
         }
         catch
         {
-            // Keep the original cover if WPF cannot convert this image source.
+            // Preserve the original image if WPF cannot convert this source.
         }
     }
 
