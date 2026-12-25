@@ -198,7 +198,8 @@ public partial class WindowsBuildsPanel : UserControl
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             PanningMode = System.Windows.Controls.PanningMode.HorizontalOnly,
-            MaxHeight = 450
+            MaxHeight = 450,
+            Focusable = false
         };
         gallery.PreviewMouseWheel += (_, e) =>
         {
@@ -208,7 +209,20 @@ public partial class WindowsBuildsPanel : UserControl
                 e.Handled = true;
             }
         };
-        _detailView.Children.Add(gallery);
+
+        var galleryFrame = new Grid { ClipToBounds = true };
+        galleryFrame.Children.Add(gallery);
+        var previousImage = MakeGalleryArrow("‹", HorizontalAlignment.Left);
+        previousImage.Margin = new Thickness(10, 0, 0, 0);
+        previousImage.Click += (_, _) =>
+            gallery.ScrollToHorizontalOffset(Math.Max(0, gallery.HorizontalOffset - 544));
+        var nextImage = MakeGalleryArrow("›", HorizontalAlignment.Right);
+        nextImage.Margin = new Thickness(0, 0, 10, 0);
+        nextImage.Click += (_, _) =>
+            gallery.ScrollToHorizontalOffset(Math.Min(gallery.ScrollableWidth, gallery.HorizontalOffset + 544));
+        galleryFrame.Children.Add(previousImage);
+        galleryFrame.Children.Add(nextImage);
+        _detailView.Children.Add(galleryFrame);
         var loading = MakeParagraph("Загружаю описание и оригинальные скриншоты рабочего стола…");
         _detailView.Children.Add(loading);
 
@@ -577,15 +591,65 @@ public partial class WindowsBuildsPanel : UserControl
         return "MakuOS-download.iso";
     }
 
-    private static Button MakeButton(string label, bool secondary = true) => new()
+    private static Button MakeButton(string label, bool secondary = true)
     {
-        Content = label, Height = 38, Padding = new Thickness(16, 0, 16, 0),
-        Background = Brush(secondary ? "#171020" : "#7136D9"),
-        Foreground = Brush("#F5EFFA"), BorderBrush = Brush("#49305F"),
-        BorderThickness = new Thickness(1), FontSize = 11, FontWeight = FontWeights.SemiBold,
-        Cursor = System.Windows.Input.Cursors.Hand, Focusable = false,
-        HorizontalContentAlignment = HorizontalAlignment.Center
-    };
+        var background = secondary ? "#171020" : "#7136D9";
+        var button = new Button
+        {
+            Content = label,
+            Height = 40,
+            Padding = new Thickness(17, 0, 17, 0),
+            Background = Brush(background),
+            Foreground = Brush("#F5EFFA"),
+            BorderBrush = Brush(secondary ? "#49305F" : "#8754D6"),
+            BorderThickness = new Thickness(1),
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
+            Cursor = System.Windows.Input.Cursors.Hand,
+            Focusable = false,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            SnapsToDevicePixels = true
+        };
+
+        var borderFactory = new FrameworkElementFactory(typeof(Border));
+        borderFactory.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+        borderFactory.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Control.BorderBrushProperty));
+        borderFactory.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Control.BorderThicknessProperty));
+        borderFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(9));
+        var contentFactory = new FrameworkElementFactory(typeof(ContentPresenter));
+        contentFactory.SetValue(ContentPresenter.ContentProperty, new TemplateBindingExtension(ContentControl.ContentProperty));
+        contentFactory.SetValue(ContentPresenter.ContentTemplateProperty, new TemplateBindingExtension(ContentControl.ContentTemplateProperty));
+        contentFactory.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        contentFactory.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        borderFactory.AppendChild(contentFactory);
+
+        var template = new ControlTemplate(typeof(Button)) { VisualTree = borderFactory };
+        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+        hover.Setters.Add(new Setter(Control.BackgroundProperty, Brush(secondary ? "#302044" : "#8750E8")));
+        hover.Setters.Add(new Setter(Control.BorderBrushProperty, Brush("#A879F2")));
+        template.Triggers.Add(hover);
+        var pressed = new Trigger { Property = Button.IsPressedProperty, Value = true };
+        pressed.Setters.Add(new Setter(Control.BackgroundProperty, Brush("#4A2674")));
+        template.Triggers.Add(pressed);
+        button.Template = template;
+        return button;
+    }
+
+    private static Button MakeGalleryArrow(string glyph, HorizontalAlignment alignment)
+    {
+        var button = MakeButton(glyph, secondary: true);
+        button.Width = 42;
+        button.Height = 54;
+        button.Padding = new Thickness(0);
+        button.FontSize = 27;
+        button.FontWeight = FontWeights.Normal;
+        button.HorizontalAlignment = alignment;
+        button.VerticalAlignment = VerticalAlignment.Center;
+        button.Opacity = 0.96;
+        button.ToolTip = glyph == "‹" ? "Предыдущие скриншоты" : "Следующие скриншоты";
+        return button;
+    }
 
     private static TextBlock MakeHeading(string text) => new()
     {
