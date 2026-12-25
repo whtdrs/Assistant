@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using System.ComponentModel;
+using System.Windows.Data;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -62,9 +64,23 @@ public partial class ForNewWindowsPanel : UserControl
             _ => "Утилиты, инструменты и программы для настройки Windows и ПК."
         };
 
-        PackagesItemsControl.ItemsSource = WingetPackageService.Packages
+        var packages = WingetPackageService.Packages
             .Where(package => package.Category == _selectedCategory)
             .ToList();
+
+        if (_selectedCategory == "Библиотеки")
+        {
+            var groupedPackages = new ListCollectionView(packages);
+            groupedPackages.GroupDescriptions.Add(
+                new PropertyGroupDescription(nameof(WingetPackage.Section)));
+            PackagesItemsControl.ItemsPanel = (ItemsPanelTemplate)FindResource("PackageSectionsPanel");
+            PackagesItemsControl.ItemsSource = groupedPackages;
+        }
+        else
+        {
+            PackagesItemsControl.ItemsPanel = (ItemsPanelTemplate)FindResource("PackageGridPanel");
+            PackagesItemsControl.ItemsSource = packages;
+        }
     }
 
     private async void InstallPackage_Click(object sender, RoutedEventArgs e)

@@ -101,6 +101,13 @@
             </Setter>
         </Style>
 
+                <ItemsPanelTemplate x:Key="PackageGridPanel">
+            <UniformGrid Columns="2"/>
+        </ItemsPanelTemplate>
+        <ItemsPanelTemplate x:Key="PackageSectionsPanel">
+            <StackPanel/>
+        </ItemsPanelTemplate>
+
         <Style x:Key="PackageCardStyle" TargetType="Border">
             <Setter Property="Background" Value="#0B0810"/>
             <Setter Property="BorderBrush" Value="#30243B"/>
@@ -154,6 +161,22 @@
                         <UniformGrid Columns="2"/>
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
+                <ItemsControl.GroupStyle>
+                    <GroupStyle>
+                        <GroupStyle.HeaderTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Name}" Foreground="#E9D5FF"
+                                           FontSize="16" FontWeight="SemiBold"
+                                           Margin="2,18,0,12"/>
+                            </DataTemplate>
+                        </GroupStyle.HeaderTemplate>
+                        <GroupStyle.Panel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2"/>
+                            </ItemsPanelTemplate>
+                        </GroupStyle.Panel>
+                    </GroupStyle>
+                </ItemsControl.GroupStyle>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Border Style="{StaticResource PackageCardStyle}">

@@ -27,3 +27,19 @@ All assets are bundled locally; the catalog does not load icons from the network
 - NVIDIA PhysX: PhysX by NVIDIA wordmark sourced from Academy Software Foundation's hosted logo collection: https://github.com/AcademySoftwareFoundation/aswf-landscape/blob/12334e095679bc6af43a25e9fe9240e11e71d5ba/hosted_logos/physx.svg
 
 Vector paths are embedded in the package catalog and rendered locally by WPF. No logo is downloaded at runtime.
+
+
+## Additional library package manifests
+
+The following package identifiers were checked against the community WinGet manifest repository:
+
+- Visual C++ 2005 x86: https://github.com/microsoft/winget-pkgs/tree/master/manifests/m/Microsoft/VCRedist/2005
+- Visual C++ 2005 x64: https://github.com/microsoft/winget-pkgs/tree/master/manifests/m/Microsoft/VCRedist/2005
+- .NET Desktop Runtime 9: https://github.com/microsoft/winget-pkgs/tree/master/manifests/m/Microsoft/DotNet/DesktopRuntime/9
+- .NET Desktop Runtime 6: https://github.com/microsoft/winget-pkgs/tree/master/manifests/m/Microsoft/DotNet/DesktopRuntime/6
+- Edge WebView2 Runtime: https://github.com/microsoft/winget-pkgs/tree/master/manifests/m/Microsoft/EdgeWebView2Runtime
+- Windows App Runtime 1.8: https://github.com/microsoft/winget-pkgs/tree/master/manifests/m/Microsoft/WindowsAppRuntime/1.8
+- Microsoft VCLibs Desktop 14: https://github.com/microsoft/winget-pkgs/tree/master/manifests/m/Microsoft/VCLibs/Desktop/14
+- Eclipse Temurin JRE 21: https://github.com/microsoft/winget-pkgs/tree/master/manifests/e/EclipseAdoptium/Temurin/21/JRE
+
+The .NET 6 and .NET 9 entries are explicitly marked as out-of-support compatibility runtimes; they are not recommended for new applications.
