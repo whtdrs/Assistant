@@ -429,7 +429,7 @@ public partial class WindowsBuildsPanel : UserControl
                 }
             }
 
-            var pageDownloads = ExtractDownloadLinks(html, document, pageUri);
+            var pageDownloads = ExtractDownloadLinks(document, pageUri);
 
             var sources = (pageDownloads.Count > 0 ? pageDownloads : build.Downloads)
                 .Where(x => IsSupportedDownloadHost(x.Url))
@@ -965,50 +965,90 @@ public partial class WindowsBuildsPanel : UserControl
         return dialog.ShowDialog() == true;
     }
 
-    private static List<WindowsBuildDownload> ExtractDownloadLinks(string html, AngleSharp.Dom.IDocument document, Uri pageUri)
+    private static List<WindowsBuildDownload> ExtractDownloadLinks(AngleSharp.Dom.IDocument document, Uri pageUri)
     {
         var result = new List<WindowsBuildDownload>();
-        var candidates = new List<(string Url, string LabelText)>();
-        foreach (var element in document.QuerySelectorAll("a[href],a[data-href],a[data-url],button[data-href],button[data-url],[data-download-url],[onclick]"))
+        var candidates = new List<(string Url, string LabelText, string SectionHeading)>();
+        var activeHeading = string.Empty;
+
+        // Walk the document in source order so each download link stays associated
+        // with its own section (for example, Defender enabled / disabled).
+        foreach (var element in document.QuerySelectorAll(
+            "h1,h2,h3,a[href],a[data-href],a[data-url],button[data-href],button[data-url],[data-download-url],[onclick]"))
         {
+            if (element.TagName is "H1" or "H2" or "H3")
+            {
+                activeHeading = Clean(element.TextContent);
+                continue;
+            }
+
             var labelText = Clean($"{element.TextContent} {element.GetAttribute("aria-label")} {element.GetAttribute("title")} {element.QuerySelector("img")?.GetAttribute("alt")}");
             foreach (var attribute in new[] { "href", "data-href", "data-url", "data-download-url", "onclick" })
             {
                 var value = element.GetAttribute(attribute);
                 if (string.IsNullOrWhiteSpace(value)) continue;
-                var decoded = value.Replace("\\/", "/", StringComparison.Ordinal).Replace("\\u0026", "&", StringComparison.OrdinalIgnoreCase).Replace("&amp;", "&", StringComparison.OrdinalIgnoreCase);
+
+                var decoded = value.Replace("\\/", "/", StringComparison.Ordinal)
+                    .Replace("\\u0026", "&", StringComparison.OrdinalIgnoreCase)
+                    .Replace("&amp;", "&", StringComparison.OrdinalIgnoreCase);
                 var matches = Regex.Matches(decoded, @"https?://[^\s""'<>)]+", RegexOptions.IgnoreCase);
+
                 if (matches.Count > 0)
-                    foreach (Match match in matches) candidates.Add((match.Value.TrimEnd('.', ',', ';'), labelText));
+                {
+                    foreach (Match match in matches)
+                        candidates.Add((match.Value.TrimEnd('.', ',', ';'), labelText, activeHeading));
+                }
                 else if (attribute != "onclick" && Uri.TryCreate(pageUri, decoded, out var resolved))
-                    candidates.Add((resolved.AbsoluteUri, labelText));
+                {
+                    candidates.Add((resolved.AbsoluteUri, labelText, activeHeading));
+                }
             }
         }
-        var embedded = Regex.Matches(html.Replace("\\/", "/", StringComparison.Ordinal).Replace("\\u0026", "&", StringComparison.OrdinalIgnoreCase), @"https?://[^\s""'<>)]+", RegexOptions.IgnoreCase);
-        foreach (Match match in embedded) candidates.Add((match.Value.TrimEnd('.', ',', ';'), string.Empty));
+
         foreach (var candidate in candidates)
         {
-            if (!Uri.TryCreate(pageUri, candidate.Url, out var uri) || uri.Scheme != Uri.UriSchemeHttps) continue;
-            var label = GetDownloadLabel(uri, candidate.LabelText);
-            if (label is not null) result.Add(new WindowsBuildDownload { Label = label, Url = uri.AbsoluteUri });
+            if (!Uri.TryCreate(pageUri, candidate.Url, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+                continue;
+
+            var label = GetDownloadLabel(uri, candidate.LabelText, candidate.SectionHeading);
+            if (label is not null)
+                result.Add(new WindowsBuildDownload { Label = label, Url = uri.AbsoluteUri });
         }
-        return result.GroupBy(x => x.Url, StringComparer.OrdinalIgnoreCase).Select(x => x.First()).ToList();
+
+        return result
+            .GroupBy(x => x.Url, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First())
+            .ToList();
     }
 
-    private static string? GetDownloadLabel(Uri uri, string anchorText)
+    private static string? GetDownloadLabel(Uri uri, string anchorText, string sectionHeading)
     {
         var host = uri.Host.ToLowerInvariant();
-        if (host == "t.me" || host.EndsWith(".t.me", StringComparison.OrdinalIgnoreCase) || host.Contains("telegram.me", StringComparison.OrdinalIgnoreCase) || host.Contains("telegram.org", StringComparison.OrdinalIgnoreCase)) return null;
-        if (host.Contains("pixeldrain")) return "Скачать с PixelDrain";
-        if (host.Contains("mediafire")) return "Скачать с MediaFire";
-        if (host.Contains("mega.nz") || host.Contains("mega.co.nz")) return "Скачать с MEGA";
-        if (host is "drive.google.com" or "docs.google.com" || host.EndsWith(".googleusercontent.com", StringComparison.OrdinalIgnoreCase)) return "Скачать с Google Drive";
-        if (Regex.IsMatch(anchorText, @"(^|\s)скачать(\s|$)|(^|\s)download(\s|$)", RegexOptions.IgnoreCase))
-        {
-            var displayHost = host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? host[4..] : host;
-            return "Скачать с " + displayHost;
-        }
-        return null;
+        if (host == "t.me" || host.EndsWith(".t.me", StringComparison.OrdinalIgnoreCase) ||
+            host.Contains("telegram.me", StringComparison.OrdinalIgnoreCase) ||
+            host.Contains("telegram.org", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        string? provider = null;
+        if (host.Contains("pixeldrain")) provider = "PixelDrain";
+        else if (host.Contains("mediafire")) provider = "MediaFire";
+        else if (host.Contains("mega.nz") || host.Contains("mega.co.nz")) provider = "MEGA";
+        else if (host is "drive.google.com" or "docs.google.com" ||
+                 host.EndsWith(".googleusercontent.com", StringComparison.OrdinalIgnoreCase))
+            provider = "Google Drive";
+        else if (Regex.IsMatch(anchorText, @"(^|\s)скачать(\s|$)|(^|\s)download(\s|$)", RegexOptions.IgnoreCase))
+            provider = host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? host[4..] : host;
+
+        if (provider is null)
+            return null;
+
+        var variant = sectionHeading.Contains("без Windows Defender", StringComparison.OrdinalIgnoreCase)
+            ? " · без Defender"
+            : sectionHeading.Contains("с Windows Defender", StringComparison.OrdinalIgnoreCase)
+                ? " · с Defender"
+                : string.Empty;
+
+        return "Скачать с " + provider + variant;
     }
 
     private static bool IsMegaHost(string url) =>
