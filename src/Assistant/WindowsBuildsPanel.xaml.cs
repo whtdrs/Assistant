@@ -433,7 +433,11 @@ public partial class WindowsBuildsPanel : UserControl
 
             var sources = (pageDownloads.Count > 0 ? pageDownloads : build.Downloads)
                 .Where(x => IsSupportedDownloadHost(x.Url))
-                .DistinctBy(x => x.Url)
+                // The same provider URL can legitimately be reused by separate editions
+                // (for example, Defender enabled/disabled). Deduplicate only within a
+                // single website section, never across different download headings.
+                .GroupBy(x => $"{Clean(x.SectionTitle)}\u001f{x.Url}", StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First())
                 .ToList();
             if (sources.Count == 0)
             {
@@ -456,7 +460,9 @@ public partial class WindowsBuildsPanel : UserControl
             {
                 BuildDownloadButtons(
                     downloadButtons,
-                    build.Downloads.Where(x => IsSupportedDownloadHost(x.Url)).DistinctBy(x => x.Url).ToList(),
+                    build.Downloads.Where(x => IsSupportedDownloadHost(x.Url))
+                        .GroupBy(x => $"{Clean(x.SectionTitle)}\u001f{x.Url}", StringComparer.OrdinalIgnoreCase)
+                        .Select(group => group.First()).ToList(),
                     build.Title);
             }
         }
@@ -969,7 +975,12 @@ public partial class WindowsBuildsPanel : UserControl
         {
             if (element.TagName is "H1" or "H2" or "H3")
             {
-                activeHeading = Clean(element.TextContent);
+                var headingText = Clean(element.TextContent);
+                // Keep the most recent download heading while traversing the DOM.
+                // Unrelated headings (changes, settings, removed apps, etc.) must not
+                // overwrite the heading that owns the next provider links.
+                if (headingText.StartsWith("Скачать", StringComparison.OrdinalIgnoreCase))
+                    activeHeading = headingText;
                 continue;
             }
 
