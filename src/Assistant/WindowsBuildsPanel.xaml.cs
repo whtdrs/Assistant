@@ -29,7 +29,9 @@ public partial class WindowsBuildsPanel : UserControl
     private WindowsBuildInfo? _selectedBuild;
     private ProgressBar? _downloadProgress;
     private TextBlock? _downloadStatus;
+    private static readonly SemaphoreSlim GalleryLoadLimiter = new(4, 4);
     private List<Uri> _galleryImageUris = [];
+    private List<Task<BitmapImage?>> _galleryImageTasks = [];
     private int _galleryImageIndex;
     private UIElement? _imageViewerReturnContent;
 
@@ -256,21 +258,21 @@ public partial class WindowsBuildsPanel : UserControl
                 .ToList();
 
             _galleryImageUris = screenshots.Select(uri => uri!).ToList();
+            _galleryImageTasks = _galleryImageUris
+                .Select(uri => LoadGalleryBitmapSafelyAsync(uri))
+                .ToList();
+
             for (var imageIndex = 0; imageIndex < _galleryImageUris.Count; imageIndex++)
             {
                 var capturedIndex = imageIndex;
-                BitmapImage? bitmap = null;
-                try { bitmap = await LoadGalleryBitmapAsync(_galleryImageUris[capturedIndex]); }
-                catch { /* One unavailable screenshot must not break the build details page. */ }
-
                 var image = new Image
                 {
-                    Source = bitmap,
                     Stretch = Stretch.Uniform,
                     Width = 520,
                     Height = 292,
                     Cursor = System.Windows.Input.Cursors.Hand
                 };
+                _ = SetGalleryThumbnailAsync(image, capturedIndex);
                 var frame = new Border
                 {
                     Background = Brush("#100B17"), BorderBrush = Brush("#49305F"),
@@ -378,6 +380,58 @@ public partial class WindowsBuildsPanel : UserControl
             downloadHeading.BringIntoView();
     }
 
+    private static async Task<BitmapImage?> LoadGalleryBitmapSafelyAsync(Uri uri)
+    {
+        await GalleryLoadLimiter.WaitAsync();
+        try { return await LoadGalleryBitmapAsync(uri); }
+        catch { return null; }
+        finally { GalleryLoadLimiter.Release(); }
+    }
+
+    private static async Task SetGalleryThumbnailAsync(Image image, int index)
+    {
+        if (index < 0) return;
+        // The image task is created once and shared by the thumbnail and full-screen viewer.
+        var owner = Window.GetWindow(image);
+        if (owner is null) return;
+        try
+        {
+            var panel = FindAncestorPanel(image);
+            if (panel is null) return;
+            var bitmap = await panel._galleryImageTasks[index];
+            image.Source = bitmap;
+        }
+        catch { }
+    }
+
+    private async Task UpdateViewerImageAsync(int index, Image image, TextBlock counter)
+    {
+        try
+        {
+            var bitmap = await _galleryImageTasks[index];
+            if (index != _galleryImageIndex) return;
+            image.Source = bitmap;
+            counter.Text = bitmap is null
+                ? $"Не удалось загрузить изображение  ·  {index + 1} / {_galleryImageUris.Count}"
+                : $"{index + 1} / {_galleryImageUris.Count}";
+        }
+        catch
+        {
+            if (index == _galleryImageIndex)
+                counter.Text = $"Не удалось загрузить изображение  ·  {index + 1} / {_galleryImageUris.Count}";
+        }
+    }
+
+    private static WindowsBuildsPanel? FindAncestorPanel(DependencyObject? element)
+    {
+        while (element is not null)
+        {
+            if (element is WindowsBuildsPanel panel) return panel;
+            element = VisualTreeHelper.GetParent(element);
+        }
+        return null;
+    }
+
     private static async Task<BitmapImage> LoadGalleryBitmapAsync(Uri uri)
     {
         var bytes = await Http.GetByteArrayAsync(uri);
@@ -406,20 +460,19 @@ public partial class WindowsBuildsPanel : UserControl
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
             Margin = new Thickness(0, 0, 0, 24)
         };
-        async void UpdateImage()
+        void UpdateImage()
         {
             var requestedIndex = _galleryImageIndex;
-            counter.Text = $"Загрузка изображения…  {requestedIndex + 1} / {_galleryImageUris.Count}";
-            try
+            if (_galleryImageTasks[requestedIndex].IsCompletedSuccessfully)
             {
-                image.Source = await LoadGalleryBitmapAsync(_galleryImageUris[requestedIndex]);
-                if (requestedIndex != _galleryImageIndex) return;
-                counter.Text = $"{_galleryImageIndex + 1} / {_galleryImageUris.Count}";
+                image.Source = _galleryImageTasks[requestedIndex].Result;
+                counter.Text = $"{requestedIndex + 1} / {_galleryImageUris.Count}";
+                return;
             }
-            catch (Exception ex)
-            {
-                counter.Text = $"Не удалось загрузить изображение: {ex.Message}";
-            }
+
+            image.Source = null;
+            counter.Text = $"Подготавливаем изображение…  {requestedIndex + 1} / {_galleryImageUris.Count}";
+            _ = UpdateViewerImageAsync(requestedIndex, image, counter);
         }
 
         Button MakeViewerGlyph(string content, HorizontalAlignment alignment, Action click, bool top = false)
@@ -455,7 +508,20 @@ public partial class WindowsBuildsPanel : UserControl
         }
 
         var close = MakeViewerGlyph("×", HorizontalAlignment.Left, CloseImageViewer, top: true);
+        close.Background = Brush("#171020");
+        close.BorderBrush = Brush("#49305F");
+        close.BorderThickness = new Thickness(1);
         close.ToolTip = "Закрыть просмотр";
+        var closeBorder = new FrameworkElementFactory(typeof(Border));
+        closeBorder.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+        closeBorder.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Control.BorderBrushProperty));
+        closeBorder.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Control.BorderThicknessProperty));
+        closeBorder.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
+        var closeContent = new FrameworkElementFactory(typeof(ContentPresenter));
+        closeContent.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        closeContent.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+        closeBorder.AppendChild(closeContent);
+        close.Template = new ControlTemplate(typeof(Button)) { VisualTree = closeBorder };
         root.Children.Add(image);
         root.Children.Add(counter);
         root.Children.Add(MakeViewerGlyph("‹", HorizontalAlignment.Left, () =>
