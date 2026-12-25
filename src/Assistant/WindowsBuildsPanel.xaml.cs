@@ -422,31 +422,48 @@ public partial class WindowsBuildsPanel : UserControl
             }
         }
 
-        Button MakeViewerButton(string content, HorizontalAlignment alignment, Action click)
+        Button MakeViewerGlyph(string content, HorizontalAlignment alignment, Action click, bool top = false)
         {
-            var button = MakeButton(content, secondary: true);
-            button.HorizontalAlignment = alignment;
-            button.VerticalAlignment = VerticalAlignment.Center;
-            button.Margin = new Thickness(18);
+            var button = new Button
+            {
+                Content = content,
+                Width = top ? 42 : 64,
+                Height = top ? 42 : 84,
+                Padding = new Thickness(0),
+                Background = Brushes.Transparent,
+                Foreground = Brush("#D8B4FE"),
+                BorderBrush = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                FontSize = top ? 25 : 48,
+                FontWeight = FontWeights.Light,
+                HorizontalAlignment = alignment,
+                VerticalAlignment = top ? VerticalAlignment.Top : VerticalAlignment.Center,
+                Margin = top
+                    ? new Thickness(18, 18, 0, 0)
+                    : alignment == HorizontalAlignment.Left
+                        ? new Thickness(12, 0, 0, 0)
+                        : new Thickness(0, 0, 12, 0),
+                Cursor = System.Windows.Input.Cursors.Hand,
+                Focusable = false
+            };
+            var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
+            presenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            presenter.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            button.Template = new ControlTemplate(typeof(Button)) { VisualTree = presenter };
             button.Click += (_, _) => click();
             return button;
         }
 
-        var close = MakeButton("✕", secondary: true);
-        close.Width = 42;
-        close.Height = 42;
-        close.HorizontalAlignment = HorizontalAlignment.Right;
-        close.VerticalAlignment = VerticalAlignment.Top;
-        close.Margin = new Thickness(0, 18, 18, 0);
-        close.Click += (_, _) => CloseImageViewer();
+        var close = MakeViewerGlyph("×", HorizontalAlignment.Left, CloseImageViewer, top: true);
+        close.ToolTip = "Закрыть просмотр";
         root.Children.Add(image);
         root.Children.Add(counter);
-        root.Children.Add(MakeViewerButton("‹", HorizontalAlignment.Left, () =>
+        root.Children.Add(MakeViewerGlyph("‹", HorizontalAlignment.Left, () =>
         {
             _galleryImageIndex = (_galleryImageIndex - 1 + _galleryImageUris.Count) % _galleryImageUris.Count;
             UpdateImage();
         }));
-        root.Children.Add(MakeViewerButton("›", HorizontalAlignment.Right, () =>
+        root.Children.Add(MakeViewerGlyph("›", HorizontalAlignment.Right, () =>
         {
             _galleryImageIndex = (_galleryImageIndex + 1) % _galleryImageUris.Count;
             UpdateImage();
