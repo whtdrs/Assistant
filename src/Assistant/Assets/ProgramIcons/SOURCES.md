@@ -58,3 +58,8 @@ The .NET 6 and .NET 9 entries are explicitly marked as out-of-support compatibil
 - Logitech G HUB icon: `logitech-g-hub.png`, from the CarePackage software icon collection. The artwork matches the G HUB executable icon shown alongside the extracted `lghub.exe` product metadata in the VulnDetect app record: https://vulndetect.org/topic/1826/added-logitech-g-hub-app-request
 - CORSAIR iCUE icon: `corsair-icue.png`, from the CarePackage software icon collection. The artwork matches the iCUE application mark shown by Softpedia: https://windows-cdn.softpedia.com/screenshots/ico/Corsair-Utility-Engine.png and CORSAIR's official iCUE release notes: https://assets.corsair.com/image/upload/v1701805636/Driver%20Release%20Notes/CORSAIR_iCUE_Software_Release_Notes_v5.9.pdf
 - Source icon collection: https://github.com/depthbomb/CarePackage/tree/9a9d7fd3d757c7eeb0df65ad431265071fd8438b/resources/images/software
+
+## Logitech Options+
+
+- Icon: `logi-options-plus.png`, sourced from the Chocolatey community package icon repository: https://github.com/virtualex-itv/chocolatey-packages/blob/6e0ab2474d0021afcfdc4ae12e4561efc3cd54e8/icons/logioptionsplus.png
+- The icon visually matches the Logi Options+ application icon shown with the extracted `logioptionsplus.exe` product metadata in this application record: https://vulndetect.org/topic/2591/added-logitech-options-replace-logitech-options-for-new-hardware
