@@ -118,6 +118,9 @@ public partial class WindowsBuildsPanel : UserControl
 
         if (expand)
         {
+            // WebView2 uses a native child window; keep it hidden during the WPF
+            // transition and reveal it only after the panel has finished expanding.
+            VideoPlayer.Visibility = Visibility.Hidden;
             panel.Visibility = Visibility.Visible;
             panel.MaxHeight = double.PositiveInfinity;
             panel.Opacity = 0;
@@ -139,6 +142,7 @@ public partial class WindowsBuildsPanel : UserControl
             {
                 panel.BeginAnimation(FrameworkElement.MaxHeightProperty, null);
                 panel.MaxHeight = double.PositiveInfinity;
+                VideoPlayer.Visibility = Visibility.Visible;
             };
             panel.BeginAnimation(FrameworkElement.MaxHeightProperty, expandHeight);
 
@@ -165,7 +169,9 @@ public partial class WindowsBuildsPanel : UserControl
             return;
         }
 
-        // Keep the WebView clipped by the panel while its visible area shrinks.
+        // Hide the native WebView2 window immediately: WPF clipping/opacity
+        // animations cannot reliably clip its HWND airspace.
+        VideoPlayer.Visibility = Visibility.Hidden;
         panel.MaxHeight = currentHeight;
         var collapse = new DoubleAnimation(currentHeight, 0, duration)
         {
