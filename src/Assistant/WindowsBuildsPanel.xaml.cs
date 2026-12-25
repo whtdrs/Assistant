@@ -1172,7 +1172,7 @@ public partial class WindowsBuildsPanel : UserControl
                 {
                     Text = string.IsNullOrWhiteSpace(group.Key)
                         ? $"Скачать {buildTitle}"
-                        : $"Скачать {buildTitle} {group.Key.ToLowerInvariant()}",
+                        : $"Скачать {buildTitle} {group.Key}",
                     FontSize = 21,
                     FontWeight = FontWeights.Bold,
                     Foreground = Brush("#F8F3FC"),
@@ -1238,7 +1238,7 @@ public partial class WindowsBuildsPanel : UserControl
         var host = uri.Host.ToLowerInvariant();
         if (host.Contains("mediafire")) return "MediaFire";
         if (host.Contains("pixeldrain")) return "PixelDrain";
-        if (host.Contains("mega.nz") || host.Contains("mega.co.nz")) return "Mega";
+        if (host.Contains("mega.nz") || host.Contains("mega.co.nz")) return "MEGA";
         if (host is "drive.google.com" or "docs.google.com" ||
             host.EndsWith(".googleusercontent.com", StringComparison.OrdinalIgnoreCase))
             return "Google Drive";
@@ -1252,7 +1252,7 @@ public partial class WindowsBuildsPanel : UserControl
         {
             "MediaFire" => "≋",
             "PixelDrain" => "◉",
-            "Mega" => "M",
+            "MEGA" => "M",
             "Google Drive" => "G",
             _ => "↗"
         };
@@ -1261,7 +1261,7 @@ public partial class WindowsBuildsPanel : UserControl
         {
             "MediaFire" => Brush("#32C8F4"),
             "PixelDrain" => Brush("#E9E7F0"),
-            "Mega" => Brushes.White,
+            "MEGA" => Brushes.White,
             "Google Drive" => Brush("#A7C7FF"),
             _ => Brush("#D8B4FE")
         };
@@ -1271,7 +1271,7 @@ public partial class WindowsBuildsPanel : UserControl
             Width = 22,
             Height = 22,
             CornerRadius = new CornerRadius(11),
-            Background = provider == "Mega" ? Brush("#E53935") :
+            Background = provider == "MEGA" ? Brush("#E53935") :
                          provider == "Google Drive" ? Brush("#252033") : Brushes.Transparent,
             Child = new TextBlock
             {
@@ -1311,7 +1311,13 @@ public partial class WindowsBuildsPanel : UserControl
             Width = 236,
             Height = 52,
             Padding = new Thickness(14, 0, 14, 0),
-            Background = isPrimary ? Brush("#8B35E8") : Brush("#100A18"),
+            Background = isPrimary
+                ? new LinearGradientBrush(
+                    (Color)ColorConverter.ConvertFromString("#7432E8"),
+                    (Color)ColorConverter.ConvertFromString("#A84AF0"),
+                    new System.Windows.Point(0, 0),
+                    new System.Windows.Point(1, 1))
+                : Brush("#100A18"),
             Foreground = Brushes.White,
             BorderBrush = isPrimary ? Brush("#A75CF3") : Brush("#21152F"),
             BorderThickness = new Thickness(1),
