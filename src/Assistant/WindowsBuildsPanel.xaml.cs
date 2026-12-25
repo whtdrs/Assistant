@@ -888,21 +888,15 @@ public partial class WindowsBuildsPanel : UserControl
 
     private static string? ResolveDirectDownload(string url)
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            uri.Scheme != Uri.UriSchemeHttps ||
+            !uri.Host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase))
             return null;
-        if (uri.Host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase))
-        {
-            var match = Regex.Match(uri.AbsolutePath, @"/(?:u|file)/([A-Za-z0-9]+)");
-            if (match.Success) return $"https://pixeldrain.com/api/file/{match.Groups[1].Value}?download";
-        }
-        if (uri.Host.Contains("drive.google", StringComparison.OrdinalIgnoreCase))
-        {
-            var match = Regex.Match(uri.AbsoluteUri, @"(?:/d/|[?&]id=)([A-Za-z0-9_-]+)");
-            if (match.Success) return $"https://drive.usercontent.google.com/download?id={match.Groups[1].Value}&export=download&confirm=t";
-        }
-        var extension = Path.GetExtension(uri.AbsolutePath);
-        return new[] { ".iso", ".zip", ".7z", ".rar", ".torrent" }.Contains(extension, StringComparer.OrdinalIgnoreCase)
-            ? uri.AbsoluteUri : null;
+
+        var match = Regex.Match(uri.AbsolutePath, @"/(?:u|file)/([A-Za-z0-9]+)");
+        return match.Success
+            ? $"https://pixeldrain.com/api/file/{match.Groups[1].Value}?download"
+            : null;
     }
 
     private static string GuessFileName(string url)
