@@ -113,8 +113,10 @@
                 <StackPanel>
                     <Grid Height="172" Margin="0,0,0,12">
                         <Border CornerRadius="8" Background="#21152F" ClipToBounds="True">
-                            <Image Source="{Binding ImageUrl, NotifyOnTargetUpdated=True}"
-                                   Stretch="UniformToFill" TargetUpdated="BuildCover_TargetUpdated"/>
+                            <Image Source="{Binding ImageUrl, NotifyOnSourceUpdated=True}"
+                                   Stretch="UniformToFill"
+                                   Loaded="BuildCover_Loaded"
+                                   SourceUpdated="BuildCover_SourceUpdated"/>
                         </Border>
                         <Border x:Name="SoonBadge" Visibility="Collapsed"
                                 Background="#A34BF0" CornerRadius="6"
@@ -146,13 +148,7 @@
     </UserControl.Resources>
 
     <ScrollViewer x:Name="MainScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <ScrollViewer.Background>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#100518" Offset="0"/>
-                <GradientStop Color="#170821" Offset="0.55"/>
-                <GradientStop Color="#0D0415" Offset="1"/>
-            </LinearGradientBrush>
-        </ScrollViewer.Background>
+
         <StackPanel>
             <Grid Margin="0,0,0,22">
                 <Grid.ColumnDefinitions>
