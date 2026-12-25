@@ -198,8 +198,9 @@ public partial class WindowsBuildsPanel : UserControl
         back.Height = 42;
         back.MinWidth = 142;
         back.Padding = new Thickness(15, 0, 18, 0);
-        back.Background = Brush("#120D19");
-        back.BorderBrush = Brush("#49305F");
+        back.Background = Brushes.Transparent;
+        back.BorderBrush = Brushes.Transparent;
+        back.BorderThickness = new Thickness(0);
         back.HorizontalAlignment = HorizontalAlignment.Left;
         back.Margin = new Thickness(0, 0, 0, 22);
         back.Click += (_, _) =>
