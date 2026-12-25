@@ -1150,7 +1150,7 @@ public partial class WindowsBuildsPanel : UserControl
         return "MakuOS-download.iso";
     }
 
-    private static void BuildDownloadButtons(
+    private void BuildDownloadButtons(
         Panel container,
         IReadOnlyList<WindowsBuildDownload> sources,
         string buildTitle)
