@@ -125,6 +125,12 @@ public partial class WindowsBuildsPanel : UserControl
     private void ArchiveCategory_Click(object sender, RoutedEventArgs e) => ApplyCategory(WindowsBuildGroup.Archive);
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
 
+    private async void Download_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: WindowsBuildDownload download })
+            await DownloadInsideAppAsync(download);
+    }
+
     private async void Details_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: WindowsBuildInfo build })
