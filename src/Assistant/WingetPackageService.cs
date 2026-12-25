@@ -106,24 +106,17 @@ public sealed class WingetPackageService
                     installed.Add(package.PackageId);
             }
         }
+        var registeredApplications = GetRegisteredApplicationNames().ToList();
         foreach (var package in Packages)
         {
-            if (IsApplicationRegistered(package))
+            if (package.Category != "Библиотеки" &&
+                registeredApplications.Any(displayName => MatchesDisplayName(package, displayName)))
                 installed.Add(package.PackageId);
         }
 
         if (DotNetFramework35Installer.IsInstalled())
             installed.Add("Assistant.DotNetFramework35");
         return installed;
-    }
-
-    private static bool IsApplicationRegistered(WingetPackage package)
-    {
-        if (package.Category == "Библиотеки")
-            return false;
-
-        var names = GetRegisteredApplicationNames();
-        return names.Any(displayName => MatchesDisplayName(package, displayName));
     }
 
     private static IEnumerable<string> GetRegisteredApplicationNames()
