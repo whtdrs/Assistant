@@ -97,6 +97,9 @@ public partial class ForNewWindowsPanel : UserControl
         SearchEmptyText.Visibility = isSearching && matchingPackages.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         InstalledPackagesSection.Visibility = installedPackages.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         InstalledPackagesItemsControl.ItemsSource = installedPackages;
+        AvailablePackagesTitle.Visibility = availablePackages.Count > 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
         if (!isSearching && _selectedCategory == "Библиотеки")
         {
