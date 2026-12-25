@@ -11,9 +11,7 @@ public sealed class VpnSubscriptionStore
     private readonly string _storePath;
 
     public VpnSubscriptionStore()
-        : this(Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Assistant", "Vpn", "subscriptions.dat"))
+        : this(AppDataPaths.VpnData("subscriptions.dat"))
     {
     }
 
