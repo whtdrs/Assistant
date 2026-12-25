@@ -10,6 +10,7 @@ on:
       - work/vpn-route-verification
       - work/assistant-vpn-engine-architecture
       - feature/vpn-assistant-profile-ui-v2
+      - feature/peripheral-software-catalog
   pull_request:
     branches:
       - main
@@ -19,6 +20,7 @@ on:
       - work/vpn-route-verification
       - work/assistant-vpn-engine-architecture
       - feature/vpn-assistant-profile-ui-v2
+      - feature/peripheral-software-catalog
   workflow_dispatch:
 
 permissions:
@@ -206,3 +208,121 @@ jobs:
       - name: Test real WFP filtering on disposable Windows runner
         shell: pwsh
         run: .\scripts\test-vpn-wfp-runtime.ps1
+
+
+  extract-program-icons:
+    name: Extract verified peripheral app icons
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 27
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Install catalog applications and extract their application icons
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $out = Join-Path $env:GITHUB_WORKSPACE "extracted-program-icons"
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          $report = [System.Collections.Generic.List[string]]::new()
+          $targets = @(
+            @{ Id="Logitech.GHUB"; Name="Logitech G HUB"; Pattern="Logitech G HUB"; Publisher="Logitech" },
+            @{ Id="Logitech.OptionsPlus"; Name="Logi Options+"; Pattern="Logi Options"; Publisher="Logitech" },
+            @{ Id="RazerInc.RazerInstaller.Synapse4"; Name="Razer Synapse 4"; Pattern="Razer Synapse"; Publisher="Razer" },
+            @{ Id="SteelSeries.GG"; Name="SteelSeries GG"; Pattern="SteelSeries GG|SteelSeries Engine"; Publisher="SteelSeries" },
+            @{ Id="Corsair.iCUE.5"; Name="CORSAIR iCUE 5"; Pattern="CORSAIR iCUE"; Publisher="Corsair" },
+            @{ Id="Asus.ArmouryCrate"; Name="ASUS Armoury Crate"; Pattern="Armoury Crate"; Publisher="ASUS" },
+            @{ Id="TurtleBeach.ROCCATSwarm"; Name="ROCCAT Swarm"; Pattern="ROCCAT Swarm"; Publisher="ROCCAT|Turtle Beach" },
+            @{ Id="Microsoft.MouseandKeyboardCenter"; Name="Microsoft Mouse and Keyboard Center"; Pattern="Mouse and Keyboard Center"; Publisher="Microsoft" },
+            @{ Id="NZXT.CAM"; Name="NZXT CAM"; Pattern="NZXT CAM"; Publisher="NZXT" },
+            @{ Id="WhirlwindFX.SignalRgb"; Name="SignalRGB"; Pattern="SignalRGB"; Publisher="WhirlwindFX|SignalRGB" },
+            @{ Id="Aurora.Aurora"; Name="Project Aurora"; Pattern="Project Aurora"; Publisher="Aurora" },
+            @{ Id="OpenRGB.OpenRGB"; Name="OpenRGB"; Pattern="OpenRGB"; Publisher="OpenRGB" },
+            @{ Id="MSI.MSICenter"; Name="MSI Center"; Pattern="MSI Center"; Publisher="Micro-Star|MSI" },
+            @{ Id="Dell.DisplayAndPeripheralManager"; Name="Dell Display and Peripheral Manager"; Pattern="Dell Display and Peripheral Manager"; Publisher="Dell" },
+            @{ Id="Highresolution.X-MouseButtonControl"; Name="X-Mouse Button Control"; Pattern="X-Mouse Button Control"; Publisher="Highresolution|Phillip" },
+            @{ Id="Akko.CloudDriver"; Name="Akko Cloud Driver"; Pattern="Akko Cloud Driver|Akko Cloud"; Publisher="Akko" },
+            @{ Id="Logitech.OnboardMemoryManager"; Name="Logitech Onboard Memory Manager"; Pattern="Onboard Memory Manager"; Publisher="Logitech" },
+            @{ Id="Logitech.LGS"; Name="Logitech Gaming Software"; Pattern="Logitech Gaming Software"; Publisher="Logitech" }
+          )
+          foreach ($target in $targets) {
+            Write-Host "::group:: $($target.Name) [$($target.Id)]"
+            $install = & winget.exe install --id $target.Id --exact --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1
+            $installExit = $LASTEXITCODE
+            if ($installExit -ne 0) {
+              $report.Add("$($target.Name)|INSTALL_FAILED|winget exit $installExit")
+              Write-Host "Install failed: $installExit"
+              Write-Host ($install -join "`n")
+              Write-Host "::endgroup::"
+              continue
+            }
+            Start-Sleep -Seconds 3
+            $uninstallKeys = @(
+              "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
+              "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*",
+              "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*"
+            )
+            $apps = foreach ($key in $uninstallKeys) {
+              Get-ItemProperty -Path $key -ErrorAction SilentlyContinue
+            }
+            $app = $apps | Where-Object { $_.DisplayName -match $target.Pattern } | Sort-Object { if ($_.DisplayIcon) { 0 } else { 1 } } | Select-Object -First 1
+            if ($null -eq $app) {
+              $report.Add("$($target.Name)|NOT_FOUND|No matching uninstall registration")
+              Write-Host "::endgroup::"
+              continue
+            }
+            $iconValue = [string]$app.DisplayIcon
+            if ([string]::IsNullOrWhiteSpace($iconValue)) { $iconValue = [string]$app.InstallLocation }
+            $exePath = $null
+            if ($iconValue) {
+              $candidate = $iconValue.Trim().Trim('"')
+              $candidate = $candidate -replace ',\s*-?\d+\s*$', ''
+              if (Test-Path -LiteralPath $candidate -PathType Leaf) { $exePath = $candidate }
+            }
+            if (-not $exePath -and $app.InstallLocation -and (Test-Path -LiteralPath $app.InstallLocation)) {
+              $exePath = Get-ChildItem -LiteralPath $app.InstallLocation -Filter *.exe -File -Recurse -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -notmatch 'unins|update|crash|helper|service|setup|installer' } |
+                Select-Object -First 1 -ExpandProperty FullName
+            }
+            if (-not $exePath) {
+              $report.Add("$($target.Name)|NO_EXECUTABLE|DisplayName=$($app.DisplayName)")
+              Write-Host "::endgroup::"
+              continue
+            }
+            $signature = Get-AuthenticodeSignature -LiteralPath $exePath
+            $publisherText = "$($app.Publisher) $($signature.SignerCertificate.Subject)"
+            if ($publisherText -notmatch $target.Publisher) {
+              $report.Add("$($target.Name)|PUBLISHER_MISMATCH|$publisherText|$exePath")
+              Write-Host "::endgroup::"
+              continue
+            }
+            if ($signature.Status -notin @("Valid", "NotSigned")) {
+              $report.Add("$($target.Name)|SIGNATURE_INVALID|$($signature.Status)|$exePath")
+              Write-Host "::endgroup::"
+              continue
+            }
+            try {
+              Add-Type -AssemblyName System.Drawing
+              $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($exePath)
+              if ($null -eq $icon) { throw "No associated icon resource" }
+              $bitmap = $icon.ToBitmap()
+              $destination = Join-Path $out (($target.Id -replace '[^A-Za-z0-9._-]', '_') + ".png")
+              $bitmap.Save($destination, [System.Drawing.Imaging.ImageFormat]::Png)
+              $bitmap.Dispose()
+              $icon.Dispose()
+              $hash = (Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash
+              $report.Add("$($target.Name)|EXTRACTED|$destination|SignerStatus=$($signature.Status)|Publisher=$($app.Publisher)|ExeSHA256=$hash")
+              Write-Host "Extracted icon from $exePath"
+            } catch {
+              $report.Add("$($target.Name)|ICON_EXTRACTION_FAILED|$($_.Exception.Message)|$exePath")
+            }
+            Write-Host "::endgroup::"
+          }
+          $report | Set-Content -LiteralPath (Join-Path $out "extraction-report.txt") -Encoding utf8
+          Write-Host "Extraction summary:"
+          $report | ForEach-Object { Write-Host $_ }
+      - name: Upload extracted icon artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: verified-peripheral-program-icons
+          path: extracted-program-icons/
+          if-no-files-found: error
+          retention-days: 7
