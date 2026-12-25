@@ -253,3 +253,49 @@ public sealed class WingetPackageService
     public async Task<int> UninstallAsync(WingetPackage package)
     {
         ArgumentNullException.ThrowIfNull(package);
+        if (package.PackageId == "Assistant.DotNetFramework35")
+            throw new NotSupportedException(".NET Framework 3.5 является компонентом Windows и не удаляется из этого каталога.");
+        ValidatePackageId(package.PackageId);
+        var result = await RunWingetAsync("uninstall", "--id", package.PackageId, "--exact", "--silent",
+            "--accept-source-agreements", "--disable-interactivity").ConfigureAwait(false);
+        return result.ExitCode;
+    }
+
+    private static void ValidatePackageId(string packageId)
+    {
+        if (string.IsNullOrWhiteSpace(packageId) || packageId.Contains(' ') || packageId.StartsWith('-'))
+            throw new ArgumentException("Некорректный идентификатор пакета WinGet.", nameof(packageId));
+    }
+
+    private static async Task<(int ExitCode, string Output)> RunWingetAsync(params string[] arguments)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "winget.exe",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8
+        };
+        foreach (var argument in arguments)
+            startInfo.ArgumentList.Add(argument);
+        using var process = new Process { StartInfo = startInfo };
+        if (!process.Start())
+            throw new InvalidOperationException("Не удалось запустить WinGet.");
+        var outputTask = process.StandardOutput.ReadToEndAsync();
+        var errorTask = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync().ConfigureAwait(false);
+        var output = await outputTask.ConfigureAwait(false);
+        var error = await errorTask.ConfigureAwait(false);
+        if (process.ExitCode != 0)
+        {
+            var details = string.IsNullOrWhiteSpace(error) ? output : error;
+            if (string.IsNullOrWhiteSpace(details))
+                details = $"WinGet завершился с кодом {process.ExitCode}.";
+            throw new InvalidOperationException(details.Trim());
+        }
+        return (process.ExitCode, output);
+    }
+}
