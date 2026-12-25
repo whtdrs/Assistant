@@ -450,8 +450,11 @@ public partial class WindowsBuildsPanel : UserControl
             var requestedIndex = _galleryImageIndex;
             if (_galleryImageTasks[requestedIndex].IsCompletedSuccessfully)
             {
-                image.Source = _galleryImageTasks[requestedIndex].Result;
-                counter.Text = $"{requestedIndex + 1} / {_galleryImageUris.Count}";
+                var cachedImage = _galleryImageTasks[requestedIndex].Result;
+                image.Source = cachedImage;
+                counter.Text = cachedImage is null
+                    ? $"Изображение недоступно  ·  {requestedIndex + 1} / {_galleryImageUris.Count}"
+                    : $"{requestedIndex + 1} / {_galleryImageUris.Count}";
                 return;
             }
 
