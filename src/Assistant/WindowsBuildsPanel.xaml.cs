@@ -47,9 +47,6 @@ public partial class WindowsBuildsPanel : UserControl
             foreach (var build in builds.OrderBy(x => x.Group).ThenBy(x => x.SortOrder))
                 _allBuilds.Add(build);
 
-            CurrentCountText.Text = _allBuilds.Count(x => x.Group == WindowsBuildGroup.Current).ToString();
-            PlannedCountText.Text = _allBuilds.Count(x => x.Group == WindowsBuildGroup.Planned).ToString();
-            ArchiveCountText.Text = _allBuilds.Count(x => x.Group == WindowsBuildGroup.Archive).ToString();
 
             var cached = _catalogService.LastLoadWasCached;
             CatalogStatusText.Text = cached
