@@ -20,6 +20,7 @@ public sealed class WingetPackageService
         new("Mozilla Firefox", "Браузер с открытым исходным кодом.", "Mozilla.Firefox", "Браузеры"),
         new("Brave", "Браузер с блокировкой рекламы и трекеров.", "Brave.Brave", "Браузеры"),
         new("Microsoft Edge", "Браузер Microsoft на базе Chromium.", "Microsoft.Edge", "Браузеры"),
+        new("Яндекс Браузер", "Браузер Яндекса с сервисами и защитой Protect.", "Yandex.Browser", "Браузеры"),
         new("Opera", "Браузер со встроенными дополнительными функциями.", "Opera.Opera", "Браузеры"),
         new("Opera GX", "Браузер с игровыми функциями и настройками ресурсов.", "Opera.OperaGX", "Браузеры"),
         new("Vivaldi", "Гибко настраиваемый браузер.", "Vivaldi.Vivaldi", "Браузеры"),
