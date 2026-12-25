@@ -332,6 +332,11 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </StackPanel>
+            <TextBlock x:Name="AvailablePackagesTitle"
+                       Text="Доступно к установке"
+                       Foreground="#E9D5FF" FontSize="16"
+                       FontWeight="SemiBold" Margin="2,22,0,12"
+                       Visibility="Collapsed"/>
             <ItemsControl x:Name="PackagesItemsControl">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
