@@ -233,33 +233,15 @@ public sealed class WindowsSettingsService
         "StartMenuExperienceHost", "SearchHost", "ApplicationFrameHost",
         "TextInputHost", "explorer", "Assistant"
     };
-    private static readonly string PowerTimerBackupPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "power-timer-backup.json");
-    private static readonly string UltimatePerformanceBackupPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "WindowsSettings", "ultimate-performance-backup.txt");
-    private static readonly string AdvancedBootOptionsBackupPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "WindowsSettings", "advanced-boot-options-backup.txt");
-    private static readonly string WindowsUpdatePauseBackupPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "WindowsSettings", "windows-update-pause-backup.json");
-    private static readonly string WindowsUpdateDisableBackupPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "WindowsSettings", "windows-update-disable-backup.json");
-    private static readonly string TargetReleaseVersionBackupPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "WindowsSettings", "target-release-version-backup.json");
-    private static readonly string EdgeUpdateDisableBackupPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "WindowsSettings", "edge-update-disable-backup.json");
-    private static readonly string HideNonRemovableFoldersBackupDirectory = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "WindowsSettings", "non-removable-folders-backup");
-    private static readonly string VbsConfigurationBackupPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "WindowsSettings", "vbs-configuration-backup.json");
+    private static readonly string PowerTimerBackupPath = AppDataPaths.Backups("WindowsSettings", "power-timer-backup.json");
+    private static readonly string UltimatePerformanceBackupPath = AppDataPaths.Backups("WindowsSettings", "ultimate-performance-backup.txt");
+    private static readonly string AdvancedBootOptionsBackupPath = AppDataPaths.Backups("WindowsSettings", "advanced-boot-options-backup.txt");
+    private static readonly string WindowsUpdatePauseBackupPath = AppDataPaths.Backups("WindowsSettings", "windows-update-pause-backup.json");
+    private static readonly string WindowsUpdateDisableBackupPath = AppDataPaths.Backups("WindowsSettings", "windows-update-disable-backup.json");
+    private static readonly string TargetReleaseVersionBackupPath = AppDataPaths.Backups("WindowsSettings", "target-release-version-backup.json");
+    private static readonly string EdgeUpdateDisableBackupPath = AppDataPaths.Backups("WindowsSettings", "edge-update-disable-backup.json");
+    private static readonly string HideNonRemovableFoldersBackupDirectory = AppDataPaths.Backups("WindowsSettings", "non-removable-folders-backup");
+    private static readonly string VbsConfigurationBackupPath = AppDataPaths.Backups("WindowsSettings", "vbs-configuration-backup.json");
 
     private static void EnsureVbsBackupDoesNotConflict(string operation)
     {
@@ -400,9 +382,7 @@ public sealed class WindowsSettingsService
     }
 
 
-    private static string DuplicateDriveFixBackupDirectory => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "WindowsSettings", "DuplicateDriveFix");
+    private static string DuplicateDriveFixBackupDirectory => AppDataPaths.Backups("WindowsSettings", "DuplicateDriveFix");
 
     private static readonly string[] DuplicateDriveNamespaceKeys =
     [
