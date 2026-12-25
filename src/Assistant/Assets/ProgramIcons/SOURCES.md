@@ -79,3 +79,9 @@ The .NET 6 and .NET 9 entries are explicitly marked as out-of-support compatibil
 - Icon: `hyperx-ngenuity.png`, the NGENUITY mark from the public icon asset collection: https://github.com/daltonmenezes/assets/blob/master/images/icons/ngenuity.png
 - Cross-check: the same circular N mark with the NGENUITY wordmark is shown in HyperX software documentation: https://hyperx.com/pages/ngenuity and in the HyperX RGB lighting guide.
 - Shared by NGENUITY and NGENUITY Legacy because both Windows versions use the same NGENUITY identity.
+
+## Logitech Onboard Memory Manager and Logitech Gaming Software
+
+- Onboard Memory Manager uses the Logitech G application mark already bundled as `logitech-ghub.png`. The same G mark is shown on the OMM download page and in the utility screenshot: https://support.logi.com/hc/en-us/articles/38103470390935-Onboard-Memory-Manager
+- Logitech Gaming Software icon: `logitech-lgs.jpg`, from the Chocolatey package icon resource: https://github.com/angryhussord/choco_logitechgaming/blob/9a25aa38053916bdf36b19536acafb8e0b8c5907/lgs-icon.jpg
+- Logitech's LGS guide documents the Logitech G application icon and interface: https://www.logitech.com/assets/51813/19/lgs-guide.pdf
