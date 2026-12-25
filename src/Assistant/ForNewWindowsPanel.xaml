@@ -1,0 +1,93 @@
+<UserControl x:Class="Assistant.ForNewWindowsPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="Transparent"
+             UseLayoutRounding="True"
+             SnapsToDevicePixels="True">
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="PanelSurface" Color="#08060B"/>
+        <SolidColorBrush x:Key="PanelBorder" Color="#352044"/>
+        <SolidColorBrush x:Key="PanelMuted" Color="#A99BB4"/>
+        <Style x:Key="SetupCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="#08060B"/>
+            <Setter Property="BorderBrush" Value="#352044"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Padding" Value="20"/>
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+            <StackPanel Margin="0,0,0,26">
+                <TextBlock Text="Для новой винды" Foreground="#F5EFFA"
+                           FontSize="28" FontWeight="Bold" FontFamily="Segoe UI Semibold"/>
+                <TextBlock Text="Подготовка чистой установки Windows: необходимые настройки, драйверы и программы в одном месте."
+                           Foreground="{StaticResource PanelMuted}" FontSize="13"
+                           TextWrapping="Wrap" Margin="0,9,0,0" MaxWidth="850"/>
+            </StackPanel>
+
+            <Border Background="#100B18" BorderBrush="#5B2A83" BorderThickness="1"
+                    CornerRadius="16" Padding="22" Margin="0,0,0,22">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Начните с чистой системы" Foreground="#E9D5FF"
+                                   FontSize="18" FontWeight="SemiBold"/>
+                        <TextBlock Text="Здесь будет собран последовательный набор действий после установки Windows. Каждую операцию можно будет запускать отдельно и проверять её результат."
+                                   Foreground="#BFB4C9" FontSize="12" TextWrapping="Wrap"
+                                   Margin="0,8,18,0" MaxWidth="760"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="✦" Foreground="#C084FC"
+                               FontSize="34" VerticalAlignment="Center" Margin="18,0,8,0"/>
+                </Grid>
+            </Border>
+
+            <UniformGrid Columns="2" Rows="2" HorizontalAlignment="Stretch">
+                <Border Style="{StaticResource SetupCardStyle}" Margin="0,0,10,10">
+                    <StackPanel>
+                        <TextBlock Text="01  Система и обновления" Foreground="#E9D5FF"
+                                   FontSize="15" FontWeight="SemiBold"/>
+                        <TextBlock Text="Первичная проверка Windows, обновления и базовые системные параметры."
+                                   Foreground="{StaticResource PanelMuted}" FontSize="12"
+                                   TextWrapping="Wrap" Margin="0,9,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource SetupCardStyle}" Margin="10,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="02  Драйверы и устройства" Foreground="#E9D5FF"
+                                   FontSize="15" FontWeight="SemiBold"/>
+                        <TextBlock Text="Проверка оборудования и установка необходимых драйверов."
+                                   Foreground="{StaticResource PanelMuted}" FontSize="12"
+                                   TextWrapping="Wrap" Margin="0,9,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource SetupCardStyle}" Margin="0,10,10,0">
+                    <StackPanel>
+                        <TextBlock Text="03  Основные программы" Foreground="#E9D5FF"
+                                   FontSize="15" FontWeight="SemiBold"/>
+                        <TextBlock Text="Подбор и установка повседневных приложений после переустановки."
+                                   Foreground="{StaticResource PanelMuted}" FontSize="12"
+                                   TextWrapping="Wrap" Margin="0,9,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource SetupCardStyle}" Margin="10,10,0,0">
+                    <StackPanel>
+                        <TextBlock Text="04  Конфиденциальность и безопасность" Foreground="#E9D5FF"
+                                   FontSize="15" FontWeight="SemiBold"/>
+                        <TextBlock Text="Проверка защитных параметров и настройка приватности."
+                                   Foreground="{StaticResource PanelMuted}" FontSize="12"
+                                   TextWrapping="Wrap" Margin="0,9,0,0"/>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <TextBlock Text="Структура вкладки создана. Следующий этап — наполнить разделы конкретными действиями и проверками."
+                       Foreground="#8F8299" FontSize="11" TextWrapping="Wrap"
+                       Margin="2,20,0,12"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
