@@ -89,8 +89,7 @@
         <DataTemplate x:Key="BuildCardTemplate">
             <Border Width="320" Background="#1A0B26" BorderBrush="#30203D" BorderThickness="1"
                     CornerRadius="13" Padding="13" Margin="0,0,12,14"
-                    Cursor="Hand" MouseLeftButtonUp="BuildCard_Click"
-                    MouseEnter="BuildCard_MouseEnter" MouseLeave="BuildCard_MouseLeave">
+                    Cursor="Hand" MouseLeftButtonUp="BuildCard_Click">
                 <Border.RenderTransform>
                     <TranslateTransform Y="0"/>
                 </Border.RenderTransform>
@@ -100,11 +99,7 @@
                                 SnapsToDevicePixels="True" UseLayoutRounding="True">
                             <Image x:Name="BuildCoverImage" Stretch="UniformToFill" SnapsToDevicePixels="True"
                                    RenderOptions.BitmapScalingMode="HighQuality"
-                                   RenderTransformOrigin="0.5,0.5"
                                    SizeChanged="BuildCover_SizeChanged">
-                                <Image.RenderTransform>
-                                    <ScaleTransform x:Name="BuildCoverScale" ScaleX="1" ScaleY="1"/>
-                                </Image.RenderTransform>
                                 <Image.Source>
                                     <MultiBinding Converter="{StaticResource PlannedBuildImageConverter}">
                                         <Binding Path="ImageUrl"/>
@@ -113,8 +108,6 @@
                                 </Image.Source>
                             </Image>
                         </Border>
-                        <Border x:Name="CoverHoverOverlay" Background="#241A0D2A"
-                                CornerRadius="10" Opacity="0" IsHitTestVisible="False"/>
                         <Border x:Name="SoonBadge" Visibility="Collapsed"
                                 Background="#A34BF0" CornerRadius="6"
                                 Padding="10,5" HorizontalAlignment="Right"
