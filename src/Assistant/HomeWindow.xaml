@@ -251,6 +251,19 @@
                             <TextBlock Grid.Column="1" Text="Главная" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0"/>
                         </Grid>
                     </Button>
+                    <Button x:Name="ForNewWindowsNavigationButton" Style="{StaticResource NavigationButtonStyle}" Click="ForNewWindows_Click">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Viewbox Grid.Column="0" Width="19" Height="19" Stretch="Uniform"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Path Data="M3,2 H8 V7 H3 Z M12,2 H17 V7 H12 Z M3,11 H8 V16 H3 Z M12,11 H17 V16 H12 Z M10,14 V20 M7.5,17.5 L10,20 L12.5,17.5"
+                                      Fill="Transparent" Stroke="#C084FC" StrokeThickness="1.5"
+                                      StrokeLineJoin="Round" StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"/>
+                            </Viewbox>
+                            <TextBlock Grid.Column="1" Text="Для новой винды" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                        </Grid>
+                    </Button>
                     <Button x:Name="WindowsSettingsNavigationButton" Style="{StaticResource NavigationButtonStyle}" Click="WindowsSettings_Click">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -571,6 +584,9 @@
                 </StackPanel>
             </ScrollViewer>
         </Grid>
+
+        <local:ForNewWindowsPanel x:Name="ForNewWindowsPanelView" Grid.Column="1"
+                                  Margin="34,28,34,28" Visibility="Collapsed"/>
 
         <local:WindowsSettingsPanel x:Name="WindowsSettingsPanelView" Grid.Column="1"
                                Margin="34,28,34,28" Visibility="Collapsed"/>
