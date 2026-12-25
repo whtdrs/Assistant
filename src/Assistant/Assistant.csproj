@@ -83,10 +83,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Resource Include="Assets\BrowserIcons\yandex.png" />
-    <Resource Include="Assets\BrowserIcons\opera.png" />
-    <Resource Include="Assets\BrowserIcons\opera-ribbon.png" />
-    <Resource Include="Assets\BrowserIcons\zen-coral.png" />
+    <Resource Include="Assets\BrowserIcons\*.png" />
   </ItemGroup>
 
   <ItemGroup>
