@@ -126,10 +126,18 @@ public partial class ForNewWindowsPanel : UserControl
                 InstallStatusText.Text = $"WinGet завершил установку успешно: {package.Name}.";
             }
         }
-        catch (System.ComponentModel.Win32Exception)
+        catch (System.ComponentModel.Win32Exception ex) when (
+            package.PackageId != "Assistant.DotNetFramework35")
         {
             button.Content = originalContent;
             InstallStatusText.Text = "WinGet не найден. Установите «Установщик приложений» (App Installer) из Microsoft Store и повторите попытку.";
+            button.IsEnabled = true;
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (
+            package.PackageId == "Assistant.DotNetFramework35" && ex.NativeErrorCode == 1223)
+        {
+            button.Content = originalContent;
+            InstallStatusText.Text = "Запрос UAC отменён. Для установки .NET Framework 3.5 необходимо разрешить повышение прав.";
             button.IsEnabled = true;
         }
         catch (Exception ex)
