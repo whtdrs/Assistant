@@ -166,7 +166,8 @@ public partial class ForNewWindowsPanel : UserControl
             foreach (var entry in _entries)
             {
                 entry.IsInstalled = installedIds.Contains(entry.Package.PackageId);
-                entry.IsRemovable = entry.Package.PackageId != "Assistant.DotNetFramework35";
+                entry.IsRemovable = entry.Package.PackageId != "Assistant.DotNetFramework35" &&
+                    entry.Package.PackageId != "Microsoft.DirectX";
                 entry.IsStateKnown = true;
             }
             RefreshPackages();
@@ -252,7 +253,8 @@ public partial class ForNewWindowsPanel : UserControl
         foreach (var entry in _entries)
         {
             entry.IsInstalled = installedIds.Contains(entry.Package.PackageId);
-            entry.IsRemovable = entry.Package.PackageId != "Assistant.DotNetFramework35";
+            entry.IsRemovable = entry.Package.PackageId != "Assistant.DotNetFramework35" &&
+                    entry.Package.PackageId != "Microsoft.DirectX";
             entry.IsStateKnown = true;
         }
         RefreshPackages();
@@ -284,8 +286,8 @@ public partial class ForNewWindowsPanel : UserControl
         public bool IsRemovable { get => _isRemovable; set { _isRemovable = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(CanRunAction)); OnPropertyChanged(nameof(ActionButtonBackground)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); OnPropertyChanged(nameof(StateBackground)); OnPropertyChanged(nameof(StateBorderColor)); } }
         public bool IsStateKnown { get => _isStateKnown; set { _isStateKnown = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); OnPropertyChanged(nameof(StateBackground)); OnPropertyChanged(nameof(StateBorderColor)); OnPropertyChanged(nameof(ActionButtonBackground)); OnPropertyChanged(nameof(CanRunAction)); } }
         public bool IsBusy { get => _isBusy; set { _isBusy = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); OnPropertyChanged(nameof(StateBackground)); OnPropertyChanged(nameof(StateBorderColor)); OnPropertyChanged(nameof(ActionButtonBackground)); OnPropertyChanged(nameof(CanRunAction)); } }
-        public string ActionText => !IsStateKnown ? "Ожидание" : IsBusy ? "Подождите…" : IsInstalled ? (IsRemovable ? "Удалить" : "Системный компонент") : "Установить";
-        public string StateDescription => !IsStateKnown ? "ПРОВЕРКА…" : IsBusy ? "ВЫПОЛНЯЕТСЯ" : IsInstalled ? (IsRemovable ? "УСТАНОВЛЕНО" : "КОМПОНЕНТ WINDOWS") : "НЕ УСТАНОВЛЕНО";
+        public string ActionText => !IsStateKnown ? "Ожидание" : IsBusy ? "Подождите…" : IsInstalled ? (IsRemovable ? "Удалить" : "Недоступно") : "Установить";
+        public string StateDescription => !IsStateKnown ? "ПРОВЕРКА…" : IsBusy ? "ВЫПОЛНЯЕТСЯ" : IsInstalled ? (IsRemovable ? "УСТАНОВЛЕНО" : Package.PackageId == "Assistant.DotNetFramework35" ? "КОМПОНЕНТ WINDOWS" : "НЕ УДАЛЯЕТСЯ") : "НЕ УСТАНОВЛЕНО";
         public string StateColor => !IsStateKnown ? "#8F8499" : IsBusy ? "#C4A5E8" : IsInstalled ? (IsRemovable ? "#4ADE80" : "#60A5FA") : "#A1A1AA";
         public string StateBackground => !IsStateKnown || IsBusy ? "#1B1423" : IsInstalled ? (IsRemovable ? "#102419" : "#101F33") : "#19191F";
         public string StateBorderColor => !IsStateKnown || IsBusy ? "#3A2A4B" : IsInstalled ? (IsRemovable ? "#245B37" : "#244B78") : "#3A3A45";
