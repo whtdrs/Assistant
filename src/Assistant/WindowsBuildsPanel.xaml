@@ -113,14 +113,9 @@
                                 SnapsToDevicePixels="True" UseLayoutRounding="True">
                             <Image x:Name="BuildCoverImage" Stretch="UniformToFill" SnapsToDevicePixels="True"
                                    RenderOptions.BitmapScalingMode="HighQuality"
-                                   SizeChanged="BuildCover_SizeChanged">
-                                <Image.Source>
-                                    <MultiBinding Converter="{StaticResource PlannedBuildImageConverter}">
-                                        <Binding Path="ImageUrl"/>
-                                        <Binding Path="Group"/>
-                                    </MultiBinding>
-                                </Image.Source>
-                            </Image>
+                                   Tag="{Binding ImageUrl}"
+                                   Loaded="BuildCover_Loaded"
+                                   SizeChanged="BuildCover_SizeChanged"/>
                         </Border>
                         <Border x:Name="SoonBadge" Visibility="Collapsed"
                                 Background="#A34BF0" CornerRadius="6"
