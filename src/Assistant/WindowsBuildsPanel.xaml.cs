@@ -884,7 +884,7 @@ public partial class WindowsBuildsPanel : UserControl
          uri.Host.Equals("drive.google.com", StringComparison.OrdinalIgnoreCase) ||
          uri.Host.Equals("docs.google.com", StringComparison.OrdinalIgnoreCase));
 
-    private static string? ResolveDirectDownload(string url)
+    private static async Task<string?> ResolveDirectDownloadAsync(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
             return null;
@@ -900,6 +900,23 @@ public partial class WindowsBuildsPanel : UserControl
         {
             var id = Regex.Match(uri.AbsoluteUri, @"(?:/d/|[?&]id=)([A-Za-z0-9_-]{10,})");
             return id.Success ? $"https://drive.usercontent.google.com/download?id={id.Groups[1].Value}&export=download&confirm=t" : null;
+        }
+
+        if (uri.Host.Contains("mediafire", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var html = await Http.GetStringAsync(uri);
+                var document = new HtmlParser().ParseDocument(html);
+                var href = document.QuerySelector("#downloadButton[href]")?.GetAttribute("href")
+                    ?? document.QuerySelector("a[aria-label*='Download'][href]")?.GetAttribute("href");
+                if (Uri.TryCreate(uri, href, out var direct) &&
+                    direct.Scheme == Uri.UriSchemeHttps &&
+                    (direct.Host.Contains("mediafire", StringComparison.OrdinalIgnoreCase) ||
+                     direct.Host.Contains("mediafireusercontent", StringComparison.OrdinalIgnoreCase)))
+                    return direct.AbsoluteUri;
+            }
+            catch { }
         }
 
         return null;
