@@ -77,7 +77,7 @@ public partial class ForNewWindowsPanel : UserControl
 
         var searchQuery = PackageSearchBox?.Text?.Trim() ?? string.Empty;
         var isSearching = searchQuery.Length > 0;
-        var packages = isSearching
+        var matchingPackages = isSearching
             ? _entries.Where(entry =>
                 entry.Package.Name.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
                 entry.Package.Description.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
@@ -86,8 +86,17 @@ public partial class ForNewWindowsPanel : UserControl
                 entry.Package.Section.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)).ToList()
             : _entries.Where(entry => entry.Package.Category == _selectedCategory).ToList();
 
+        var installedPackages = matchingPackages
+            .Where(entry => entry.IsStateKnown && entry.IsInstalled)
+            .ToList();
+        var availablePackages = matchingPackages
+            .Where(entry => !entry.IsStateKnown || !entry.IsInstalled)
+            .ToList();
+
         ClearPackageSearchButton.Visibility = isSearching ? Visibility.Visible : Visibility.Collapsed;
-        SearchEmptyText.Visibility = isSearching && packages.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        SearchEmptyText.Visibility = isSearching && matchingPackages.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        InstalledPackagesSection.Visibility = installedPackages.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        InstalledPackagesItemsControl.ItemsSource = installedPackages;
 
         if (!isSearching && _selectedCategory == "Библиотеки")
         {
@@ -105,7 +114,7 @@ public partial class ForNewWindowsPanel : UserControl
                 .Select(section => new
                 {
                     Name = section,
-                    Packages = packages
+                    Packages = availablePackages
                         .Where(entry => entry.Package.Section == section)
                         .ToList()
                 })
@@ -118,7 +127,7 @@ public partial class ForNewWindowsPanel : UserControl
         {
             LibrarySectionsItemsControl.Visibility = Visibility.Collapsed;
             PackagesItemsControl.Visibility = Visibility.Visible;
-            PackagesItemsControl.ItemsSource = packages;
+            PackagesItemsControl.ItemsSource = availablePackages;
         }
     }
 
