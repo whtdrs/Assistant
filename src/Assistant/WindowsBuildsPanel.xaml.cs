@@ -223,11 +223,78 @@ public partial class WindowsBuildsPanel : UserControl
             await ShowDetailsAsync(build, focusDownloads: true);
     }
 
+    private async Task TransitionContentAsync(UIElement nextContent)
+    {
+        if (MainScrollViewer.Content is UIElement current && !ReferenceEquals(current, nextContent))
+        {
+            var currentTransform = current.RenderTransform as TranslateTransform;
+            if (currentTransform is null)
+            {
+                currentTransform = new TranslateTransform();
+                current.RenderTransform = currentTransform;
+            }
+
+            var fadeOut = new System.Windows.Media.Animation.DoubleAnimation(
+                1, 0, TimeSpan.FromMilliseconds(115))
+            {
+                EasingFunction = new System.Windows.Media.Animation.CubicEase
+                {
+                    EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn
+                }
+            };
+            var slideOut = new System.Windows.Media.Animation.DoubleAnimation(
+                0, -8, TimeSpan.FromMilliseconds(145))
+            {
+                EasingFunction = new System.Windows.Media.Animation.CubicEase
+                {
+                    EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn
+                }
+            };
+
+            var completed = new TaskCompletionSource<bool>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            fadeOut.Completed += (_, _) => completed.TrySetResult(true);
+            current.BeginAnimation(OpacityProperty, fadeOut);
+            currentTransform.BeginAnimation(TranslateTransform.YProperty, slideOut);
+            await completed.Task;
+        }
+
+        MainScrollViewer.Content = nextContent;
+        nextContent.Opacity = 0;
+        var transform = nextContent.RenderTransform as TranslateTransform;
+        if (transform is null)
+        {
+            transform = new TranslateTransform();
+            nextContent.RenderTransform = transform;
+        }
+        transform.Y = 10;
+        MainScrollViewer.UpdateLayout();
+
+        var fadeIn = new System.Windows.Media.Animation.DoubleAnimation(
+            0, 1, TimeSpan.FromMilliseconds(250))
+        {
+            EasingFunction = new System.Windows.Media.Animation.CubicEase
+            {
+                EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut
+            }
+        };
+        var slideIn = new System.Windows.Media.Animation.DoubleAnimation(
+            10, 0, TimeSpan.FromMilliseconds(290))
+        {
+            EasingFunction = new System.Windows.Media.Animation.CubicEase
+            {
+                EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut
+            }
+        };
+        nextContent.BeginAnimation(OpacityProperty, fadeIn);
+        transform.BeginAnimation(TranslateTransform.YProperty, slideIn);
+    }
+
     private async Task ShowDetailsAsync(WindowsBuildInfo build, bool focusDownloads = false)
     {
         _selectedBuild = build;
         _detailView.Children.Clear();
-        MainScrollViewer.Content = _detailView;
+        await TransitionContentAsync(_detailView);
         MainScrollViewer.ScrollToTop();
 
         var back = MakeButton("Все сборки", secondary: true);
@@ -267,11 +334,11 @@ public partial class WindowsBuildsPanel : UserControl
         back.BorderThickness = new Thickness(0);
         back.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
         back.Margin = new Thickness(0, 0, 0, 22);
-        back.Click += (_, _) =>
+        back.Click += async (_, _) =>
         {
             _downloadCancellation?.Cancel();
             _selectedBuild = null;
-            MainScrollViewer.Content = _catalogView;
+            await TransitionContentAsync(_catalogView);
             MainScrollViewer.ScrollToTop();
         };
         _detailView.Children.Add(back);
