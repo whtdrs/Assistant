@@ -1,7 +1,5 @@
 using System;
 using System.Linq;
-using System.ComponentModel;
-using System.Windows.Data;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -70,15 +68,30 @@ public partial class ForNewWindowsPanel : UserControl
 
         if (_selectedCategory == "Библиотеки")
         {
-            var groupedPackages = new ListCollectionView(packages);
-            groupedPackages.GroupDescriptions.Add(
-                new PropertyGroupDescription(nameof(WingetPackage.Section)));
-            PackagesItemsControl.ItemsPanel = (ItemsPanelTemplate)FindResource("PackageSectionsPanel");
-            PackagesItemsControl.ItemsSource = groupedPackages;
+            PackagesItemsControl.Visibility = Visibility.Collapsed;
+            LibrarySectionsItemsControl.Visibility = Visibility.Visible;
+
+            var sectionOrder = new[]
+            {
+                "Основные библиотеки",
+                "Игровые библиотеки",
+                "Среды выполнения Windows",
+                "Дополнительные среды выполнения"
+            };
+
+            LibrarySectionsItemsControl.ItemsSource = sectionOrder
+                .Select(section => new
+                {
+                    Name = section,
+                    Packages = packages.Where(package => package.Section == section).ToList()
+                })
+                .Where(section => section.Packages.Count > 0)
+                .ToList();
         }
         else
         {
-            PackagesItemsControl.ItemsPanel = (ItemsPanelTemplate)FindResource("PackageGridPanel");
+            LibrarySectionsItemsControl.Visibility = Visibility.Collapsed;
+            PackagesItemsControl.Visibility = Visibility.Visible;
             PackagesItemsControl.ItemsSource = packages;
         }
     }
