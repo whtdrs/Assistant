@@ -112,28 +112,35 @@ public partial class WindowsBuildsPanel : UserControl
         var panel = VideoPlayerPanel;
         var duration = AssistantMotion.TransitionDuration;
 
+        // Cancel any in-flight transition before starting the next one.
+        panel.BeginAnimation(FrameworkElement.MaxHeightProperty, null);
+        panel.BeginAnimation(UIElement.OpacityProperty, null);
+
         if (expand)
         {
-            panel.BeginAnimation(FrameworkElement.HeightProperty, null);
             panel.Visibility = Visibility.Visible;
-            panel.Height = double.NaN;
+            panel.MaxHeight = double.PositiveInfinity;
             panel.Opacity = 0;
             panel.UpdateLayout();
 
-            var targetHeight = Math.Max(panel.DesiredSize.Height, 1);
-            panel.Height = 0;
+            var targetHeight = Math.Max(panel.DesiredSize.Height, panel.ActualHeight);
+            if (targetHeight <= 0)
+                targetHeight = 430;
 
-            var heightAnimation = new DoubleAnimation(0, targetHeight, duration)
+            panel.MaxHeight = 0;
+            panel.Opacity = 0;
+
+            var expandHeight = new DoubleAnimation(0, targetHeight, duration)
             {
                 EasingFunction = AssistantMotion.CreateEaseOut(),
                 FillBehavior = FillBehavior.HoldEnd
             };
-            heightAnimation.Completed += (_, _) =>
+            expandHeight.Completed += (_, _) =>
             {
-                panel.BeginAnimation(FrameworkElement.HeightProperty, null);
-                panel.Height = double.NaN;
+                panel.BeginAnimation(FrameworkElement.MaxHeightProperty, null);
+                panel.MaxHeight = double.PositiveInfinity;
             };
-            panel.BeginAnimation(FrameworkElement.HeightProperty, heightAnimation);
+            panel.BeginAnimation(FrameworkElement.MaxHeightProperty, expandHeight);
 
             var fadeIn = new DoubleAnimation(0, 1, duration)
             {
@@ -149,15 +156,17 @@ public partial class WindowsBuildsPanel : UserControl
             return;
         }
 
-        var currentHeight = panel.ActualHeight;
+        var currentHeight = Math.Max(panel.ActualHeight, panel.DesiredSize.Height);
         if (currentHeight <= 0)
         {
             panel.Visibility = Visibility.Collapsed;
-            panel.Height = double.NaN;
+            panel.MaxHeight = double.PositiveInfinity;
             panel.Opacity = 0;
             return;
         }
 
+        // Keep the WebView clipped by the panel while its visible area shrinks.
+        panel.MaxHeight = currentHeight;
         var collapse = new DoubleAnimation(currentHeight, 0, duration)
         {
             EasingFunction = AssistantMotion.CreateEaseInOut(),
@@ -165,21 +174,18 @@ public partial class WindowsBuildsPanel : UserControl
         };
         collapse.Completed += (_, _) =>
         {
-            panel.BeginAnimation(FrameworkElement.HeightProperty, null);
-            panel.Height = double.NaN;
+            panel.BeginAnimation(FrameworkElement.MaxHeightProperty, null);
+            panel.BeginAnimation(UIElement.OpacityProperty, null);
+            panel.MaxHeight = double.PositiveInfinity;
+            panel.Opacity = 0;
             panel.Visibility = Visibility.Collapsed;
         };
-        panel.BeginAnimation(FrameworkElement.HeightProperty, collapse);
+        panel.BeginAnimation(FrameworkElement.MaxHeightProperty, collapse);
 
         var fadeOut = new DoubleAnimation(panel.Opacity, 0, duration)
         {
             EasingFunction = AssistantMotion.CreateEaseIn(),
             FillBehavior = FillBehavior.HoldEnd
-        };
-        fadeOut.Completed += (_, _) =>
-        {
-            panel.BeginAnimation(UIElement.OpacityProperty, null);
-            panel.Opacity = 0;
         };
         panel.BeginAnimation(UIElement.OpacityProperty, fadeOut);
     }
@@ -252,7 +258,7 @@ public partial class WindowsBuildsPanel : UserControl
                 _youtubeRequestFiltersRegistered = true;
             }
 
-            var playerUri = new Uri($"https://www.youtube.com/embed/{videoId}?autoplay=1&rel=0&origin=https%3A%2F%2Fgithub.com");
+            var playerUri = new Uri($"https://www.youtube.com/embed/{videoId}?autoplay=0&rel=0&origin=https%3A%2F%2Fgithub.com");
             core.Navigate(playerUri.AbsoluteUri);
             VideoPlayerStatus.Text = "Видео загружается внутри Assistant.";
         }
