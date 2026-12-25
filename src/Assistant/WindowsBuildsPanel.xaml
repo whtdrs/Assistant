@@ -100,6 +100,18 @@
                                             To="#A65CF0" Duration="0:0:0.16"/>
                             <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
                                              To="-2" Duration="0:0:0.16"/>
+                            <DoubleAnimation Storyboard.TargetName="BuildCoverScale" Storyboard.TargetProperty="ScaleX"
+                                             To="1.055" Duration="0:0:0.24">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="BuildCoverScale" Storyboard.TargetProperty="ScaleY"
+                                             To="1.055" Duration="0:0:0.24">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="CoverHoverOverlay" Storyboard.TargetProperty="Opacity"
+                                             To="0.22" Duration="0:0:0.20">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
                         </Storyboard></BeginStoryboard>
                     </EventTrigger>
                     <EventTrigger RoutedEvent="MouseLeave">
@@ -108,6 +120,18 @@
                                             To="#30203D" Duration="0:0:0.18"/>
                             <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
                                              To="0" Duration="0:0:0.18"/>
+                            <DoubleAnimation Storyboard.TargetName="BuildCoverScale" Storyboard.TargetProperty="ScaleX"
+                                             To="1" Duration="0:0:0.28">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="BuildCoverScale" Storyboard.TargetProperty="ScaleY"
+                                             To="1" Duration="0:0:0.28">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="CoverHoverOverlay" Storyboard.TargetProperty="Opacity"
+                                             To="0" Duration="0:0:0.22">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
                         </Storyboard></BeginStoryboard>
                     </EventTrigger>
                 </Border.Triggers>
