@@ -354,7 +354,7 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
             <StackPanel x:Name="SoftwareSitesSection" Visibility="Collapsed" Margin="0,8,0,18">
-                <TextBlock Text="Сайты" Foreground="#E9D5FF"
+                <TextBlock Text="Официальные источники" Foreground="#E9D5FF"
                            FontSize="16" FontWeight="SemiBold"
                            Margin="2,18,0,12"/>
                 <ItemsControl x:Name="SoftwareSitesItemsControl"
