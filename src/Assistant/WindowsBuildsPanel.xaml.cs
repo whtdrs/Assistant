@@ -1,4 +1,5 @@
 using AngleSharp.Html.Parser;
+using CG.Web.MegaApiClient;
 using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
@@ -437,16 +438,7 @@ public partial class WindowsBuildsPanel : UserControl
                     downloadUri.Scheme != Uri.UriSchemeHttps)
                     continue;
 
-                var host = downloadUri.Host;
-                var label = host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase)
-                    ? "Скачать с PixelDrain"
-                    : host.Contains("mediafire", StringComparison.OrdinalIgnoreCase)
-                        ? "Скачать с MediaFire"
-                        : host.Equals("drive.google.com", StringComparison.OrdinalIgnoreCase) ||
-                          host.Equals("docs.google.com", StringComparison.OrdinalIgnoreCase)
-                            ? "Скачать с Google Drive"
-                            : null;
-
+                var label = GetDownloadLabel(downloadUri, Clean(anchor.TextContent));
                 if (label is not null)
                     pageDownloads.Add(new WindowsBuildDownload { Label = label, Url = downloadUri.AbsoluteUri });
             }
@@ -483,6 +475,7 @@ public partial class WindowsBuildsPanel : UserControl
                 foreach (var source in build.Downloads.Where(x => IsSupportedDownloadHost(x.Url)).DistinctBy(x => x.Url))
                 {
                     var button = MakeButton(source.Label, secondary: false);
+                    button.Margin = new Thickness(0, 0, 9, 9);
                     button.Click += async (_, _) => await DownloadInsideAppAsync(source);
                     downloadButtons.Children.Add(button);
                 }
@@ -670,70 +663,117 @@ public partial class WindowsBuildsPanel : UserControl
         if (!IsSupportedDownloadHost(source.Url))
         {
             if (_downloadStatus is not null)
-                _downloadStatus.Text = "Ссылка ведёт на неподдерживаемый хостинг.";
+                _downloadStatus.Text = "Ссылка не является безопасным HTTPS-адресом загрузки.";
             return;
         }
 
         if (!ShowPreDownloadDialog())
             return;
 
-        var directUrl = await ResolveDirectDownloadAsync(source.Url);
-        if (directUrl is null)
+        var isMega = IsMegaHost(source.Url);
+        var directUrl = isMega ? null : await ResolveDirectDownloadAsync(source.Url);
+        if (!isMega && directUrl is null)
         {
             if (_downloadStatus is not null)
-                _downloadStatus.Text = "Этот хостинг не предоставляет прямой поток файла. Внешнее окно или браузер не открываются.";
+                _downloadStatus.Text = "Не удалось получить прямую ссылку от хостинга. Проверьте, не изменилась ли ссылка на сайте.";
             return;
         }
 
         var dialog = new SaveFileDialog
         {
-            FileName = GuessFileName(directUrl),
+            FileName = isMega ? "MakuOS-download.iso" : GuessFileName(directUrl!),
             Filter = "Образы и архивы|*.iso;*.zip;*.7z;*.rar;*.torrent|Все файлы|*.*",
             AddExtension = false
         };
         if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
 
         _downloadCancellation?.Cancel();
+        _downloadCancellation?.Dispose();
         _downloadCancellation = new CancellationTokenSource();
         var token = _downloadCancellation.Token;
         if (_downloadProgress is not null)
         {
             _downloadProgress.Value = 0;
+            _downloadProgress.IsIndeterminate = isMega;
             _downloadProgress.Visibility = Visibility.Visible;
         }
-        if (_downloadStatus is not null) _downloadStatus.Text = "Подключение к источнику…";
+        if (_downloadStatus is not null)
+            _downloadStatus.Text = isMega ? "Подключение к MEGA…" : "Подключение к источнику…";
 
         try
         {
-            using var response = await Http.GetAsync(directUrl, HttpCompletionOption.ResponseHeadersRead, token);
-            response.EnsureSuccessStatusCode();
-            var total = response.Content.Headers.ContentLength;
-            await using var input = await response.Content.ReadAsStreamAsync(token);
-            await using var output = new FileStream(dialog.FileName, FileMode.Create, FileAccess.Write, FileShare.None, 131072, true);
-            var buffer = new byte[131072];
-            long received = 0;
-            int read;
-            while ((read = await input.ReadAsync(buffer.AsMemory(0, buffer.Length), token)) > 0)
+            if (isMega)
             {
-                await output.WriteAsync(buffer.AsMemory(0, read), token);
-                received += read;
-                if (_downloadProgress is not null && total is > 0)
-                    _downloadProgress.Value = Math.Min(100, received * 100d / total.Value);
-                if (_downloadStatus is not null)
-                    _downloadStatus.Text = total is > 0
-                        ? $"Загружено {FormatBytes(received)} из {FormatBytes(total.Value)}"
-                        : $"Загружено {FormatBytes(received)}";
+                await Task.Run(() => DownloadMegaFile(source.Url, dialog.FileName), token);
+                if (_downloadProgress is not null)
+                {
+                    _downloadProgress.IsIndeterminate = false;
+                    _downloadProgress.Value = 100;
+                }
             }
-            if (_downloadProgress is not null) _downloadProgress.Value = 100;
-            if (_downloadStatus is not null) _downloadStatus.Text = $"Готово. Файл сохранён: {dialog.FileName}";
+            else
+            {
+                using var response = await Http.GetAsync(directUrl!, HttpCompletionOption.ResponseHeadersRead, token);
+                response.EnsureSuccessStatusCode();
+                var mediaType = response.Content.Headers.ContentType?.MediaType ?? string.Empty;
+                if (mediaType.Contains("html", StringComparison.OrdinalIgnoreCase) ||
+                    mediaType.Contains("json", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Хостинг вернул веб-страницу вместо файла. Ссылка могла устареть или требовать подтверждения.");
+
+                var total = response.Content.Headers.ContentLength;
+                await using var input = await response.Content.ReadAsStreamAsync(token);
+                await using var output = new FileStream(dialog.FileName, FileMode.Create, FileAccess.Write, FileShare.None, 131072, true);
+                var buffer = new byte[131072];
+                long received = 0;
+                int read;
+                while ((read = await input.ReadAsync(buffer.AsMemory(0, buffer.Length), token)) > 0)
+                {
+                    await output.WriteAsync(buffer.AsMemory(0, read), token);
+                    received += read;
+                    if (_downloadProgress is not null && total is > 0)
+                        _downloadProgress.Value = Math.Min(100, received * 100d / total.Value);
+                    if (_downloadStatus is not null)
+                        _downloadStatus.Text = total is > 0
+                            ? $"Загружено {FormatBytes(received)} из {FormatBytes(total.Value)}"
+                            : $"Загружено {FormatBytes(received)}";
+                }
+            }
+
+            if (_downloadProgress is not null)
+            {
+                _downloadProgress.IsIndeterminate = false;
+                _downloadProgress.Value = 100;
+            }
+            if (_downloadStatus is not null)
+                _downloadStatus.Text = $"Готово. Файл сохранён: {dialog.FileName}";
         }
         catch (OperationCanceledException)
         {
+            if (_downloadProgress is not null) _downloadProgress.IsIndeterminate = false;
             if (_downloadStatus is not null) _downloadStatus.Text = "Загрузка отменена.";
         }
         catch (Exception ex)
         {
+            if (_downloadProgress is not null) _downloadProgress.IsIndeterminate = false;
             if (_downloadStatus is not null) _downloadStatus.Text = $"Ошибка загрузки: {ex.Message}";
+        }
+    }
+
+    private static void DownloadMegaFile(string url, string destinationPath)
+    {
+        var client = new CG.Web.MegaApiClient.MegaApiClient();
+        try
+        {
+            client.LoginAnonymous();
+            var link = new Uri(url);
+            var node = client.GetNodeFromLink(link);
+            client.DownloadFile(link, destinationPath);
+            if (node.Type != NodeType.File || !File.Exists(destinationPath))
+                throw new InvalidDataException("MEGA не вернула ожидаемый файл.");
+        }
+        finally
+        {
+            try { client.Logout(); } catch { }
         }
     }
 
@@ -937,13 +977,40 @@ public partial class WindowsBuildsPanel : UserControl
         return dialog.ShowDialog() == true;
     }
 
+    private static string? GetDownloadLabel(Uri uri, string anchorText)
+    {
+        var host = uri.Host.ToLowerInvariant();
+        if (host.Contains("pixeldrain")) return "Скачать с PixelDrain";
+        if (host.Contains("mediafire")) return "Скачать с MediaFire";
+        if (host.Contains("mega.nz") || host.Contains("mega.co.nz")) return "Скачать с MEGA";
+        if (host is "drive.google.com" or "docs.google.com" ||
+            host.EndsWith(".googleusercontent.com", StringComparison.OrdinalIgnoreCase))
+            return "Скачать с Google Drive";
+
+        // Keep new providers published by Adderly instead of silently dropping them.
+        // The link is accepted only when the page itself labels it as a download.
+        if (anchorText.Contains("скачать", StringComparison.OrdinalIgnoreCase) ||
+            anchorText.Contains("download", StringComparison.OrdinalIgnoreCase))
+        {
+            var displayHost = host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? host[4..] : host;
+            return "Скачать с " + displayHost;
+        }
+
+        return null;
+    }
+
+    private static bool IsMegaHost(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+        uri.Scheme == Uri.UriSchemeHttps &&
+        (uri.Host.Contains("mega.nz", StringComparison.OrdinalIgnoreCase) ||
+         uri.Host.Contains("mega.co.nz", StringComparison.OrdinalIgnoreCase));
+
     private static bool IsSupportedDownloadHost(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
         uri.Scheme == Uri.UriSchemeHttps &&
-        (uri.Host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase) ||
-         uri.Host.Contains("mediafire", StringComparison.OrdinalIgnoreCase) ||
-         uri.Host.Equals("drive.google.com", StringComparison.OrdinalIgnoreCase) ||
-         uri.Host.Equals("docs.google.com", StringComparison.OrdinalIgnoreCase));
+        !uri.Host.Equals("adderly.top", StringComparison.OrdinalIgnoreCase) &&
+        !uri.Host.EndsWith(".adderly.top", StringComparison.OrdinalIgnoreCase) &&
+        !uri.Host.Contains("youtube", StringComparison.OrdinalIgnoreCase);
 
     private static async Task<string?> ResolveDirectDownloadAsync(string url)
     {
@@ -970,7 +1037,8 @@ public partial class WindowsBuildsPanel : UserControl
                 var html = await Http.GetStringAsync(uri);
                 var document = new HtmlParser().ParseDocument(html);
                 var href = document.QuerySelector("#downloadButton[href]")?.GetAttribute("href")
-                    ?? document.QuerySelector("a[aria-label*='Download'][href]")?.GetAttribute("href");
+                    ?? document.QuerySelector("a[aria-label*='Download'][href]")?.GetAttribute("href")
+                    ?? document.QuerySelector("a.input[href]")?.GetAttribute("href");
                 if (Uri.TryCreate(uri, href, out var direct) &&
                     direct.Scheme == Uri.UriSchemeHttps &&
                     (direct.Host.Contains("mediafire", StringComparison.OrdinalIgnoreCase) ||
@@ -978,7 +1046,21 @@ public partial class WindowsBuildsPanel : UserControl
                     return direct.AbsoluteUri;
             }
             catch { }
+            return null;
         }
+
+        // Generic provider support: follow redirects and accept only a real file response.
+        // This lets newly published HTTPS file hosts work without hard-coding their domains.
+        try
+        {
+            using var response = await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead);
+            var mediaType = response.Content.Headers.ContentType?.MediaType ?? string.Empty;
+            if (response.IsSuccessStatusCode &&
+                !mediaType.Contains("html", StringComparison.OrdinalIgnoreCase) &&
+                !mediaType.Contains("json", StringComparison.OrdinalIgnoreCase))
+                return response.RequestMessage?.RequestUri?.AbsoluteUri ?? uri.AbsoluteUri;
+        }
+        catch { }
 
         return null;
     }
