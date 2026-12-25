@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -9,13 +12,24 @@ namespace Assistant;
 public partial class ForNewWindowsPanel : UserControl
 {
     private readonly WingetPackageService _packageService = new();
+    private readonly List<PackageEntry> _entries =
+        WingetPackageService.Packages.Select(package => new PackageEntry(package)).ToList();
     private string _selectedCategory = "Браузеры";
-    private bool _installationInProgress;
+    private bool _operationInProgress;
+    private bool _initialScanStarted;
 
     public ForNewWindowsPanel()
     {
         InitializeComponent();
         RefreshPackages();
+        Loaded += ForNewWindowsPanel_Loaded;
+    }
+
+    private async void ForNewWindowsPanel_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (_initialScanStarted) return;
+        _initialScanStarted = true;
+        await RefreshInstallationStatesAsync();
     }
 
     private void BrowsersCategory_Click(object sender, RoutedEventArgs e) => SelectCategory("Браузеры");
@@ -25,9 +39,7 @@ public partial class ForNewWindowsPanel : UserControl
 
     private void SelectCategory(string category)
     {
-        if (_installationInProgress)
-            return;
-
+        if (_operationInProgress) return;
         _selectedCategory = category;
         var activeBackground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(40, 22, 59));
         var inactiveBackground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(11, 8, 16));
@@ -62,15 +74,11 @@ public partial class ForNewWindowsPanel : UserControl
             _ => "Утилиты, инструменты и программы для настройки Windows и ПК."
         };
 
-        var packages = WingetPackageService.Packages
-            .Where(package => package.Category == _selectedCategory)
-            .ToList();
-
+        var packages = _entries.Where(entry => entry.Package.Category == _selectedCategory).ToList();
         if (_selectedCategory == "Библиотеки")
         {
             PackagesItemsControl.Visibility = Visibility.Collapsed;
             LibrarySectionsItemsControl.Visibility = Visibility.Visible;
-
             var sectionOrder = new[]
             {
                 "Базовые компоненты",
@@ -78,12 +86,11 @@ public partial class ForNewWindowsPanel : UserControl
                 "Среды выполнения Windows",
                 "Совместимость и дополнительные среды"
             };
-
             LibrarySectionsItemsControl.ItemsSource = sectionOrder
                 .Select(section => new
                 {
                     Name = section,
-                    Packages = packages.Where(package => package.Section == section).ToList()
+                    Packages = packages.Where(entry => entry.Package.Section == section).ToList()
                 })
                 .Where(section => section.Packages.Count > 0)
                 .ToList();
@@ -96,59 +103,146 @@ public partial class ForNewWindowsPanel : UserControl
         }
     }
 
-    private async void InstallPackage_Click(object sender, RoutedEventArgs e)
-    {
-        if (_installationInProgress || sender is not Button button ||
-            button.Tag is not WingetPackage package)
-            return;
+    private async void RefreshStatus_Click(object sender, RoutedEventArgs e) =>
+        await RefreshInstallationStatesAsync();
 
-        _installationInProgress = true;
-        var originalContent = button.Content;
-        button.IsEnabled = false;
-        button.Content = "Установка…";
-        InstallStatusText.Text = $"Загрузка и установка {package.Name} через WinGet…";
+    private async Task RefreshInstallationStatesAsync()
+    {
+        if (_operationInProgress) return;
+        _operationInProgress = true;
+        RefreshStatusButton.IsEnabled = false;
+        InstallStatusText.Text = "Проверка установленных приложений и библиотек…";
+        foreach (var entry in _entries)
+        {
+            entry.IsStateKnown = false;
+            entry.IsBusy = false;
+        }
 
         try
         {
-            var exitCode = await _packageService.InstallAsync(package);
-            button.Content = "Готово";
-
-            if (exitCode is 3010 or 1641)
+            var installedIds = await _packageService.GetInstalledPackageIdsAsync();
+            foreach (var entry in _entries)
             {
-                InstallStatusText.Text = $"{package.Name}: установка завершена. Для применения изменений требуется перезагрузка Windows.";
+                entry.IsInstalled = installedIds.Contains(entry.Package.PackageId);
+                entry.IsRemovable = entry.Package.PackageId != "Assistant.DotNetFramework35";
+                entry.IsStateKnown = true;
             }
-            else if (package.PackageId == "Assistant.DotNetFramework35")
-            {
-                InstallStatusText.Text = ".NET Framework 3.5 установлен или уже присутствует в системе.";
-            }
-            else
-            {
-                InstallStatusText.Text = $"WinGet завершил установку успешно: {package.Name}.";
-            }
+            var count = _entries.Count(entry => entry.IsInstalled);
+            InstallStatusText.Text = $"Проверка завершена. Установлено из каталога: {count} из {_entries.Count}.";
         }
-        catch (System.ComponentModel.Win32Exception ex) when (
-            package.PackageId != "Assistant.DotNetFramework35")
+        catch (System.ComponentModel.Win32Exception)
         {
-            button.Content = originalContent;
-            InstallStatusText.Text = "WinGet не найден. Установите «Установщик приложений» (App Installer) из Microsoft Store и повторите попытку.";
-            button.IsEnabled = true;
-        }
-        catch (System.ComponentModel.Win32Exception ex) when (
-            package.PackageId == "Assistant.DotNetFramework35" && ex.NativeErrorCode == 1223)
-        {
-            button.Content = originalContent;
-            InstallStatusText.Text = "Запрос UAC отменён. Для установки .NET Framework 3.5 необходимо разрешить повышение прав.";
-            button.IsEnabled = true;
+            InstallStatusText.Text = "WinGet не найден. Установите или обновите «Установщик приложений» (App Installer), затем повторите проверку.";
         }
         catch (Exception ex)
         {
-            button.Content = originalContent;
-            InstallStatusText.Text = $"{package.Name}: {ex.Message}";
-            button.IsEnabled = true;
+            InstallStatusText.Text = $"Не удалось проверить установленные пакеты: {ex.Message}";
         }
         finally
         {
-            _installationInProgress = false;
+            _operationInProgress = false;
+            RefreshStatusButton.IsEnabled = true;
         }
+    }
+
+    private async void InstallPackage_Click(object sender, RoutedEventArgs e)
+    {
+        if (_operationInProgress || sender is not Button button ||
+            button.Tag is not PackageEntry entry || !entry.IsStateKnown)
+            return;
+
+        if (entry.IsInstalled && !entry.IsRemovable)
+        {
+            InstallStatusText.Text = $"{entry.Package.Name} — системный компонент Windows. Удаление из каталога отключено.";
+            return;
+        }
+
+        var uninstall = entry.IsInstalled;
+        if (uninstall)
+        {
+            var answer = MessageBox.Show(
+                $"Удалить «{entry.Package.Name}» с этого компьютера?\n\nНекоторые приложения могут зависеть от этой библиотеки.",
+                "Подтверждение удаления",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (answer != MessageBoxResult.Yes) return;
+        }
+
+        _operationInProgress = true;
+        entry.IsBusy = true;
+        RefreshStatusButton.IsEnabled = false;
+        InstallStatusText.Text = uninstall
+            ? $"Удаление {entry.Package.Name} через WinGet…"
+            : $"Загрузка и установка {entry.Package.Name} через WinGet…";
+
+        try
+        {
+            if (uninstall)
+                await _packageService.UninstallAsync(entry.Package);
+            else
+                await _packageService.InstallAsync(entry.Package);
+
+            await RefreshStatesAfterOperationAsync();
+            InstallStatusText.Text = uninstall
+                ? $"{entry.Package.Name}: удаление завершено."
+                : $"{entry.Package.Name}: установка завершена.";
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            InstallStatusText.Text = "WinGet не найден. Установите «Установщик приложений» (App Installer) из Microsoft Store.";
+        }
+        catch (Exception ex)
+        {
+            InstallStatusText.Text = $"{entry.Package.Name}: {ex.Message}";
+        }
+        finally
+        {
+            entry.IsBusy = false;
+            _operationInProgress = false;
+            RefreshStatusButton.IsEnabled = true;
+        }
+    }
+
+    private async Task RefreshStatesAfterOperationAsync()
+    {
+        var installedIds = await _packageService.GetInstalledPackageIdsAsync();
+        foreach (var entry in _entries)
+        {
+            entry.IsInstalled = installedIds.Contains(entry.Package.PackageId);
+            entry.IsRemovable = entry.Package.PackageId != "Assistant.DotNetFramework35";
+            entry.IsStateKnown = true;
+        }
+    }
+
+    private sealed class PackageEntry : INotifyPropertyChanged
+    {
+        private bool _isInstalled;
+        private bool _isRemovable = true;
+        private bool _isStateKnown;
+        private bool _isBusy;
+
+        public PackageEntry(WingetPackage package) => Package = package;
+        public WingetPackage Package { get; }
+        public string Name => Package.Name;
+        public string Description => Package.Description;
+        public string PackageId => Package.PackageId;
+        public string IconUrl => Package.IconUrl;
+        public double IconSize => Package.IconSize;
+        public bool HasWhiteIconBackground => Package.HasWhiteIconBackground;
+        public bool HasVectorIcon => Package.HasVectorIcon;
+        public string IconGeometry => Package.IconGeometry;
+        public string IconColor => Package.IconColor;
+        public string IconLabel => Package.IconLabel;
+        public string IconBackgroundColor => Package.IconBackgroundColor;
+        public bool HasTextIcon => Package.HasTextIcon;
+        public bool IsInstalled { get => _isInstalled; set { _isInstalled = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); } }
+        public bool IsRemovable { get => _isRemovable; set { _isRemovable = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(CanRunAction)); } }
+        public bool IsStateKnown { get => _isStateKnown; set { _isStateKnown = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(CanRunAction)); } }
+        public bool IsBusy { get => _isBusy; set { _isBusy = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(CanRunAction)); } }
+        public string ActionText => !IsStateKnown ? "Нет данных" : IsBusy ? "Выполняется…" : IsInstalled ? (IsRemovable ? "Удалить" : "Системный компонент") : "Установить";
+        public bool CanRunAction => IsStateKnown && !IsBusy && (!IsInstalled || IsRemovable);
+        public event PropertyChangedEventHandler? PropertyChanged;
+        private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
 }
