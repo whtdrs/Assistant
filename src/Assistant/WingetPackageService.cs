@@ -42,7 +42,14 @@ public sealed class WingetPackageService
         new("ShareX", "Скриншоты, захват областей и запись экрана.", "ShareX.ShareX", "Программы", ""),
         new("Everything", "Мгновенный поиск файлов и папок в Windows.", "voidtools.Everything", "Программы", ""),
         new("VLC media player", "Универсальный проигрыватель видео и аудио.", "VideoLAN.VLC", "Программы", ""),
-        new("OBS Studio", "Запись экрана, захват видео и прямые трансляции.", "OBSProject.OBSStudio", "Программы", "")
+        new("OBS Studio", "Запись экрана, захват видео и прямые трансляции.", "OBSProject.OBSStudio", "Программы", ""),
+        new("Discord", "Голосовое общение, чаты и сообщества.", "Discord.Discord", "Программы", ""),
+        new("Spotify", "Музыка, подкасты и плейлисты.", "Spotify.Spotify", "Программы", ""),
+        new("Telegram", "Мессенджер для переписки, групп и каналов.", "Telegram.TelegramDesktop", "Программы", ""),
+        new("FACEIT Anti-Cheat", "Античит для соревновательной платформы FACEIT.", "FACEITLTD.FACEITAC", "Программы", ""),
+        new("Steam", "Игровая платформа и библиотека игр.", "Valve.Steam", "Программы", ""),
+        new("GitHub Desktop", "Графический клиент Git и GitHub.", "GitHub.GitHubDesktop", "Программы", ""),
+        new("Visual Studio Code", "Редактор кода с поддержкой расширений и отладки.", "Microsoft.VisualStudioCode", "Программы", "")
     ];
 
     public async Task<int> InstallAsync(WingetPackage package)
