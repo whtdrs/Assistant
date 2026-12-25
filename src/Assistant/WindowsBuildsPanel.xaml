@@ -86,8 +86,8 @@
             </Setter>
         </Style>
         <DataTemplate x:Key="BuildCardTemplate">
-            <Border Width="350" Background="#160D20" BorderBrush="#33213F" BorderThickness="1"
-                    CornerRadius="13" Padding="10" Margin="0,0,12,12"
+            <Border Width="320" Background="#1A0B26" BorderBrush="#30203D" BorderThickness="1"
+                    CornerRadius="13" Padding="13" Margin="0,0,12,14"
                     Cursor="Hand" MouseLeftButtonUp="BuildCard_Click">
                 <Border.RenderTransform>
                     <TranslateTransform Y="0"/>
@@ -104,25 +104,39 @@
                     <EventTrigger RoutedEvent="MouseLeave">
                         <BeginStoryboard><Storyboard>
                             <ColorAnimation Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)"
-                                            To="#33213F" Duration="0:0:0.18"/>
+                                            To="#30203D" Duration="0:0:0.18"/>
                             <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
                                              To="0" Duration="0:0:0.18"/>
                         </Storyboard></BeginStoryboard>
                     </EventTrigger>
                 </Border.Triggers>
                 <StackPanel>
-                    <Border Height="126" CornerRadius="8" Background="#21152F"
-                            ClipToBounds="True" Margin="0,0,0,10">
-                        <Image Source="{Binding ImageUrl}" Stretch="UniformToFill"/>
-                    </Border>
+                    <Grid Height="172" Margin="0,0,0,12">
+                        <Border CornerRadius="8" Background="#21152F" ClipToBounds="True">
+                            <Image Source="{Binding ImageUrl, NotifyOnTargetUpdated=True}"
+                                   Stretch="UniformToFill" TargetUpdated="BuildCover_TargetUpdated"/>
+                        </Border>
+                        <Border x:Name="SoonBadge" Visibility="Collapsed"
+                                Background="#A34BF0" CornerRadius="6"
+                                Padding="10,5" HorizontalAlignment="Right"
+                                VerticalAlignment="Top" Margin="0,9,9,0">
+                            <TextBlock Text="СКОРО" Foreground="White"
+                                       FontSize="10" FontWeight="Bold"/>
+                        </Border>
+                    </Grid>
                     <TextBlock Text="{Binding Title}" Foreground="#F8F3FC"
-                               FontSize="13" FontWeight="Bold" TextWrapping="Wrap"
-                               Margin="1,0,1,5"/>
-                    <TextBlock Text="{Binding Description}" Foreground="#C5B6D1"
-                               FontSize="10" TextWrapping="Wrap" MaxHeight="48"
+                               FontSize="14" FontWeight="Bold" TextWrapping="Wrap"
+                               Margin="1,0,1,7"/>
+                    <TextBlock Text="{Binding Description}" Foreground="#D0C4D8"
+                               FontSize="12" TextWrapping="Wrap" MaxHeight="58"
                                Margin="1,0,1,2"/>
                 </StackPanel>
             </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding StatusLabel}" Value="СКОРО">
+                    <Setter TargetName="SoonBadge" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
         <DataTemplate x:Key="DownloadTemplate">
             <Button Content="{Binding Label}" Style="{StaticResource BuildSecondaryButton}"
@@ -132,6 +146,13 @@
     </UserControl.Resources>
 
     <ScrollViewer x:Name="MainScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#100518" Offset="0"/>
+                <GradientStop Color="#170821" Offset="0.55"/>
+                <GradientStop Color="#0D0415" Offset="1"/>
+            </LinearGradientBrush>
+        </ScrollViewer.Background>
         <StackPanel>
             <Grid Margin="0,0,0,22">
                 <Grid.ColumnDefinitions>
@@ -152,7 +173,7 @@
 
             <StackPanel Margin="0,0,0,24">
                 <TextBlock Text="Основные сборки на Pro редакции" Foreground="#F5EFFA"
-                           FontSize="19" FontWeight="Bold" HorizontalAlignment="Center"/>
+                           FontSize="21" FontWeight="Bold" HorizontalAlignment="Center"/>
                 <TextBlock Text="Актуальные версии Windows" Foreground="#9D91A8"
                            FontSize="11" Margin="0,5,0,14" HorizontalAlignment="Center"/>
                 <ItemsControl x:Name="CurrentBuildsItemsControl" ItemTemplate="{StaticResource BuildCardTemplate}">
@@ -162,8 +183,8 @@
 
             <StackPanel Margin="0,0,0,24">
                 <TextBlock Text="В планах на 2027 год" Foreground="#F5EFFA"
-                           FontSize="19" FontWeight="Bold" HorizontalAlignment="Center"
-                           Margin="0,0,0,14"/>
+                           FontSize="21" FontWeight="Bold" HorizontalAlignment="Center"
+                           Margin="0,0,0,16"/>
                 <ItemsControl x:Name="PlannedBuildsItemsControl" ItemTemplate="{StaticResource BuildCardTemplate}">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Center"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 </ItemsControl>
