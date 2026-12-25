@@ -2,7 +2,6 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
-using System.Security.Cryptography.X509Certificates;
 using System.Threading.Tasks;
 using Microsoft.Win32;
 
@@ -121,11 +120,7 @@ internal static class DotNetFramework35Installer
             if (!fileInfo.Exists || fileInfo.Length < 1_000_000 || fileInfo.Length > 200_000_000)
                 throw new InvalidOperationException("Загруженный установщик .NET Framework 3.5 повреждён или имеет неверный размер.");
 
-            using (var certificate = X509Certificate.CreateFromSignedFile(installerPath))
-            {
-                if (!certificate.Subject.Contains("O=Microsoft Corporation", StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("Подпись установщика не принадлежит Microsoft. Запуск отменён.");
-            }
+            await VerifyMicrosoftSignatureAsync(installerPath).ConfigureAwait(false);
 
             var startInfo = new ProcessStartInfo
             {
@@ -156,6 +151,38 @@ internal static class DotNetFramework35Installer
                 // A temporary installer may remain if Windows or antivirus keeps it locked.
             }
         }
+    }
+
+    private static async Task VerifyMicrosoftSignatureAsync(string installerPath)
+    {
+        var escapedPath = installerPath.Replace("'", "''", StringComparison.Ordinal);
+        var script =
+            "$signature = Get-AuthenticodeSignature -LiteralPath '" + escapedPath + "'; " +
+            "if ($signature.Status -ne 'Valid' -or " +
+            "$signature.SignerCertificate.Subject -notlike '*O=Microsoft Corporation*') { exit 1 }";
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden
+        };
+        startInfo.ArgumentList.Add("-NoProfile");
+        startInfo.ArgumentList.Add("-NonInteractive");
+        startInfo.ArgumentList.Add("-WindowStyle");
+        startInfo.ArgumentList.Add("Hidden");
+        startInfo.ArgumentList.Add("-Command");
+        startInfo.ArgumentList.Add(script);
+
+        using var process = new Process { StartInfo = startInfo };
+        if (!process.Start())
+            throw new InvalidOperationException("Не удалось проверить цифровую подпись установщика.");
+
+        await process.WaitForExitAsync().ConfigureAwait(false);
+        if (process.ExitCode != 0)
+            throw new InvalidOperationException(
+                "Цифровая подпись установщика недействительна или издатель не является Microsoft. Запуск отменён.");
     }
 
     private static void EnsureSuccessfulExit(int exitCode, string installerName)
