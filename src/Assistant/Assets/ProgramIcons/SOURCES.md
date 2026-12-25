@@ -23,7 +23,7 @@ All assets are bundled locally; the catalog does not load icons from the network
 - DirectX End-User Runtime: neutral `DX` text badge. It is an abbreviation, not presented as an official Microsoft logo.
 - Visual C++ Redistributable: neutral `VC++` text badge. No separate official Redistributable logo was found; the Visual Studio IDE logo and generic C++ language logo are not used.
 - .NET Desktop Runtime: official .NET brand mark from Microsoft's dotnet/brand repository: https://github.com/dotnet/brand/blob/main/logo/dotnet-logo.svg
-- OpenAL: legacy OpenAL wordmark/microphone mark sourced from Devicon: https://github.com/devicons/devicon/blob/master/icons/openal/openal-original.svg. The OpenAL site confirms the project identity, but does not publish this artwork as a current brand download: https://openal.org/
+- OpenAL: neutral `OpenAL` text badge. The historical microphone wordmark appears in legacy material, but I could not verify an authoritative current asset from the project or trademark owner, so it is not presented as an official icon.
 - NVIDIA PhysX: PhysX by NVIDIA wordmark sourced from Academy Software Foundation's hosted logo collection: https://github.com/AcademySoftwareFoundation/aswf-landscape/blob/12334e095679bc6af43a25e9fe9240e11e71d5ba/hosted_logos/physx.svg
 
 Vector paths are embedded in the package catalog and rendered locally by WPF. No logo is downloaded at runtime.
