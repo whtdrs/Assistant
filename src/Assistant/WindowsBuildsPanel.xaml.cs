@@ -98,6 +98,94 @@ public partial class WindowsBuildsPanel : UserControl
             10);
     }
 
+    private void BuildCard_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        AnimateBuildCard(sender as Border, isHovered: true);
+    }
+
+    private void BuildCard_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        AnimateBuildCard(sender as Border, isHovered: false);
+    }
+
+    private static void AnimateBuildCard(Border? card, bool isHovered)
+    {
+        if (card is null)
+            return;
+
+        const int durationMs = 230;
+        var easing = new System.Windows.Media.Animation.CubicEase
+        {
+            EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut
+        };
+        var duration = TimeSpan.FromMilliseconds(durationMs);
+
+        if (card.RenderTransform is not TranslateTransform translate)
+        {
+            translate = new TranslateTransform();
+            card.RenderTransform = translate;
+        }
+
+        translate.BeginAnimation(
+            TranslateTransform.YProperty,
+            new System.Windows.Media.Animation.DoubleAnimation(
+                isHovered ? -3.0 : 0.0, duration) { EasingFunction = easing });
+
+        if (card.BorderBrush is not SolidColorBrush borderBrush)
+        {
+            borderBrush = new SolidColorBrush(Color.FromRgb(0x30, 0x20, 0x3D));
+            card.BorderBrush = borderBrush;
+        }
+        else if (borderBrush.IsFrozen)
+        {
+            borderBrush = borderBrush.Clone();
+            card.BorderBrush = borderBrush;
+        }
+
+        borderBrush.BeginAnimation(
+            SolidColorBrush.ColorProperty,
+            new System.Windows.Media.Animation.ColorAnimation(
+                isHovered ? Color.FromRgb(0xA6, 0x5C, 0xF0) : Color.FromRgb(0x30, 0x20, 0x3D),
+                duration) { EasingFunction = easing });
+
+        var image = FindNamedVisualChild<Image>(card, "BuildCoverImage");
+        if (image?.RenderTransform is ScaleTransform scale)
+        {
+            scale.BeginAnimation(
+                ScaleTransform.ScaleXProperty,
+                new System.Windows.Media.Animation.DoubleAnimation(
+                    isHovered ? 1.065 : 1.0, duration) { EasingFunction = easing });
+            scale.BeginAnimation(
+                ScaleTransform.ScaleYProperty,
+                new System.Windows.Media.Animation.DoubleAnimation(
+                    isHovered ? 1.065 : 1.0, duration) { EasingFunction = easing });
+        }
+
+        var overlay = FindNamedVisualChild<Border>(card, "CoverHoverOverlay");
+        overlay?.BeginAnimation(
+            UIElement.OpacityProperty,
+            new System.Windows.Media.Animation.DoubleAnimation(
+                isHovered ? 0.18 : 0.0, duration) { EasingFunction = easing });
+    }
+
+    private static T? FindNamedVisualChild<T>(DependencyObject parent, string name)
+        where T : FrameworkElement
+    {
+        var count = VisualTreeHelper.GetChildrenCount(parent);
+        for (var index = 0; index < count; index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is T match && match.Name == name)
+                return match;
+
+            var descendant = FindNamedVisualChild<T>(child, name);
+            if (descendant is not null)
+                return descendant;
+        }
+
+        return null;
+    }
+
     private async void Refresh_Click(object sender, RoutedEventArgs e)
     {
         await RefreshAsync();
