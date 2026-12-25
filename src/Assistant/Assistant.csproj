@@ -83,6 +83,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Resource Include="Assets\BrowserIcons\yandex.png" />
+    <Resource Include="Assets\BrowserIcons\opera.png" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="Assets\vpn-network-map.webp.b64">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
