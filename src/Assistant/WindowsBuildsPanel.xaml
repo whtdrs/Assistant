@@ -86,8 +86,9 @@
             </Setter>
         </Style>
         <DataTemplate x:Key="BuildCardTemplate">
-            <Border Background="#0B0810" BorderBrush="#30243B" BorderThickness="1"
-                    CornerRadius="17" Padding="12" Margin="0,0,12,12">
+            <Border Width="350" Background="#160D20" BorderBrush="#33213F" BorderThickness="1"
+                    CornerRadius="13" Padding="10" Margin="0,0,12,12"
+                    Cursor="Hand" MouseLeftButtonUp="BuildCard_Click">
                 <Border.RenderTransform>
                     <TranslateTransform Y="0"/>
                 </Border.RenderTransform>
@@ -95,73 +96,32 @@
                     <EventTrigger RoutedEvent="MouseEnter">
                         <BeginStoryboard><Storyboard>
                             <ColorAnimation Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)"
-                                            To="#7950A0" Duration="0:0:0.18"/>
+                                            To="#A65CF0" Duration="0:0:0.16"/>
                             <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
-                                             To="-2" Duration="0:0:0.18"/>
+                                             To="-2" Duration="0:0:0.16"/>
                         </Storyboard></BeginStoryboard>
                     </EventTrigger>
                     <EventTrigger RoutedEvent="MouseLeave">
                         <BeginStoryboard><Storyboard>
                             <ColorAnimation Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)"
-                                            To="#30243B" Duration="0:0:0.2"/>
+                                            To="#33213F" Duration="0:0:0.18"/>
                             <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
-                                             To="0" Duration="0:0:0.2"/>
+                                             To="0" Duration="0:0:0.18"/>
                         </Storyboard></BeginStoryboard>
                     </EventTrigger>
                 </Border.Triggers>
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="158"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-                    <Border Grid.Row="0" CornerRadius="11" Background="#171020" ClipToBounds="True"
-                            BorderBrush="#30243B" BorderThickness="1" Margin="0,0,0,12">
-                        <Grid>
-                            <Image Source="{Binding ImageUrl}" Stretch="UniformToFill"/>
-                            <Border VerticalAlignment="Bottom" Background="#B008060B" Padding="10,7">
-                                <TextBlock Text="{Binding WindowsVersion}" Foreground="#E9D5FF"
-                                           FontSize="10" FontWeight="SemiBold"/>
-                            </Border>
-                            <Border HorizontalAlignment="Right" VerticalAlignment="Top"
-                                    Background="#C01B1028" BorderBrush="#7950A0" BorderThickness="1"
-                                    CornerRadius="7" Padding="9,5" Margin="9">
-                                <TextBlock Text="{Binding Edition}" Foreground="#E9D5FF"
-                                           FontSize="9" FontWeight="Bold"/>
-                            </Border>
-                        </Grid>
+                <StackPanel>
+                    <Border Height="126" CornerRadius="8" Background="#21152F"
+                            ClipToBounds="True" Margin="0,0,0,10">
+                        <Image Source="{Binding ImageUrl}" Stretch="UniformToFill"/>
                     </Border>
-                    <Grid Grid.Row="1" Margin="2,0,2,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding Title}" Tag="{Binding}" MouseLeftButtonUp="DetailsText_Click"
-                                   Cursor="Hand" Foreground="#F5EFFA" FontSize="14"
-                                   FontWeight="SemiBold" TextWrapping="Wrap"
-                                   ToolTipService.IsEnabled="False"/>
-                        <TextBlock Grid.Column="1" Text="{Binding StatusLabel}" Foreground="#C4A5E8"
-                                   FontSize="9" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                    </Grid>
-                    <TextBlock Grid.Row="2" Text="{Binding Description}" Foreground="#A99BB4"
-                               FontSize="11" TextWrapping="Wrap" Margin="2,0,2,12"
-                               MinHeight="38" MaxHeight="54"/>
-                    <Grid Grid.Row="3" Margin="2,0,2,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding BuildNumber, StringFormat=Сборка {0}}"
-                                   Foreground="#8D7B9B" FontSize="9" VerticalAlignment="Center"/>
-                        <Button Grid.Column="1" Content="Подробнее" Style="{StaticResource BuildSecondaryButton}"
-                                IsEnabled="{Binding HasDetails}" Tag="{Binding}" Click="Details_Click"
-                                Margin="0,0,8,0"/>
-                        <Button Grid.Column="2" Content="Скачать" Style="{StaticResource BuildActionButton}"
-                                IsEnabled="{Binding HasDownloads}" Tag="{Binding}" Click="PrimaryDownload_Click"/>
-                    </Grid>
-                </Grid>
+                    <TextBlock Text="{Binding Title}" Foreground="#F8F3FC"
+                               FontSize="13" FontWeight="Bold" TextWrapping="Wrap"
+                               Margin="1,0,1,5"/>
+                    <TextBlock Text="{Binding Description}" Foreground="#C5B6D1"
+                               FontSize="10" TextWrapping="Wrap" MaxHeight="48"
+                               Margin="1,0,1,2"/>
+                </StackPanel>
             </Border>
         </DataTemplate>
         <DataTemplate x:Key="DownloadTemplate">
@@ -188,79 +148,40 @@
                         VerticalAlignment="Center" Click="Refresh_Click"/>
             </Grid>
 
-            <Border CornerRadius="22" BorderBrush="#49305F" BorderThickness="1"
-                    Padding="34,30" Margin="0,0,0,22" ClipToBounds="True">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                        <GradientStop Color="#1C102A" Offset="0"/>
-                        <GradientStop Color="#100A18" Offset="0.56"/>
-                        <GradientStop Color="#08060B" Offset="1"/>
-                    </LinearGradientBrush>
-                </Border.Background>
-                <Grid>
-                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" MaxWidth="820">
-                        <Border Background="#2A1940" CornerRadius="6" Padding="9,5"
-                                HorizontalAlignment="Left" Margin="0,0,0,13">
-                            <TextBlock Text="MAKUOS  /  WINDOWS COLLECTION" Foreground="#D8B4FE"
-                                       FontSize="9" FontWeight="Bold"/>
-                        </Border>
-                        <TextBlock Text="Твоя следующая Windows-сборка." Foreground="#FFFFFF"
-                                   FontSize="30" FontWeight="Bold" TextWrapping="Wrap"/>
-                        <TextBlock Text="Собранные версии Windows с оптимизациями от Adderly. Выбирай актуальную сборку, следи за будущими релизами или открывай архив."
-                                   Foreground="#C5B6D1" FontSize="12" TextWrapping="Wrap"
-                                   Margin="0,12,0,18" MaxWidth="620"/>
-                        <StackPanel Orientation="Horizontal">
-                            <Border Background="#21152F" BorderBrush="#49305F" BorderThickness="1"
-                                    CornerRadius="9" Padding="14,10">
-                                <TextBlock Text="Каталог и карточки доступны внутри Assistant"
-                                           Foreground="#D8B4FE" FontSize="10" FontWeight="SemiBold"/>
-                            </Border>
-                            <TextBlock Text="Обновление каталога с adderly.top" Foreground="#9D91A8"
-                                       FontSize="10" VerticalAlignment="Center" Margin="13,0,0,0"/>
-                        </StackPanel>
-                    </StackPanel>
+            <StackPanel Margin="0,0,0,24">
+                <TextBlock Text="Основные сборки на Pro редакции" Foreground="#F5EFFA"
+                           FontSize="19" FontWeight="Bold" HorizontalAlignment="Center"/>
+                <TextBlock Text="Актуальные версии Windows" Foreground="#9D91A8"
+                           FontSize="11" Margin="0,5,0,14" HorizontalAlignment="Center"/>
+                <ItemsControl x:Name="CurrentBuildsItemsControl" ItemTemplate="{StaticResource BuildCardTemplate}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Center"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </StackPanel>
 
-                </Grid>
-            </Border>
+            <StackPanel Margin="0,0,0,24">
+                <TextBlock Text="В планах на 2027 год" Foreground="#F5EFFA"
+                           FontSize="19" FontWeight="Bold" HorizontalAlignment="Center"
+                           Margin="0,0,0,14"/>
+                <ItemsControl x:Name="PlannedBuildsItemsControl" ItemTemplate="{StaticResource BuildCardTemplate}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Center"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </StackPanel>
 
-            <WrapPanel Margin="0,0,0,18">
-                <Button x:Name="CurrentCategoryButton" Content="Актуальные сборки"
-                        Style="{StaticResource BuildCategoryButton}" Background="#28163B"
-                        Foreground="#F0E5FF" BorderBrush="#65418A" Click="CurrentCategory_Click"/>
-                <Button x:Name="PlannedCategoryButton" Content="В планах на 2027"
-                        Style="{StaticResource BuildCategoryButton}" Click="PlannedCategory_Click"/>
-                <Button x:Name="ArchiveCategoryButton" Content="Архив 2025"
-                        Style="{StaticResource BuildCategoryButton}" Click="ArchiveCategory_Click"/>
-            </WrapPanel>
-
-            <Grid Margin="0,0,0,12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel>
-                    <TextBlock x:Name="SectionTitleText" Text="Актуальные сборки"
-                               Foreground="#F5EFFA" FontSize="19" FontWeight="SemiBold"/>
-                    <TextBlock x:Name="SectionSubtitleText"
-                               Text="Основные сборки на Pro редакции"
-                               Foreground="#9D91A8" FontSize="11" Margin="0,5,0,0"/>
-                </StackPanel>
-                <TextBlock x:Name="CatalogUpdatedText" Grid.Column="1" Text=""
-                           Foreground="#74687D" FontSize="9" VerticalAlignment="Bottom"/>
-            </Grid>
+            <StackPanel Margin="0,0,0,24">
+                <TextBlock Text="Архив старых сборок" Foreground="#F5EFFA"
+                           FontSize="19" FontWeight="Bold" HorizontalAlignment="Center"
+                           Margin="0,0,0,14"/>
+                <ItemsControl x:Name="ArchiveBuildsItemsControl" ItemTemplate="{StaticResource BuildCardTemplate}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Center"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </StackPanel>
 
             <TextBlock x:Name="LoadingText" Text="Загружаю каталог сборок…"
                        Foreground="#BDA9CD" FontSize="12" Margin="2,12,0,12"
                        Visibility="Collapsed"/>
-            <TextBlock x:Name="EmptyText" Text="В этой категории пока нет сборок."
+            <TextBlock x:Name="EmptyText" Text="Каталог пока пуст."
                        Foreground="#9D91A8" FontSize="12" Margin="2,12,0,12"
                        Visibility="Collapsed"/>
-            <ItemsControl x:Name="BuildsItemsControl" ItemTemplate="{StaticResource BuildCardTemplate}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-            </ItemsControl>
-
             <StackPanel x:Name="DownloadsSection" Visibility="Collapsed" Margin="0,12,0,12">
                 <TextBlock Text="Ссылки загрузки" Foreground="#F5EFFA"
                            FontSize="15" FontWeight="SemiBold" Margin="2,0,0,9"/>
