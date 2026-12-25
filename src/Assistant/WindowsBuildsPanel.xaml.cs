@@ -47,6 +47,11 @@ public sealed class PlannedBuildImageConverter : IMultiValueConverter
 
 public partial class WindowsBuildsPanel : UserControl
 {
+    // Shared motion tokens for the Windows builds surface.
+    private const int MotionDurationMs = 220;
+    private const double HoverImageScale = 1.04;
+    private const double HoverCardLift = 3.0;
+
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(30) };
     private readonly WindowsBuildCatalogService _catalogService = new();
     private readonly ObservableCollection<WindowsBuildInfo> _allBuilds = [];
@@ -100,12 +105,11 @@ public partial class WindowsBuildsPanel : UserControl
 
     private static void AnimateGalleryScreenshot(Border frame, Image image, bool isHovered)
     {
-        const int durationMs = 220;
         var easing = new System.Windows.Media.Animation.CubicEase
         {
             EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut
         };
-        var duration = TimeSpan.FromMilliseconds(durationMs);
+        var duration = TimeSpan.FromMilliseconds(MotionDurationMs);
 
         if (image.RenderTransform is not ScaleTransform scale || scale.IsFrozen)
         {
@@ -119,11 +123,11 @@ public partial class WindowsBuildsPanel : UserControl
         scale.BeginAnimation(
             ScaleTransform.ScaleXProperty,
             new System.Windows.Media.Animation.DoubleAnimation(
-                isHovered ? 1.045 : 1.0, duration) { EasingFunction = easing });
+                isHovered ? HoverImageScale : 1.0, duration) { EasingFunction = easing });
         scale.BeginAnimation(
             ScaleTransform.ScaleYProperty,
             new System.Windows.Media.Animation.DoubleAnimation(
-                isHovered ? 1.045 : 1.0, duration) { EasingFunction = easing });
+                isHovered ? HoverImageScale : 1.0, duration) { EasingFunction = easing });
 
         if (frame.BorderBrush is not SolidColorBrush borderBrush)
         {
@@ -158,8 +162,7 @@ public partial class WindowsBuildsPanel : UserControl
         if (card is null)
             return;
 
-        const int durationMs = 210;
-        var duration = TimeSpan.FromMilliseconds(durationMs);
+        var duration = TimeSpan.FromMilliseconds(MotionDurationMs);
         var easing = new System.Windows.Media.Animation.CubicEase
         {
             EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut
@@ -176,7 +179,7 @@ public partial class WindowsBuildsPanel : UserControl
         translate.BeginAnimation(
             TranslateTransform.YProperty,
             new System.Windows.Media.Animation.DoubleAnimation(
-                isHovered ? -3.5 : 0, duration) { EasingFunction = easing });
+                isHovered ? -HoverCardLift : 0, duration) { EasingFunction = easing });
 
         if (card.BorderBrush is not SolidColorBrush borderBrush)
         {
@@ -228,11 +231,11 @@ public partial class WindowsBuildsPanel : UserControl
         scale.BeginAnimation(
             ScaleTransform.ScaleXProperty,
             new System.Windows.Media.Animation.DoubleAnimation(
-                isHovered ? 1.035 : 1, duration) { EasingFunction = easing });
+                isHovered ? HoverImageScale : 1, duration) { EasingFunction = easing });
         scale.BeginAnimation(
             ScaleTransform.ScaleYProperty,
             new System.Windows.Media.Animation.DoubleAnimation(
-                isHovered ? 1.035 : 1, duration) { EasingFunction = easing });
+                isHovered ? HoverImageScale : 1, duration) { EasingFunction = easing });
     }
 
     private static T? FindDescendant<T>(DependencyObject parent) where T : DependencyObject
@@ -389,19 +392,19 @@ public partial class WindowsBuildsPanel : UserControl
             }
 
             var fadeOut = new System.Windows.Media.Animation.DoubleAnimation(
-                1, 0, TimeSpan.FromMilliseconds(115))
+                1, 0, TimeSpan.FromMilliseconds(MotionDurationMs))
             {
                 EasingFunction = new System.Windows.Media.Animation.CubicEase
                 {
-                    EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn
+                    EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut
                 }
             };
             var slideOut = new System.Windows.Media.Animation.DoubleAnimation(
-                0, -8, TimeSpan.FromMilliseconds(145))
+                0, -8, TimeSpan.FromMilliseconds(MotionDurationMs))
             {
                 EasingFunction = new System.Windows.Media.Animation.CubicEase
                 {
-                    EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn
+                    EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut
                 }
             };
 
@@ -425,7 +428,7 @@ public partial class WindowsBuildsPanel : UserControl
         MainScrollViewer.UpdateLayout();
 
         var fadeIn = new System.Windows.Media.Animation.DoubleAnimation(
-            0, 1, TimeSpan.FromMilliseconds(250))
+            0, 1, TimeSpan.FromMilliseconds(MotionDurationMs))
         {
             EasingFunction = new System.Windows.Media.Animation.CubicEase
             {
@@ -433,7 +436,7 @@ public partial class WindowsBuildsPanel : UserControl
             }
         };
         var slideIn = new System.Windows.Media.Animation.DoubleAnimation(
-            10, 0, TimeSpan.FromMilliseconds(290))
+            10, 0, TimeSpan.FromMilliseconds(MotionDurationMs))
         {
             EasingFunction = new System.Windows.Media.Animation.CubicEase
             {
