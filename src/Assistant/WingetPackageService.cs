@@ -10,30 +10,34 @@ public sealed record WingetPackage(
     string Name,
     string Description,
     string PackageId,
-    string Category);
+    string Category,
+    string IconUrl);
 
 public sealed class WingetPackageService
 {
+    private static string Favicon(string domain) =>
+        $"https://www.google.com/s2/favicons?domain={domain}&sz=128";
+
     public static IReadOnlyList<WingetPackage> Packages { get; } =
     [
-        new("Google Chrome", "Быстрый браузер от Google.", "Google.Chrome", "Браузеры"),
-        new("Mozilla Firefox", "Браузер с открытым исходным кодом.", "Mozilla.Firefox", "Браузеры"),
-        new("Brave", "Браузер с блокировкой рекламы и трекеров.", "Brave.Brave", "Браузеры"),
-        new("Microsoft Edge", "Браузер Microsoft на базе Chromium.", "Microsoft.Edge", "Браузеры"),
-        new("Яндекс Браузер", "Браузер Яндекса с сервисами и защитой Protect.", "Yandex.Browser", "Браузеры"),
-        new("Opera", "Браузер со встроенными дополнительными функциями.", "Opera.Opera", "Браузеры"),
-        new("Opera GX", "Браузер с игровыми функциями и настройками ресурсов.", "Opera.OperaGX", "Браузеры"),
-        new("Vivaldi", "Гибко настраиваемый браузер.", "Vivaldi.Vivaldi", "Браузеры"),
-        new("Tor Browser", "Браузер для работы через сеть Tor.", "TorProject.TorBrowser", "Браузеры"),
-        new("LibreWolf", "Firefox-сборка с упором на приватность.", "LibreWolf.LibreWolf", "Браузеры"),
-        new("Floorp", "Настраиваемый браузер на базе Firefox.", "Ablaze.Floorp", "Браузеры"),
-        new("Waterfox", "Браузер на базе Firefox.", "Waterfox.Waterfox", "Браузеры"),
-        new("Mullvad Browser", "Браузер с усиленной защитой от отслеживания.", "MullvadVPN.MullvadBrowser", "Браузеры"),
-        new("Zen Browser", "Современный браузер на базе Firefox.", "Zen-Team.Zen-Browser", "Браузеры"),
-        new("Thorium", "Оптимизированная сборка Chromium для Windows x64.", "Alex313031.Thorium", "Браузеры"),
-        new("Ungoogled Chromium", "Chromium без интеграций Google.", "eloston.ungoogled-chromium", "Браузеры"),
-        new("Falkon", "Лёгкий браузер проекта KDE.", "KDE.Falkon", "Браузеры"),
-        new("Pale Moon", "Независимый браузер на собственной платформе.", "MoonchildProductions.PaleMoon", "Браузеры")
+        new("Google Chrome", "Быстрый браузер от Google.", "Google.Chrome", "Браузеры", Favicon("google.com/chrome")),
+        new("Mozilla Firefox", "Браузер с открытым исходным кодом.", "Mozilla.Firefox", "Браузеры", Favicon("mozilla.org/firefox")),
+        new("Brave", "Браузер с блокировкой рекламы и трекеров.", "Brave.Brave", "Браузеры", Favicon("brave.com")),
+        new("Microsoft Edge", "Браузер Microsoft на базе Chromium.", "Microsoft.Edge", "Браузеры", Favicon("microsoft.com/edge")),
+        new("Яндекс Браузер", "Браузер Яндекса с сервисами и защитой Protect.", "Yandex.Browser", "Браузеры", Favicon("browser.yandex.ru")),
+        new("Opera", "Браузер со встроенными дополнительными функциями.", "Opera.Opera", "Браузеры", Favicon("opera.com")),
+        new("Opera GX", "Браузер с игровыми функциями и настройками ресурсов.", "Opera.OperaGX", "Браузеры", Favicon("opera.com/gx")),
+        new("Vivaldi", "Гибко настраиваемый браузер.", "Vivaldi.Vivaldi", "Браузеры", Favicon("vivaldi.com")),
+        new("Tor Browser", "Браузер для работы через сеть Tor.", "TorProject.TorBrowser", "Браузеры", Favicon("torproject.org")),
+        new("LibreWolf", "Firefox-сборка с упором на приватность.", "LibreWolf.LibreWolf", "Браузеры", Favicon("librewolf.net")),
+        new("Floorp", "Настраиваемый браузер на базе Firefox.", "Ablaze.Floorp", "Браузеры", Favicon("floorp.app")),
+        new("Waterfox", "Браузер на базе Firefox.", "Waterfox.Waterfox", "Браузеры", Favicon("waterfox.net")),
+        new("Mullvad Browser", "Браузер с усиленной защитой от отслеживания.", "MullvadVPN.MullvadBrowser", "Браузеры", Favicon("mullvad.net")),
+        new("Zen Browser", "Современный браузер на базе Firefox.", "Zen-Team.Zen-Browser", "Браузеры", Favicon("zen-browser.app")),
+        new("Thorium", "Оптимизированная сборка Chromium для Windows x64.", "Alex313031.Thorium", "Браузеры", Favicon("thorium.rocks")),
+        new("Ungoogled Chromium", "Chromium без интеграций Google.", "eloston.ungoogled-chromium", "Браузеры", Favicon("github.com/ungoogled-software/ungoogled-chromium")),
+        new("Falkon", "Лёгкий браузер проекта KDE.", "KDE.Falkon", "Браузеры", Favicon("kde.org")),
+        new("Pale Moon", "Независимый браузер на собственной платформе.", "MoonchildProductions.PaleMoon", "Браузеры", Favicon("palemoon.org"))
     ];
 
     public async Task<int> InstallAsync(WingetPackage package)
