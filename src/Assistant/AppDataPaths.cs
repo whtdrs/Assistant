@@ -7,6 +7,7 @@ internal static class AppDataPaths
 {
     public static string Root => AppContext.BaseDirectory;
     public static string Data(params string[] parts) => Ensure(Path.Combine([Root, "Data", .. parts]));
+    public static string VpnData(params string[] parts) => Data(["Vpn", .. parts]);
     public static string Cache(params string[] parts) => Ensure(Path.Combine([Root, "Cache", .. parts]));
     public static string Backups(params string[] parts) => Ensure(Path.Combine([Root, "Backups", .. parts]));
     public static string Reports(params string[] parts) => Ensure(Path.Combine([Root, "Reports", .. parts]));
