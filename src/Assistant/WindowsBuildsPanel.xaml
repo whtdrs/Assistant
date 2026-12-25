@@ -116,7 +116,8 @@
                         <Border CornerRadius="10" Background="#21152F" ClipToBounds="True"
                                 SnapsToDevicePixels="True" UseLayoutRounding="True">
                             <Image Stretch="UniformToFill" SnapsToDevicePixels="True"
-                                   RenderOptions.BitmapScalingMode="HighQuality">
+                                   RenderOptions.BitmapScalingMode="HighQuality"
+                                   SizeChanged="BuildCover_SizeChanged">
                                 <Image.Source>
                                     <MultiBinding Converter="{StaticResource PlannedBuildImageConverter}">
                                         <Binding Path="ImageUrl"/>
