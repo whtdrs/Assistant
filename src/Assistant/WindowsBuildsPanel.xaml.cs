@@ -449,6 +449,7 @@ public partial class WindowsBuildsPanel : UserControl
 
                 if (label is not null)
                     pageDownloads.Add(new WindowsBuildDownload { Label = label, Url = downloadUri.AbsoluteUri });
+            }
 
             var sources = (pageDownloads.Count > 0 ? pageDownloads : build.Downloads)
                 .Where(x => IsSupportedDownloadHost(x.Url))
@@ -481,7 +482,7 @@ public partial class WindowsBuildsPanel : UserControl
             {
                 foreach (var source in build.Downloads.Where(x => IsSupportedDownloadHost(x.Url)).DistinctBy(x => x.Url))
                 {
-                    var button = MakeButton("Скачать с PixelDrain", secondary: false);
+                    var button = MakeButton(source.Label, secondary: false);
                     button.Click += async (_, _) => await DownloadInsideAppAsync(source);
                     downloadButtons.Children.Add(button);
                 }
