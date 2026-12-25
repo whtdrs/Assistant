@@ -77,7 +77,7 @@ public static class SmoothScrollBehavior
         // with a conventional 16-DIP line height for pixel-scrolling surfaces.
         // "Scroll one screen at a time" follows the viewport height.
         var lines = SystemParameters.WheelScrollLines;
-        var lineUnit = viewer.CanContentScroll ? 1d : 16d;
+        var lineUnit = viewer.CanContentScroll ? 1d : 40d;
         var distance = lines == 0
             ? 0
             : lines == int.MaxValue
@@ -122,7 +122,7 @@ public static class SmoothScrollBehavior
     {
         // Short, non-overshooting smoothing. The wheel distance remains native;
         // only the movement between offsets is eased.
-        private const double SmoothingTimeSeconds = 0.055;
+        private const double SmoothingTimeSeconds = 0.075;
         private const double PositionEpsilon = 0.12;
         private const double VelocityEpsilon = 1.5;
 
