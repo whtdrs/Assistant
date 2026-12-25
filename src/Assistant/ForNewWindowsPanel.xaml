@@ -197,7 +197,8 @@
                                     <TextBlock Text="{Binding PackageId}" Foreground="#74687D"
                                                FontSize="10" TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
-                                <Button Grid.Column="2" Content="Установить"
+                                <Button Grid.Column="2" Content="{Binding ActionText}"
+                                        IsEnabled="{Binding CanRunAction}"
                                         Style="{StaticResource InstallButtonStyle}"
                                         Tag="{Binding}" Click="InstallPackage_Click"
                                         VerticalAlignment="Center"/>
@@ -233,6 +234,10 @@
                             Click="SoftwareCategory_Click"/>
                 </WrapPanel>
             </Border>
+
+            <Button x:Name="RefreshStatusButton" Content="Обновить статус установок"
+                    Style="{StaticResource CategoryButtonStyle}" Click="RefreshStatus_Click"
+                    HorizontalAlignment="Left" Margin="0,0,0,14"/>
 
             <TextBlock x:Name="CategoryTitleText" Text="Браузеры"
                        Foreground="#F5EFFA" FontSize="19" FontWeight="SemiBold"
