@@ -1023,6 +1023,9 @@ public partial class WindowsBuildsPanel : UserControl
         uri.Scheme == Uri.UriSchemeHttps &&
         !uri.Host.Equals("adderly.top", StringComparison.OrdinalIgnoreCase) &&
         !uri.Host.EndsWith(".adderly.top", StringComparison.OrdinalIgnoreCase) &&
+        uri.Host != "t.me" &&
+        !uri.Host.EndsWith(".t.me", StringComparison.OrdinalIgnoreCase) &&
+        !uri.Host.Contains("telegram", StringComparison.OrdinalIgnoreCase) &&
         !uri.Host.Contains("youtube", StringComparison.OrdinalIgnoreCase);
 
     private static async Task<string?> ResolveDirectDownloadAsync(string url)
