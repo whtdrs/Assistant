@@ -97,6 +97,48 @@ public partial class WindowsBuildsPanel : UserControl
         };
     }
 
+    private async void PlayReinstallVideo_Click(object sender, RoutedEventArgs e) =>
+        await ShowVideoAsync("Как переустановить Windows без флешки?", "nBvSLOUS03Y");
+
+    private async void PlayInstallVideo_Click(object sender, RoutedEventArgs e) =>
+        await ShowVideoAsync("Как установить Windows правильно?", "ckCrrp2WuMc");
+
+    private async Task ShowVideoAsync(string title, string videoId)
+    {
+        VideoPlayerTitle.Text = title;
+        VideoPlayerStatus.Text = "Подключаю видеоплеер…";
+        VideoPlayerPanel.Visibility = Visibility.Visible;
+
+        try
+        {
+            await VideoPlayer.EnsureCoreWebView2Async();
+            VideoPlayer.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
+            VideoPlayer.CoreWebView2.Settings.AreDevToolsEnabled = false;
+            VideoPlayer.CoreWebView2.Settings.IsStatusBarEnabled = false;
+            VideoPlayer.Source = new Uri($"https://www.youtube-nocookie.com/embed/{videoId}?autoplay=1&rel=0");
+            VideoPlayerStatus.Text = "Видео воспроизводится внутри Assistant.";
+        }
+        catch (Exception ex)
+        {
+            VideoPlayerStatus.Text = $"Не удалось запустить встроенное видео. Проверьте наличие Microsoft Edge WebView2 Runtime. {ex.Message}";
+        }
+    }
+
+    private void CloseVideo_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            VideoPlayer.CoreWebView2?.Stop();
+        }
+        catch
+        {
+            // The WebView2 runtime may not have finished initializing.
+        }
+
+        VideoPlayerPanel.Visibility = Visibility.Collapsed;
+        VideoPlayerStatus.Text = string.Empty;
+    }
+
     private static HttpClient CreateCoverHttpClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(14) };
