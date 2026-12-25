@@ -1204,10 +1204,11 @@ public partial class WindowsBuildsPanel : UserControl
                 Margin = new Thickness(0, 0, 0, 10)
             };
 
+            // Keep every distinct URL published in this section. Do not collapse by
+            // provider: an author may publish multiple mirrors from the same host.
             var ordered = group
-                .GroupBy(source => GetProviderName(source.Url), StringComparer.OrdinalIgnoreCase)
-                .Select(providerGroup => providerGroup.First())
                 .OrderBy(source => GetProviderOrder(source.Url))
+                .ThenBy(source => GetProviderName(source.Url), StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
             foreach (var source in ordered)
