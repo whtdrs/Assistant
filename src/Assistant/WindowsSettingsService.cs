@@ -6232,9 +6232,7 @@ catch {{
 
     public async Task SetTelemetryRestrictedAsync(bool restricted)
     {
-        var backupPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Assistant", "telemetry-backup.json").Replace("'", "''");
+        var backupPath = AppDataPaths.Backups("WindowsSettings", "telemetry-backup.json").Replace("'", "''");
         var script = "$backupPath = '" + backupPath + "'" + Environment.NewLine +
             "$restricted = " + (restricted ? "$true" : "$false") + Environment.NewLine + @"
 $targets = @(
@@ -7350,8 +7348,7 @@ if ($failures.Count -gt 0) {
         if (string.IsNullOrWhiteSpace(documents))
             throw new DirectoryNotFoundException("Не удалось определить папку «Документы».");
 
-        var reportDirectory = Path.Combine(documents, "Assistant Reports");
-        Directory.CreateDirectory(reportDirectory);
+        var reportDirectory = AppDataPaths.Reports();
         var reportPath = Path.Combine(reportDirectory, "battery-report-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".html");
         var startInfo = new ProcessStartInfo
         {
@@ -8357,9 +8354,7 @@ catch {
         }
     }
 
-    private static string HyperVForceDisableBackupPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "WindowsSettings", "hyperv-force-disable-backup.json");
+    private static string HyperVForceDisableBackupPath => AppDataPaths.Backups("WindowsSettings", "hyperv-force-disable-backup.json");
 
     public bool HasHyperVForceDisableBackup() => FileExistsStrict(HyperVForceDisableBackupPath);
 
@@ -8604,9 +8599,7 @@ Remove-Item -LiteralPath $backupPath -Force -ErrorAction Stop
     public Task CleanupWinSxsResetBaseAsync() => RunElevatedPowerShellAsync(
         "dism.exe /Online /Cleanup-Image /StartComponentCleanup /ResetBase");
 
-    private static string PagingFileBackupPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Assistant", "paging-file-backup.json");
+    private static string PagingFileBackupPath => AppDataPaths.Backups("WindowsSettings", "paging-file-backup.json");
 
     public bool HasPagingFileBackup => FileExistsStrict(PagingFileBackupPath);
 
@@ -9634,7 +9627,7 @@ if (Get-Process -Name OneDrive -ErrorAction SilentlyContinue) {
     }
     private static async Task<string> RunElevatedPowerShellWithOutputAsync(string script)
     {
-        var outputPath = Path.Combine(Path.GetTempPath(), $"assistant-bcd-{Guid.NewGuid():N}.txt");
+        var outputPath = AppDataPaths.Temporary($"assistant-bcd-{Guid.NewGuid():N}.txt");
         var escapedOutputPath = outputPath.Replace("'", "''");
         script = "$ErrorActionPreference = 'Stop'; try { $captured = & { " + script +
             " }; $captured | Out-File -LiteralPath '" + escapedOutputPath + "' -Encoding Unicode -Force } " +
