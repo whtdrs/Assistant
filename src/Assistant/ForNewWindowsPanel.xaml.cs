@@ -235,11 +235,13 @@ public partial class ForNewWindowsPanel : UserControl
         public string IconLabel => Package.IconLabel;
         public string IconBackgroundColor => Package.IconBackgroundColor;
         public bool HasTextIcon => Package.HasTextIcon;
-        public bool IsInstalled { get => _isInstalled; set { _isInstalled = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); } }
+        public bool IsInstalled { get => _isInstalled; set { _isInstalled = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); } }
         public bool IsRemovable { get => _isRemovable; set { _isRemovable = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(CanRunAction)); } }
         public bool IsStateKnown { get => _isStateKnown; set { _isStateKnown = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(CanRunAction)); } }
         public bool IsBusy { get => _isBusy; set { _isBusy = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(CanRunAction)); } }
-        public string ActionText => !IsStateKnown ? "Нет данных" : IsBusy ? "Выполняется…" : IsInstalled ? (IsRemovable ? "Удалить" : "Системный компонент") : "Установить";
+        public string ActionText => !IsStateKnown ? "Ожидание" : IsBusy ? "Подождите…" : IsInstalled ? (IsRemovable ? "Удалить" : "Системный компонент") : "Установить";
+        public string StateDescription => !IsStateKnown ? "Статус не определён" : IsBusy ? "Выполняется операция" : IsInstalled ? (IsRemovable ? "УЖЕ УСТАНОВЛЕНО" : "КОМПОНЕНТ WINDOWS") : "МОЖНО УСТАНОВИТЬ";
+        public string StateColor => !IsStateKnown ? "#8F8499" : IsBusy ? "#B99AD8" : IsInstalled ? "#A78BFA" : "#9D91A8";
         public bool CanRunAction => IsStateKnown && !IsBusy && (!IsInstalled || IsRemovable);
         public event PropertyChangedEventHandler? PropertyChanged;
         private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
