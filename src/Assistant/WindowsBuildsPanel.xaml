@@ -163,12 +163,12 @@
                                Foreground="#9D91A8" FontSize="12" Margin="0,7,0,0"/>
                 </StackPanel>
                 <WrapPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
-                    <Button Content="Как переустановить Windows без флешки?"
+                    <Button x:Name="ReinstallVideoButton" Content="Как переустановить Windows без флешки?  ▾"
                             Style="{StaticResource BuildSecondaryButton}" Height="36" Padding="14,0"
                             Margin="0,0,7,0" Background="#E32636" BorderBrush="#FF4654"
                             Foreground="#FFFFFF" FontWeight="SemiBold"
                             Click="PlayReinstallVideo_Click"/>
-                    <Button Content="Как установить Windows правильно?"
+                    <Button x:Name="InstallVideoButton" Content="Как установить Windows правильно?  ▾"
                             Style="{StaticResource BuildSecondaryButton}" Height="36" Padding="14,0"
                             Margin="0,0,7,0" Background="#E32636" BorderBrush="#FF4654"
                             Foreground="#FFFFFF" FontWeight="SemiBold"
@@ -177,27 +177,16 @@
                             VerticalAlignment="Center" Click="Refresh_Click"/>
                 </WrapPanel>
             </Grid>
-            <Expander x:Name="VideoPlayerPanel" IsExpanded="False"
-                      Background="#0B0810" Foreground="#F5EFFA"
-                      BorderBrush="#392447" BorderThickness="1"
-                      Padding="12" Margin="0,-7,0,20">
-                <Expander.Header>
-                    <DockPanel LastChildFill="True" MinHeight="24">
-                        <TextBlock x:Name="VideoPlayerTitle" Text="Видеоинструкция"
-                                   Foreground="#F5EFFA" FontSize="13" FontWeight="SemiBold"
-                                   VerticalAlignment="Center"/>
-                        <TextBlock DockPanel.Dock="Right" Text="Нажмите, чтобы свернуть"
-                                   Foreground="#A98AC7" FontSize="10"
-                                   VerticalAlignment="Center" Margin="12,0,4,0"/>
-                    </DockPanel>
-                </Expander.Header>
+            <Border x:Name="VideoPlayerPanel" Visibility="Collapsed"
+                    Background="#0B0810" BorderBrush="#392447" BorderThickness="1"
+                    CornerRadius="14" Padding="12" Margin="0,-7,0,20">
                 <StackPanel>
                     <wv2:WebView2 x:Name="VideoPlayer" Height="390"
                                   HorizontalAlignment="Stretch" DefaultBackgroundColor="#09070D"/>
                     <TextBlock x:Name="VideoPlayerStatus" Foreground="#A99BB4"
                                FontSize="10" Margin="2,8,2,0" TextWrapping="Wrap"/>
                 </StackPanel>
-            </Expander>
+            </Border>
             <TextBlock x:Name="CatalogUpdatedText" Foreground="#74687D" FontSize="9"
                        HorizontalAlignment="Right" Margin="0,-14,2,12"/>
 

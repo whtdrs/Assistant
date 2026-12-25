@@ -75,6 +75,7 @@ public partial class WindowsBuildsPanel : UserControl
     private int _galleryImageIndex;
     private UIElement? _imageViewerReturnContent;
     private bool _youtubeRequestFiltersRegistered;
+    private string? _activeVideoId;
 
     public WindowsBuildsPanel()
     {
@@ -107,9 +108,26 @@ public partial class WindowsBuildsPanel : UserControl
 
     private async Task ShowVideoAsync(string title, string videoId)
     {
-        VideoPlayerTitle.Text = title;
+        if (VideoPlayerPanel.Visibility == Visibility.Visible &&
+            string.Equals(_activeVideoId, videoId, StringComparison.Ordinal))
+        {
+            try { VideoPlayer.CoreWebView2?.Stop(); } catch { }
+            VideoPlayerPanel.Visibility = Visibility.Collapsed;
+            _activeVideoId = null;
+            ReinstallVideoButton.Content = "Как переустановить Windows без флешки?  ▾";
+            InstallVideoButton.Content = "Как установить Windows правильно?  ▾";
+            return;
+        }
+
+        VideoPlayerPanel.Visibility = Visibility.Visible;
+        _activeVideoId = videoId;
+        ReinstallVideoButton.Content = title == "Как переустановить Windows без флешки?"
+            ? "Как переустановить Windows без флешки?  ▴"
+            : "Как переустановить Windows без флешки?  ▾";
+        InstallVideoButton.Content = title == "Как установить Windows правильно?"
+            ? "Как установить Windows правильно?  ▴"
+            : "Как установить Windows правильно?  ▾";
         VideoPlayerStatus.Text = "Подключаю видеоплеер…";
-        VideoPlayerPanel.IsExpanded = true;
 
         try
         {
