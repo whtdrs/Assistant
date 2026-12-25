@@ -79,15 +79,21 @@ public partial class ForNewWindowsPanel : UserControl
 
         var searchQuery = PackageSearchBox?.Text?.Trim() ?? string.Empty;
         var isSearching = searchQuery.Length > 0;
-        var packages = isSearching
-            ? _entries.Where(entry =>
-                entry.Package.Name.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
-                entry.Package.Description.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
-                entry.Package.PackageId.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
-                entry.Package.Category.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
-                entry.Package.Section.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)).ToList()
-            : _selectedCategory == "Установлено"
-                ? _entries.Where(entry => entry.IsStateKnown && entry.IsInstalled).ToList()
+        var packages = _selectedCategory == "Установлено"
+            ? _entries.Where(entry => entry.IsStateKnown && entry.IsInstalled &&
+                                      (!isSearching ||
+                                       entry.Package.Name.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                                       entry.Package.Description.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                                       entry.Package.PackageId.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                                       entry.Package.Category.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                                       entry.Package.Section.Contains(searchQuery, StringComparison.OrdinalIgnoreCase))).ToList()
+            : isSearching
+                ? _entries.Where(entry =>
+                    entry.Package.Name.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                    entry.Package.Description.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                    entry.Package.PackageId.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                    entry.Package.Category.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                    entry.Package.Section.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)).ToList()
                 : _entries.Where(entry => entry.Package.Category == _selectedCategory &&
                                           (!entry.IsStateKnown || !entry.IsInstalled)).ToList();
 
@@ -99,9 +105,6 @@ public partial class ForNewWindowsPanel : UserControl
             PackagesItemsControl.Visibility = Visibility.Collapsed;
             LibrarySectionsItemsControl.Visibility = Visibility.Visible;
 
-            var installedPackages = packages
-                .Where(entry => entry.IsStateKnown && entry.IsInstalled)
-                .ToList();
             var sectionOrder = new[]
             {
                 "Базовые компоненты",
@@ -109,27 +112,16 @@ public partial class ForNewWindowsPanel : UserControl
                 "Среды выполнения Windows",
                 "Совместимость и дополнительные среды"
             };
-            var sections = new List<object>();
-
-            if (installedPackages.Count > 0)
-            {
-                sections.Add(new
-                {
-                    Name = "Установлено",
-                    Packages = installedPackages
-                });
-            }
-
-            sections.AddRange(sectionOrder
+            var sections = sectionOrder
                 .Select(section => new
                 {
                     Name = section,
                     Packages = packages
-                        .Where(entry => entry.Package.Section == section &&
-                                        (!entry.IsStateKnown || !entry.IsInstalled))
+                        .Where(entry => entry.Package.Section == section)
                         .ToList()
                 })
-                .Where(section => section.Packages.Count > 0));
+                .Where(section => section.Packages.Count > 0)
+                .ToList();
 
             LibrarySectionsItemsControl.ItemsSource = sections;
         }
