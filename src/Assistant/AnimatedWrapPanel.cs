@@ -174,7 +174,7 @@ public sealed class AnimatedWrapPanel : Panel
 
         if (currentOpacity < 0.999)
         {
-            var opacityAnimation = new DoubleAnimation(currentOpacity, 1, TimeSpan.FromMilliseconds(260))
+            var opacityAnimation = new DoubleAnimation(currentOpacity, 1, AssistantMotion.StandardDuration)
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             };
@@ -198,7 +198,7 @@ public sealed class AnimatedWrapPanel : Panel
         int generation)
     {
         var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var duration = TimeSpan.FromMilliseconds(360);
+        var duration = AssistantMotion.TransitionDuration;
 
         if (Math.Abs(fromX) > 0.5)
         {
