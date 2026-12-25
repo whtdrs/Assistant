@@ -153,25 +153,88 @@ public partial class WindowsBuildsPanel : UserControl
     private void BuildCover_Loaded(object sender, RoutedEventArgs e)
     {
         if (sender is Image image)
-            ApplyPlannedCoverFilter(image);
+            QueuePlannedCoverFilter(image);
     }
 
     private void BuildCover_SourceUpdated(object sender, System.Windows.Data.DataTransferEventArgs e)
     {
         if (sender is Image image)
-            ApplyPlannedCoverFilter(image);
+            QueuePlannedCoverFilter(image);
+    }
+
+    private static void QueuePlannedCoverFilter(Image image)
+    {
+        if (image.DataContext is not WindowsBuildInfo { Group: WindowsBuildGroup.Planned })
+            return;
+
+        // WPF can assign the BitmapImage before its network download has completed.
+        // Wait for DownloadCompleted so every cover receives the same treatment.
+        if (image.Source is BitmapImage bitmap && bitmap.IsDownloading)
+        {
+            bitmap.DownloadCompleted -= PlannedCoverDownloadCompleted;
+            bitmap.DownloadCompleted += PlannedCoverDownloadCompleted;
+            return;
+        }
+
+        image.Dispatcher.BeginInvoke(
+            System.Windows.Threading.DispatcherPriority.Loaded,
+            new Action(() => ApplyPlannedCoverFilter(image)));
+    }
+
+    private static void PlannedCoverDownloadCompleted(object? sender, EventArgs e)
+    {
+        if (sender is not BitmapImage bitmap)
+            return;
+
+        bitmap.DownloadCompleted -= PlannedCoverDownloadCompleted;
+        foreach (var image in FindVisualImages(bitmap))
+            image.Dispatcher.BeginInvoke(
+                System.Windows.Threading.DispatcherPriority.Loaded,
+                new Action(() => ApplyPlannedCoverFilter(image)));
+    }
+
+    private static IEnumerable<Image> FindVisualImages(BitmapImage source)
+    {
+        // DownloadCompleted is shared by WPF's image cache. Locate every visible
+        // image control using this source so duplicate covers are filtered as well.
+        foreach (var window in Application.Current.Windows.OfType<Window>())
+        {
+            foreach (var image in FindVisualChildren<Image>(window))
+            {
+                if (ReferenceEquals(image.Source, source) &&
+                    image.DataContext is WindowsBuildInfo { Group: WindowsBuildGroup.Planned })
+                    yield return image;
+            }
+        }
+    }
+
+    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject root) where T : DependencyObject
+    {
+        var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (var index = 0; index < count; index++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, index);
+            if (child is T match)
+                yield return match;
+            foreach (var descendant in FindVisualChildren<T>(child))
+                yield return descendant;
+        }
     }
 
     private static void ApplyPlannedCoverFilter(Image image)
     {
         if (image.DataContext is not WindowsBuildInfo { Group: WindowsBuildGroup.Planned } ||
             image.Source is not BitmapSource source ||
-            ReferenceEquals(image.Source, image.Tag))
+            image.Tag is BitmapSource alreadyFiltered && ReferenceEquals(image.Source, alreadyFiltered))
             return;
 
         try
         {
-            var grayscale = new FormatConvertedBitmap(source, PixelFormats.Gray8, null, 0);
+            var grayscale = new FormatConvertedBitmap();
+            grayscale.BeginInit();
+            grayscale.Source = source;
+            grayscale.DestinationFormat = PixelFormats.Gray8;
+            grayscale.EndInit();
             grayscale.Freeze();
             image.Source = grayscale;
             image.Tag = grayscale;
@@ -179,7 +242,7 @@ public partial class WindowsBuildsPanel : UserControl
         }
         catch
         {
-            // Preserve the original cover if the image format cannot be converted.
+            // Keep the original cover if WPF cannot convert this image source.
         }
     }
 
