@@ -1,0 +1,19 @@
+{
+  "recommendations": [
+    "ms-vscode.cpptools",
+    "ms-dotnettools.vscode-dotnet-runtime",
+    "ms-vscode.cpp-devtools",
+    "ms-vscode.cpptools-extension-pack",
+    "ms-dotnettools.csharp",
+    "ms-dotnettools.csdevkit",
+    "ms-vscode.cmake-tools",
+    "icrawl.discord-vscode",
+    "github.vscode-github-actions",
+    "github.vscode-pull-request-github",
+    "chausen.hacker-blue",
+    "esbenp.prettier-vscode",
+    "rust-lang.rust-analyzer",
+    "golang.go",
+    "ms-vscode.powershell"
+  ]
+}
