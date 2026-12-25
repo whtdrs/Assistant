@@ -84,6 +84,7 @@
 
   <ItemGroup>
     <Resource Include="Assets\BrowserIcons\*.png" />
+    <Resource Include="Assets\ProgramIcons\*.png" />
   </ItemGroup>
 
   <ItemGroup>

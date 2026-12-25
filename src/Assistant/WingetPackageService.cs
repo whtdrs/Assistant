@@ -38,17 +38,17 @@ public sealed class WingetPackageService
         new("Ungoogled Chromium", "Chromium без интеграций Google.", "eloston.ungoogled-chromium", "Браузеры", "pack://application:,,,/Assets/BrowserIcons/chromium.png"),
         new("Falkon", "Лёгкий браузер проекта KDE.", "KDE.Falkon", "Браузеры", "pack://application:,,,/Assets/BrowserIcons/falkon.png"),
         new("Pale Moon", "Независимый браузер на собственной платформе.", "MoonchildProductions.PaleMoon", "Браузеры", "pack://application:,,,/Assets/BrowserIcons/palemoon.png"),
-        new("7-Zip", "Архиватор для 7z, ZIP, RAR и других форматов.", "7zip.7zip", "Программы", ""),
-        new("ShareX", "Скриншоты, захват областей и запись экрана.", "ShareX.ShareX", "Программы", ""),
-        new("Everything", "Мгновенный поиск файлов и папок в Windows.", "voidtools.Everything", "Программы", ""),
-        new("VLC media player", "Универсальный проигрыватель видео и аудио.", "VideoLAN.VLC", "Программы", ""),
-        new("OBS Studio", "Запись экрана, захват видео и прямые трансляции.", "OBSProject.OBSStudio", "Программы", ""),
-        new("Discord", "Голосовое общение, чаты и сообщества.", "Discord.Discord", "Программы", ""),
-        new("Spotify", "Музыка, подкасты и плейлисты.", "Spotify.Spotify", "Программы", ""),
-        new("Telegram", "Мессенджер для переписки, групп и каналов.", "Telegram.TelegramDesktop", "Программы", ""),
-        new("Steam", "Игровая платформа и библиотека игр.", "Valve.Steam", "Программы", ""),
-        new("GitHub Desktop", "Графический клиент Git и GitHub.", "GitHub.GitHubDesktop", "Программы", ""),
-        new("Visual Studio Code", "Редактор кода с поддержкой расширений и отладки.", "Microsoft.VisualStudioCode", "Программы", "")
+        new("7-Zip", "Архиватор для 7z, ZIP, RAR и других форматов.", "7zip.7zip", "Программы", "pack://application:,,,/Assets/ProgramIcons/7zip.png", 36),
+        new("ShareX", "Скриншоты, захват областей и запись экрана.", "ShareX.ShareX", "Программы", "pack://application:,,,/Assets/ProgramIcons/sharex.png", 36),
+        new("Everything", "Мгновенный поиск файлов и папок в Windows.", "voidtools.Everything", "Программы", "pack://application:,,,/Assets/ProgramIcons/everything.png", 36),
+        new("VLC media player", "Универсальный проигрыватель видео и аудио.", "VideoLAN.VLC", "Программы", "pack://application:,,,/Assets/ProgramIcons/vlc.png", 36),
+        new("OBS Studio", "Запись экрана, захват видео и прямые трансляции.", "OBSProject.OBSStudio", "Программы", "pack://application:,,,/Assets/ProgramIcons/obs-studio.png", 36),
+        new("Discord", "Голосовое общение, чаты и сообщества.", "Discord.Discord", "Программы", "pack://application:,,,/Assets/ProgramIcons/discord.png", 36),
+        new("Spotify", "Музыка, подкасты и плейлисты.", "Spotify.Spotify", "Программы", "pack://application:,,,/Assets/ProgramIcons/spotify.png", 36),
+        new("Telegram", "Мессенджер для переписки, групп и каналов.", "Telegram.TelegramDesktop", "Программы", "pack://application:,,,/Assets/ProgramIcons/telegram.png", 36),
+        new("Steam", "Игровая платформа и библиотека игр.", "Valve.Steam", "Программы", "pack://application:,,,/Assets/ProgramIcons/steam.png", 36),
+        new("GitHub Desktop", "Графический клиент Git и GitHub.", "GitHub.GitHubDesktop", "Программы", "pack://application:,,,/Assets/ProgramIcons/github-desktop.png", 36),
+        new("Visual Studio Code", "Редактор кода с поддержкой расширений и отладки.", "Microsoft.VisualStudioCode", "Программы", "pack://application:,,,/Assets/ProgramIcons/visual-studio-code.png", 36)
     ];
 
     public async Task<int> InstallAsync(WingetPackage package)
