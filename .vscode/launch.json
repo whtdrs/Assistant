@@ -1,0 +1,15 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Assistant (Debug)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-assistant",
+      "program": "${workspaceFolder}/src/Assistant/bin/Debug/net10.0-windows/Assistant.dll",
+      "cwd": "${workspaceFolder}/src/Assistant",
+      "stopAtEntry": false,
+      "justMyCode": true
+    }
+  ]
+}
