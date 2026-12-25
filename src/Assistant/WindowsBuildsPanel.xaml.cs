@@ -827,11 +827,14 @@ public partial class WindowsBuildsPanel : UserControl
 
         var acknowledgement = new CheckBox
         {
-            Content = "Я ознакомился с роликами - знаю как переустанавливать Windows, имею драйвера, и готов к загрузке образа.",
-            Foreground = Brush("#F1EAF7"),
-            FontSize = 13,
-            FontWeight = FontWeights.Medium,
-            TextWrapping = TextWrapping.Wrap,
+            Content = new TextBlock
+            {
+                Text = "Я ознакомился с роликами - знаю как переустанавливать Windows, имею драйвера, и готов к загрузке образа.",
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = Brush("#F1EAF7"),
+                FontSize = 13,
+                FontWeight = FontWeights.Medium
+            },
             VerticalContentAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0),
             Padding = new Thickness(4)
