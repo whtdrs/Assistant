@@ -16,10 +16,10 @@
         <Storyboard x:Key="CardEntrance">
             <DoubleAnimation Storyboard.TargetName="MainCard"
                              Storyboard.TargetProperty="Opacity"
-                             From="0" To="1" Duration="0:0:0.55"/>
+                             From="0" To="1" Duration="{StaticResource AssistantMotionEntranceDuration}"/>
             <DoubleAnimation Storyboard.TargetName="MainCard"
                              Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
-                             From="18" To="0" Duration="0:0:0.55">
+                             From="18" To="0" Duration="{StaticResource AssistantMotionEntranceDuration}">
                 <DoubleAnimation.EasingFunction>
                     <CubicEase EasingMode="EaseOut"/>
                 </DoubleAnimation.EasingFunction>
