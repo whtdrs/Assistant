@@ -156,7 +156,7 @@ public partial class WindowsBuildsPanel : UserControl
             ApplyPlannedCoverFilter(image);
     }
 
-    private void BuildCover_SourceUpdated(object sender, DataTransferEventArgs e)
+    private void BuildCover_SourceUpdated(object sender, System.Windows.Data.DataTransferEventArgs e)
     {
         if (sender is Image image)
             ApplyPlannedCoverFilter(image);
