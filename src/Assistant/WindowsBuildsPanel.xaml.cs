@@ -1,37 +1,57 @@
+using AngleSharp.Html.Parser;
+using Microsoft.Win32;
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
+using System.Net.Http;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace Assistant;
 
 public partial class WindowsBuildsPanel : UserControl
 {
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(30) };
     private readonly WindowsBuildCatalogService _catalogService = new();
     private readonly ObservableCollection<WindowsBuildInfo> _allBuilds = [];
+    private readonly UIElement _catalogView;
+    private readonly StackPanel _detailView = new() { Margin = new Thickness(0, 0, 0, 20) };
     private CancellationTokenSource? _refreshCancellation;
+    private CancellationTokenSource? _downloadCancellation;
     private WindowsBuildGroup _selectedGroup = WindowsBuildGroup.Current;
+    private WindowsBuildInfo? _selectedBuild;
+    private ProgressBar? _downloadProgress;
+    private TextBlock? _downloadStatus;
 
     public WindowsBuildsPanel()
     {
         InitializeComponent();
+        _catalogView = MainScrollViewer.Content as UIElement
+            ?? throw new InvalidOperationException("Catalog view was not initialized.");
         BuildsItemsControl.ItemsSource = _allBuilds;
         Unloaded += (_, _) =>
         {
             _refreshCancellation?.Cancel();
+            _downloadCancellation?.Cancel();
         };
     }
 
     public async Task RefreshAsync()
     {
+        if (_selectedBuild is not null)
+            return;
+
         _refreshCancellation?.Cancel();
         _refreshCancellation?.Dispose();
         _refreshCancellation = new CancellationTokenSource();
         var token = _refreshCancellation.Token;
-
         LoadingText.Visibility = Visibility.Visible;
         EmptyText.Visibility = Visibility.Collapsed;
         CatalogStatusText.Text = "Проверяю сайт автора и обновляю список…";
@@ -39,28 +59,22 @@ public partial class WindowsBuildsPanel : UserControl
         try
         {
             var builds = await _catalogService.LoadAsync(token);
-            if (token.IsCancellationRequested)
-                return;
-
+            if (token.IsCancellationRequested) return;
             _allBuilds.Clear();
             foreach (var build in builds.OrderBy(x => x.Group).ThenBy(x => x.SortOrder))
                 _allBuilds.Add(build);
 
-
-            var cached = _catalogService.LastLoadWasCached;
-            CatalogStatusText.Text = cached
+            CatalogStatusText.Text = _catalogService.LastLoadWasCached
                 ? _catalogService.LastLoadUsedFallback
-                    ? "Сайт временно недоступен. Показан встроенный резервный каталог."
-                    : "Сайт временно недоступен. Показана последняя сохранённая версия каталога."
+                    ? "Сайт временно недоступен. Показан резервный каталог."
+                    : "Сайт временно недоступен. Показана последняя сохранённая версия."
                 : "Каталог синхронизирован с adderly.top.";
             CatalogUpdatedText.Text = _catalogService.LastUpdatedAt is DateTime updated
                 ? $"Обновлено: {updated.ToLocalTime():dd.MM.yyyy HH:mm}"
                 : string.Empty;
             ApplyCategory(_selectedGroup);
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             CatalogStatusText.Text = $"Не удалось загрузить каталог: {ex.Message}";
@@ -82,7 +96,6 @@ public partial class WindowsBuildsPanel : UserControl
         EmptyText.Visibility = selected.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         DownloadsSection.Visibility = Visibility.Collapsed;
         DownloadsItemsControl.ItemsSource = null;
-
         SectionTitleText.Text = group switch
         {
             WindowsBuildGroup.Current => "Актуальные сборки",
@@ -95,7 +108,6 @@ public partial class WindowsBuildsPanel : UserControl
             WindowsBuildGroup.Planned => "Релизы, которые автор планирует выпустить в 2027 году",
             _ => "Предыдущие версии и облегчённые редакции"
         };
-
         SetCategoryButton(CurrentCategoryButton, group == WindowsBuildGroup.Current);
         SetCategoryButton(PlannedCategoryButton, group == WindowsBuildGroup.Planned);
         SetCategoryButton(ArchiveCategoryButton, group == WindowsBuildGroup.Archive);
@@ -103,15 +115,9 @@ public partial class WindowsBuildsPanel : UserControl
 
     private static void SetCategoryButton(Button button, bool selected)
     {
-        button.Background = selected
-            ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(40, 22, 59))
-            : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(11, 8, 16));
-        button.Foreground = selected
-            ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(240, 229, 255))
-            : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(169, 155, 180));
-        button.BorderBrush = selected
-            ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(101, 65, 138))
-            : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(48, 36, 59));
+        button.Background = Brush(selected ? "#28163B" : "#0B0810");
+        button.Foreground = Brush(selected ? "#F0E5FF" : "#A99BB4");
+        button.BorderBrush = Brush(selected ? "#65418A" : "#30243B");
     }
 
     private void CurrentCategory_Click(object sender, RoutedEventArgs e) => ApplyCategory(WindowsBuildGroup.Current);
@@ -119,34 +125,340 @@ public partial class WindowsBuildsPanel : UserControl
     private void ArchiveCategory_Click(object sender, RoutedEventArgs e) => ApplyCategory(WindowsBuildGroup.Archive);
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
 
-    private void Details_Click(object sender, RoutedEventArgs e)
+    private async void Details_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: WindowsBuildInfo build })
-            new WindowsBuildDetailsWindow(build) { Owner = Window.GetWindow(this) }.ShowDialog();
+            await ShowDetailsAsync(build);
     }
 
-    private void DetailsText_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    private async void DetailsText_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         if (sender is FrameworkElement { Tag: WindowsBuildInfo build })
-            new WindowsBuildDetailsWindow(build) { Owner = Window.GetWindow(this) }.ShowDialog();
+            await ShowDetailsAsync(build);
     }
 
-    private void PrimaryDownload_Click(object sender, RoutedEventArgs e)
+    private async void PrimaryDownload_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: WindowsBuildInfo build } || build.Downloads.Count == 0)
-            return;
-
-        new WindowsBuildDetailsWindow(build) { Owner = Window.GetWindow(this) }.ShowDialog();
+        if (sender is FrameworkElement { Tag: WindowsBuildInfo build })
+            await ShowDetailsAsync(build, focusDownloads: true);
     }
 
-    private void Download_Click(object sender, RoutedEventArgs e)
+    private async Task ShowDetailsAsync(WindowsBuildInfo build, bool focusDownloads = false)
     {
-        if (sender is Button { Tag: WindowsBuildDownload download })
+        _selectedBuild = build;
+        _detailView.Children.Clear();
+        MainScrollViewer.Content = _detailView;
+        MainScrollViewer.ScrollToTop();
+
+        var back = MakeButton("←  Все сборки", secondary: true);
+        back.HorizontalAlignment = HorizontalAlignment.Left;
+        back.Margin = new Thickness(0, 0, 0, 20);
+        back.Click += (_, _) =>
         {
-            var build = _allBuilds.FirstOrDefault(x => x.Downloads.Contains(download));
-            if (build is not null)
-                new WindowsBuildDetailsWindow(build) { Owner = Window.GetWindow(this) }.ShowDialog();
+            _downloadCancellation?.Cancel();
+            _selectedBuild = null;
+            MainScrollViewer.Content = _catalogView;
+            MainScrollViewer.ScrollToTop();
+        };
+        _detailView.Children.Add(back);
+
+        _detailView.Children.Add(new TextBlock
+        {
+            Text = build.Title, FontSize = 27, FontWeight = FontWeights.Bold,
+            Foreground = Brush("#F5EFFA"), TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 8)
+        });
+        _detailView.Children.Add(new TextBlock
+        {
+            Text = $"{build.WindowsVersion}   ·   Сборка {build.BuildNumber}   ·   {build.Edition}",
+            FontSize = 11, Foreground = Brush("#C4A5E8"), Margin = new Thickness(0, 0, 0, 18)
+        });
+
+        var galleryTitle = MakeHeading("Галерея сборки");
+        _detailView.Children.Add(galleryTitle);
+        var gallery = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
+        _detailView.Children.Add(gallery);
+        var loading = MakeParagraph("Загружаю описание и оригинальные скриншоты рабочего стола…");
+        _detailView.Children.Add(loading);
+
+        var changesPanel = new StackPanel();
+        _detailView.Children.Add(changesPanel);
+        var downloadHeading = MakeHeading("Загрузка");
+        _detailView.Children.Add(downloadHeading);
+        var downloadButtons = new WrapPanel();
+        _detailView.Children.Add(downloadButtons);
+        _downloadProgress = new ProgressBar
+        {
+            Height = 5, Minimum = 0, Maximum = 100, Visibility = Visibility.Collapsed,
+            Margin = new Thickness(0, 12, 0, 5)
+        };
+        _detailView.Children.Add(_downloadProgress);
+        _downloadStatus = MakeParagraph("");
+        _detailView.Children.Add(_downloadStatus);
+
+        if (string.IsNullOrWhiteSpace(build.DetailsUrl) ||
+            !Uri.TryCreate(build.DetailsUrl, UriKind.Absolute, out var pageUri) ||
+            pageUri.Scheme != Uri.UriSchemeHttps)
+        {
+            loading.Text = "Подробная страница ещё не опубликована.";
+            downloadHeading.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        try
+        {
+            var html = await Http.GetStringAsync(pageUri);
+            var document = new HtmlParser().ParseDocument(html);
+
+            // The author marks actual desktop screenshots with this exact alt text.
+            var screenshots = document.QuerySelectorAll("img[alt*='Рабочий стол MakuOS']")
+                .Select(img => img.GetAttribute("data-src") ?? img.GetAttribute("data-lazy-src") ?? img.GetAttribute("src"))
+                .Where(src => !string.IsNullOrWhiteSpace(src))
+                .Select(src => Uri.TryCreate(pageUri, src, out var imageUri) &&
+                               imageUri.Scheme == Uri.UriSchemeHttps &&
+                               imageUri.Host.Equals("adderly.top", StringComparison.OrdinalIgnoreCase)
+                    ? imageUri : null)
+                .Where(uri => uri is not null)
+                .DistinctBy(uri => uri!.AbsoluteUri)
+                .ToList();
+
+            foreach (var imageUri in screenshots)
+            {
+                var image = new Image
+                {
+                    Source = new BitmapImage(imageUri!),
+                    Stretch = Stretch.Uniform,
+                    MaxWidth = 720,
+                    MaxHeight = 430
+                };
+                var frame = new Border
+                {
+                    Background = Brush("#100B17"), BorderBrush = Brush("#49305F"),
+                    BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(13),
+                    Padding = new Thickness(7), Margin = new Thickness(0, 0, 12, 12),
+                    Child = image
+                };
+                gallery.Children.Add(frame);
+            }
+
+            if (gallery.Children.Count == 0)
+                gallery.Children.Add(MakeParagraph("Автор пока не добавил скриншоты рабочего стола для этой сборки."));
+
+            loading.Visibility = Visibility.Collapsed;
+            var intro = document.QuerySelectorAll("p")
+                .Select(x => Clean(x.TextContent))
+                .FirstOrDefault(x => x.Length > 25 && x.Length < 350 &&
+                    !x.Contains("©", StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(intro))
+                changesPanel.Children.Add(MakeParagraph(intro));
+
+            foreach (var heading in document.QuerySelectorAll("h2,h3"))
+            {
+                var title = Clean(heading.TextContent);
+                if (title.Length == 0 || title.Contains("Скачать", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                changesPanel.Children.Add(MakeHeading(title));
+                var next = heading.NextElementSibling;
+                var count = 0;
+                while (next is not null && !new[] { "H1", "H2", "H3" }.Contains(next.TagName, StringComparer.OrdinalIgnoreCase) && count++ < 35)
+                {
+                    if (next.TagName.Equals("UL", StringComparison.OrdinalIgnoreCase) ||
+                        next.TagName.Equals("OL", StringComparison.OrdinalIgnoreCase))
+                    {
+                        foreach (var li in next.QuerySelectorAll("li"))
+                            changesPanel.Children.Add(MakeBullet(Clean(li.TextContent)));
+                    }
+                    else if (next.TagName.Equals("P", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var text = Clean(next.TextContent);
+                        if (text.Length > 0) changesPanel.Children.Add(MakeParagraph(text));
+                    }
+                    next = next.NextElementSibling;
+                }
+            }
+
+            var pageDownloads = new List<WindowsBuildDownload>();
+            foreach (var anchor in document.QuerySelectorAll("a[href]"))
+            {
+                var href = anchor.GetAttribute("href") ?? "";
+                var label = Clean(anchor.TextContent);
+                if (href.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase))
+                    pageDownloads.Add(new WindowsBuildDownload { Label = "Торрент · Magnet", Url = href });
+                else if (Uri.TryCreate(pageUri, href, out var downloadUri) && downloadUri.Scheme == Uri.UriSchemeHttps &&
+                         (downloadUri.Host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase) ||
+                          downloadUri.Host.Contains("drive.google", StringComparison.OrdinalIgnoreCase) ||
+                          downloadUri.Host.Contains("mega.nz", StringComparison.OrdinalIgnoreCase) ||
+                          downloadUri.Host.Contains("mediafire", StringComparison.OrdinalIgnoreCase)))
+                    pageDownloads.Add(new WindowsBuildDownload { Label = label.Length > 0 ? label : downloadUri.Host, Url = downloadUri.AbsoluteUri });
+            }
+
+            var sources = pageDownloads.Count > 0 ? pageDownloads : build.Downloads;
+            if (sources.Count == 0)
+            {
+                downloadHeading.Text = "Загрузка пока недоступна";
+                downloadButtons.Children.Add(MakeParagraph("Автор ещё не опубликовал ссылку для этой версии."));
+            }
+            else
+            {
+                foreach (var source in sources.DistinctBy(x => x.Url))
+                {
+                    var button = MakeButton(source.Label, secondary: false);
+                    button.Margin = new Thickness(0, 0, 9, 9);
+                    button.Click += async (_, _) => await DownloadInsideAppAsync(source);
+                    downloadButtons.Children.Add(button);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            loading.Text = $"Не удалось загрузить подробности: {ex.Message}";
+            if (build.Downloads.Count == 0)
+            {
+                downloadHeading.Text = "Ссылки загрузки недоступны";
+            }
+            else
+            {
+                foreach (var source in build.Downloads)
+                {
+                    var button = MakeButton(source.Label);
+                    button.Click += async (_, _) => await DownloadInsideAppAsync(source);
+                    downloadButtons.Children.Add(button);
+                }
+            }
+        }
+
+        if (focusDownloads)
+            downloadHeading.BringIntoView();
+    }
+
+    private async Task DownloadInsideAppAsync(WindowsBuildDownload source)
+    {
+        if (source.Url.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase))
+        {
+            if (_downloadStatus is not null)
+                _downloadStatus.Text = "Magnet-ссылку нельзя получить как обычный файл. Для неё требуется встроенный торрент-движок; внешний клиент не запускается.";
+            return;
+        }
+
+        var directUrl = ResolveDirectDownload(source.Url);
+        if (directUrl is null)
+        {
+            if (_downloadStatus is not null)
+                _downloadStatus.Text = "Этот хостинг не предоставляет прямой поток файла. Внешнее окно или браузер не открываются.";
+            return;
+        }
+
+        var dialog = new SaveFileDialog
+        {
+            FileName = GuessFileName(directUrl),
+            Filter = "Образы и архивы|*.iso;*.zip;*.7z;*.rar;*.torrent|Все файлы|*.*",
+            AddExtension = false
+        };
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+
+        _downloadCancellation?.Cancel();
+        _downloadCancellation = new CancellationTokenSource();
+        var token = _downloadCancellation.Token;
+        if (_downloadProgress is not null)
+        {
+            _downloadProgress.Value = 0;
+            _downloadProgress.Visibility = Visibility.Visible;
+        }
+        if (_downloadStatus is not null) _downloadStatus.Text = "Подключение к источнику…";
+
+        try
+        {
+            using var response = await Http.GetAsync(directUrl, HttpCompletionOption.ResponseHeadersRead, token);
+            response.EnsureSuccessStatusCode();
+            var total = response.Content.Headers.ContentLength;
+            await using var input = await response.Content.ReadAsStreamAsync(token);
+            await using var output = new FileStream(dialog.FileName, FileMode.Create, FileAccess.Write, FileShare.None, 131072, true);
+            var buffer = new byte[131072];
+            long received = 0;
+            int read;
+            while ((read = await input.ReadAsync(buffer.AsMemory(0, buffer.Length), token)) > 0)
+            {
+                await output.WriteAsync(buffer.AsMemory(0, read), token);
+                received += read;
+                if (_downloadProgress is not null && total is > 0)
+                    _downloadProgress.Value = Math.Min(100, received * 100d / total.Value);
+                if (_downloadStatus is not null)
+                    _downloadStatus.Text = total is > 0
+                        ? $"Загружено {FormatBytes(received)} из {FormatBytes(total.Value)}"
+                        : $"Загружено {FormatBytes(received)}";
+            }
+            if (_downloadProgress is not null) _downloadProgress.Value = 100;
+            if (_downloadStatus is not null) _downloadStatus.Text = $"Готово. Файл сохранён: {dialog.FileName}";
+        }
+        catch (OperationCanceledException)
+        {
+            if (_downloadStatus is not null) _downloadStatus.Text = "Загрузка отменена.";
+        }
+        catch (Exception ex)
+        {
+            if (_downloadStatus is not null) _downloadStatus.Text = $"Ошибка загрузки: {ex.Message}";
         }
     }
 
+    private static string? ResolveDirectDownload(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            return null;
+        if (uri.Host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase))
+        {
+            var match = Regex.Match(uri.AbsolutePath, @"/(?:u|file)/([A-Za-z0-9]+)");
+            if (match.Success) return $"https://pixeldrain.com/api/file/{match.Groups[1].Value}?download";
+        }
+        if (uri.Host.Contains("drive.google", StringComparison.OrdinalIgnoreCase))
+        {
+            var match = Regex.Match(uri.AbsoluteUri, @"(?:/d/|[?&]id=)([A-Za-z0-9_-]+)");
+            if (match.Success) return $"https://drive.usercontent.google.com/download?id={match.Groups[1].Value}&export=download&confirm=t";
+        }
+        var extension = Path.GetExtension(uri.AbsolutePath);
+        return new[] { ".iso", ".zip", ".7z", ".rar", ".torrent" }.Contains(extension, StringComparer.OrdinalIgnoreCase)
+            ? uri.AbsoluteUri : null;
+    }
+
+    private static string GuessFileName(string url)
+    {
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        {
+            var name = Path.GetFileName(uri.AbsolutePath);
+            if (!string.IsNullOrWhiteSpace(name) && name.Contains('.')) return Uri.UnescapeDataString(name);
+        }
+        return "MakuOS-download.iso";
+    }
+
+    private static Button MakeButton(string label, bool secondary = true) => new()
+    {
+        Content = label, Height = 38, Padding = new Thickness(16, 0, 16, 0),
+        Background = Brush(secondary ? "#171020" : "#7136D9"),
+        Foreground = Brush("#F5EFFA"), BorderBrush = Brush("#49305F"),
+        BorderThickness = new Thickness(1), FontSize = 11, FontWeight = FontWeights.SemiBold,
+        Cursor = System.Windows.Input.Cursors.Hand, Focusable = false,
+        HorizontalContentAlignment = HorizontalAlignment.Center
+    };
+
+    private static TextBlock MakeHeading(string text) => new()
+    {
+        Text = text, FontSize = 17, FontWeight = FontWeights.SemiBold,
+        Foreground = Brush("#E9D5FF"), Margin = new Thickness(0, 17, 0, 8)
+    };
+
+    private static TextBlock MakeParagraph(string text) => new()
+    {
+        Text = text, FontSize = 12, Foreground = Brush("#C5B6D1"),
+        TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 11)
+    };
+
+    private static TextBlock MakeBullet(string text) => new()
+    {
+        Text = "•  " + text, FontSize = 12, Foreground = Brush("#C5B6D1"),
+        TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 0, 7)
+    };
+
+    private static SolidColorBrush Brush(string color) => new((Color)ColorConverter.ConvertFromString(color));
+    private static string Clean(string value) => Regex.Replace(value ?? "", @"\s+", " ").Trim();
+    private static string FormatBytes(long bytes) => bytes >= 1024L * 1024 * 1024
+        ? $"{bytes / 1024d / 1024 / 1024:0.00} ГБ" : $"{bytes / 1024d / 1024:0.0} МБ";
 }
