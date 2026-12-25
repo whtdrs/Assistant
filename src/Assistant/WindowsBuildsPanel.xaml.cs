@@ -15,17 +15,11 @@ public partial class WindowsBuildsPanel : UserControl
     private readonly ObservableCollection<WindowsBuildInfo> _allBuilds = [];
     private CancellationTokenSource? _refreshCancellation;
     private WindowsBuildGroup _selectedGroup = WindowsBuildGroup.Current;
-    private bool _isLoaded;
 
     public WindowsBuildsPanel()
     {
         InitializeComponent();
         BuildsItemsControl.ItemsSource = _allBuilds;
-        Loaded += (_, _) =>
-        {
-            if (!_isLoaded)
-                _ = RefreshAsync();
-        };
         Unloaded += (_, _) =>
         {
             _refreshCancellation?.Cancel();
@@ -59,12 +53,13 @@ public partial class WindowsBuildsPanel : UserControl
 
             var cached = _catalogService.LastLoadWasCached;
             CatalogStatusText.Text = cached
-                ? "Сайт временно недоступен. Показана последняя сохранённая версия каталога."
+                ? _catalogService.LastLoadUsedFallback
+                    ? "Сайт временно недоступен. Показан встроенный резервный каталог."
+                    : "Сайт временно недоступен. Показана последняя сохранённая версия каталога."
                 : "Каталог синхронизирован с adderly.top.";
             CatalogUpdatedText.Text = _catalogService.LastUpdatedAt is DateTime updated
                 ? $"Обновлено: {updated.ToLocalTime():dd.MM.yyyy HH:mm}"
                 : string.Empty;
-            _isLoaded = true;
             ApplyCategory(_selectedGroup);
         }
         catch (OperationCanceledException)

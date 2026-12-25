@@ -51,6 +51,7 @@ public sealed class WindowsBuildCatalogService
         "Assistant", "WindowsBuildsCache.json");
 
     public bool LastLoadWasCached { get; private set; }
+    public bool LastLoadUsedFallback { get; private set; }
     public DateTime? LastUpdatedAt { get; private set; }
 
     private static HttpClient CreateClient()
@@ -91,6 +92,7 @@ public sealed class WindowsBuildCatalogService
 
             LastUpdatedAt = DateTime.Now;
             LastLoadWasCached = false;
+            LastLoadUsedFallback = false;
             await SaveCacheAsync(result, cancellationToken);
             return result;
         }
@@ -104,10 +106,12 @@ public sealed class WindowsBuildCatalogService
             if (cached.Count > 0)
             {
                 LastLoadWasCached = true;
+                LastLoadUsedFallback = false;
                 return cached;
             }
 
             LastLoadWasCached = true;
+            LastLoadUsedFallback = true;
             return CreateFallbackCatalog();
         }
     }
@@ -296,6 +300,7 @@ public sealed class WindowsBuildCatalogService
             if (!File.Exists(_cachePath))
                 return [];
             var json = await File.ReadAllTextAsync(_cachePath, token);
+            LastUpdatedAt = File.GetLastWriteTime(_cachePath);
             return JsonSerializer.Deserialize<List<WindowsBuildInfo>>(json) ?? [];
         }
         catch { return []; }
