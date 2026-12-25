@@ -1201,7 +1201,8 @@ public partial class WindowsBuildsPanel : UserControl
             };
 
             var ordered = group
-                .DistinctBy(source => source.Url, StringComparer.OrdinalIgnoreCase)
+                .GroupBy(source => GetProviderName(source.Url), StringComparer.OrdinalIgnoreCase)
+                .Select(providerGroup => providerGroup.First())
                 .OrderBy(source => GetProviderOrder(source.Url))
                 .ToList();
 
@@ -1250,7 +1251,7 @@ public partial class WindowsBuildsPanel : UserControl
         var isPrimary = provider.Equals("MediaFire", StringComparison.OrdinalIgnoreCase);
         var iconText = provider switch
         {
-            "MediaFire" => "≋",
+            "MediaFire" => "↗",
             "PixelDrain" => "◉",
             "MEGA" => "M",
             "Google Drive" => "G",
