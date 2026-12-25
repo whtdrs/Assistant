@@ -216,7 +216,7 @@ public partial class HomeWindow : Window
 
             element.Visibility = Visibility.Visible;
             element.Opacity = currentOpacity;
-            var fadeIn = new DoubleAnimation(currentOpacity, 1, TimeSpan.FromMilliseconds(165))
+            var fadeIn = new DoubleAnimation(currentOpacity, 1, AssistantMotion.StandardDuration)
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             };
@@ -233,7 +233,7 @@ public partial class HomeWindow : Window
         }
 
         element.Opacity = currentOpacity;
-        var fadeOut = new DoubleAnimation(currentOpacity, 0, TimeSpan.FromMilliseconds(125))
+        var fadeOut = new DoubleAnimation(currentOpacity, 0, AssistantMotion.QuickDuration)
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         };
@@ -347,7 +347,7 @@ public partial class HomeWindow : Window
         var animatedBrush = new SolidColorBrush(startColor);
         control.SetValue(property, animatedBrush);
         animatedBrush.BeginAnimation(SolidColorBrush.ColorProperty,
-            new ColorAnimation(startColor, targetColor, TimeSpan.FromMilliseconds(190))
+            new ColorAnimation(startColor, targetColor, AssistantMotion.StandardDuration)
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
                 FillBehavior = FillBehavior.Stop
@@ -396,13 +396,13 @@ public partial class HomeWindow : Window
         foreach (var panel in outgoingPanels)
         {
             panel.BeginAnimation(OpacityProperty,
-                new DoubleAnimation(states[panel].Opacity, 0, TimeSpan.FromMilliseconds(210))
+                new DoubleAnimation(states[panel].Opacity, 0, AssistantMotion.StandardDuration)
                 {
                     EasingFunction = exitEase,
                     FillBehavior = FillBehavior.HoldEnd
                 });
             panel.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
-                new DoubleAnimation(states[panel].X, -9, TimeSpan.FromMilliseconds(240))
+                new DoubleAnimation(states[panel].X, -9, AssistantMotion.StandardDuration)
                 {
                     EasingFunction = exitEase
                 });
@@ -416,14 +416,14 @@ public partial class HomeWindow : Window
         target.Opacity = targetStartOpacity;
         target.RenderTransform = new TranslateTransform(targetStartX, 0);
         target.BeginAnimation(OpacityProperty,
-            new DoubleAnimation(targetStartOpacity, 1, TimeSpan.FromMilliseconds(320))
+            new DoubleAnimation(targetStartOpacity, 1, AssistantMotion.TransitionDuration)
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
                 BeginTime = targetStartsVisible ? TimeSpan.Zero : TimeSpan.FromMilliseconds(25),
                 FillBehavior = FillBehavior.HoldEnd
             });
         target.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
-            new DoubleAnimation(targetStartX, 0, TimeSpan.FromMilliseconds(360))
+            new DoubleAnimation(targetStartX, 0, AssistantMotion.TransitionDuration)
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
@@ -553,7 +553,7 @@ public partial class HomeWindow : Window
             transform.Y = 9;
             card.Opacity = 0;
             var delay = TimeSpan.FromMilliseconds(index * 55);
-            var duration = TimeSpan.FromMilliseconds(235);
+            var duration = AssistantMotion.StandardDuration;
 
             var fade = new DoubleAnimation(0, 1, duration)
             {
