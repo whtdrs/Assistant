@@ -986,7 +986,7 @@ public partial class WindowsBuildsPanel : UserControl
             }
         }
         var embedded = Regex.Matches(html.Replace("\\/", "/", StringComparison.Ordinal).Replace("\\u0026", "&", StringComparison.OrdinalIgnoreCase), @"https?://[^\s""'<>\\)]+", RegexOptions.IgnoreCase);
-        foreach (Match match in embedded) candidates.Add((match.Value.TrimEnd('.', ',', ';'), "download"));
+        foreach (Match match in embedded) candidates.Add((match.Value.TrimEnd('.', ',', ';'), string.Empty));
         foreach (var candidate in candidates)
         {
             if (!Uri.TryCreate(pageUri, candidate.Url, out var uri) || uri.Scheme != Uri.UriSchemeHttps) continue;
