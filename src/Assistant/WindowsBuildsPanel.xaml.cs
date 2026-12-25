@@ -40,7 +40,9 @@ public partial class WindowsBuildsPanel : UserControl
         InitializeComponent();
         _catalogView = MainScrollViewer.Content as UIElement
             ?? throw new InvalidOperationException("Catalog view was not initialized.");
-        BuildsItemsControl.ItemsSource = _allBuilds;
+        CurrentBuildsItemsControl.ItemsSource = Array.Empty<WindowsBuildInfo>();
+        PlannedBuildsItemsControl.ItemsSource = Array.Empty<WindowsBuildInfo>();
+        ArchiveBuildsItemsControl.ItemsSource = Array.Empty<WindowsBuildInfo>();
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == System.Windows.Input.Key.Escape && _imageViewerReturnContent is not null)
@@ -77,6 +79,11 @@ public partial class WindowsBuildsPanel : UserControl
             foreach (var build in builds.OrderBy(x => x.Group).ThenBy(x => x.SortOrder))
                 _allBuilds.Add(build);
 
+            CurrentBuildsItemsControl.ItemsSource = _allBuilds.Where(x => x.Group == WindowsBuildGroup.Current).ToList();
+            PlannedBuildsItemsControl.ItemsSource = _allBuilds.Where(x => x.Group == WindowsBuildGroup.Planned).ToList();
+            ArchiveBuildsItemsControl.ItemsSource = _allBuilds.Where(x => x.Group == WindowsBuildGroup.Archive).ToList();
+            EmptyText.Visibility = _allBuilds.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
             CatalogStatusText.Text = _catalogService.LastLoadWasCached
                 ? _catalogService.LastLoadUsedFallback
                     ? "Сайт временно недоступен. Показан резервный каталог."
@@ -104,39 +111,20 @@ public partial class WindowsBuildsPanel : UserControl
     private void ApplyCategory(WindowsBuildGroup group)
     {
         _selectedGroup = group;
-        var selected = _allBuilds.Where(x => x.Group == group).ToList();
-        BuildsItemsControl.ItemsSource = selected;
-        EmptyText.Visibility = selected.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        DownloadsSection.Visibility = Visibility.Collapsed;
-        DownloadsItemsControl.ItemsSource = null;
-        SectionTitleText.Text = group switch
-        {
-            WindowsBuildGroup.Current => "Актуальные сборки",
-            WindowsBuildGroup.Planned => "В планах на 2027 год",
-            _ => "Архив старых сборок"
-        };
-        SectionSubtitleText.Text = group switch
-        {
-            WindowsBuildGroup.Current => "Основные сборки на Pro редакции",
-            WindowsBuildGroup.Planned => "Релизы, которые автор планирует выпустить в 2027 году",
-            _ => "Предыдущие версии и облегчённые редакции"
-        };
-        SetCategoryButton(CurrentCategoryButton, group == WindowsBuildGroup.Current);
-        SetCategoryButton(PlannedCategoryButton, group == WindowsBuildGroup.Planned);
-        SetCategoryButton(ArchiveCategoryButton, group == WindowsBuildGroup.Archive);
+        // The catalogue is displayed as three website-style sections on one page.
+        CurrentBuildsItemsControl.ItemsSource = _allBuilds.Where(x => x.Group == WindowsBuildGroup.Current).ToList();
+        PlannedBuildsItemsControl.ItemsSource = _allBuilds.Where(x => x.Group == WindowsBuildGroup.Planned).ToList();
+        ArchiveBuildsItemsControl.ItemsSource = _allBuilds.Where(x => x.Group == WindowsBuildGroup.Archive).ToList();
     }
 
-    private static void SetCategoryButton(Button button, bool selected)
+    private async void BuildCard_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        button.Background = Brush(selected ? "#28163B" : "#0B0810");
-        button.Foreground = Brush(selected ? "#F0E5FF" : "#A99BB4");
-        button.BorderBrush = Brush(selected ? "#65418A" : "#30243B");
+        if (sender is FrameworkElement { DataContext: WindowsBuildInfo build })
+        {
+            e.Handled = true;
+            await ShowDetailsAsync(build);
+        }
     }
-
-    private void CurrentCategory_Click(object sender, RoutedEventArgs e) => ApplyCategory(WindowsBuildGroup.Current);
-    private void PlannedCategory_Click(object sender, RoutedEventArgs e) => ApplyCategory(WindowsBuildGroup.Planned);
-    private void ArchiveCategory_Click(object sender, RoutedEventArgs e) => ApplyCategory(WindowsBuildGroup.Archive);
-    private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
 
     private async void Download_Click(object sender, RoutedEventArgs e)
     {
