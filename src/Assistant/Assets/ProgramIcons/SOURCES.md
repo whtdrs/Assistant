@@ -52,3 +52,9 @@ The .NET 6 and .NET 9 entries are explicitly marked as out-of-support compatibil
 
 - Project Aurora: https://github.com/Aurora-RGB/Aurora/blob/master/Project-Aurora/Project-Aurora/Resources/aurora_icon.ico
 - OpenRGB: https://github.com/CalcProgrammer1/OpenRGB/blob/master/qt/OpenRGB.ico
+
+## Logitech G HUB and CORSAIR iCUE
+
+- Logitech G HUB icon: `logitech-g-hub.png`, from the CarePackage software icon collection. The artwork matches the G HUB executable icon shown alongside the extracted `lghub.exe` product metadata in the VulnDetect app record: https://vulndetect.org/topic/1826/added-logitech-g-hub-app-request
+- CORSAIR iCUE icon: `corsair-icue.png`, from the CarePackage software icon collection. The artwork matches the iCUE application mark shown by Softpedia: https://windows-cdn.softpedia.com/screenshots/ico/Corsair-Utility-Engine.png and CORSAIR's official iCUE release notes: https://assets.corsair.com/image/upload/v1701805636/Driver%20Release%20Notes/CORSAIR_iCUE_Software_Release_Notes_v5.9.pdf
+- Source icon collection: https://github.com/depthbomb/CarePackage/tree/9a9d7fd3d757c7eeb0df65ad431265071fd8438b/resources/images/software
