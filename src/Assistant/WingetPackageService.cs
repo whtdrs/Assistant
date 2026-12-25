@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -90,18 +91,55 @@ public sealed class WingetPackageService
         new("Eclipse Temurin JRE 25", "Актуальная среда выполнения Java 25 для совместимых приложений.", "EclipseAdoptium.Temurin.25.JRE", "Библиотеки", "", 40, false, false, false, "", "#FFFFFF", "Java 25", "#6C33AF", true, "Совместимость и дополнительные среды"),
     ];
 
+    public async Task<HashSet<string>> GetInstalledPackageIdsAsync()
+    {
+        var result = await RunWingetAsync("list", "--disable-interactivity", "--accept-source-agreements")
+            .ConfigureAwait(false);
+        var installed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in result.Output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var columns = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            foreach (var package in Packages)
+            {
+                if (columns.Any(column => column.Equals(package.PackageId, StringComparison.OrdinalIgnoreCase)))
+                    installed.Add(package.PackageId);
+            }
+        }
+        if (DotNetFramework35Installer.IsInstalled())
+            installed.Add("Assistant.DotNetFramework35");
+        return installed;
+    }
+
     public async Task<int> InstallAsync(WingetPackage package)
     {
         ArgumentNullException.ThrowIfNull(package);
-
         if (package.PackageId == "Assistant.DotNetFramework35")
             return await DotNetFramework35Installer.InstallAsync().ConfigureAwait(false);
+        ValidatePackageId(package.PackageId);
+        var result = await RunWingetAsync("install", "--id", package.PackageId, "--exact", "--silent",
+            "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity").ConfigureAwait(false);
+        return result.ExitCode;
+    }
 
-        if (string.IsNullOrWhiteSpace(package.PackageId) ||
-            package.PackageId.Contains(' ') ||
-            package.PackageId.StartsWith('-'))
-            throw new ArgumentException("Некорректный идентификатор пакета WinGet.", nameof(package));
+    public async Task<int> UninstallAsync(WingetPackage package)
+    {
+        ArgumentNullException.ThrowIfNull(package);
+        if (package.PackageId == "Assistant.DotNetFramework35")
+            throw new NotSupportedException(".NET Framework 3.5 является компонентом Windows и не удаляется из этого каталога.");
+        ValidatePackageId(package.PackageId);
+        var result = await RunWingetAsync("uninstall", "--id", package.PackageId, "--exact", "--silent",
+            "--accept-source-agreements", "--disable-interactivity").ConfigureAwait(false);
+        return result.ExitCode;
+    }
 
+    private static void ValidatePackageId(string packageId)
+    {
+        if (string.IsNullOrWhiteSpace(packageId) || packageId.Contains(' ') || packageId.StartsWith('-'))
+            throw new ArgumentException("Некорректный идентификатор пакета WinGet.", nameof(packageId));
+    }
+
+    private static async Task<(int ExitCode, string Output)> RunWingetAsync(params string[] arguments)
+    {
         var startInfo = new ProcessStartInfo
         {
             FileName = "winget.exe",
@@ -112,24 +150,14 @@ public sealed class WingetPackageService
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8
         };
-
-        startInfo.ArgumentList.Add("install");
-        startInfo.ArgumentList.Add("--id");
-        startInfo.ArgumentList.Add(package.PackageId);
-        startInfo.ArgumentList.Add("--exact");
-        startInfo.ArgumentList.Add("--silent");
-        startInfo.ArgumentList.Add("--accept-package-agreements");
-        startInfo.ArgumentList.Add("--accept-source-agreements");
-        startInfo.ArgumentList.Add("--disable-interactivity");
-
+        foreach (var argument in arguments)
+            startInfo.ArgumentList.Add(argument);
         using var process = new Process { StartInfo = startInfo };
         if (!process.Start())
             throw new InvalidOperationException("Не удалось запустить WinGet.");
-
         var outputTask = process.StandardOutput.ReadToEndAsync();
         var errorTask = process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync().ConfigureAwait(false);
-
         var output = await outputTask.ConfigureAwait(false);
         var error = await errorTask.ConfigureAwait(false);
         if (process.ExitCode != 0)
@@ -139,7 +167,6 @@ public sealed class WingetPackageService
                 details = $"WinGet завершился с кодом {process.ExitCode}.";
             throw new InvalidOperationException(details.Trim());
         }
-
-        return process.ExitCode;
+        return (process.ExitCode, output);
     }
 }
