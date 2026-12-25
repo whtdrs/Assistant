@@ -63,12 +63,26 @@ public sealed class WindowsBuildCatalogService
         return client;
     }
 
+    public async Task<IReadOnlyList<WindowsBuildInfo>> LoadCachedAsync(CancellationToken cancellationToken)
+    {
+        var cached = await ReadCacheAsync(cancellationToken);
+        LastLoadWasCached = cached.Count > 0;
+        LastLoadUsedFallback = false;
+        return cached;
+    }
+
     public async Task<IReadOnlyList<WindowsBuildInfo>> LoadAsync(CancellationToken cancellationToken)
     {
         try
         {
-            var mainHtml = await Http.GetStringAsync(MainUrl, cancellationToken);
-            var archiveHtml = await Http.GetStringAsync(ArchiveUrl, cancellationToken);
+            // Fetch both catalogue pages concurrently. Detail pages are intentionally not
+            // requested here: they are loaded only when the user opens a particular build.
+            var mainTask = Http.GetStringAsync(MainUrl, cancellationToken);
+            var archiveTask = Http.GetStringAsync(ArchiveUrl, cancellationToken);
+            await Task.WhenAll(mainTask, archiveTask);
+
+            var mainHtml = await mainTask;
+            var archiveHtml = await archiveTask;
             var current = ParseListing(mainHtml, WindowsBuildGroup.Current);
             var planned = ParsePlanned(mainHtml);
             var archive = ParseListing(archiveHtml, WindowsBuildGroup.Archive);
@@ -77,21 +91,6 @@ public sealed class WindowsBuildCatalogService
                 throw new InvalidDataException("Сайт не вернул список сборок.");
 
             var result = current.Concat(planned).Concat(archive).ToList();
-            using var gate = new SemaphoreSlim(4);
-            var tasks = result.Where(x => !string.IsNullOrWhiteSpace(x.DetailsUrl))
-                .Select(async build =>
-                {
-                    await gate.WaitAsync(cancellationToken);
-                    try
-                    {
-                        await EnrichFromDetailsAsync(build, cancellationToken);
-                    }
-                    catch (OperationCanceledException) { throw; }
-                    catch { /* Keep the listing data when one detail page is temporarily unavailable. */ }
-                    finally { gate.Release(); }
-                });
-            await Task.WhenAll(tasks);
-
             LastUpdatedAt = DateTime.Now;
             LastLoadWasCached = false;
             LastLoadUsedFallback = false;
