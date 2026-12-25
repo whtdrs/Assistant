@@ -1,6 +1,5 @@
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
-using CG.Web.MegaApiClient;
 using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
@@ -135,8 +134,8 @@ public partial class WindowsBuildsPanel : UserControl
             catch (OperationCanceledException) { return; }
         }
 
-        LoadingText.Visibility = _allBuilds.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        EmptyText.Visibility = Visibility.Collapsed;
+        LoadingText.Visibility = _allBuilds.Count == 0 ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+        EmptyText.Visibility = System.Windows.Visibility.Collapsed;
         CatalogStatusText.Text = _allBuilds.Count > 0
             ? "Проверяю обновления каталога…"
             : "Подключаюсь к каталогу сборок…";
@@ -161,12 +160,12 @@ public partial class WindowsBuildsPanel : UserControl
         {
             CatalogStatusText.Text = $"Не удалось загрузить каталог: {ex.Message}";
             if (_allBuilds.Count == 0)
-                EmptyText.Visibility = Visibility.Visible;
+                EmptyText.Visibility = System.Windows.Visibility.Visible;
         }
         finally
         {
             if (!token.IsCancellationRequested)
-                LoadingText.Visibility = Visibility.Collapsed;
+                LoadingText.Visibility = System.Windows.Visibility.Collapsed;
         }
     }
 
@@ -179,7 +178,7 @@ public partial class WindowsBuildsPanel : UserControl
         CurrentBuildsItemsControl.ItemsSource = _allBuilds.Where(x => x.Group == WindowsBuildGroup.Current).ToList();
         PlannedBuildsItemsControl.ItemsSource = _allBuilds.Where(x => x.Group == WindowsBuildGroup.Planned).ToList();
         ArchiveBuildsItemsControl.ItemsSource = _allBuilds.Where(x => x.Group == WindowsBuildGroup.Archive).ToList();
-        EmptyText.Visibility = _allBuilds.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyText.Visibility = _allBuilds.Count == 0 ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
         ApplyCategory(_selectedGroup);
     }
 
@@ -236,8 +235,8 @@ public partial class WindowsBuildsPanel : UserControl
         back.Content = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
+            VerticalAlignment = System.Windows.VerticalAlignment.Center,
             Children =
             {
                 new TextBlock
@@ -247,7 +246,7 @@ public partial class WindowsBuildsPanel : UserControl
                     FontWeight = FontWeights.Normal,
                     Foreground = Brush("#D8B4FE"),
                     Margin = new Thickness(0, -4, 10, 0),
-                    VerticalAlignment = VerticalAlignment.Center
+                    VerticalAlignment = System.Windows.VerticalAlignment.Center
                 },
                 new TextBlock
                 {
@@ -255,19 +254,19 @@ public partial class WindowsBuildsPanel : UserControl
                     FontSize = 14,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = Brush("#F5EFFA"),
-                    VerticalAlignment = VerticalAlignment.Center
+                    VerticalAlignment = System.Windows.VerticalAlignment.Center
                 }
             }
         };
         back.Height = 44;
         back.MinWidth = 0;
         back.Padding = new Thickness(0);
-        back.HorizontalContentAlignment = HorizontalAlignment.Left;
-        back.VerticalContentAlignment = VerticalAlignment.Center;
+        back.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left;
+        back.VerticalContentAlignment = System.Windows.VerticalAlignment.Center;
         back.Background = Brushes.Transparent;
         back.BorderBrush = Brushes.Transparent;
         back.BorderThickness = new Thickness(0);
-        back.HorizontalAlignment = HorizontalAlignment.Left;
+        back.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
         back.Margin = new Thickness(0, 0, 0, 22);
         back.Click += (_, _) =>
         {
@@ -302,8 +301,8 @@ public partial class WindowsBuildsPanel : UserControl
         var gallery = new ScrollViewer
         {
             Content = galleryItems,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            HorizontalScrollBarVisibility = ScrollBarSystem.Windows.Visibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarSystem.Windows.Visibility.Disabled,
             PanningMode = System.Windows.Controls.PanningMode.HorizontalOnly,
             MaxHeight = 450,
             Focusable = false
@@ -329,7 +328,7 @@ public partial class WindowsBuildsPanel : UserControl
         _detailView.Children.Add(downloadButtons);
         _downloadProgress = new ProgressBar
         {
-            Height = 5, Minimum = 0, Maximum = 100, Visibility = Visibility.Collapsed,
+            Height = 5, Minimum = 0, Maximum = 100, Visibility = System.Windows.Visibility.Collapsed,
             Margin = new Thickness(0, 12, 0, 5)
         };
         _detailView.Children.Add(_downloadProgress);
@@ -341,7 +340,7 @@ public partial class WindowsBuildsPanel : UserControl
             pageUri.Scheme != Uri.UriSchemeHttps)
         {
             loading.Text = "Подробная страница ещё не опубликована.";
-            downloadHeading.Visibility = Visibility.Collapsed;
+            downloadHeading.Visibility = System.Windows.Visibility.Collapsed;
             return;
         }
 
@@ -398,7 +397,7 @@ public partial class WindowsBuildsPanel : UserControl
             if (galleryItems.Children.Count == 0)
                 galleryItems.Children.Add(MakeParagraph("Автор пока не добавил скриншоты рабочего стола для этой сборки."));
 
-            loading.Visibility = Visibility.Collapsed;
+            loading.Visibility = System.Windows.Visibility.Collapsed;
             var intro = document.QuerySelectorAll("p")
                 .Select(x => Clean(x.TextContent))
                 .FirstOrDefault(x => x.Length > 25 && x.Length < 350 &&
@@ -538,7 +537,7 @@ public partial class WindowsBuildsPanel : UserControl
         var counter = new TextBlock
         {
             Foreground = Brush("#E9D5FF"), FontSize = 12, FontWeight = FontWeights.SemiBold,
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Center, VerticalAlignment = System.Windows.VerticalAlignment.Bottom,
             Margin = new Thickness(0, 0, 0, 24)
         };
         void UpdateImage()
@@ -574,24 +573,24 @@ public partial class WindowsBuildsPanel : UserControl
                 FontSize = top ? 25 : 48,
                 FontWeight = FontWeights.Light,
                 HorizontalAlignment = alignment,
-                VerticalAlignment = top ? VerticalAlignment.Top : VerticalAlignment.Center,
+                VerticalAlignment = top ? System.Windows.VerticalAlignment.Top : System.Windows.VerticalAlignment.Center,
                 Margin = top
                     ? new Thickness(18, 18, 0, 0)
-                    : alignment == HorizontalAlignment.Left
+                    : alignment == System.Windows.HorizontalAlignment.Left
                         ? new Thickness(12, 0, 0, 0)
                         : new Thickness(0, 0, 12, 0),
                 Cursor = System.Windows.Input.Cursors.Hand,
                 Focusable = false
             };
             var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
-            presenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-            presenter.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            presenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, System.Windows.HorizontalAlignment.Center);
+            presenter.SetValue(ContentPresenter.VerticalAlignmentProperty, System.Windows.VerticalAlignment.Center);
             button.Template = new ControlTemplate(typeof(Button)) { VisualTree = presenter };
             button.Click += (_, _) => click();
             return button;
         }
 
-        var close = MakeViewerGlyph("×", HorizontalAlignment.Left, CloseImageViewer, top: true);
+        var close = MakeViewerGlyph("×", System.Windows.HorizontalAlignment.Left, CloseImageViewer, top: true);
         close.Background = Brush("#171020");
         close.BorderBrush = Brush("#49305F");
         close.BorderThickness = new Thickness(1);
@@ -602,18 +601,18 @@ public partial class WindowsBuildsPanel : UserControl
         closeBorder.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Control.BorderThicknessProperty));
         closeBorder.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
         var closeContent = new FrameworkElementFactory(typeof(ContentPresenter));
-        closeContent.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-        closeContent.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+        closeContent.SetValue(ContentPresenter.HorizontalAlignmentProperty, System.Windows.HorizontalAlignment.Center);
+        closeContent.SetValue(ContentPresenter.VerticalAlignmentProperty, System.Windows.VerticalAlignment.Center);
         closeBorder.AppendChild(closeContent);
         close.Template = new ControlTemplate(typeof(Button)) { VisualTree = closeBorder };
         root.Children.Add(image);
         root.Children.Add(counter);
-        root.Children.Add(MakeViewerGlyph("‹", HorizontalAlignment.Left, () =>
+        root.Children.Add(MakeViewerGlyph("‹", System.Windows.HorizontalAlignment.Left, () =>
         {
             _galleryImageIndex = (_galleryImageIndex - 1 + _galleryImageUris.Count) % _galleryImageUris.Count;
             UpdateImage();
         }));
-        root.Children.Add(MakeViewerGlyph("›", HorizontalAlignment.Right, () =>
+        root.Children.Add(MakeViewerGlyph("›", System.Windows.HorizontalAlignment.Right, () =>
         {
             _galleryImageIndex = (_galleryImageIndex + 1) % _galleryImageUris.Count;
             UpdateImage();
@@ -685,7 +684,7 @@ public partial class WindowsBuildsPanel : UserControl
         {
             _downloadProgress.Value = 0;
             _downloadProgress.IsIndeterminate = isMega;
-            _downloadProgress.Visibility = Visibility.Visible;
+            _downloadProgress.Visibility = System.Windows.Visibility.Visible;
         }
         if (_downloadStatus is not null)
             _downloadStatus.Text = isMega ? "Подключение к MEGA…" : "Подключение к источнику…";
@@ -758,7 +757,7 @@ public partial class WindowsBuildsPanel : UserControl
             var link = new Uri(url);
             var node = client.GetNodeFromLink(link);
             client.DownloadFile(link, destinationPath);
-            if (node.Type != NodeType.File || !File.Exists(destinationPath))
+            if (node.Type != CG.Web.MegaApiClient.NodeType.File || !File.Exists(destinationPath))
                 throw new InvalidDataException("MEGA не вернула ожидаемый файл.");
         }
         finally
@@ -805,7 +804,7 @@ public partial class WindowsBuildsPanel : UserControl
             Foreground = Brush("#A78BFA"),
             FontSize = 10,
             FontWeight = FontWeights.Bold,
-            HorizontalAlignment = HorizontalAlignment.Center,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
             Margin = new Thickness(0, 0, 0, 10)
         };
         layout.Children.Add(eyebrow);
@@ -816,7 +815,7 @@ public partial class WindowsBuildsPanel : UserControl
             Foreground = Brush("#F8F5FC"),
             FontSize = 24,
             FontWeight = FontWeights.Bold,
-            HorizontalAlignment = HorizontalAlignment.Center,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
             Margin = new Thickness(0, 0, 0, 12)
         });
 
@@ -839,7 +838,7 @@ public partial class WindowsBuildsPanel : UserControl
                 Foreground = Brush("#F4ECFA"),
                 FontSize = 13,
                 FontWeight = FontWeights.SemiBold,
-                VerticalAlignment = VerticalAlignment.Center
+                VerticalAlignment = System.Windows.VerticalAlignment.Center
             };
             var subtitleBlock = new TextBlock
             {
@@ -848,7 +847,7 @@ public partial class WindowsBuildsPanel : UserControl
                 FontSize = 11,
                 Margin = new Thickness(0, 4, 0, 0)
             };
-            var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            var textStack = new StackPanel { VerticalAlignment = System.Windows.VerticalAlignment.Center };
             textStack.Children.Add(titleBlock);
             textStack.Children.Add(subtitleBlock);
 
@@ -866,18 +865,18 @@ public partial class WindowsBuildsPanel : UserControl
                     Text = "▶",
                     Foreground = Brush("#C4A5FF"),
                     FontSize = 13,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                    VerticalAlignment = System.Windows.VerticalAlignment.Center
                 }
             };
-            var content = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var content = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = System.Windows.VerticalAlignment.Center };
             content.Children.Add(play);
             content.Children.Add(textStack);
 
             var button = MakeButton("", secondary: true);
             button.Content = content;
             button.Height = 66;
-            button.HorizontalContentAlignment = HorizontalAlignment.Left;
+            button.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left;
             button.Padding = new Thickness(15, 0, 15, 0);
             button.Margin = new Thickness(0, 0, 0, 9);
             button.Click += (_, _) =>
@@ -915,7 +914,7 @@ public partial class WindowsBuildsPanel : UserControl
                 FontWeight = FontWeights.Medium,
                 LineHeight = 19
             },
-            VerticalContentAlignment = VerticalAlignment.Center,
+            VerticalContentAlignment = System.Windows.VerticalAlignment.Center,
             Margin = new Thickness(0),
             Padding = new Thickness(4)
         };
@@ -967,7 +966,7 @@ public partial class WindowsBuildsPanel : UserControl
         return dialog.ShowDialog() == true;
     }
 
-    private static List<WindowsBuildDownload> ExtractDownloadLinks(string html, IDocument document, Uri pageUri)
+    private static List<WindowsBuildDownload> ExtractDownloadLinks(string html, AngleSharp.Dom.IDocument document, Uri pageUri)
     {
         var result = new List<WindowsBuildDownload>();
         var candidates = new List<(string Url, string LabelText)>();
@@ -1137,8 +1136,8 @@ public partial class WindowsBuildsPanel : UserControl
             FontWeight = FontWeights.SemiBold,
             Cursor = System.Windows.Input.Cursors.Hand,
             Focusable = false,
-            HorizontalContentAlignment = HorizontalAlignment.Center,
-            VerticalContentAlignment = VerticalAlignment.Center,
+            HorizontalContentAlignment = System.Windows.HorizontalAlignment.Center,
+            VerticalContentAlignment = System.Windows.VerticalAlignment.Center,
             SnapsToDevicePixels = true
         };
 
@@ -1150,8 +1149,8 @@ public partial class WindowsBuildsPanel : UserControl
         var contentFactory = new FrameworkElementFactory(typeof(ContentPresenter));
         contentFactory.SetValue(ContentPresenter.ContentProperty, new TemplateBindingExtension(ContentControl.ContentProperty));
         contentFactory.SetValue(ContentPresenter.ContentTemplateProperty, new TemplateBindingExtension(ContentControl.ContentTemplateProperty));
-        contentFactory.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-        contentFactory.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        contentFactory.SetValue(FrameworkElement.HorizontalAlignmentProperty, System.Windows.HorizontalAlignment.Center);
+        contentFactory.SetValue(FrameworkElement.VerticalAlignmentProperty, System.Windows.VerticalAlignment.Center);
         borderFactory.AppendChild(contentFactory);
 
         var template = new ControlTemplate(typeof(Button)) { VisualTree = borderFactory };
