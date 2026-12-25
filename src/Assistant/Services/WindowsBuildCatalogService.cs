@@ -354,15 +354,7 @@ public sealed class WindowsBuildCatalogService
                 uri.Scheme != Uri.UriSchemeHttps)
                 continue;
 
-            var label = uri.Host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase)
-                ? "Скачать с PixelDrain"
-                : uri.Host.Contains("mediafire", StringComparison.OrdinalIgnoreCase)
-                    ? "Скачать с MediaFire"
-                    : uri.Host.Equals("drive.google.com", StringComparison.OrdinalIgnoreCase) ||
-                      uri.Host.Equals("docs.google.com", StringComparison.OrdinalIgnoreCase)
-                        ? "Скачать с Google Drive"
-                        : null;
-
+            var label = GetDownloadLabel(uri, CleanTitle(anchor.TextContent));
             if (label is not null)
                 downloads.Add(new WindowsBuildDownload { Label = label, Url = uri.AbsoluteUri });
         }
@@ -370,6 +362,26 @@ public sealed class WindowsBuildCatalogService
         build.Downloads = downloads
             .GroupBy(x => x.Url, StringComparer.OrdinalIgnoreCase)
             .Select(x => x.First()).ToList();
+    }
+
+    private static string? GetDownloadLabel(Uri uri, string anchorText)
+    {
+        var host = uri.Host.ToLowerInvariant();
+        if (host.Contains("pixeldrain")) return "Скачать с PixelDrain";
+        if (host.Contains("mediafire")) return "Скачать с MediaFire";
+        if (host.Contains("mega.nz") || host.Contains("mega.co.nz")) return "Скачать с MEGA";
+        if (host is "drive.google.com" or "docs.google.com" ||
+            host.EndsWith(".googleusercontent.com", StringComparison.OrdinalIgnoreCase))
+            return "Скачать с Google Drive";
+
+        if (anchorText.Contains("скачать", StringComparison.OrdinalIgnoreCase) ||
+            anchorText.Contains("download", StringComparison.OrdinalIgnoreCase))
+        {
+            var displayHost = host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? host[4..] : host;
+            return "Скачать с " + displayHost;
+        }
+
+        return null;
     }
 
     private async Task SaveCacheAsync(List<WindowsBuildInfo> builds, CancellationToken token)
