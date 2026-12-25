@@ -323,7 +323,7 @@ public partial class WindowsBuildsPanel : UserControl
         _detailView.Children.Add(changesPanel);
         var downloadHeading = MakeHeading("Загрузка");
         _detailView.Children.Add(downloadHeading);
-        var downloadButtons = new WrapPanel();
+        var downloadButtons = new StackPanel();
         _detailView.Children.Add(downloadButtons);
         _downloadProgress = new ProgressBar
         {
@@ -442,13 +442,7 @@ public partial class WindowsBuildsPanel : UserControl
             }
             else
             {
-                foreach (var source in sources.DistinctBy(x => x.Url))
-                {
-                    var button = MakeButton(source.Label, secondary: false);
-                    button.Margin = new Thickness(0, 0, 9, 9);
-                    button.Click += async (_, _) => await DownloadInsideAppAsync(source);
-                    downloadButtons.Children.Add(button);
-                }
+                BuildDownloadButtons(downloadButtons, sources, build.Title);
             }
         }
         catch (Exception ex)
@@ -460,13 +454,10 @@ public partial class WindowsBuildsPanel : UserControl
             }
             else
             {
-                foreach (var source in build.Downloads.Where(x => IsSupportedDownloadHost(x.Url)).DistinctBy(x => x.Url))
-                {
-                    var button = MakeButton(source.Label, secondary: false);
-                    button.Margin = new Thickness(0, 0, 9, 9);
-                    button.Click += async (_, _) => await DownloadInsideAppAsync(source);
-                    downloadButtons.Children.Add(button);
-                }
+                BuildDownloadButtons(
+                    downloadButtons,
+                    build.Downloads.Where(x => IsSupportedDownloadHost(x.Url)).DistinctBy(x => x.Url).ToList(),
+                    build.Title);
             }
         }
 
@@ -1157,6 +1148,211 @@ public partial class WindowsBuildsPanel : UserControl
             if (!string.IsNullOrWhiteSpace(name) && name.Contains('.')) return Uri.UnescapeDataString(name);
         }
         return "MakuOS-download.iso";
+    }
+
+    private static void BuildDownloadButtons(
+        Panel container,
+        IReadOnlyList<WindowsBuildDownload> sources,
+        string buildTitle)
+    {
+        var groups = sources
+            .GroupBy(source =>
+                source.Label.Contains("без Defender", StringComparison.OrdinalIgnoreCase) ? "Без Windows Defender" :
+                source.Label.Contains("с Defender", StringComparison.OrdinalIgnoreCase) ? "С Windows Defender" :
+                string.Empty)
+            .OrderBy(group => group.Key == "С Windows Defender" ? 0 :
+                              group.Key == "Без Windows Defender" ? 1 : 0)
+            .ToList();
+
+        foreach (var group in groups)
+        {
+            if (groups.Count > 1 || !string.IsNullOrWhiteSpace(group.Key))
+            {
+                var heading = new TextBlock
+                {
+                    Text = string.IsNullOrWhiteSpace(group.Key)
+                        ? $"Скачать {buildTitle}"
+                        : $"Скачать {buildTitle} {group.Key.ToLowerInvariant()}",
+                    FontSize = 21,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = Brush("#F8F3FC"),
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                    Margin = new Thickness(0, 13, 0, 11)
+                };
+                container.Children.Add(heading);
+            }
+            else
+            {
+                container.Children.Add(new TextBlock
+                {
+                    Text = $"Скачать {buildTitle}",
+                    FontSize = 21,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = Brush("#F8F3FC"),
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                    Margin = new Thickness(0, 13, 0, 11)
+                });
+            }
+
+            var row = new WrapPanel
+            {
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                Margin = new Thickness(0, 0, 0, 10)
+            };
+
+            var ordered = group
+                .DistinctBy(source => source.Url, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(source => GetProviderOrder(source.Url))
+                .ToList();
+
+            foreach (var source in ordered)
+            {
+                var provider = GetProviderName(source.Url);
+                var button = CreateProviderDownloadButton(provider);
+                button.Margin = new Thickness(7, 0, 7, 7);
+                button.Click += async (_, _) => await DownloadInsideAppAsync(source);
+                row.Children.Add(button);
+            }
+
+            container.Children.Add(row);
+        }
+    }
+
+    private static int GetProviderOrder(string url)
+    {
+        var provider = GetProviderName(url);
+        return provider switch
+        {
+            "MediaFire" => 0,
+            "PixelDrain" => 1,
+            "MEGA" => 2,
+            "Google Drive" => 3,
+            _ => 4
+        };
+    }
+
+    private static string GetProviderName(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+            return "Файл";
+        var host = uri.Host.ToLowerInvariant();
+        if (host.Contains("mediafire")) return "MediaFire";
+        if (host.Contains("pixeldrain")) return "PixelDrain";
+        if (host.Contains("mega.nz") || host.Contains("mega.co.nz")) return "Mega";
+        if (host is "drive.google.com" or "docs.google.com" ||
+            host.EndsWith(".googleusercontent.com", StringComparison.OrdinalIgnoreCase))
+            return "Google Drive";
+        return host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? host[4..] : host;
+    }
+
+    private static Button CreateProviderDownloadButton(string provider)
+    {
+        var isPrimary = provider.Equals("MediaFire", StringComparison.OrdinalIgnoreCase);
+        var iconText = provider switch
+        {
+            "MediaFire" => "≋",
+            "PixelDrain" => "◉",
+            "Mega" => "M",
+            "Google Drive" => "G",
+            _ => "↗"
+        };
+
+        var iconColor = provider switch
+        {
+            "MediaFire" => Brush("#32C8F4"),
+            "PixelDrain" => Brush("#E9E7F0"),
+            "Mega" => Brushes.White,
+            "Google Drive" => Brush("#A7C7FF"),
+            _ => Brush("#D8B4FE")
+        };
+
+        var icon = new Border
+        {
+            Width = 22,
+            Height = 22,
+            CornerRadius = new CornerRadius(11),
+            Background = provider == "Mega" ? Brush("#E53935") :
+                         provider == "Google Drive" ? Brush("#252033") : Brushes.Transparent,
+            Child = new TextBlock
+            {
+                Text = iconText,
+                Foreground = iconColor,
+                FontSize = provider == "PixelDrain" ? 20 : 15,
+                FontWeight = FontWeights.Bold,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                VerticalAlignment = System.Windows.VerticalAlignment.Center,
+                TextAlignment = TextAlignment.Center
+            },
+            VerticalAlignment = System.Windows.VerticalAlignment.Center
+        };
+
+        var label = new TextBlock
+        {
+            Text = $"Скачать с {provider}",
+            Foreground = Brush("#F8F3FC"),
+            FontSize = 14,
+            FontWeight = FontWeights.SemiBold,
+            VerticalAlignment = System.Windows.VerticalAlignment.Center
+        };
+
+        var content = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+            VerticalAlignment = System.Windows.VerticalAlignment.Center
+        };
+        content.Children.Add(icon);
+        content.Children.Add(new Border { Width = 10 });
+        content.Children.Add(label);
+
+        var button = new Button
+        {
+            Content = content,
+            Width = 236,
+            Height = 52,
+            Padding = new Thickness(14, 0, 14, 0),
+            Background = isPrimary ? Brush("#8B35E8") : Brush("#100A18"),
+            Foreground = Brushes.White,
+            BorderBrush = isPrimary ? Brush("#A75CF3") : Brush("#21152F"),
+            BorderThickness = new Thickness(1),
+            FontSize = 14,
+            FontWeight = FontWeights.SemiBold,
+            Cursor = System.Windows.Input.Cursors.Hand,
+            Focusable = false,
+            HorizontalContentAlignment = System.Windows.HorizontalAlignment.Center,
+            VerticalContentAlignment = System.Windows.VerticalAlignment.Center,
+            SnapsToDevicePixels = true,
+            Effect = isPrimary
+                ? new System.Windows.Media.Effects.DropShadowEffect
+                {
+                    Color = (Color)ColorConverter.ConvertFromString("#9B4DFF"),
+                    BlurRadius = 20,
+                    ShadowDepth = 0,
+                    Opacity = 0.48
+                }
+                : null
+        };
+
+        var surface = new FrameworkElementFactory(typeof(Border));
+        surface.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+        surface.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Control.BorderBrushProperty));
+        surface.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Control.BorderThicknessProperty));
+        surface.SetValue(Border.CornerRadiusProperty, new CornerRadius(11));
+        var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
+        presenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, System.Windows.HorizontalAlignment.Center);
+        presenter.SetValue(ContentPresenter.VerticalAlignmentProperty, System.Windows.VerticalAlignment.Center);
+        surface.AppendChild(presenter);
+
+        var template = new ControlTemplate(typeof(Button)) { VisualTree = surface };
+        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+        hover.Setters.Add(new Setter(Control.BackgroundProperty, Brush(isPrimary ? "#A34BF0" : "#1C1228")));
+        hover.Setters.Add(new Setter(Control.BorderBrushProperty, Brush("#8D55C5")));
+        template.Triggers.Add(hover);
+        var pressed = new Trigger { Property = Button.IsPressedProperty, Value = true };
+        pressed.Setters.Add(new Setter(Control.OpacityProperty, 0.78));
+        template.Triggers.Add(pressed);
+        button.Template = template;
+        return button;
     }
 
     private static Button MakeButton(string label, bool secondary = true)
