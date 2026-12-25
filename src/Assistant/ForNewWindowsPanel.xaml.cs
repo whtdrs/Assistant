@@ -235,13 +235,16 @@ public partial class ForNewWindowsPanel : UserControl
         public string IconLabel => Package.IconLabel;
         public string IconBackgroundColor => Package.IconBackgroundColor;
         public bool HasTextIcon => Package.HasTextIcon;
-        public bool IsInstalled { get => _isInstalled; set { _isInstalled = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); } }
-        public bool IsRemovable { get => _isRemovable; set { _isRemovable = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(CanRunAction)); } }
-        public bool IsStateKnown { get => _isStateKnown; set { _isStateKnown = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); OnPropertyChanged(nameof(CanRunAction)); } }
-        public bool IsBusy { get => _isBusy; set { _isBusy = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); OnPropertyChanged(nameof(CanRunAction)); } }
+        public bool IsInstalled { get => _isInstalled; set { _isInstalled = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); OnPropertyChanged(nameof(StateBackground)); OnPropertyChanged(nameof(StateBorderColor)); OnPropertyChanged(nameof(ActionButtonBackground)); } }
+        public bool IsRemovable { get => _isRemovable; set { _isRemovable = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(CanRunAction)); OnPropertyChanged(nameof(ActionButtonBackground)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); OnPropertyChanged(nameof(StateBackground)); OnPropertyChanged(nameof(StateBorderColor)); } }
+        public bool IsStateKnown { get => _isStateKnown; set { _isStateKnown = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); OnPropertyChanged(nameof(StateBackground)); OnPropertyChanged(nameof(StateBorderColor)); OnPropertyChanged(nameof(ActionButtonBackground)); OnPropertyChanged(nameof(CanRunAction)); } }
+        public bool IsBusy { get => _isBusy; set { _isBusy = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); OnPropertyChanged(nameof(StateBackground)); OnPropertyChanged(nameof(StateBorderColor)); OnPropertyChanged(nameof(ActionButtonBackground)); OnPropertyChanged(nameof(CanRunAction)); } }
         public string ActionText => !IsStateKnown ? "Ожидание" : IsBusy ? "Подождите…" : IsInstalled ? (IsRemovable ? "Удалить" : "Системный компонент") : "Установить";
-        public string StateDescription => !IsStateKnown ? "Статус не определён" : IsBusy ? "Выполняется операция" : IsInstalled ? (IsRemovable ? "УЖЕ УСТАНОВЛЕНО" : "КОМПОНЕНТ WINDOWS") : "МОЖНО УСТАНОВИТЬ";
-        public string StateColor => !IsStateKnown ? "#8F8499" : IsBusy ? "#B99AD8" : IsInstalled ? "#A78BFA" : "#9D91A8";
+        public string StateDescription => !IsStateKnown ? "ПРОВЕРКА…" : IsBusy ? "ВЫПОЛНЯЕТСЯ" : IsInstalled ? (IsRemovable ? "УСТАНОВЛЕНО" : "КОМПОНЕНТ WINDOWS") : "НЕ УСТАНОВЛЕНО";
+        public string StateColor => !IsStateKnown ? "#8F8499" : IsBusy ? "#C4A5E8" : IsInstalled ? "#4ADE80" : "#B99AD8";
+        public string StateBackground => !IsStateKnown || IsBusy ? "#1B1423" : IsInstalled ? "#102419" : "#17121F";
+        public string StateBorderColor => !IsStateKnown || IsBusy ? "#3A2A4B" : IsInstalled ? "#245B37" : "#382A49";
+        public string ActionButtonBackground => !IsStateKnown || IsBusy ? "#6840A0" : IsInstalled ? (IsRemovable ? "#B42332" : "#45404B") : "#168447";
         public bool CanRunAction => IsStateKnown && !IsBusy && (!IsInstalled || IsRemovable);
         public event PropertyChangedEventHandler? PropertyChanged;
         private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
