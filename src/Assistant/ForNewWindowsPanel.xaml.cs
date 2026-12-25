@@ -82,16 +82,18 @@ public partial class ForNewWindowsPanel : UserControl
                 entry.Package.Name.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
                 entry.Package.Description.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
                 entry.Package.PackageId.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
-                entry.Package.Category.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)).ToList()
+                entry.Package.Category.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                entry.Package.Section.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)).ToList()
             : _entries.Where(entry => entry.Package.Category == _selectedCategory).ToList();
 
         ClearPackageSearchButton.Visibility = isSearching ? Visibility.Visible : Visibility.Collapsed;
         SearchEmptyText.Visibility = isSearching && packages.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        if (!isSearching && _selectedCategory == "Библиотеки")
+        if (_selectedCategory == "Библиотеки")
         {
             PackagesItemsControl.Visibility = Visibility.Collapsed;
             LibrarySectionsItemsControl.Visibility = Visibility.Visible;
+
             var installedPackages = packages
                 .Where(entry => entry.IsStateKnown && entry.IsInstalled)
                 .ToList();
@@ -288,7 +290,7 @@ public partial class ForNewWindowsPanel : UserControl
         public bool IsStateKnown { get => _isStateKnown; set { _isStateKnown = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); OnPropertyChanged(nameof(StateBackground)); OnPropertyChanged(nameof(StateBorderColor)); OnPropertyChanged(nameof(ActionButtonBackground)); OnPropertyChanged(nameof(CanRunAction)); } }
         public bool IsBusy { get => _isBusy; set { _isBusy = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); OnPropertyChanged(nameof(StateBackground)); OnPropertyChanged(nameof(StateBorderColor)); OnPropertyChanged(nameof(ActionButtonBackground)); OnPropertyChanged(nameof(CanRunAction)); } }
         public string ActionText => !IsArchitectureSupported ? "Только ARM64" : !IsStateKnown ? "Ожидание" : IsBusy ? "Подождите…" : IsInstalled ? (IsRemovable ? "Удалить" : "Недоступно") : "Установить";
-        public string StateDescription => !IsArchitectureSupported ? "ТРЕБУЕТСЯ ARM64" : !IsStateKnown ? "ПРОВЕРКА…" : IsBusy ? "ВЫПОЛНЯЕТСЯ" : IsInstalled ? (IsRemovable ? "УСТАНОВЛЕНО" : Package.PackageId == "Assistant.DotNetFramework35" ? "КОМПОНЕНТ WINDOWS" : "НЕ УДАЛЯЕТСЯ") : "НЕ УСТАНОВЛЕНО";
+        public string StateDescription => !IsArchitectureSupported ? "ТРЕБУЕТСЯ ARM64" : !IsStateKnown ? "ПРОВЕРКА…" : IsBusy ? "ВЫПОЛНЯЕТСЯ" : IsInstalled ? "УСТАНОВЛЕНО" : "НЕ УСТАНОВЛЕНО";
         public string StateColor => !IsArchitectureSupported ? "#60A5FA" : !IsStateKnown ? "#8F8499" : IsBusy ? "#C4A5E8" : IsInstalled ? (IsRemovable ? "#4ADE80" : "#60A5FA") : "#A1A1AA";
         public string StateBackground => !IsArchitectureSupported ? "#101F33" : !IsStateKnown || IsBusy ? "#1B1423" : IsInstalled ? (IsRemovable ? "#102419" : "#101F33") : "#19191F";
         public string StateBorderColor => !IsArchitectureSupported ? "#244B78" : !IsStateKnown || IsBusy ? "#3A2A4B" : IsInstalled ? (IsRemovable ? "#245B37" : "#244B78") : "#3A3A45";
