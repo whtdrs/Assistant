@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -286,13 +287,14 @@ public partial class ForNewWindowsPanel : UserControl
         public bool IsRemovable { get => _isRemovable; set { _isRemovable = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(CanRunAction)); OnPropertyChanged(nameof(ActionButtonBackground)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); OnPropertyChanged(nameof(StateBackground)); OnPropertyChanged(nameof(StateBorderColor)); } }
         public bool IsStateKnown { get => _isStateKnown; set { _isStateKnown = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); OnPropertyChanged(nameof(StateBackground)); OnPropertyChanged(nameof(StateBorderColor)); OnPropertyChanged(nameof(ActionButtonBackground)); OnPropertyChanged(nameof(CanRunAction)); } }
         public bool IsBusy { get => _isBusy; set { _isBusy = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); OnPropertyChanged(nameof(StateBackground)); OnPropertyChanged(nameof(StateBorderColor)); OnPropertyChanged(nameof(ActionButtonBackground)); OnPropertyChanged(nameof(CanRunAction)); } }
-        public string ActionText => !IsStateKnown ? "Ожидание" : IsBusy ? "Подождите…" : IsInstalled ? (IsRemovable ? "Удалить" : "Недоступно") : "Установить";
-        public string StateDescription => !IsStateKnown ? "ПРОВЕРКА…" : IsBusy ? "ВЫПОЛНЯЕТСЯ" : IsInstalled ? (IsRemovable ? "УСТАНОВЛЕНО" : Package.PackageId == "Assistant.DotNetFramework35" ? "КОМПОНЕНТ WINDOWS" : "НЕ УДАЛЯЕТСЯ") : "НЕ УСТАНОВЛЕНО";
-        public string StateColor => !IsStateKnown ? "#8F8499" : IsBusy ? "#C4A5E8" : IsInstalled ? (IsRemovable ? "#4ADE80" : "#60A5FA") : "#A1A1AA";
-        public string StateBackground => !IsStateKnown || IsBusy ? "#1B1423" : IsInstalled ? (IsRemovable ? "#102419" : "#101F33") : "#19191F";
-        public string StateBorderColor => !IsStateKnown || IsBusy ? "#3A2A4B" : IsInstalled ? (IsRemovable ? "#245B37" : "#244B78") : "#3A3A45";
-        public string ActionButtonBackground => !IsStateKnown || IsBusy ? "#6840A0" : IsInstalled ? (IsRemovable ? "#B42332" : "#45404B") : "#168447";
-        public bool CanRunAction => IsStateKnown && !IsBusy && (!IsInstalled || IsRemovable);
+        public string ActionText => !IsArchitectureSupported ? "Только ARM64" : !IsStateKnown ? "Ожидание" : IsBusy ? "Подождите…" : IsInstalled ? (IsRemovable ? "Удалить" : "Недоступно") : "Установить";
+        public string StateDescription => !IsArchitectureSupported ? "ТРЕБУЕТСЯ ARM64" : !IsStateKnown ? "ПРОВЕРКА…" : IsBusy ? "ВЫПОЛНЯЕТСЯ" : IsInstalled ? (IsRemovable ? "УСТАНОВЛЕНО" : Package.PackageId == "Assistant.DotNetFramework35" ? "КОМПОНЕНТ WINDOWS" : "НЕ УДАЛЯЕТСЯ") : "НЕ УСТАНОВЛЕНО";
+        public string StateColor => !IsArchitectureSupported ? "#60A5FA" : !IsStateKnown ? "#8F8499" : IsBusy ? "#C4A5E8" : IsInstalled ? (IsRemovable ? "#4ADE80" : "#60A5FA") : "#A1A1AA";
+        public string StateBackground => !IsArchitectureSupported ? "#101F33" : !IsStateKnown || IsBusy ? "#1B1423" : IsInstalled ? (IsRemovable ? "#102419" : "#101F33") : "#19191F";
+        public string StateBorderColor => !IsArchitectureSupported ? "#244B78" : !IsStateKnown || IsBusy ? "#3A2A4B" : IsInstalled ? (IsRemovable ? "#245B37" : "#244B78") : "#3A3A45";
+        public string ActionButtonBackground => !IsArchitectureSupported ? "#45404B" : !IsStateKnown || IsBusy ? "#6840A0" : IsInstalled ? (IsRemovable ? "#B42332" : "#45404B") : "#168447";
+        public bool IsArchitectureSupported => Package.PackageId != "Microsoft.VCRedist.2015+.arm64" || RuntimeInformation.OSArchitecture == Architecture.Arm64;
+        public bool CanRunAction => IsArchitectureSupported && IsStateKnown && !IsBusy && (!IsInstalled || IsRemovable);
         public event PropertyChangedEventHandler? PropertyChanged;
         private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
