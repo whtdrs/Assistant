@@ -14,7 +14,10 @@ public sealed record WingetPackage(
     string IconUrl,
     double IconSize = 42,
     bool HasWhiteIconBackground = false,
-    bool IsOperaIcon = false);
+    bool IsOperaIcon = false,
+    bool HasVectorIcon = false,
+    string IconGeometry = "",
+    string IconColor = "#FFFFFF");
 
 public sealed class WingetPackageService
 {
@@ -38,15 +41,15 @@ public sealed class WingetPackageService
         new("Ungoogled Chromium", "Chromium без интеграций Google.", "eloston.ungoogled-chromium", "Браузеры", "pack://application:,,,/Assets/BrowserIcons/chromium.png"),
         new("Falkon", "Лёгкий браузер проекта KDE.", "KDE.Falkon", "Браузеры", "pack://application:,,,/Assets/BrowserIcons/falkon.png"),
         new("Pale Moon", "Независимый браузер на собственной платформе.", "MoonchildProductions.PaleMoon", "Браузеры", "pack://application:,,,/Assets/BrowserIcons/palemoon.png"),
-        new("7-Zip", "Архиватор для 7z, ZIP, RAR и других форматов.", "7zip.7zip", "Программы", "pack://application:,,,/Assets/ProgramIcons/7zip.png", 36),
-        new("ShareX", "Скриншоты, захват областей и запись экрана.", "ShareX.ShareX", "Программы", "pack://application:,,,/Assets/ProgramIcons/sharex.png", 36),
-        new("Everything", "Мгновенный поиск файлов и папок в Windows.", "voidtools.Everything", "Программы", "pack://application:,,,/Assets/ProgramIcons/everything.png", 36),
-        new("VLC media player", "Универсальный проигрыватель видео и аудио.", "VideoLAN.VLC", "Программы", "pack://application:,,,/Assets/ProgramIcons/vlc.png", 36),
-        new("OBS Studio", "Запись экрана, захват видео и прямые трансляции.", "OBSProject.OBSStudio", "Программы", "pack://application:,,,/Assets/ProgramIcons/obs-studio.png", 36),
-        new("Discord", "Голосовое общение, чаты и сообщества.", "Discord.Discord", "Программы", "pack://application:,,,/Assets/ProgramIcons/discord.png", 36),
-        new("Spotify", "Музыка, подкасты и плейлисты.", "Spotify.Spotify", "Программы", "pack://application:,,,/Assets/ProgramIcons/spotify.png", 36),
-        new("Telegram", "Мессенджер для переписки, групп и каналов.", "Telegram.TelegramDesktop", "Программы", "pack://application:,,,/Assets/ProgramIcons/telegram.png", 36),
-        new("Steam", "Игровая платформа и библиотека игр.", "Valve.Steam", "Программы", "pack://application:,,,/Assets/ProgramIcons/steam.png", 36),
+        new("7-Zip", "Архиватор для 7z, ZIP, RAR и других форматов.", "7zip.7zip", "Программы", "pack://application:,,,/Assets/ProgramIcons/7zip.ico", 40),
+        new("ShareX", "Скриншоты, захват областей и запись экрана.", "ShareX.ShareX", "Программы", "pack://application:,,,/Assets/ProgramIcons/sharex.ico", 40),
+        new("Everything", "Мгновенный поиск файлов и папок в Windows.", "voidtools.Everything", "Программы", "pack://application:,,,/Assets/ProgramIcons/everything.ico", 40),
+        new("VLC media player", "Универсальный проигрыватель видео и аудио.", "VideoLAN.VLC", "Программы", "pack://application:,,,/Assets/ProgramIcons/vlc.ico", 40),
+        new("OBS Studio", "Запись экрана, захват видео и прямые трансляции.", "OBSProject.OBSStudio", "Программы", "pack://application:,,,/Assets/ProgramIcons/obs-studio.png", 40),
+        new("Discord", "Голосовое общение, чаты и сообщества.", "Discord.Discord", "Программы", "", 40, false, false, true, "M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189", "#5865F2"),
+        new("Spotify", "Музыка, подкасты и плейлисты.", "Spotify.Spotify", "Программы", "", 40, false, false, true, "M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3", "#1DB954"),
+        new("Telegram", "Мессенджер для переписки, групп и каналов.", "Telegram.TelegramDesktop", "Программы", "pack://application:,,,/Assets/ProgramIcons/telegram.png", 40),
+        new("Steam", "Игровая платформа и библиотека игр.", "Valve.Steam", "Программы", "", 40, false, false, true, "M11.979 0C5.678 0 .511 4.86 .022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.454 1.012H7.54zm11.415-9.303c0-1.662-1.353-3.015-3.015-3.015-1.665 0-3.015 1.353-3.015 3.015 0 1.665 1.35 3.015 3.015 3.015 1.663 0 3.015-1.35 3.015-3.015zm-5.273-.005c0-1.252 1.013-2.266 2.265-2.266 1.249 0 2.266 1.014 2.266 2.266 0 1.251-1.017 2.265-2.266 2.265-1.253 0-2.265-1.014-2.265-2.266", "#DDE3EA"),
         new("GitHub Desktop", "Графический клиент Git и GitHub.", "GitHub.GitHubDesktop", "Программы", "pack://application:,,,/Assets/ProgramIcons/github-desktop.png", 36),
         new("Visual Studio Code", "Редактор кода с поддержкой расширений и отладки.", "Microsoft.VisualStudioCode", "Программы", "pack://application:,,,/Assets/ProgramIcons/visual-studio-code.png", 36)
     ];
