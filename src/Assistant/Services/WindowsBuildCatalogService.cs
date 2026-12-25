@@ -294,7 +294,7 @@ public sealed class WindowsBuildCatalogService
         foreach (var ancestor in ancestors)
         {
             var style = ancestor.GetAttribute("style") ?? string.Empty;
-            var match = Regex.Match(style, @"background-image\s*:\s*url\(['\""]?(?<url>[^'\"")]+)", RegexOptions.IgnoreCase);
+            var match = Regex.Match(style, @"background-image\s*:\s*url\(['""]?(?<url>[^'"")]+)", RegexOptions.IgnoreCase);
             if (match.Success && Uri.TryCreate(pageUri, match.Groups["url"].Value.Trim(), out var backgroundUri) &&
                 backgroundUri.Scheme == Uri.UriSchemeHttps)
                 return backgroundUri.AbsoluteUri;
