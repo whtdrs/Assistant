@@ -100,7 +100,7 @@ public partial class HomeWindow : Window
 
         foreach (var panel in new UIElement[]
         {
-            DashboardPanel, SettingsPanel, ForNewWindowsPanelView, WindowsSettingsPanelView, VpnPanelView
+            DashboardPanel, SettingsPanel, ForNewWindowsPanelView, WindowsBuildsPanelView, WindowsSettingsPanelView, VpnPanelView
         })
         {
             panel.BeginAnimation(UIElement.OpacityProperty, null);
@@ -287,6 +287,13 @@ public partial class HomeWindow : Window
         await NavigateToPanelAsync(ForNewWindowsPanelView);
     }
 
+    private async void WindowsBuilds_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateNavigationSelection(WindowsBuildsNavigationButton);
+        await NavigateToPanelAsync(WindowsBuildsPanelView);
+        await WindowsBuildsPanelView.RefreshAsync();
+    }
+
     private async void WindowsSettings_Click(object sender, RoutedEventArgs e)
     {
         UpdateNavigationSelection(WindowsSettingsNavigationButton);
@@ -323,7 +330,7 @@ public partial class HomeWindow : Window
         var activeForeground = Color.FromRgb(233, 213, 255);
         var inactiveForeground = Color.FromRgb(191, 180, 201);
 
-        foreach (var button in new[] { DashboardNavigationButton, ForNewWindowsNavigationButton, WindowsSettingsNavigationButton, VpnNavigationButton })
+        foreach (var button in new[] { DashboardNavigationButton, ForNewWindowsNavigationButton, WindowsBuildsNavigationButton, WindowsSettingsNavigationButton, VpnNavigationButton })
         {
             var isSelected = ReferenceEquals(button, selectedButton);
             AnimateNavigationBrush(button, Control.BackgroundProperty,
@@ -357,7 +364,7 @@ public partial class HomeWindow : Window
         // starting any other navigation so hidden cards never keep animating.
         CancelContentCardEntrance();
 
-        UIElement[] panels = [DashboardPanel, SettingsPanel, ForNewWindowsPanelView, WindowsSettingsPanelView, VpnPanelView];
+        UIElement[] panels = [DashboardPanel, SettingsPanel, ForNewWindowsPanelView, WindowsBuildsPanelView, WindowsSettingsPanelView, VpnPanelView];
         var states = panels.ToDictionary(panel => panel, panel => new
         {
             Visible = panel.Visibility == Visibility.Visible,

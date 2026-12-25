@@ -264,6 +264,23 @@
                             <TextBlock Grid.Column="1" Text="Для новой винды" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0"/>
                         </Grid>
                     </Button>
+                    <Button x:Name="WindowsBuildsNavigationButton" Style="{StaticResource NavigationButtonStyle}" Click="WindowsBuilds_Click">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Viewbox Grid.Column="0" Width="19" Height="19" Stretch="Uniform"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="M3,3 H10 V10 H3 Z M14,3 H21 V10 H14 Z M3,14 H10 V21 H3 Z M14,14 H21 V21 H14 Z"
+                                          Fill="Transparent" Stroke="#C084FC" StrokeThickness="1.5"/>
+                                    <Path Data="M12,7 V17 M8.5,13.5 L12,17 L15.5,13.5"
+                                          Fill="Transparent" Stroke="#C084FC" StrokeThickness="1.5"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock Grid.Column="1" Text="Сборки Windows" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" Margin="12,0,0,0"/>
+                        </Grid>
+                    </Button>
                     <Button x:Name="WindowsSettingsNavigationButton" Style="{StaticResource NavigationButtonStyle}" Click="WindowsSettings_Click">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -586,6 +603,9 @@
         </Grid>
 
         <local:ForNewWindowsPanel x:Name="ForNewWindowsPanelView" Grid.Column="1"
+                                  Margin="34,28,34,28" Visibility="Collapsed"/>
+
+        <local:WindowsBuildsPanel x:Name="WindowsBuildsPanelView" Grid.Column="1"
                                   Margin="34,28,34,28" Visibility="Collapsed"/>
 
         <local:WindowsSettingsPanel x:Name="WindowsSettingsPanelView" Grid.Column="1"
