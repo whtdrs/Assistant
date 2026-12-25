@@ -102,6 +102,9 @@ public sealed class WingetPackageService
         new("SignalRGB", "Универсальная настройка и синхронизация RGB-подсветки совместимых мышей, клавиатур и других устройств разных брендов.", "WhirlwindFX.SignalRgb", "Софты", "", 40, false, false, false, "", "#FFFFFF", "RGB", "#8B5CF6", true),
         new("Project Aurora", "Альтернативное управление RGB-подсветкой совместимых устройств и синхронизация световых эффектов с играми.", "Aurora.Aurora", "Софты", "", 40, false, false, false, "", "#FFFFFF", "A", "#7C3AED", true),
         new("OpenRGB", "Открытая утилита для управления подсветкой совместимых компонентов и периферии разных производителей без отдельных фирменных приложений.", "OpenRGB.OpenRGB", "Софты", "", 40, false, false, false, "", "#FFFFFF", "RGB", "#6C33AF", true),
+        new("MSI Center", "Фирменный центр управления совместимыми устройствами MSI: системные функции, настройки и инструменты оборудования.", "MSI.MSICenter", "Софты", "", 40, false, false, false, "", "#FFFFFF", "MSI", "#E60012", true),
+        new("Dell Display and Peripheral Manager", "Настройка совместимых мониторов и периферии Dell: клавиатур, мышей, веб-камер и аудиоустройств.", "Dell.DisplayAndPeripheralManager", "Софты", "", 40, false, false, false, "", "#FFFFFF", "DELL", "#0076CE", true),
+        new("X-Mouse Button Control", "Расширенная настройка дополнительных кнопок мыши, назначение действий и отдельных профилей для приложений.", "Highresolution.X-MouseButtonControl", "Софты", "", 40, false, false, false, "", "#FFFFFF", "XM", "#6C33AF", true),
         new("Eclipse Temurin JRE 25", "Актуальная среда выполнения Java 25 для совместимых приложений.", "EclipseAdoptium.Temurin.25.JRE", "Библиотеки", "", 40, false, false, false, "", "#FFFFFF", "Java 25", "#6C33AF", true, "Совместимость и дополнительные среды"),
     ];
 
