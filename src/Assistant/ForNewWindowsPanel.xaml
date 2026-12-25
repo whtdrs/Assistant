@@ -55,7 +55,7 @@
                        Foreground="#F5EFFA" FontSize="19" FontWeight="SemiBold"
                        Margin="2,0,0,6"/>
             <TextBlock x:Name="CategoryDescriptionText"
-                       Text="Выберите браузер — Assistant установит его через WinGet."
+                       Text="Выберите браузер — Assistant установит его через WinGet в тихом режиме."
                        Foreground="{StaticResource PanelMuted}" FontSize="12"
                        Margin="2,0,0,16"/>
 
@@ -82,7 +82,7 @@
                                     <TextBlock Text="{Binding PackageId}" Foreground="#74687D"
                                                FontSize="10" TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
-                                <Button Grid.Column="1" Content="Скачать"
+                                <Button Grid.Column="1" Content="Установить"
                                         Style="{StaticResource InstallButtonStyle}"
                                         Tag="{Binding}" Click="InstallPackage_Click"
                                         VerticalAlignment="Center"/>
