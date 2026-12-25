@@ -1,5 +1,6 @@
 using AngleSharp.Html.Parser;
 using Microsoft.Win32;
+using Microsoft.Web.WebView2.Core;
 using System;
 using System.Collections.Generic;
 using System.Collections.Concurrent;
@@ -73,6 +74,7 @@ public partial class WindowsBuildsPanel : UserControl
     private List<Task<BitmapImage?>> _galleryImageTasks = [];
     private int _galleryImageIndex;
     private UIElement? _imageViewerReturnContent;
+    private bool _youtubeRequestFiltersRegistered;
 
     public WindowsBuildsPanel()
     {
@@ -112,16 +114,50 @@ public partial class WindowsBuildsPanel : UserControl
         try
         {
             await VideoPlayer.EnsureCoreWebView2Async();
-            VideoPlayer.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
-            VideoPlayer.CoreWebView2.Settings.AreDevToolsEnabled = false;
-            VideoPlayer.CoreWebView2.Settings.IsStatusBarEnabled = false;
-            var playerUri = new Uri($"https://www.youtube.com/embed/{videoId}?autoplay=1&rel=0");
-            var request = VideoPlayer.CoreWebView2.Environment.CreateWebResourceRequest(
-                playerUri.AbsoluteUri,
-                "GET",
-                null,
-                "Referer: https://github.com/whtdrs/Assistant/\r\n");
-            VideoPlayer.CoreWebView2.NavigateWithWebResourceRequest(request);
+            var core = VideoPlayer.CoreWebView2;
+            core.Settings.AreDefaultContextMenusEnabled = false;
+            core.Settings.AreDevToolsEnabled = false;
+            core.Settings.IsStatusBarEnabled = false;
+
+            // YouTube checks the Referer on player and media subrequests too,
+            // not only on the first navigation. Apply it consistently to all
+            // YouTube-owned requests made by the embedded player.
+            if (!_youtubeRequestFiltersRegistered)
+            {
+                core.AddWebResourceRequestedFilter("*youtube.com/*", CoreWebView2WebResourceContext.All);
+                core.AddWebResourceRequestedFilter("*youtube-nocookie.com/*", CoreWebView2WebResourceContext.All);
+                core.AddWebResourceRequestedFilter("*googlevideo.com/*", CoreWebView2WebResourceContext.All);
+                core.AddWebResourceRequestedFilter("*ytimg.com/*", CoreWebView2WebResourceContext.All);
+                core.AddWebResourceRequestedFilter("*youtubei.googleapis.com/*", CoreWebView2WebResourceContext.All);
+                core.WebResourceRequested += (_, args) =>
+                {
+                    try
+                    {
+                        var requestUri = new Uri(args.Request.Uri);
+                        var host = requestUri.Host;
+                        if (host.Equals("youtube.com", StringComparison.OrdinalIgnoreCase) ||
+                            host.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase) ||
+                            host.Equals("youtube-nocookie.com", StringComparison.OrdinalIgnoreCase) ||
+                            host.EndsWith(".youtube-nocookie.com", StringComparison.OrdinalIgnoreCase) ||
+                            host.Equals("googlevideo.com", StringComparison.OrdinalIgnoreCase) ||
+                            host.EndsWith(".googlevideo.com", StringComparison.OrdinalIgnoreCase) ||
+                            host.Equals("ytimg.com", StringComparison.OrdinalIgnoreCase) ||
+                            host.EndsWith(".ytimg.com", StringComparison.OrdinalIgnoreCase) ||
+                            host.Equals("youtubei.googleapis.com", StringComparison.OrdinalIgnoreCase))
+                        {
+                            args.Request.Headers.SetHeader("Referer", "https://github.com/");
+                        }
+                    }
+                    catch (Exception)
+                    {
+                        // Ignore malformed or unsupported subresource requests.
+                    }
+                };
+                _youtubeRequestFiltersRegistered = true;
+            }
+
+            var playerUri = new Uri($"https://www.youtube.com/embed/{videoId}?autoplay=1&rel=0&origin=https%3A%2F%2Fgithub.com");
+            core.Navigate(playerUri.AbsoluteUri);
             VideoPlayerStatus.Text = "Видео загружается внутри Assistant.";
         }
         catch (Exception ex)
