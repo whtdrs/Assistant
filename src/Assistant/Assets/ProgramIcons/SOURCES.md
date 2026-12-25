@@ -11,21 +11,19 @@ The program catalog uses original application icon assets where the upstream pro
 - GitHub Desktop: https://github.com/desktop/desktop/blob/development/app/static/logos/prod/icon-logo.ico
 - Visual Studio Code: https://github.com/microsoft/vscode/blob/main/resources/win32/code.ico
 
-Discord, Spotify, and Steam use the current official brand-mark paths from Simple Icons:
+Discord, Spotify, and Steam use current brand-mark paths from Simple Icons:
 - https://github.com/simple-icons/simple-icons/blob/develop/icons/discord.svg
 - https://github.com/simple-icons/simple-icons/blob/develop/icons/spotify.svg
 - https://github.com/simple-icons/simple-icons/blob/develop/icons/steam.svg
 
 All assets are bundled locally; the catalog does not load icons from the network at runtime.
 
-## Runtime library icon sources
+## Runtime library marks and neutral labels
 
-- DirectX mark: https://github.com/Sopze92/Sopze92/blob/main/assets/ln/DirectX.svg
-- Visual C++ Redistributable: neutral `VC++` text badge. No separate official Redistributable logo was found; the Visual Studio IDE logo is intentionally not used.
+- DirectX End-User Runtime: neutral `DX` text badge. It is an abbreviation, not presented as an official Microsoft logo.
+- Visual C++ Redistributable: neutral `VC++` text badge. No separate official Redistributable logo was found; the Visual Studio IDE logo and generic C++ language logo are not used.
 - .NET Desktop Runtime: official .NET brand mark from Microsoft's dotnet/brand repository: https://github.com/dotnet/brand/blob/main/logo/dotnet-logo.svg
-- OpenAL: OpenAL wordmark and microphone mark from Devicon's OpenAL icon asset: https://github.com/devicons/devicon/blob/master/icons/openal/openal-original.svg
-- NVIDIA PhysX: PhysX by NVIDIA wordmark from Academy Software Foundation's hosted logo collection: https://github.com/AcademySoftwareFoundation/aswf-landscape/blob/12334e095679bc6af43a25e9fe9240e11e71d5ba/hosted_logos/physx.svg
+- OpenAL: legacy OpenAL wordmark/microphone mark sourced from Devicon: https://github.com/devicons/devicon/blob/master/icons/openal/openal-original.svg. The OpenAL site confirms the project identity, but does not publish this artwork as a current brand download: https://openal.org/
+- NVIDIA PhysX: PhysX by NVIDIA wordmark sourced from Academy Software Foundation's hosted logo collection: https://github.com/AcademySoftwareFoundation/aswf-landscape/blob/12334e095679bc6af43a25e9fe9240e11e71d5ba/hosted_logos/physx.svg
 
-These are vector path representations of the source marks, rendered locally by WPF; no icon is downloaded at runtime.
-
-- DirectX End-User Runtime: neutral `DX` text badge; no unverified third-party mark is presented as an official Microsoft logo.
+Vector paths are embedded in the package catalog and rendered locally by WPF. No logo is downloaded at runtime.
