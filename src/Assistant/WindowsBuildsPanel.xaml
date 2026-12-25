@@ -115,9 +115,13 @@
                     <Grid Height="172" Margin="0,0,0,12">
                         <Border CornerRadius="10" Background="#21152F" ClipToBounds="True"
                                 SnapsToDevicePixels="True" UseLayoutRounding="True">
-                            <Image Stretch="UniformToFill" SnapsToDevicePixels="True"
+                            <Image x:Name="BuildCoverImage" Stretch="UniformToFill" SnapsToDevicePixels="True"
                                    RenderOptions.BitmapScalingMode="HighQuality"
+                                   RenderTransformOrigin="0.5,0.5"
                                    SizeChanged="BuildCover_SizeChanged">
+                                <Image.RenderTransform>
+                                    <ScaleTransform x:Name="BuildCoverScale" ScaleX="1" ScaleY="1"/>
+                                </Image.RenderTransform>
                                 <Image.Source>
                                     <MultiBinding Converter="{StaticResource PlannedBuildImageConverter}">
                                         <Binding Path="ImageUrl"/>
@@ -126,6 +130,8 @@
                                 </Image.Source>
                             </Image>
                         </Border>
+                        <Border x:Name="CoverHoverOverlay" Background="#241A0D2A"
+                                CornerRadius="10" Opacity="0" IsHitTestVisible="False"/>
                         <Border x:Name="SoonBadge" Visibility="Collapsed"
                                 Background="#A34BF0" CornerRadius="6"
                                 Padding="10,5" HorizontalAlignment="Right"
