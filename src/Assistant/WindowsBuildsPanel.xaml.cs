@@ -58,6 +58,11 @@ public partial class WindowsBuildsPanel : UserControl
         };
     }
 
+    private async void Refresh_Click(object sender, RoutedEventArgs e)
+    {
+        await RefreshAsync();
+    }
+
     public async Task RefreshAsync()
     {
         if (_selectedBuild is not null)
