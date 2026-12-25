@@ -29,7 +29,7 @@ public sealed class WingetPackageService
         new("Microsoft Edge", "Браузер Microsoft на базе Chromium.", "Microsoft.Edge", "Браузеры", Icon("microsoft-edge")),
         new("Яндекс Браузер", "Браузер Яндекса с сервисами и защитой Protect.", "Yandex.Browser", "Браузеры", "https://images.weserv.nl/?url=raw.githubusercontent.com%2Fhomarr-labs%2Fdashboard-icons%2Fmain%2Fsvg%2Fyandex.svg&w=128&h=128&fit=contain&output=png&bg=transparent"),
         new("Opera", "Браузер со встроенными дополнительными функциями.", "Opera.Opera", "Браузеры", "https://images.weserv.nl/?url=raw.githubusercontent.com%2Fhomarr-labs%2Fdashboard-icons%2Fmain%2Fsvg%2Fopera.svg&w=128&h=128&fit=contain&output=png&bg=transparent"),
-        new("Opera GX", "Браузер с игровыми функциями и настройками ресурсов.", "Opera.OperaGX", "Браузеры", "https://images.weserv.nl/?url=cdn.simpleicons.org%2Foperagx%2FF A1E4E&w=128&h=128&fit=contain&output=png&bg=transparent".Replace("%2FF A1E4E", "%2FFA1E4E")),
+        new("Opera GX", "Браузер с игровыми функциями и настройками ресурсов.", "Opera.OperaGX", "Браузеры", "https://images.weserv.nl/?url=cdn.simpleicons.org%2Foperagx%2FFA1E4E&w=128&h=128&fit=contain&output=png&bg=transparent"),
         new("Vivaldi", "Гибко настраиваемый браузер.", "Vivaldi.Vivaldi", "Браузеры", Icon("vivaldi")),
         new("Tor Browser", "Браузер для работы через сеть Tor.", "TorProject.TorBrowser", "Браузеры", Favicon("www.torproject.org")),
         new("LibreWolf", "Firefox-сборка с упором на приватность.", "LibreWolf.LibreWolf", "Браузеры", Icon("librewolf")),
