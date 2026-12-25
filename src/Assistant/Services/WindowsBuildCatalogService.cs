@@ -350,38 +350,21 @@ public sealed class WindowsBuildCatalogService
         foreach (var anchor in document.QuerySelectorAll("a[href]"))
         {
             var href = anchor.GetAttribute("href") ?? string.Empty;
-            var label = CleanTitle(anchor.TextContent);
-            if (string.IsNullOrWhiteSpace(href))
-                continue;
-
-            if (href.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase))
-            {
-                downloads.Add(new WindowsBuildDownload { Label = "Торрент · Magnet", Url = href });
-                continue;
-            }
-
             if (!Uri.TryCreate(new Uri(build.DetailsUrl), href, out var uri) ||
-                uri.Scheme != Uri.UriSchemeHttps)
+                uri.Scheme != Uri.UriSchemeHttps ||
+                !uri.Host.Contains("pixeldrain", StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            var host = uri.Host.ToLowerInvariant();
-            var isDownloadHost = host.Contains("pixeldrain") || host.Contains("mediafire") ||
-                host.Contains("mega.nz") || host.Contains("drive.google") ||
-                host.Contains("t.me") || host.Contains("telegram");
-            if (!isDownloadHost)
-                continue;
-
-            if (string.IsNullOrWhiteSpace(label))
-                label = host.Contains("pixeldrain") ? "PixelDrain" :
-                    host.Contains("mediafire") ? "MediaFire" :
-                    host.Contains("mega") ? "MEGA" :
-                    host.Contains("google") ? "Google Drive" : "Торрент";
-            downloads.Add(new WindowsBuildDownload { Label = Limit(label, 36), Url = uri.AbsoluteUri });
+            downloads.Add(new WindowsBuildDownload
+            {
+                Label = "Скачать с PixelDrain",
+                Url = uri.AbsoluteUri
+            });
         }
 
         build.Downloads = downloads
             .GroupBy(x => x.Url, StringComparer.OrdinalIgnoreCase)
-            .Select(x => x.First()).ToList();
+            .Select(x => x.First()).Take(1).ToList();
     }
 
     private async Task SaveCacheAsync(List<WindowsBuildInfo> builds, CancellationToken token)
