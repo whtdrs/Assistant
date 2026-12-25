@@ -105,6 +105,7 @@ public partial class ForNewWindowsPanel : UserControl
         if (!isSearching && _selectedCategory == "Библиотеки")
         {
             PackagesItemsControl.Visibility = Visibility.Collapsed;
+            SoftwareSitesSection.Visibility = Visibility.Collapsed;
             LibrarySectionsItemsControl.Visibility = Visibility.Visible;
 
             var sectionOrder = new[]
@@ -127,9 +128,31 @@ public partial class ForNewWindowsPanel : UserControl
 
             LibrarySectionsItemsControl.ItemsSource = sections;
         }
+        else if (!isSearching && _selectedCategory == "Софты")
+        {
+            LibrarySectionsItemsControl.Visibility = Visibility.Collapsed;
+            PackagesItemsControl.Visibility = Visibility.Visible;
+
+            var installablePackages = availablePackages
+                .Where(entry => !entry.Package.IsExternalLink)
+                .ToList();
+            var officialSites = availablePackages
+                .Where(entry => entry.Package.IsExternalLink)
+                .ToList();
+
+            PackagesItemsControl.ItemsSource = installablePackages;
+            AvailablePackagesTitle.Visibility = installablePackages.Count > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            SoftwareSitesItemsControl.ItemsSource = officialSites;
+            SoftwareSitesSection.Visibility = officialSites.Count > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
         else
         {
             LibrarySectionsItemsControl.Visibility = Visibility.Collapsed;
+            SoftwareSitesSection.Visibility = Visibility.Collapsed;
             PackagesItemsControl.Visibility = Visibility.Visible;
             PackagesItemsControl.ItemsSource = availablePackages;
         }
