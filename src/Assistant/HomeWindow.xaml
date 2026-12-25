@@ -251,6 +251,14 @@
                             <TextBlock Grid.Column="1" Text="Главная" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0"/>
                         </Grid>
                     </Button>
+                    <Button x:Name="ForNewWindowsNavigationButton" Style="{StaticResource NavigationButtonStyle}" Click="ForNewWindows_Click">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="✦" FontSize="17" Foreground="#C084FC"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="Для новой винды" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                        </Grid>
+                    </Button>
                     <Button x:Name="WindowsSettingsNavigationButton" Style="{StaticResource NavigationButtonStyle}" Click="WindowsSettings_Click">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -571,6 +579,9 @@
                 </StackPanel>
             </ScrollViewer>
         </Grid>
+
+        <local:ForNewWindowsPanel x:Name="ForNewWindowsPanelView" Grid.Column="1"
+                                  Margin="34,28,34,28" Visibility="Collapsed"/>
 
         <local:WindowsSettingsPanel x:Name="WindowsSettingsPanelView" Grid.Column="1"
                                Margin="34,28,34,28" Visibility="Collapsed"/>
