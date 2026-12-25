@@ -257,8 +257,10 @@
                         <Button x:Name="LibrariesCategoryButton" Content="Библиотеки"
                                 Style="{StaticResource CategoryButtonStyle}" Click="LibrariesCategory_Click"/>
                         <Button x:Name="SoftwareCategoryButton" Content="Софты"
+                                Style="{StaticResource CategoryButtonStyle}" Click="SoftwareCategory_Click"/>
+                        <Button x:Name="InstalledCategoryButton" Content="Установлено"
                                 Style="{StaticResource CategoryButtonStyle}" Margin="0"
-                                Click="SoftwareCategory_Click"/>
+                                Click="InstalledCategory_Click"/>
                     </WrapPanel>
                 </Border>
 

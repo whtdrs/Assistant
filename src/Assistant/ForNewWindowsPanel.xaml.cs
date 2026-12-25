@@ -37,6 +37,7 @@ public partial class ForNewWindowsPanel : UserControl
     private void ProgramsCategory_Click(object sender, RoutedEventArgs e) => SelectCategory("Программы");
     private void LibrariesCategory_Click(object sender, RoutedEventArgs e) => SelectCategory("Библиотеки");
     private void SoftwareCategory_Click(object sender, RoutedEventArgs e) => SelectCategory("Софты");
+    private void InstalledCategory_Click(object sender, RoutedEventArgs e) => SelectCategory("Установлено");
 
     private void SelectCategory(string category)
     {
@@ -54,7 +55,8 @@ public partial class ForNewWindowsPanel : UserControl
             (BrowsersCategoryButton, category == "Браузеры"),
             (ProgramsCategoryButton, category == "Программы"),
             (LibrariesCategoryButton, category == "Библиотеки"),
-            (SoftwareCategoryButton, category == "Софты")
+            (SoftwareCategoryButton, category == "Софты"),
+            (InstalledCategoryButton, category == "Установлено")
         })
         {
             button.Background = isSelected ? activeBackground : inactiveBackground;
@@ -84,12 +86,15 @@ public partial class ForNewWindowsPanel : UserControl
                 entry.Package.PackageId.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
                 entry.Package.Category.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
                 entry.Package.Section.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)).ToList()
-            : _entries.Where(entry => entry.Package.Category == _selectedCategory).ToList();
+            : _selectedCategory == "Установлено"
+                ? _entries.Where(entry => entry.IsStateKnown && entry.IsInstalled).ToList()
+                : _entries.Where(entry => entry.Package.Category == _selectedCategory &&
+                                          (!entry.IsStateKnown || !entry.IsInstalled)).ToList();
 
         ClearPackageSearchButton.Visibility = isSearching ? Visibility.Visible : Visibility.Collapsed;
         SearchEmptyText.Visibility = isSearching && packages.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        if (_selectedCategory == "Библиотеки")
+        if (!isSearching && _selectedCategory == "Библиотеки")
         {
             PackagesItemsControl.Visibility = Visibility.Collapsed;
             LibrarySectionsItemsControl.Visibility = Visibility.Visible;
