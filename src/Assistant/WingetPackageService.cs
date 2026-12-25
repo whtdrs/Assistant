@@ -94,18 +94,30 @@ public sealed class WingetPackageService
 
     public async Task<HashSet<string>> GetInstalledPackageIdsAsync()
     {
-        var result = await RunWingetAsync("list", "--disable-interactivity", "--accept-source-agreements")
-            .ConfigureAwait(false);
         var installed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var line in result.Output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+        try
         {
-            var columns = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            foreach (var package in Packages)
+            var result = await RunWingetAsync("list", "--disable-interactivity", "--accept-source-agreements")
+                .ConfigureAwait(false);
+            foreach (var line in result.Output.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries))
             {
-                if (columns.Any(column => column.Equals(package.PackageId, StringComparison.OrdinalIgnoreCase)))
-                    installed.Add(package.PackageId);
+                var columns = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                foreach (var package in Packages)
+                {
+                    if (columns.Any(column => column.Equals(package.PackageId, StringComparison.OrdinalIgnoreCase)))
+                        installed.Add(package.PackageId);
+                }
             }
         }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // Registry detection remains available when WinGet is not installed or cannot start.
+        }
+        catch (InvalidOperationException)
+        {
+            // A failed WinGet inventory must not prevent detection through Windows uninstall records.
+        }
+
         var registeredApplications = GetRegisteredApplicationNames().ToList();
         foreach (var package in Packages)
         {
