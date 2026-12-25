@@ -27,3 +27,5 @@ All assets are bundled locally; the catalog does not load icons from the network
 - NVIDIA PhysX: PhysX wordmark from Academy Software Foundation's hosted logo collection: https://github.com/AcademySoftwareFoundation/aswf-landscape/blob/12334e095679bc6af43a25e9fe9240e11e71d5ba/hosted_logos/physx.svg
 
 These are vector path representations of the source marks, rendered locally by WPF; no icon is downloaded at runtime.
+
+- Visual C++ Redistributable cards: C++ symbol from the Devicon C++ mark (used as a neutral C++ runtime identifier, not the Visual Studio IDE logo): https://github.com/devicons/devicon/blob/master/icons/cplusplus/cplusplus-original.svg
