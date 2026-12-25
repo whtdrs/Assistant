@@ -190,21 +190,8 @@
                                             </Style>
                                         </Ellipse.Style>
                                     </Ellipse>
-                                    <Ellipse Width="27" Height="34" Stroke="#F51B43"
-                                             StrokeThickness="6" Fill="Transparent">
-                                        <Ellipse.Style>
-                                            <Style TargetType="Ellipse">
-                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsOperaIcon}" Value="True">
-                                                        <Setter Property="Visibility" Value="Visible"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Ellipse.Style>
-                                    </Ellipse>
                                     <Image Source="{Binding IconUrl}"
-                                           Width="{Binding IconSize}" Height="{Binding IconSize}"
+                                           Width="{Binding IconSize}" Height="{Binding IconSize}" Margin="3"
                                            Stretch="Uniform" VerticalAlignment="Center"
                                            HorizontalAlignment="Center">
                                         <Image.Style>
