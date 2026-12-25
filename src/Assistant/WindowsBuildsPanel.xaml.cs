@@ -86,6 +86,17 @@ public partial class WindowsBuildsPanel : UserControl
         };
     }
 
+    private void BuildCover_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is not Image image || image.ActualWidth <= 0 || image.ActualHeight <= 0)
+            return;
+
+        image.Clip = new RectangleGeometry(
+            new Rect(0, 0, image.ActualWidth, image.ActualHeight),
+            10,
+            10);
+    }
+
     private async void Refresh_Click(object sender, RoutedEventArgs e)
     {
         await RefreshAsync();
