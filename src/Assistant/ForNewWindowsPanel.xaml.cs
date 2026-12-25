@@ -91,6 +91,9 @@ public partial class ForNewWindowsPanel : UserControl
         {
             PackagesItemsControl.Visibility = Visibility.Collapsed;
             LibrarySectionsItemsControl.Visibility = Visibility.Visible;
+            var installedPackages = packages
+                .Where(entry => entry.IsStateKnown && entry.IsInstalled)
+                .ToList();
             var sectionOrder = new[]
             {
                 "Базовые компоненты",
@@ -98,14 +101,29 @@ public partial class ForNewWindowsPanel : UserControl
                 "Среды выполнения Windows",
                 "Совместимость и дополнительные среды"
             };
-            LibrarySectionsItemsControl.ItemsSource = sectionOrder
+            var sections = new List<object>();
+
+            if (installedPackages.Count > 0)
+            {
+                sections.Add(new
+                {
+                    Name = "Установлено",
+                    Packages = installedPackages
+                });
+            }
+
+            sections.AddRange(sectionOrder
                 .Select(section => new
                 {
                     Name = section,
-                    Packages = packages.Where(entry => entry.Package.Section == section).ToList()
+                    Packages = packages
+                        .Where(entry => entry.Package.Section == section &&
+                                        (!entry.IsStateKnown || !entry.IsInstalled))
+                        .ToList()
                 })
-                .Where(section => section.Packages.Count > 0)
-                .ToList();
+                .Where(section => section.Packages.Count > 0));
+
+            LibrarySectionsItemsControl.ItemsSource = sections;
         }
         else
         {
@@ -151,6 +169,7 @@ public partial class ForNewWindowsPanel : UserControl
                 entry.IsRemovable = entry.Package.PackageId != "Assistant.DotNetFramework35";
                 entry.IsStateKnown = true;
             }
+            RefreshPackages();
             var count = _entries.Count(entry => entry.IsInstalled);
             InstallStatusText.Text = $"Проверка завершена. Установлено из каталога: {count} из {_entries.Count}.";
         }
@@ -236,6 +255,7 @@ public partial class ForNewWindowsPanel : UserControl
             entry.IsRemovable = entry.Package.PackageId != "Assistant.DotNetFramework35";
             entry.IsStateKnown = true;
         }
+        RefreshPackages();
     }
 
     private sealed class PackageEntry : INotifyPropertyChanged
