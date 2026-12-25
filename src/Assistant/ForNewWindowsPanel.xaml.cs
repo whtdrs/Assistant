@@ -29,14 +29,25 @@ public partial class ForNewWindowsPanel : UserControl
             return;
 
         _selectedCategory = category;
-        BrowsersCategoryButton.Background = category == "Браузеры" ? (System.Windows.Media.Brush)new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(36, 19, 51)) : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(8, 6, 11));
-        ProgramsCategoryButton.Background = category == "Программы" ? (System.Windows.Media.Brush)new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(36, 19, 51)) : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(8, 6, 11));
-        LibrariesCategoryButton.Background = category == "Библиотеки" ? (System.Windows.Media.Brush)new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(36, 19, 51)) : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(8, 6, 11));
-        SoftwareCategoryButton.Background = category == "Софты" ? (System.Windows.Media.Brush)new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(36, 19, 51)) : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(8, 6, 11));
-        BrowsersCategoryButton.Foreground = category == "Браузеры" ? System.Windows.Media.Brushes.White : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(191, 180, 201));
-        ProgramsCategoryButton.Foreground = category == "Программы" ? System.Windows.Media.Brushes.White : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(191, 180, 201));
-        LibrariesCategoryButton.Foreground = category == "Библиотеки" ? System.Windows.Media.Brushes.White : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(191, 180, 201));
-        SoftwareCategoryButton.Foreground = category == "Софты" ? System.Windows.Media.Brushes.White : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(191, 180, 201));
+        var activeBackground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(40, 22, 59));
+        var inactiveBackground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(11, 8, 16));
+        var activeBorder = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(86, 52, 119));
+        var inactiveBorder = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(48, 36, 59));
+        var activeForeground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(240, 229, 255));
+        var inactiveForeground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(191, 180, 201));
+
+        foreach (var (button, isSelected) in new[]
+        {
+            (BrowsersCategoryButton, category == "Браузеры"),
+            (ProgramsCategoryButton, category == "Программы"),
+            (LibrariesCategoryButton, category == "Библиотеки"),
+            (SoftwareCategoryButton, category == "Софты")
+        })
+        {
+            button.Background = isSelected ? activeBackground : inactiveBackground;
+            button.BorderBrush = isSelected ? activeBorder : inactiveBorder;
+            button.Foreground = isSelected ? activeForeground : inactiveForeground;
+        }
         RefreshPackages();
     }
 
