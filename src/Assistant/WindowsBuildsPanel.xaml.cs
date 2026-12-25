@@ -56,6 +56,7 @@ public partial class WindowsBuildsPanel : UserControl
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(30) };
     private static readonly HttpClient CoverHttp = CreateCoverHttpClient();
     private static readonly ConcurrentDictionary<string, Lazy<Task<BitmapSource?>>> CoverLoads = new(StringComparer.Ordinal);
+    private static readonly SemaphoreSlim CoverLoadLimiter = new(4, 4);
     private static readonly string CoverCacheDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Assistant", "WindowsBuildCovers");
@@ -175,32 +176,40 @@ public partial class WindowsBuildsPanel : UserControl
             }
         }
 
-        for (var attempt = 0; attempt < 3; attempt++)
+        await CoverLoadLimiter.WaitAsync();
+        try
         {
-            try
+            for (var attempt = 0; attempt < 3; attempt++)
             {
-                using var response = await CoverHttp.GetAsync(imageUrl, HttpCompletionOption.ResponseHeadersRead);
-                response.EnsureSuccessStatusCode();
-                var bytes = await response.Content.ReadAsByteArrayAsync();
-                if (bytes.Length is < 128 or > 20 * 1024 * 1024)
-                    throw new InvalidDataException("Некорректный размер обложки.");
+                try
+                {
+                    using var response = await CoverHttp.GetAsync(imageUrl, HttpCompletionOption.ResponseHeadersRead);
+                    response.EnsureSuccessStatusCode();
+                    var bytes = await response.Content.ReadAsByteArrayAsync();
+                    if (bytes.Length is < 128 or > 20 * 1024 * 1024)
+                        throw new InvalidDataException("Некорректный размер обложки.");
 
-                var bitmap = DecodeCover(bytes);
-                if (bitmap is null)
-                    throw new InvalidDataException("Не удалось декодировать обложку.");
+                    var bitmap = DecodeCover(bytes);
+                    if (bitmap is null)
+                        throw new InvalidDataException("Не удалось декодировать обложку.");
 
-                var temporaryPath = cachePath + ".tmp";
-                await File.WriteAllBytesAsync(temporaryPath, bytes);
-                File.Move(temporaryPath, cachePath, true);
-                return bitmap;
+                    var temporaryPath = cachePath + ".tmp";
+                    await File.WriteAllBytesAsync(temporaryPath, bytes);
+                    File.Move(temporaryPath, cachePath, true);
+                    return bitmap;
+                }
+                catch when (attempt < 2)
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(350 * (attempt + 1)));
+                }
             }
-            catch when (attempt < 2)
-            {
-                await Task.Delay(TimeSpan.FromMilliseconds(350 * (attempt + 1)));
-            }
+
+            return null;
         }
-
-        return null;
+        finally
+        {
+            CoverLoadLimiter.Release();
+        }
     }
 
     private static BitmapSource? DecodeCover(byte[] bytes)
