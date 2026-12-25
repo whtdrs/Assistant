@@ -177,7 +177,8 @@
                             VerticalAlignment="Center" Click="Refresh_Click"/>
                 </WrapPanel>
             </Grid>
-            <Border x:Name="VideoPlayerPanel" Visibility="Collapsed"
+            <Border x:Name="VideoPlayerPanel" Visibility="Collapsed" Opacity="0" Height="Auto"
+                    ClipToBounds="True"
                     Background="#0B0810" BorderBrush="#392447" BorderThickness="1"
                     CornerRadius="14" Padding="12" Margin="0,-7,0,20">
                 <StackPanel>

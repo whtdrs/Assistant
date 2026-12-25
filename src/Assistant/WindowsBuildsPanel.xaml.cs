@@ -20,6 +20,7 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Media.Animation;
 
 namespace Assistant;
 
@@ -106,20 +107,97 @@ public partial class WindowsBuildsPanel : UserControl
     private async void PlayInstallVideo_Click(object sender, RoutedEventArgs e) =>
         await ShowVideoAsync("Как установить Windows правильно?", "ckCrrp2WuMc");
 
+    private void AnimateVideoPanel(bool expand)
+    {
+        var panel = VideoPlayerPanel;
+        var duration = AssistantMotion.TransitionDuration;
+
+        if (expand)
+        {
+            panel.BeginAnimation(FrameworkElement.HeightProperty, null);
+            panel.Visibility = Visibility.Visible;
+            panel.Height = double.NaN;
+            panel.Opacity = 0;
+            panel.UpdateLayout();
+
+            var targetHeight = Math.Max(panel.DesiredSize.Height, 1);
+            panel.Height = 0;
+
+            var heightAnimation = new DoubleAnimation(0, targetHeight, duration)
+            {
+                EasingFunction = AssistantMotion.CreateEaseOut(),
+                FillBehavior = FillBehavior.HoldEnd
+            };
+            heightAnimation.Completed += (_, _) =>
+            {
+                panel.BeginAnimation(FrameworkElement.HeightProperty, null);
+                panel.Height = double.NaN;
+            };
+            panel.BeginAnimation(FrameworkElement.HeightProperty, heightAnimation);
+
+            var fadeIn = new DoubleAnimation(0, 1, duration)
+            {
+                EasingFunction = AssistantMotion.CreateEaseOut(),
+                FillBehavior = FillBehavior.HoldEnd
+            };
+            fadeIn.Completed += (_, _) =>
+            {
+                panel.BeginAnimation(UIElement.OpacityProperty, null);
+                panel.Opacity = 1;
+            };
+            panel.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+            return;
+        }
+
+        var currentHeight = panel.ActualHeight;
+        if (currentHeight <= 0)
+        {
+            panel.Visibility = Visibility.Collapsed;
+            panel.Height = double.NaN;
+            panel.Opacity = 0;
+            return;
+        }
+
+        var collapse = new DoubleAnimation(currentHeight, 0, duration)
+        {
+            EasingFunction = AssistantMotion.CreateEaseInOut(),
+            FillBehavior = FillBehavior.HoldEnd
+        };
+        collapse.Completed += (_, _) =>
+        {
+            panel.BeginAnimation(FrameworkElement.HeightProperty, null);
+            panel.Height = double.NaN;
+            panel.Visibility = Visibility.Collapsed;
+        };
+        panel.BeginAnimation(FrameworkElement.HeightProperty, collapse);
+
+        var fadeOut = new DoubleAnimation(panel.Opacity, 0, duration)
+        {
+            EasingFunction = AssistantMotion.CreateEaseIn(),
+            FillBehavior = FillBehavior.HoldEnd
+        };
+        fadeOut.Completed += (_, _) =>
+        {
+            panel.BeginAnimation(UIElement.OpacityProperty, null);
+            panel.Opacity = 0;
+        };
+        panel.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+    }
+
     private async Task ShowVideoAsync(string title, string videoId)
     {
         if (VideoPlayerPanel.Visibility == Visibility.Visible &&
             string.Equals(_activeVideoId, videoId, StringComparison.Ordinal))
         {
             try { VideoPlayer.CoreWebView2?.Stop(); } catch { }
-            VideoPlayerPanel.Visibility = Visibility.Collapsed;
+            AnimateVideoPanel(false);
             _activeVideoId = null;
             ReinstallVideoButton.Content = "Как переустановить Windows без флешки?  ▾";
             InstallVideoButton.Content = "Как установить Windows правильно?  ▾";
             return;
         }
 
-        VideoPlayerPanel.Visibility = Visibility.Visible;
+        AnimateVideoPanel(true);
         _activeVideoId = videoId;
         ReinstallVideoButton.Content = title == "Как переустановить Windows без флешки?"
             ? "Как переустановить Windows без флешки?  ▴"
