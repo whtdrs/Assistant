@@ -10,6 +10,8 @@
         <SolidColorBrush x:Key="PanelBorder" Color="#30243B"/>
 
         <Style x:Key="CategoryButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="520"/>
+            <Setter Property="MinHeight" Value="154"/>
             <Setter Property="Background" Value="#0B0810"/>
             <Setter Property="Foreground" Value="#BFB4C9"/>
             <Setter Property="BorderBrush" Value="#30243B"/>
@@ -102,7 +104,7 @@
         </Style>
 
                 <ItemsPanelTemplate x:Key="PackageGridPanel">
-            <UniformGrid Columns="2"/>
+            <WrapPanel/>
         </ItemsPanelTemplate>
         <ItemsPanelTemplate x:Key="PackageSectionsPanel">
             <StackPanel/>
@@ -191,9 +193,9 @@
                                 </Grid>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="{Binding Name}" Foreground="#E9D5FF"
-                                               FontSize="14" FontWeight="SemiBold"/>
+                                               FontSize="15" FontWeight="SemiBold"/>
                                     <TextBlock Text="{Binding Description}" Foreground="#A99BB4"
-                                               FontSize="11" TextWrapping="Wrap" Margin="0,5,0,6"/>
+                                               FontSize="12" TextWrapping="Wrap" Margin="0,6,0,6" MaxHeight="54"/>
                                     <TextBlock Text="{Binding PackageId}" Foreground="#74687D"
                                                FontSize="10" TextTrimming="CharacterEllipsis"/>
                                     <TextBlock Text="{Binding Category}" Foreground="#8D7B9B"
@@ -325,7 +327,7 @@
                            Margin="2,8,0,12"/>
                 <ItemsControl x:Name="InstalledPackagesItemsControl">
                     <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <StaticResource ResourceKey="PackageCardTemplate"/>
@@ -340,7 +342,7 @@
             <ItemsControl x:Name="PackagesItemsControl">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <UniformGrid Columns="2"/>
+                        <WrapPanel/>
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 
@@ -361,7 +363,7 @@
                             <ItemsControl ItemsSource="{Binding Packages}"
                                           ItemTemplate="{StaticResource PackageCardTemplate}">
                                 <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+                                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                             </ItemsControl>
                         </StackPanel>
