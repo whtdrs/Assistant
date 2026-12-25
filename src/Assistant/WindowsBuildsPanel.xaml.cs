@@ -182,7 +182,19 @@ public partial class WindowsBuildsPanel : UserControl
 
         var galleryTitle = MakeHeading("Галерея сборки");
         _detailView.Children.Add(galleryTitle);
-        var gallery = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
+        var galleryItems = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Margin = new Thickness(0, 0, 0, 12)
+        };
+        var gallery = new ScrollViewer
+        {
+            Content = galleryItems,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            PanningMode = System.Windows.Controls.PanningMode.HorizontalOnly,
+            MaxHeight = 450
+        };
         _detailView.Children.Add(gallery);
         var loading = MakeParagraph("Загружаю описание и оригинальные скриншоты рабочего стола…");
         _detailView.Children.Add(loading);
@@ -234,8 +246,8 @@ public partial class WindowsBuildsPanel : UserControl
                 {
                     Source = new BitmapImage(imageUri!),
                     Stretch = Stretch.Uniform,
-                    MaxWidth = 720,
-                    MaxHeight = 430
+                    Width = 520,
+                    Height = 292
                 };
                 var frame = new Border
                 {
@@ -244,11 +256,11 @@ public partial class WindowsBuildsPanel : UserControl
                     Padding = new Thickness(7), Margin = new Thickness(0, 0, 12, 12),
                     Child = image
                 };
-                gallery.Children.Add(frame);
+                galleryItems.Children.Add(frame);
             }
 
-            if (gallery.Children.Count == 0)
-                gallery.Children.Add(MakeParagraph("Автор пока не добавил скриншоты рабочего стола для этой сборки."));
+            if (galleryItems.Children.Count == 0)
+                galleryItems.Children.Add(MakeParagraph("Автор пока не добавил скриншоты рабочего стола для этой сборки."));
 
             loading.Visibility = Visibility.Collapsed;
             var intro = document.QuerySelectorAll("p")
