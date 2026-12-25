@@ -263,6 +263,12 @@ public sealed class WindowsSettingsService
         };
         foreach (var migration in migrations)
             AppDataPaths.MigrateLegacyFile(migration.Legacy, migration.Current);
+        AppDataPaths.MigrateLegacyDirectory(
+            Path.Combine(legacyWindowsSettings, "non-removable-folders-backup"),
+            HideNonRemovableFoldersBackupDirectory);
+        AppDataPaths.MigrateLegacyDirectory(
+            Path.Combine(legacyWindowsSettings, "DuplicateDriveFix"),
+            DuplicateDriveFixBackupDirectory);
     }
 
     private static void EnsureVbsBackupDoesNotConflict(string operation)
