@@ -200,13 +200,24 @@
                                 <StackPanel Grid.Column="2" Orientation="Horizontal"
                                             VerticalAlignment="Center" HorizontalAlignment="Right"
                                             Margin="12,0,0,0">
-                                    <TextBlock Text="{Binding StateDescription}"
-                                               Foreground="{Binding StateColor}"
-                                               FontSize="10" FontWeight="SemiBold"
-                                               VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                    <Border Background="{Binding StateBackground}"
+                                            BorderBrush="{Binding StateBorderColor}"
+                                            BorderThickness="1" CornerRadius="8"
+                                            Padding="9,6" VerticalAlignment="Center"
+                                            Margin="0,0,12,0">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Ellipse Width="6" Height="6" Fill="{Binding StateColor}"
+                                                     Margin="0,0,7,0"/>
+                                            <TextBlock Text="{Binding StateDescription}"
+                                                       Foreground="{Binding StateColor}"
+                                                       FontSize="9" FontWeight="Bold"
+                                                       VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Border>
                                     <Button Content="{Binding ActionText}"
                                             IsEnabled="{Binding CanRunAction}"
                                             Style="{StaticResource InstallButtonStyle}"
+                                            Background="{Binding ActionButtonBackground}"
                                             Tag="{Binding}" Click="InstallPackage_Click"
                                             VerticalAlignment="Center"/>
                                 </StackPanel>
