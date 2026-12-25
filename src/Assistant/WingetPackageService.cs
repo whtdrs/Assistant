@@ -37,8 +37,8 @@ public sealed class WingetPackageService
         new("Waterfox", "Браузер на базе Firefox.", "Waterfox.Waterfox", "Браузеры", Favicon("www.waterfox.com")),
         new("Mullvad Browser", "Браузер с усиленной защитой от отслеживания.", "MullvadVPN.MullvadBrowser", "Браузеры", Icon("mullvad-browser")),
         new("Zen Browser", "Современный браузер на базе Firefox.", "Zen-Team.Zen-Browser", "Браузеры", Icon("zen-browser")),
-        new("Thorium", "Оптимизированная сборка Chromium для Windows x64.", "Alex313031.Thorium", "Браузеры", Icon("chromium")),
-        new("Ungoogled Chromium", "Chromium без интеграций Google.", "eloston.ungoogled-chromium", "Браузеры", Icon("chromium")),
+        new("Thorium", "Оптимизированная сборка Chromium для Windows x64.", "Alex313031.Thorium", "Браузеры", Favicon("thorium.rocks")),
+        new("Ungoogled Chromium", "Chromium без интеграций Google.", "eloston.ungoogled-chromium", "Браузеры", "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Ungoogled-chromium_logo.svg/500px-Ungoogled-chromium_logo.svg.png"),
         new("Falkon", "Лёгкий браузер проекта KDE.", "KDE.Falkon", "Браузеры", Icon("falkon-breeze")),
         new("Pale Moon", "Независимый браузер на собственной платформе.", "MoonchildProductions.PaleMoon", "Браузеры", Icon("palemoon"))
     ];
