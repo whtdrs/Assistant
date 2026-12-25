@@ -97,6 +97,11 @@ public sealed class WingetPackageService
         new("Corsair iCUE 5", "Настройка клавиатур и мышей Corsair: макросы, переназначение клавиш, профили и RGB-подсветка.", "Corsair.iCUE.5", "Софты", "", 40, false, false, false, "", "#FFFFFF", "iCUE", "#E6B422", true),
         new("ASUS Armoury Crate", "Управление совместимыми устройствами ASUS и ROG: профили, настройки периферии и Aura Sync.", "Asus.ArmouryCrate", "Софты", "", 40, false, false, false, "", "#FFFFFF", "ASUS", "#C83C4A", true),
         new("ROCCAT Swarm", "Настройка совместимых мышей и клавиатур ROCCAT: кнопки, макросы, профили и подсветка.", "TurtleBeach.ROCCATSwarm", "Софты", "", 40, false, false, false, "", "#FFFFFF", "ROCCAT", "#39A8D8", true),
+        new("Microsoft Mouse and Keyboard Center", "Настройка совместимых мышей и клавиатур Microsoft: переназначение кнопок, параметры колёсика и специальные функции устройств.", "Microsoft.MouseandKeyboardCenter", "Софты", "", 40, false, false, false, "", "#FFFFFF", "MS", "#0078D4", true),
+        new("NZXT CAM", "Управление совместимыми устройствами NZXT, включая периферию, подсветку и профили оборудования.", "NZXT.CAM", "Софты", "", 40, false, false, false, "", "#FFFFFF", "NZXT", "#7C3AED", true),
+        new("SignalRGB", "Универсальная настройка и синхронизация RGB-подсветки совместимых мышей, клавиатур и других устройств разных брендов.", "WhirlwindFX.SignalRgb", "Софты", "", 40, false, false, false, "", "#FFFFFF", "RGB", "#8B5CF6", true),
+        new("Project Aurora", "Альтернативное управление RGB-подсветкой совместимых устройств и синхронизация световых эффектов с играми.", "Aurora.Aurora", "Софты", "", 40, false, false, false, "", "#FFFFFF", "A", "#7C3AED", true),
+        new("OpenRGB", "Открытая утилита для управления подсветкой совместимых компонентов и периферии разных производителей без отдельных фирменных приложений.", "OpenRGB.OpenRGB", "Софты", "", 40, false, false, false, "", "#FFFFFF", "RGB", "#6C33AF", true),
         new("Eclipse Temurin JRE 25", "Актуальная среда выполнения Java 25 для совместимых приложений.", "EclipseAdoptium.Temurin.25.JRE", "Библиотеки", "", 40, false, false, false, "", "#FFFFFF", "Java 25", "#6C33AF", true, "Совместимость и дополнительные среды"),
     ];
 
@@ -248,49 +253,3 @@ public sealed class WingetPackageService
     public async Task<int> UninstallAsync(WingetPackage package)
     {
         ArgumentNullException.ThrowIfNull(package);
-        if (package.PackageId == "Assistant.DotNetFramework35")
-            throw new NotSupportedException(".NET Framework 3.5 является компонентом Windows и не удаляется из этого каталога.");
-        ValidatePackageId(package.PackageId);
-        var result = await RunWingetAsync("uninstall", "--id", package.PackageId, "--exact", "--silent",
-            "--accept-source-agreements", "--disable-interactivity").ConfigureAwait(false);
-        return result.ExitCode;
-    }
-
-    private static void ValidatePackageId(string packageId)
-    {
-        if (string.IsNullOrWhiteSpace(packageId) || packageId.Contains(' ') || packageId.StartsWith('-'))
-            throw new ArgumentException("Некорректный идентификатор пакета WinGet.", nameof(packageId));
-    }
-
-    private static async Task<(int ExitCode, string Output)> RunWingetAsync(params string[] arguments)
-    {
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = "winget.exe",
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8
-        };
-        foreach (var argument in arguments)
-            startInfo.ArgumentList.Add(argument);
-        using var process = new Process { StartInfo = startInfo };
-        if (!process.Start())
-            throw new InvalidOperationException("Не удалось запустить WinGet.");
-        var outputTask = process.StandardOutput.ReadToEndAsync();
-        var errorTask = process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync().ConfigureAwait(false);
-        var output = await outputTask.ConfigureAwait(false);
-        var error = await errorTask.ConfigureAwait(false);
-        if (process.ExitCode != 0)
-        {
-            var details = string.IsNullOrWhiteSpace(error) ? output : error;
-            if (string.IsNullOrWhiteSpace(details))
-                details = $"WinGet завершился с кодом {process.ExitCode}.";
-            throw new InvalidOperationException(details.Trim());
-        }
-        return (process.ExitCode, output);
-    }
-}
