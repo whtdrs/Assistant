@@ -742,10 +742,10 @@ public partial class WindowsBuildsPanel : UserControl
         var dialog = new Window
         {
             Title = "Перед загрузкой MakuOS",
-            Width = 520,
-            Height = 520,
-            MinWidth = 520,
-            MaxWidth = 520,
+            Width = 560,
+            SizeToContent = SizeToContent.Height,
+            MinHeight = 0,
+            MaxHeight = 720,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Owner = Window.GetWindow(this),
             WindowStyle = WindowStyle.None,
@@ -757,43 +757,99 @@ public partial class WindowsBuildsPanel : UserControl
 
         var surface = new Border
         {
-            Background = Brush("#1A0D24"),
-            BorderBrush = Brush("#382348"),
+            Background = Brush("#09070D"),
+            BorderBrush = Brush("#392447"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(14),
-            Padding = new Thickness(26),
+            CornerRadius = new CornerRadius(18),
+            Padding = new Thickness(28, 25, 28, 24),
             Effect = new System.Windows.Media.Effects.DropShadowEffect
             {
-                Color = Colors.Black, BlurRadius = 28, ShadowDepth = 0, Opacity = 0.55
+                Color = Colors.Black, BlurRadius = 34, ShadowDepth = 0, Opacity = 0.62
             }
         };
+
         var layout = new StackPanel();
+        var eyebrow = new TextBlock
+        {
+            Text = "ASSISTANT  /  WINDOWS BUILDS",
+            Foreground = Brush("#A78BFA"),
+            FontSize = 10,
+            FontWeight = FontWeights.Bold,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+        layout.Children.Add(eyebrow);
+
         layout.Children.Add(new TextBlock
         {
             Text = "Перед загрузкой MakuOS",
-            Foreground = Brush("#F8F3FC"),
-            FontSize = 23,
+            Foreground = Brush("#F8F5FC"),
+            FontSize = 24,
             FontWeight = FontWeights.Bold,
             HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 2, 0, 16)
-        });
-        layout.Children.Add(new TextBlock
-        {
-            Text = "Чтобы не возникало лишних вопросов, убедитесь, что вы знаете, как переустанавливать Windows, и заранее подготовьте драйверы для интернета. Я снял два ролика на YouTube, которые помогут вам установить Windows.",
-            Foreground = Brush("#C9BBD3"),
-            FontSize = 14,
-            TextAlignment = TextAlignment.Center,
-            TextWrapping = TextWrapping.Wrap,
-            LineHeight = 22,
-            Margin = new Thickness(0, 0, 0, 14)
+            Margin = new Thickness(0, 0, 0, 12)
         });
 
-        Button CreateVideoButton(string title, string url)
+        layout.Children.Add(new TextBlock
         {
-            var button = MakeButton(title, secondary: true);
-            button.Height = 48;
-            button.HorizontalContentAlignment = HorizontalAlignment.Center;
-            button.Margin = new Thickness(0, 0, 0, 8);
+            Text = "Убедитесь, что вы знаете, как переустанавливать Windows, и заранее подготовили драйверы для доступа к интернету. Марк Аддерли снял 2 видео ролика, которые помогут вам установить Windows.",
+            Foreground = Brush("#B8ACBF"),
+            FontSize = 13,
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+            LineHeight = 21,
+            Margin = new Thickness(8, 0, 8, 20)
+        });
+
+        Button CreateVideoButton(string title, string subtitle, string url)
+        {
+            var titleBlock = new TextBlock
+            {
+                Text = title,
+                Foreground = Brush("#F4ECFA"),
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            var subtitleBlock = new TextBlock
+            {
+                Text = subtitle,
+                Foreground = Brush("#9889A5"),
+                FontSize = 11,
+                Margin = new Thickness(0, 4, 0, 0)
+            };
+            var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            textStack.Children.Add(titleBlock);
+            textStack.Children.Add(subtitleBlock);
+
+            var play = new Border
+            {
+                Width = 36,
+                Height = 36,
+                CornerRadius = new CornerRadius(11),
+                Background = Brush("#2A1740"),
+                BorderBrush = Brush("#56347A"),
+                BorderThickness = new Thickness(1),
+                Margin = new Thickness(0, 0, 13, 0),
+                Child = new TextBlock
+                {
+                    Text = "▶",
+                    Foreground = Brush("#C4A5FF"),
+                    FontSize = 13,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                }
+            };
+            var content = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            content.Children.Add(play);
+            content.Children.Add(textStack);
+
+            var button = MakeButton("", secondary: true);
+            button.Content = content;
+            button.Height = 66;
+            button.HorizontalContentAlignment = HorizontalAlignment.Left;
+            button.Padding = new Thickness(15, 0, 15, 0);
+            button.Margin = new Thickness(0, 0, 0, 9);
             button.Click += (_, _) =>
             {
                 try
@@ -811,20 +867,23 @@ public partial class WindowsBuildsPanel : UserControl
 
         layout.Children.Add(CreateVideoButton(
             "Как переустановить Windows без флешки?",
+            "Пошаговая инструкция · YouTube",
             "https://www.youtube.com/watch?v=nBvSLOUS03Y"));
         layout.Children.Add(CreateVideoButton(
             "Как установить Windows правильно?",
+            "Подготовка и установка · YouTube",
             "https://www.youtube.com/watch?v=ckCrrp2WuMc"));
 
         var acknowledgement = new CheckBox
         {
             Content = new TextBlock
             {
-                Text = "Я ознакомился с роликами - знаю как переустанавливать Windows, имею драйвера, и готов к загрузке образа.",
+                Text = "Я ознакомился с видео, знаю, как переустанавливать Windows, подготовил драйверы и готов к загрузке образа.",
                 TextWrapping = TextWrapping.Wrap,
-                Foreground = Brush("#F1EAF7"),
-                FontSize = 13,
-                FontWeight = FontWeights.Medium
+                Foreground = Brush("#E9E0F0"),
+                FontSize = 12,
+                FontWeight = FontWeights.Medium,
+                LineHeight = 19
             },
             VerticalContentAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0),
@@ -832,24 +891,25 @@ public partial class WindowsBuildsPanel : UserControl
         };
         var acknowledgementFrame = new Border
         {
-            Background = Brush("#110817"),
-            BorderBrush = Brush("#24152F"),
+            Background = Brush("#110C18"),
+            BorderBrush = Brush("#30213D"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(12),
-            Margin = new Thickness(0, 10, 0, 16),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(14, 12, 14, 12),
+            Margin = new Thickness(0, 10, 0, 18),
             Child = acknowledgement
         };
         layout.Children.Add(acknowledgementFrame);
 
         var actions = new Grid();
-        actions.ColumnDefinitions.Add(new ColumnDefinition());
-        actions.ColumnDefinitions.Add(new ColumnDefinition());
+        actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
         var continueButton = MakeButton("Продолжить", secondary: false);
-        continueButton.Height = 44;
-        continueButton.Margin = new Thickness(0, 0, 7, 0);
+        continueButton.Height = 46;
+        continueButton.Margin = new Thickness(0, 0, 6, 0);
         continueButton.IsEnabled = false;
-        continueButton.Opacity = 0.45;
+        continueButton.Opacity = 0.42;
         continueButton.Click += (_, _) => dialog.DialogResult = true;
         acknowledgement.Checked += (_, _) =>
         {
@@ -859,14 +919,14 @@ public partial class WindowsBuildsPanel : UserControl
         acknowledgement.Unchecked += (_, _) =>
         {
             continueButton.IsEnabled = false;
-            continueButton.Opacity = 0.45;
+            continueButton.Opacity = 0.42;
         };
         Grid.SetColumn(continueButton, 0);
         actions.Children.Add(continueButton);
 
         var cancelButton = MakeButton("Отмена", secondary: true);
-        cancelButton.Height = 44;
-        cancelButton.Margin = new Thickness(7, 0, 0, 0);
+        cancelButton.Height = 46;
+        cancelButton.Margin = new Thickness(6, 0, 0, 0);
         cancelButton.Click += (_, _) => dialog.DialogResult = false;
         Grid.SetColumn(cancelButton, 1);
         actions.Children.Add(cancelButton);
