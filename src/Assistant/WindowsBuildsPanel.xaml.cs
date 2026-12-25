@@ -438,7 +438,7 @@ public partial class WindowsBuildsPanel : UserControl
                     downloadUri.Scheme != Uri.UriSchemeHttps)
                     continue;
 
-                var label = GetDownloadLabel(downloadUri, Clean(anchor.TextContent));
+                var label = GetDownloadLabel(downloadUri, Clean($"{anchor.TextContent} {anchor.GetAttribute("aria-label")} {anchor.GetAttribute("title")} {anchor.QuerySelector("img")?.GetAttribute("alt")}"));
                 if (label is not null)
                     pageDownloads.Add(new WindowsBuildDownload { Label = label, Url = downloadUri.AbsoluteUri });
             }
@@ -1055,10 +1055,39 @@ public partial class WindowsBuildsPanel : UserControl
         {
             using var response = await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead);
             var mediaType = response.Content.Headers.ContentType?.MediaType ?? string.Empty;
-            if (response.IsSuccessStatusCode &&
-                !mediaType.Contains("html", StringComparison.OrdinalIgnoreCase) &&
+            if (!response.IsSuccessStatusCode)
+                return null;
+
+            if (!mediaType.Contains("html", StringComparison.OrdinalIgnoreCase) &&
                 !mediaType.Contains("json", StringComparison.OrdinalIgnoreCase))
                 return response.RequestMessage?.RequestUri?.AbsoluteUri ?? uri.AbsoluteUri;
+
+            // Common pattern for browser-based file hosts: the landing page exposes a
+            // final HTTPS download anchor after redirects/cookies have been established.
+            var html = await response.Content.ReadAsStringAsync();
+            var document = new HtmlParser().ParseDocument(html);
+            var candidates = document.QuerySelectorAll(
+                    "a[download][href], a#downloadButton[href], a.btn-download[href], " +
+                    "a[aria-label*='download' i][href], a[href*='download' i]")
+                .Select(anchor => anchor.GetAttribute("href"))
+                .Where(href => !string.IsNullOrWhiteSpace(href))
+                .Select(href => Uri.TryCreate(response.RequestMessage?.RequestUri ?? uri, href, out var candidate)
+                    ? candidate : null)
+                .Where(candidate => candidate is not null &&
+                    candidate.Scheme == Uri.UriSchemeHttps &&
+                    !candidate.Host.Equals("adderly.top", StringComparison.OrdinalIgnoreCase))
+                .DistinctBy(candidate => candidate!.AbsoluteUri)
+                .ToList();
+
+            foreach (var candidate in candidates)
+            {
+                using var probe = await Http.GetAsync(candidate!, HttpCompletionOption.ResponseHeadersRead);
+                var candidateType = probe.Content.Headers.ContentType?.MediaType ?? string.Empty;
+                if (probe.IsSuccessStatusCode &&
+                    !candidateType.Contains("html", StringComparison.OrdinalIgnoreCase) &&
+                    !candidateType.Contains("json", StringComparison.OrdinalIgnoreCase))
+                    return probe.RequestMessage?.RequestUri?.AbsoluteUri ?? candidate!.AbsoluteUri;
+            }
         }
         catch { }
 
