@@ -2,6 +2,7 @@ using AngleSharp.Html.Parser;
 using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -9,6 +10,8 @@ using System.Globalization;
 using System.Linq;
 using System.Net.Http;
 using System.Text.RegularExpressions;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -51,6 +54,11 @@ public partial class WindowsBuildsPanel : UserControl
     private const double HoverCardLift = 3.0;
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(30) };
+    private static readonly HttpClient CoverHttp = CreateCoverHttpClient();
+    private static readonly ConcurrentDictionary<string, Lazy<Task<BitmapSource?>>> CoverLoads = new(StringComparer.Ordinal);
+    private static readonly string CoverCacheDirectory = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Assistant", "WindowsBuildCovers");
     private readonly WindowsBuildCatalogService _catalogService = new();
     private readonly ObservableCollection<WindowsBuildInfo> _allBuilds = [];
     private readonly UIElement _catalogView;
@@ -88,6 +96,124 @@ public partial class WindowsBuildsPanel : UserControl
             _refreshCancellation?.Cancel();
             _downloadCancellation?.Cancel();
         };
+    }
+
+    private static HttpClient CreateCoverHttpClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(14) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Assistant-WindowsBuildCovers/1.0");
+        return client;
+    }
+
+    private async void BuildCover_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Image image || image.Tag is not string imageUrl ||
+            !Uri.TryCreate(imageUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            return;
+
+        image.Source = null;
+        image.Opacity = 0;
+        try
+        {
+            var lazyLoad = CoverLoads.GetOrAdd(imageUrl,
+                key => new Lazy<Task<BitmapSource?>>(() => LoadCoverAsync(key)));
+            var source = await lazyLoad.Value;
+            if (source is null)
+            {
+                CoverLoads.TryRemove(imageUrl, out _);
+                return;
+            }
+
+            // A card can be rebound while its image is loading. Never apply an old result
+            // to a different build card.
+            if (!string.Equals(image.Tag as string, imageUrl, StringComparison.Ordinal))
+                return;
+
+            if (image.DataContext is WindowsBuildInfo { Group: WindowsBuildGroup.Planned })
+            {
+                var grayscale = new FormatConvertedBitmap(source, PixelFormats.Gray8, null, 0);
+                if (grayscale.CanFreeze) grayscale.Freeze();
+                image.Source = grayscale;
+            }
+            else
+            {
+                image.Source = source;
+            }
+
+            image.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(
+                0, 1, AssistantMotion.TransitionDuration)
+            {
+                EasingFunction = AssistantMotion.CreateEaseOut()
+            });
+        }
+        catch
+        {
+            CoverLoads.TryRemove(imageUrl, out _);
+            // Keep the card's styled placeholder visible. A later tab visit can retry.
+        }
+    }
+
+    private static async Task<BitmapSource?> LoadCoverAsync(string imageUrl)
+    {
+        Directory.CreateDirectory(CoverCacheDirectory);
+        var cacheName = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(imageUrl))) + ".img";
+        var cachePath = Path.Combine(CoverCacheDirectory, cacheName);
+
+        if (File.Exists(cachePath))
+        {
+            try
+            {
+                var cached = await File.ReadAllBytesAsync(cachePath);
+                var cachedBitmap = DecodeCover(cached);
+                if (cachedBitmap is not null)
+                    return cachedBitmap;
+                File.Delete(cachePath);
+            }
+            catch
+            {
+                try { File.Delete(cachePath); } catch { }
+            }
+        }
+
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            try
+            {
+                using var response = await CoverHttp.GetAsync(imageUrl, HttpCompletionOption.ResponseHeadersRead);
+                response.EnsureSuccessStatusCode();
+                var bytes = await response.Content.ReadAsByteArrayAsync();
+                if (bytes.Length is < 128 or > 20 * 1024 * 1024)
+                    throw new InvalidDataException("Некорректный размер обложки.");
+
+                var bitmap = DecodeCover(bytes);
+                if (bitmap is null)
+                    throw new InvalidDataException("Не удалось декодировать обложку.");
+
+                var temporaryPath = cachePath + ".tmp";
+                await File.WriteAllBytesAsync(temporaryPath, bytes);
+                File.Move(temporaryPath, cachePath, true);
+                return bitmap;
+            }
+            catch when (attempt < 2)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(350 * (attempt + 1)));
+            }
+        }
+
+        return null;
+    }
+
+    private static BitmapSource? DecodeCover(byte[] bytes)
+    {
+        using var stream = new MemoryStream(bytes, writable: false);
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+        bitmap.StreamSource = stream;
+        bitmap.EndInit();
+        if (bitmap.CanFreeze) bitmap.Freeze();
+        return bitmap;
     }
 
     private void BuildCover_SizeChanged(object sender, SizeChangedEventArgs e)
