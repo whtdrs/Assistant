@@ -47,3 +47,5 @@ The .NET 6 and .NET 9 entries are explicitly marked as out-of-support compatibil
 - .NET Desktop Runtime 11: official .NET WinGet package identifier documented by Microsoft: https://learn.microsoft.com/en-us/dotnet/core/install/windows
 
 .NET support status reference (Microsoft): https://learn.microsoft.com/en-us/dotnet/articles/core/versions/lts-current
+
+- Microsoft XNA Framework Redistributable 4.0 Refresh: WinGet package identifier `Microsoft.XNARedist`; package download shown in the WinGet package issue: https://github.com/microsoft/winget-pkgs/issues/85901
