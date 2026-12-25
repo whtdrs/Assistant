@@ -119,9 +119,6 @@ public partial class WindowsBuildsPanel : UserControl
     private void ArchiveCategory_Click(object sender, RoutedEventArgs e) => ApplyCategory(WindowsBuildGroup.Archive);
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
 
-    private void OpenSource_Click(object sender, RoutedEventArgs e) =>
-        OpenExternal("https://adderly.top/builds");
-
     private void Details_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: WindowsBuildInfo build })
@@ -152,13 +149,4 @@ public partial class WindowsBuildsPanel : UserControl
         }
     }
 
-    private static void OpenExternal(string url)
-    {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
-            return;
-        if (uri.Scheme is not ("https" or "http" or "magnet"))
-            return;
-
-        Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
-    }
 }
