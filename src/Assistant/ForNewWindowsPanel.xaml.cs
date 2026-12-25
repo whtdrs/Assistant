@@ -73,10 +73,10 @@ public partial class ForNewWindowsPanel : UserControl
 
             var sectionOrder = new[]
             {
-                "Основные библиотеки",
+                "Базовые компоненты",
                 "Игровые библиотеки",
                 "Среды выполнения Windows",
-                "Дополнительные среды выполнения"
+                "Совместимость и дополнительные среды"
             };
 
             LibrarySectionsItemsControl.ItemsSource = sectionOrder
