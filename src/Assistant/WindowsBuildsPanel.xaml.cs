@@ -108,6 +108,51 @@ public partial class WindowsBuildsPanel : UserControl
         AnimateBuildCard(sender as Border, isHovered: false);
     }
 
+    private static void AnimateGalleryScreenshot(Border frame, Image image, bool isHovered)
+    {
+        const int durationMs = 220;
+        var easing = new System.Windows.Media.Animation.CubicEase
+        {
+            EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut
+        };
+        var duration = TimeSpan.FromMilliseconds(durationMs);
+
+        if (image.RenderTransform is not ScaleTransform scale || scale.IsFrozen)
+        {
+            scale = image.RenderTransform is ScaleTransform frozenScale
+                ? frozenScale.Clone()
+                : new ScaleTransform(1, 1);
+            image.RenderTransform = scale;
+        }
+
+        image.RenderTransformOrigin = new System.Windows.Point(0.5, 0.5);
+        scale.BeginAnimation(
+            ScaleTransform.ScaleXProperty,
+            new System.Windows.Media.Animation.DoubleAnimation(
+                isHovered ? 1.045 : 1.0, duration) { EasingFunction = easing });
+        scale.BeginAnimation(
+            ScaleTransform.ScaleYProperty,
+            new System.Windows.Media.Animation.DoubleAnimation(
+                isHovered ? 1.045 : 1.0, duration) { EasingFunction = easing });
+
+        if (frame.BorderBrush is not SolidColorBrush borderBrush)
+        {
+            borderBrush = Brush("#49305F");
+            frame.BorderBrush = borderBrush;
+        }
+        else if (borderBrush.IsFrozen)
+        {
+            borderBrush = borderBrush.Clone();
+            frame.BorderBrush = borderBrush;
+        }
+
+        borderBrush.BeginAnimation(
+            SolidColorBrush.ColorProperty,
+            new System.Windows.Media.Animation.ColorAnimation(
+                isHovered ? Color.FromRgb(0xA6, 0x5C, 0xF0) : Color.FromRgb(0x49, 0x30, 0x5F),
+                duration) { EasingFunction = easing });
+    }
+
     private static void AnimateBuildCard(Border? card, bool isHovered)
     {
         if (card is null)
@@ -544,8 +589,11 @@ public partial class WindowsBuildsPanel : UserControl
                     Padding = new Thickness(7), Margin = new Thickness(0, 0, 12, 12),
                     Child = image,
                     Cursor = System.Windows.Input.Cursors.Hand,
+                    ClipToBounds = true,
                     ToolTip = "Открыть изображение"
                 };
+                frame.MouseEnter += (_, _) => AnimateGalleryScreenshot(frame, image, isHovered: true);
+                frame.MouseLeave += (_, _) => AnimateGalleryScreenshot(frame, image, isHovered: false);
                 frame.MouseLeftButtonUp += (_, e) =>
                 {
                     e.Handled = true;
