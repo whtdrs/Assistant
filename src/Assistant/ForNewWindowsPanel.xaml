@@ -183,7 +183,7 @@
                                             <Style TargetType="Ellipse">
                                                 <Setter Property="Visibility" Value="Collapsed"/>
                                                 <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Name}" Value="Яндекс Браузер">
+                                                    <DataTrigger Binding="{Binding HasWhiteIconBackground}" Value="True">
                                                         <Setter Property="Visibility" Value="Visible"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
