@@ -34,6 +34,7 @@ public sealed class WindowsBuildInfo
     public string Edition { get; set; } = "Pro";
     public string Description { get; set; } = string.Empty;
     public string StatusLabel { get; set; } = string.Empty;
+    public string ImageUrl { get; set; } = string.Empty;
     public string DetailsUrl { get; set; } = string.Empty;
     public List<WindowsBuildDownload> Downloads { get; set; } = [];
     public bool HasDownloads => Downloads.Count > 0;
@@ -225,6 +226,20 @@ public sealed class WindowsBuildCatalogService
         var heading = document.QuerySelector("h1");
         if (!string.IsNullOrWhiteSpace(heading?.TextContent))
             build.Title = CleanTitle(heading.TextContent);
+
+        var image = document.QuerySelectorAll("img")
+            .Select(element => element.GetAttribute("data-src")
+                ?? element.GetAttribute("data-lazy-src")
+                ?? element.GetAttribute("src"))
+            .FirstOrDefault(source => !string.IsNullOrWhiteSpace(source)
+                && !source.StartsWith("data:", StringComparison.OrdinalIgnoreCase));
+        if (!string.IsNullOrWhiteSpace(image)
+            && Uri.TryCreate(new Uri(build.DetailsUrl), image, out var imageUri)
+            && imageUri.Scheme == Uri.UriSchemeHttps
+            && imageUri.Host.Equals("adderly.top", StringComparison.OrdinalIgnoreCase))
+        {
+            build.ImageUrl = imageUri.AbsoluteUri;
+        }
 
         var bodyText = CleanTitle(document.Body?.TextContent ?? string.Empty);
         var version = ExtractVersion(bodyText);
