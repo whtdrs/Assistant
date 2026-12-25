@@ -120,7 +120,7 @@ public partial class WindowsBuildsPanel : UserControl
         };
         var duration = TimeSpan.FromMilliseconds(durationMs);
 
-        if (card.RenderTransform is not TranslateTransform translate)
+        if (card.RenderTransform is not TranslateTransform translate || translate.IsFrozen)
         {
             translate = new TranslateTransform();
             card.RenderTransform = translate;
@@ -151,6 +151,12 @@ public partial class WindowsBuildsPanel : UserControl
         var image = FindNamedVisualChild<Image>(card, "BuildCoverImage");
         if (image?.RenderTransform is ScaleTransform scale)
         {
+            if (scale.IsFrozen)
+            {
+                scale = scale.Clone();
+                image.RenderTransform = scale;
+            }
+
             scale.BeginAnimation(
                 ScaleTransform.ScaleXProperty,
                 new System.Windows.Media.Animation.DoubleAnimation(
