@@ -74,8 +74,20 @@ public partial class ForNewWindowsPanel : UserControl
             _ => "Утилиты, инструменты и программы для настройки Windows и ПК."
         };
 
-        var packages = _entries.Where(entry => entry.Package.Category == _selectedCategory).ToList();
-        if (_selectedCategory == "Библиотеки")
+        var searchQuery = PackageSearchBox?.Text?.Trim() ?? string.Empty;
+        var isSearching = searchQuery.Length > 0;
+        var packages = isSearching
+            ? _entries.Where(entry =>
+                entry.Package.Name.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                entry.Package.Description.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                entry.Package.PackageId.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                entry.Package.Category.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)).ToList()
+            : _entries.Where(entry => entry.Package.Category == _selectedCategory).ToList();
+
+        ClearPackageSearchButton.Visibility = isSearching ? Visibility.Visible : Visibility.Collapsed;
+        SearchEmptyText.Visibility = isSearching && packages.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!isSearching && _selectedCategory == "Библиотеки")
         {
             PackagesItemsControl.Visibility = Visibility.Collapsed;
             LibrarySectionsItemsControl.Visibility = Visibility.Visible;
@@ -101,6 +113,18 @@ public partial class ForNewWindowsPanel : UserControl
             PackagesItemsControl.Visibility = Visibility.Visible;
             PackagesItemsControl.ItemsSource = packages;
         }
+    }
+
+    private void PackageSearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (IsLoaded)
+            RefreshPackages();
+    }
+
+    private void ClearPackageSearch_Click(object sender, RoutedEventArgs e)
+    {
+        PackageSearchBox.Clear();
+        PackageSearchBox.Focus();
     }
 
     private async void RefreshStatus_Click(object sender, RoutedEventArgs e) =>
@@ -226,6 +250,7 @@ public partial class ForNewWindowsPanel : UserControl
         public string Name => Package.Name;
         public string Description => Package.Description;
         public string PackageId => Package.PackageId;
+        public string Category => Package.Category;
         public string IconUrl => Package.IconUrl;
         public double IconSize => Package.IconSize;
         public bool HasWhiteIconBackground => Package.HasWhiteIconBackground;
