@@ -173,8 +173,9 @@ public partial class ForNewWindowsPanel : UserControl
                 entry.IsStateKnown = true;
             }
             RefreshPackages();
-            var count = _entries.Count(entry => entry.IsInstalled);
-            InstallStatusText.Text = $"Проверка завершена. Установлено из каталога: {count} из {_entries.Count}.";
+            var installableEntries = _entries.Where(entry => !entry.Package.IsExternalLink).ToList();
+            var count = installableEntries.Count(entry => entry.IsInstalled);
+            InstallStatusText.Text = $"Проверка завершена. Установлено из каталога: {count} из {installableEntries.Count} устанавливаемых пакетов.";
         }
         catch (System.ComponentModel.Win32Exception)
         {
@@ -268,7 +269,7 @@ public partial class ForNewWindowsPanel : UserControl
         var installedIds = await _packageService.GetInstalledPackageIdsAsync();
         foreach (var entry in _entries)
         {
-            entry.IsInstalled = installedIds.Contains(entry.Package.PackageId);
+            entry.IsInstalled = !entry.Package.IsExternalLink && installedIds.Contains(entry.Package.PackageId);
             entry.IsRemovable = !entry.Package.IsExternalLink && entry.Package.PackageId != "Assistant.DotNetFramework35" &&
                     entry.Package.PackageId != "Microsoft.DirectX";
             entry.IsStateKnown = true;
