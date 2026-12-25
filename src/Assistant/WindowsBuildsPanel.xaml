@@ -162,7 +162,8 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <Button Content="Подробнее" Style="{StaticResource BuildSecondaryButton}"
-                                HorizontalAlignment="Left" Tag="{Binding}" Click="Details_Click"/>
+                                IsEnabled="{Binding HasDetails}" HorizontalAlignment="Left"
+                                Tag="{Binding}" Click="Details_Click"/>
                         <Button Grid.Column="1" Content="Скачать" Style="{StaticResource BuildActionButton}"
                                 IsEnabled="{Binding HasDownloads}" Tag="{Binding}" Click="PrimaryDownload_Click"/>
                     </Grid>

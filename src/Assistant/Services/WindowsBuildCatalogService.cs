@@ -37,6 +37,7 @@ public sealed class WindowsBuildInfo
     public string DetailsUrl { get; set; } = string.Empty;
     public List<WindowsBuildDownload> Downloads { get; set; } = [];
     public bool HasDownloads => Downloads.Count > 0;
+    public bool HasDetails => Uri.TryCreate(DetailsUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
 }
 
 public sealed class WindowsBuildCatalogService
@@ -45,7 +46,6 @@ public sealed class WindowsBuildCatalogService
     private const string ArchiveUrl = "https://adderly.top/makuos_legacy";
     private static readonly HttpClient Http = CreateClient();
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
-    private static readonly HtmlParser Parser = new();
     private readonly string _cachePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Assistant", "WindowsBuildsCache.json");
@@ -118,7 +118,7 @@ public sealed class WindowsBuildCatalogService
 
     private static List<WindowsBuildInfo> ParseListing(string html, WindowsBuildGroup group)
     {
-        var document = Parser.ParseDocument(html);
+        var document = new HtmlParser().ParseDocument(html);
         var builds = new List<WindowsBuildInfo>();
         foreach (var anchor in document.QuerySelectorAll("a[href]"))
         {
@@ -195,7 +195,7 @@ public sealed class WindowsBuildCatalogService
             if (!title.StartsWith("MakuOS", StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            var description = CleanTitle(heading.ParentElement?.TextContent ?? string.Empty);
+            var description = CleanTitle(heading.NextElementSibling?.TextContent ?? heading.ParentElement?.TextContent ?? string.Empty);
             description = description.Replace(title, string.Empty, StringComparison.OrdinalIgnoreCase).Trim();
             builds.Add(new WindowsBuildInfo
             {
