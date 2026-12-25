@@ -17,3 +17,13 @@ Discord, Spotify, and Steam use the current official brand-mark paths from Simpl
 - https://github.com/simple-icons/simple-icons/blob/develop/icons/steam.svg
 
 All assets are bundled locally; the catalog does not load icons from the network at runtime.
+
+## Runtime library icon sources
+
+- DirectX mark: https://github.com/Sopze92/Sopze92/blob/main/assets/ln/DirectX.svg
+- Visual C++ runtime: Visual Studio family mark from Devicon: https://github.com/devicons/devicon/blob/master/icons/visualstudio/visualstudio-original.svg
+- .NET Desktop Runtime: .NET mark from Devicon: https://github.com/devicons/devicon/blob/master/icons/dotnetcore/dotnetcore-original.svg
+- OpenAL: OpenAL mark from Devicon: https://github.com/devicons/devicon/blob/master/icons/openal/openal-original.svg
+- NVIDIA PhysX: PhysX wordmark from Academy Software Foundation's hosted logo collection: https://github.com/AcademySoftwareFoundation/aswf-landscape/blob/12334e095679bc6af43a25e9fe9240e11e71d5ba/hosted_logos/physx.svg
+
+These are vector path representations of the source marks, rendered locally by WPF; no icon is downloaded at runtime.
