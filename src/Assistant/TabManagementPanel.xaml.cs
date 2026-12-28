@@ -33,7 +33,7 @@ public partial class TabManagementPanel : UserControl
     {
         try
         {
-            EditorStatusText.Text = "Загружаем категории…";
+            EditorStatusText.Text = "Загружаем вкладки…";
             var id = _selected?.Id;
             var rows = await _service.ListAsync(_sessionProvider());
             _tabs.Clear();
@@ -41,7 +41,7 @@ public partial class TabManagementPanel : UserControl
             _selected = id is null ? null : _tabs.FirstOrDefault(x => x.Id == id);
             TabsList.SelectedItem = _selected;
             if (_selected is not null) LoadEditor(_selected); else ResetEditor();
-            EditorStatusText.Text = $"Загружено категорий: {_tabs.Count}.";
+            EditorStatusText.Text = $"Загружено вкладок: {_tabs.Count}.";
         }
         catch (Exception ex) { EditorStatusText.Text = ex.Message; }
     }
@@ -55,6 +55,7 @@ public partial class TabManagementPanel : UserControl
         _removeIcon = false;
         TitleBox.Text = "";
         DescriptionBox.Text = "";
+        GithubUrlBox.Text = "";
         EnabledCheck.IsChecked = true;
         PublishedCheck.IsChecked = false;
         ArchiveInfoText.Text = "Архив не добавлен";
@@ -62,7 +63,7 @@ public partial class TabManagementPanel : UserControl
         IconPreview.Source = null;
         IconPreviewBorder.Visibility = Visibility.Collapsed;
         DeleteButton.IsEnabled = false;
-        SaveButton.Content = "Создать категорию";
+        SaveButton.Content = "Создать вкладку";
     }
 
     private void LoadEditor(AppTabRecord tab)
@@ -74,6 +75,7 @@ public partial class TabManagementPanel : UserControl
         _removeIcon = false;
         TitleBox.Text = tab.Title;
         DescriptionBox.Text = tab.Description;
+        GithubUrlBox.Text = tab.GithubUrl ?? "";
         EnabledCheck.IsChecked = tab.IsEnabled;
         PublishedCheck.IsChecked = tab.IsPublished;
         ArchiveInfoText.Text = tab.ArchiveSummary;
@@ -105,7 +107,7 @@ public partial class TabManagementPanel : UserControl
     {
         TabsList.SelectedItem = null;
         ResetEditor();
-        EditorStatusText.Text = "Заполните название и описание новой категории.";
+        EditorStatusText.Text = "Заполните название и описание новой вкладки. По умолчанию она скрыта от пользователей.";
         TitleBox.Focus();
     }
 
@@ -170,7 +172,7 @@ public partial class TabManagementPanel : UserControl
     {
         if (string.IsNullOrWhiteSpace(TitleBox.Text))
         {
-            EditorStatusText.Text = "Укажите название категории.";
+            EditorStatusText.Text = "Укажите название вкладки.";
             return;
         }
         SaveButton.IsEnabled = false;
@@ -181,6 +183,17 @@ public partial class TabManagementPanel : UserControl
             tab.Title = TitleBox.Text.Trim();
             tab.Slug = _selected?.Slug ?? "category-" + Guid.NewGuid().ToString("N")[..12];
             tab.Description = DescriptionBox.Text.Trim();
+            var githubUrl = GithubUrlBox.Text.Trim();
+            if (!string.IsNullOrWhiteSpace(githubUrl) &&
+                (!Uri.TryCreate(githubUrl, UriKind.Absolute, out var githubUri) ||
+                 githubUri.Scheme != Uri.UriSchemeHttps ||
+                 !string.Equals(githubUri.Host, "github.com", StringComparison.OrdinalIgnoreCase) ||
+                 githubUri.Segments.Length < 3))
+            {
+                EditorStatusText.Text = "Укажите корректную ссылку вида https://github.com/owner/repository или оставьте поле пустым.";
+                return;
+            }
+            tab.GithubUrl = string.IsNullOrWhiteSpace(githubUrl) ? null : githubUrl.TrimEnd('/');
             tab.IsEnabled = EnabledCheck.IsChecked == true;
             tab.IsPublished = PublishedCheck.IsChecked == true;
             if (_removeArchive)
@@ -191,7 +204,7 @@ public partial class TabManagementPanel : UserControl
             }
             if (_removeIcon) tab.IconPath = null;
 
-            EditorStatusText.Text = "Сохраняем категорию…";
+            EditorStatusText.Text = "Сохраняем вкладку…";
             var saved = await _service.SaveAsync(_sessionProvider(), tab);
             tab.Id = saved.Id;
 
@@ -230,7 +243,7 @@ public partial class TabManagementPanel : UserControl
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (_selected is null) return;
-        if (MessageBox.Show($"Удалить категорию «{_selected.Title}» и её файлы?",
+        if (MessageBox.Show($"Удалить вкладку «{_selected.Title}» и её файлы?",
             "Удаление категории", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         DeleteButton.IsEnabled = false;
         try
@@ -245,7 +258,7 @@ public partial class TabManagementPanel : UserControl
 
     private static AppTabRecord Clone(AppTabRecord source) => new()
     {
-        Id = source.Id, Slug = source.Slug, Title = source.Title, Icon = source.Icon,
+        Id = source.Id, Slug = source.Slug, Title = source.Title, Icon = source.Icon, GithubUrl = source.GithubUrl,
         IconPath = source.IconPath, Description = source.Description, IsEnabled = source.IsEnabled,
         IsPublished = source.IsPublished, SortOrder = source.SortOrder, ArchivePath = source.ArchivePath,
         ArchiveFileName = source.ArchiveFileName, ArchiveSizeBytes = source.ArchiveSizeBytes,
