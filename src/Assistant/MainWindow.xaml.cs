@@ -362,6 +362,40 @@ public partial class MainWindow : Window
             "Входим...");
     }
 
+
+    private async void PasswordRecovery_Click(object sender, RoutedEventArgs e)
+    {
+        var username = LoginTextBox.Text.Trim();
+        if (!IsValidUsername(username))
+        {
+            StatusText.Text = "Сначала укажите корректный логин.";
+            return;
+        }
+
+        if (_isSubmitting) return;
+        _isSubmitting = true;
+        PasswordRecoveryButton.IsEnabled = false;
+        StatusText.Text = "Отправляем запрос...";
+        try
+        {
+            await _authService.SubmitPasswordResetRequestAsync(username);
+            StatusText.Text = "Если аккаунт существует, запрос отправлен на проверку администраторам.";
+        }
+        catch (AuthServiceException exception)
+        {
+            StatusText.Text = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            StatusText.Text = "Не удалось подключиться к серверу. Проверьте интернет-соединение.";
+        }
+        finally
+        {
+            _isSubmitting = false;
+            PasswordRecoveryButton.IsEnabled = true;
+        }
+    }
+
     private async void RegisterSubmit_Click(object sender, RoutedEventArgs e)
     {
         var username = RegisterLoginTextBox.Text.Trim();

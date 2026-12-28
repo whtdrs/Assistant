@@ -11,7 +11,8 @@ public sealed record AuthSession(
     string Username,
     string AccessToken,
     string RefreshToken,
-    long ExpiresAt);
+    long ExpiresAt,
+    bool MustChangePassword = false);
 
 public sealed class AuthService
 {
@@ -63,7 +64,8 @@ public sealed class AuthService
             session.GetProperty("refresh_token").GetString() ?? throw new InvalidOperationException("Supabase did not return a refresh token."),
             session.TryGetProperty("expires_at", out var expiresAt) && expiresAt.TryGetInt64(out var value)
                 ? value
-                : DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 3600);
+                : DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 3600,
+            user.TryGetProperty("must_change_password", out var mustChange) && mustChange.ValueKind == JsonValueKind.True);
     }
 
     public async Task<AuthSession?> RefreshAsync(
@@ -106,12 +108,47 @@ public sealed class AuthService
                   ? seconds
                   : 3600);
 
+        var appMetadata = user.TryGetProperty("app_metadata", out var appMeta) ? appMeta : default;
+        var mustChangePassword = appMetadata.ValueKind == JsonValueKind.Object &&
+                                 appMetadata.TryGetProperty("must_change_password", out var mustChange) &&
+                                 mustChange.ValueKind == JsonValueKind.True;
+
         return new AuthSession(
             user.GetProperty("id").GetString() ?? throw new InvalidOperationException("Supabase did not return a user ID."),
             username,
             root.GetProperty("access_token").GetString() ?? throw new InvalidOperationException("Supabase did not return an access token."),
             root.GetProperty("refresh_token").GetString() ?? throw new InvalidOperationException("Supabase did not return a refresh token."),
-            expiresAtValue);
+            expiresAtValue,
+            mustChangePassword);
+    }
+
+
+    public async Task SubmitPasswordResetRequestAsync(string username, CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            ProjectUrl + "/functions/v1/admin-tools");
+        request.Headers.TryAddWithoutValidation("apikey", PublishableKey);
+        request.Content = JsonContent.Create(new { action = "submit_reset_request", username });
+        using var response = await Http.SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                throw new AuthServiceException("Слишком много запросов. Попробуйте позже.");
+            throw new AuthServiceException("Не удалось отправить запрос. Попробуйте позже.");
+        }
+    }
+
+    public async Task ChangePasswordAsync(AuthSession session, string newPassword, CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, FunctionUrl);
+        request.Headers.TryAddWithoutValidation("apikey", PublishableKey);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        request.Content = JsonContent.Create(new { action = "change_password", new_password = newPassword });
+        using var response = await Http.SendAsync(request, cancellationToken);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            throw new AuthServiceException(ReadError(body, response.StatusCode));
     }
 
     public async Task SignOutAsync(AuthSession session, CancellationToken cancellationToken = default)

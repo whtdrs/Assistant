@@ -49,11 +49,11 @@
                               Width="360" HorizontalAlignment="Center" ClipToBounds="True">
                             <TextBlock x:Name="LogoBaseText" Text="A  S  S  I  S  T  A  N  T"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
+                                       FontFamily="Segoe UI" FontSize="14" FontWeight="ExtraBold"
                                        Foreground="#C084FC" Opacity="1"/>
                             <TextBlock x:Name="LogoSliceTop" Text="A  S  S  I  S  T  A  N  T"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
+                                       FontFamily="Segoe UI" FontSize="14" FontWeight="ExtraBold"
                                        Foreground="#C084FC" Opacity="0">
                                 <TextBlock.Clip>
                                     <RectangleGeometry Rect="0,0,360,13"/>
@@ -64,7 +64,7 @@
                             </TextBlock>
                             <TextBlock x:Name="LogoSliceMiddle" Text="A  S  S  I  S  T  A  N  T"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
+                                       FontFamily="Segoe UI" FontSize="14" FontWeight="ExtraBold"
                                        Foreground="#A855F7" Opacity="0">
                                 <TextBlock.Clip>
                                     <RectangleGeometry Rect="0,13,360,12"/>
@@ -75,7 +75,7 @@
                             </TextBlock>
                             <TextBlock x:Name="LogoSliceBottom" Text="A  S  S  I  S  T  A  N  T"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"
+                                       FontFamily="Segoe UI" FontSize="14" FontWeight="ExtraBold"
                                        Foreground="#7C3AED" Opacity="0">
                                 <TextBlock.Clip>
                                     <RectangleGeometry Rect="0,25,360,19"/>
@@ -118,6 +118,7 @@
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="68"/>
                                             <RowDefinition Height="68"/>
+                                            <RowDefinition Height="Auto"/>
                                             <RowDefinition Height="Auto"/>
                                         </Grid.RowDefinitions>
 
@@ -179,6 +180,12 @@
                                                 Style="{StaticResource PrimaryButtonStyle}"
                                                 Margin="0,22,0,0"
                                                 Click="LoginSubmit_Click"/>
+                                        <Button x:Name="PasswordRecoveryButton"
+                                                Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2"
+                                                Content="Запросить восстановление пароля"
+                                                Style="{StaticResource TextActionButtonStyle}"
+                                                HorizontalAlignment="Center" Margin="0,10,0,0"
+                                                Click="PasswordRecovery_Click"/>
                                     </Grid>
                                     <Grid x:Name="RegisterPanel" Grid.Row="0"
                                           Visibility="Collapsed" Opacity="0">
@@ -218,7 +225,7 @@
 
                                         <TextBlock Grid.Row="2" Grid.Column="0"
                                                    Text="ПОВТОРИТЕ ПАРОЛЬ"
-                                                   Style="{StaticResource FieldLabelStyle}" FontSize="11"
+                                                   Style="{StaticResource FieldLabelStyle}" FontSize="12"
                                                    TextWrapping="Wrap" HorizontalAlignment="Left"
                                                    TextAlignment="Left" Margin="0"/>
                                         <PasswordBox x:Name="ConfirmPasswordBox"
