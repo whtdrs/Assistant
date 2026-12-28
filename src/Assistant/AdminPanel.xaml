@@ -930,6 +930,12 @@
                     </Border>
                 </Grid>
             </TabItem>
+            <TabItem x:Name="TabManagementTab" Visibility="Collapsed">
+                <TabItem.Header>
+                    <TextBlock Text="Управление вкладками" FontSize="12" FontWeight="SemiBold"/>
+                </TabItem.Header>
+                <ContentControl x:Name="TabManagementHost"/>
+            </TabItem>
             <TabItem x:Name="RoleManagementTab" Visibility="Collapsed">
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
