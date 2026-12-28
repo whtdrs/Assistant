@@ -10,4 +10,4 @@ max_rows = 1000
 major_version = 17
 
 [storage]
-file_size_limit = "100MiB"
+file_size_limit = "50MiB"
