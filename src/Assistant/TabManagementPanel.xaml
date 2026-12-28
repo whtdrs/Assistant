@@ -27,11 +27,11 @@
    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
    <StackPanel>
     <TextBlock Text="GitHub / Программы" Foreground="#F6F0FA" FontSize="21" FontWeight="SemiBold"/>
-    <TextBlock Text="Управляйте категориями и ZIP-архивами, доступными пользователям." Foreground="#93869F" FontSize="12" Margin="0,5,0,0"/>
+    <TextBlock Text="Создавайте отдельные разделы приложения с ZIP-архивами и ссылками на GitHub." Foreground="#93869F" FontSize="12" Margin="0,5,0,0"/>
    </StackPanel>
    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
     <Button Content="Обновить" Click="Refresh_Click" Margin="0,0,8,0"/>
-    <Button Content="+ Новая категория" Click="New_Click" Background="#38234A" BorderBrush="#9B65C6"/>
+    <Button Content="+ Новая вкладка" Click="New_Click" Background="#38234A" BorderBrush="#9B65C6"/>
    </StackPanel>
   </Grid>
   <Grid Grid.Row="2">
@@ -39,7 +39,7 @@
    <Border Grid.Column="0" Background="#100D16" BorderBrush="#30243D" BorderThickness="1" CornerRadius="13" Padding="12">
     <Grid>
      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="10"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-     <TextBlock Text="КАТЕГОРИИ" Foreground="#C5A0E4" FontSize="11" FontWeight="Bold"/>
+     <TextBlock Text="СОЗДАННЫЕ ВКЛАДКИ" Foreground="#C5A0E4" FontSize="11" FontWeight="Bold"/>
      <ListBox x:Name="TabsList" Grid.Row="2" Background="Transparent" BorderThickness="0" Foreground="#F5EFFA"
       SelectionChanged="TabsList_SelectionChanged" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
       <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
@@ -68,11 +68,13 @@
      <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel>
-       <TextBlock Text="ПАРАМЕТРЫ КАТЕГОРИИ" Foreground="#C5A0E4" FontSize="11" FontWeight="Bold" Margin="0,0,0,13"/>
+       <TextBlock Text="ПАРАМЕТРЫ ВКЛАДКИ" Foreground="#C5A0E4" FontSize="11" FontWeight="Bold" Margin="0,0,0,13"/>
        <TextBlock Text="Название" Foreground="#A99BB4" FontSize="11" Margin="0,0,0,5"/>
        <TextBox x:Name="TitleBox" MaxLength="48"/>
        <TextBlock Text="Описание" Foreground="#A99BB4" FontSize="11" Margin="0,13,0,5"/>
        <TextBox x:Name="DescriptionBox" Height="76" Padding="10,8" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" MaxLength="240"/>
+       <TextBlock Text="Ссылка на GitHub-репозиторий" Foreground="#A99BB4" FontSize="11" Margin="0,13,0,5"/>
+       <TextBox x:Name="GithubUrlBox" Height="39" Padding="11,0" ToolTip="https://github.com/owner/repository"/>
        <Border Background="#17111F" BorderBrush="#382748" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,15,0,0">
         <StackPanel>
          <TextBlock Text="ИКОНКА" Foreground="#C5A0E4" FontSize="11" FontWeight="Bold"/>
@@ -105,9 +107,9 @@
        <Border Background="#17111F" BorderBrush="#382748" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,12,0,0">
         <StackPanel>
          <CheckBox x:Name="EnabledCheck" Content="Вкладка включена" IsChecked="True"/>
-         <TextBlock Text="Если отключить, категория станет недоступна пользователям." Foreground="#81758B" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,5"/>
+         <TextBlock Text="Если отключить, вкладка будет недоступна пользователям." Foreground="#81758B" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,5"/>
          <CheckBox x:Name="PublishedCheck" Content="Опубликовать для пользователей"/>
-         <TextBlock Text="Публикация открывает категорию авторизованным пользователям." Foreground="#81758B" FontSize="10" TextWrapping="Wrap"/>
+         <TextBlock Text="По умолчанию выключено. При включении вкладка появится в боковом меню." Foreground="#81758B" FontSize="10" TextWrapping="Wrap"/>
         </StackPanel>
        </Border>
       </StackPanel>
@@ -116,7 +118,7 @@
       <TextBlock x:Name="EditorStatusText" Foreground="#A98ABF" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
       <WrapPanel>
        <Button x:Name="SaveButton" Content="Сохранить" Click="Save_Click" Background="#38234A" BorderBrush="#A56AD2" Margin="0,0,8,0"/>
-       <Button x:Name="DeleteButton" Content="Удалить категорию" Click="Delete_Click" Background="#24151F" BorderBrush="#694052"/>
+       <Button x:Name="DeleteButton" Content="Удалить вкладку" Click="Delete_Click" Background="#24151F" BorderBrush="#694052"/>
       </WrapPanel>
      </StackPanel>
     </Grid>
