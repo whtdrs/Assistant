@@ -451,7 +451,6 @@ public partial class HomeWindow : Window
             DashboardNavigationButton, ForNewWindowsNavigationButton, WindowsBuildsNavigationButton,
             WindowsSettingsNavigationButton, VpnNavigationButton, AdminNavigationButton
         };
-        navigationButtons.AddRange(FindVisualChildren<Button>(DynamicAppTabsNavigationHost));
         foreach (var button in navigationButtons)
         {
             var isSelected = ReferenceEquals(button, selectedButton);
