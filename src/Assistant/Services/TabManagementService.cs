@@ -56,7 +56,7 @@ public sealed class TabManagementService
             id = string.IsNullOrWhiteSpace(tab.Id) ? null : tab.Id,
             slug = tab.Slug,
             title = tab.Title,
-            icon = tab.Icon,
+            icon = tab.Icon,\n            icon_path = tab.IconPath,
             description = tab.Description,
             sort_order = tab.SortOrder,
             is_enabled = tab.IsEnabled,
@@ -87,6 +87,36 @@ public sealed class TabManagementService
         if (!response.IsSuccessStatusCode)
             throw new InvalidOperationException($"Не удалось загрузить ZIP-архив ({(int)response.StatusCode}).");
         return objectPath;
+    }
+
+
+    public async Task<string> UploadIconAsync(AuthSession session, string tabId, string localPath, CancellationToken ct = default)
+    {
+        var extension = Path.GetExtension(localPath).ToLowerInvariant();
+        var mime = extension switch { ".png" => "image/png", ".jpg" or ".jpeg" => "image/jpeg", ".webp" => "image/webp", _ => throw new InvalidOperationException("Неподдерживаемый формат иконки.") };
+        var name = "icon-" + Guid.NewGuid().ToString("N") + extension;
+        var objectPath = tabId + "/" + name;
+        await using var stream = new FileStream(localPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous);
+        using var content = new StreamContent(stream);
+        content.Headers.ContentType = new MediaTypeHeaderValue(mime);
+        using var request = CreateRequest(session, HttpMethod.Post, $"{ProjectUrl}/storage/v1/object/{Bucket}/{Uri.EscapeDataString(tabId)}/{name}");
+        request.Content = content;
+        using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (!response.IsSuccessStatusCode) throw new InvalidOperationException($"Не удалось загрузить иконку ({(int)response.StatusCode}).");
+        return objectPath;
+    }
+
+    public async Task<string> DownloadIconToTempAsync(AuthSession session, string objectPath, CancellationToken ct = default)
+    {
+        var encoded = string.Join("/", objectPath.Split('/').Select(Uri.EscapeDataString));
+        using var request = CreateRequest(session, HttpMethod.Get, $"{ProjectUrl}/storage/v1/object/{Bucket}/{encoded}");
+        using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (!response.IsSuccessStatusCode) throw new InvalidOperationException("Не удалось загрузить иконку.");
+        var local = Path.Combine(Path.GetTempPath(), "assistant-tab-icon-" + Guid.NewGuid().ToString("N") + Path.GetExtension(objectPath));
+        await using var source = await response.Content.ReadAsStreamAsync(ct);
+        await using var target = new FileStream(local, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        await source.CopyToAsync(target, ct);
+        return local;
     }
 
     public async Task DownloadArchiveAsync(AuthSession session, string objectPath, string destinationPath, CancellationToken ct = default)
@@ -121,7 +151,7 @@ public sealed class AppTabRecord
     [System.Text.Json.Serialization.JsonPropertyName("id")] public string Id { get; set; } = "";
     [System.Text.Json.Serialization.JsonPropertyName("slug")] public string Slug { get; set; } = "";
     [System.Text.Json.Serialization.JsonPropertyName("title")] public string Title { get; set; } = "";
-    [System.Text.Json.Serialization.JsonPropertyName("icon")] public string Icon { get; set; } = "package";
+    [System.Text.Json.Serialization.JsonPropertyName("icon")] public string Icon { get; set; } = "";\n    [System.Text.Json.Serialization.JsonPropertyName("icon_path")] public string? IconPath { get; set; }
     [System.Text.Json.Serialization.JsonPropertyName("description")] public string Description { get; set; } = "";
     [System.Text.Json.Serialization.JsonPropertyName("is_enabled")] public bool IsEnabled { get; set; } = true;
     [System.Text.Json.Serialization.JsonPropertyName("is_published")] public bool IsPublished { get; set; }
