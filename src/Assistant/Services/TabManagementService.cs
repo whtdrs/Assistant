@@ -170,7 +170,7 @@ public sealed class AppTabRecord
     public bool HasArchive => !string.IsNullOrWhiteSpace(ArchivePath);
     public string ArchiveSummary => ArchivePath is null ? "Архив не добавлен" :
         $"{ArchiveFileName} · {FormatSize(ArchiveSizeBytes ?? 0)}";
-    public string VisibilitySummary => !IsEnabled ? "Отключена" : IsPublished ? "Опубликована" : "Черновик";
+    public string VisibilitySummary => !IsEnabled ? "Отключена" : IsPublished ? "Видна пользователям" : "Скрыта";
     private static string FormatSize(long bytes) => bytes switch
     {
         >= 1073741824 => $"{bytes / 1073741824d:0.##} ГБ",
