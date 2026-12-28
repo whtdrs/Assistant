@@ -56,7 +56,8 @@ public sealed class TabManagementService
             id = string.IsNullOrWhiteSpace(tab.Id) ? null : tab.Id,
             slug = tab.Slug,
             title = tab.Title,
-            icon = tab.Icon,\n            icon_path = tab.IconPath,
+            icon = tab.Icon,
+            icon_path = tab.IconPath,
             description = tab.Description,
             sort_order = tab.SortOrder,
             is_enabled = tab.IsEnabled,
@@ -151,7 +152,8 @@ public sealed class AppTabRecord
     [System.Text.Json.Serialization.JsonPropertyName("id")] public string Id { get; set; } = "";
     [System.Text.Json.Serialization.JsonPropertyName("slug")] public string Slug { get; set; } = "";
     [System.Text.Json.Serialization.JsonPropertyName("title")] public string Title { get; set; } = "";
-    [System.Text.Json.Serialization.JsonPropertyName("icon")] public string Icon { get; set; } = "";\n    [System.Text.Json.Serialization.JsonPropertyName("icon_path")] public string? IconPath { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("icon")] public string Icon { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("icon_path")] public string? IconPath { get; set; }
     [System.Text.Json.Serialization.JsonPropertyName("description")] public string Description { get; set; } = "";
     [System.Text.Json.Serialization.JsonPropertyName("is_enabled")] public bool IsEnabled { get; set; } = true;
     [System.Text.Json.Serialization.JsonPropertyName("is_published")] public bool IsPublished { get; set; }
