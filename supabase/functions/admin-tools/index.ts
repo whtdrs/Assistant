@@ -164,7 +164,7 @@ Deno.serve(async (req: Request) => {
     const id = typeof body.id === "string" && /^[0-9a-f-]{36}$/i.test(body.id) ? body.id : null;
     const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
     const title = typeof body.title === "string" ? body.title.trim() : "";
-    const icon = typeof body.icon === "string" ? body.icon.trim() : "";
+    const icon = typeof body.icon === "string" ? body.icon.trim() : "package";
     const iconPath = typeof body.icon_path === "string" ? body.icon_path : null;
     const description = typeof body.description === "string" ? body.description.trim() : "";
     const sortOrder = Number.isInteger(body.sort_order) ? Number(body.sort_order) : 100;
@@ -177,7 +177,7 @@ Deno.serve(async (req: Request) => {
       ? Number(body.archive_version) : 0;
     if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(slug) || title.length < 2 || title.length > 48
       || icon.length > 32 || description.length > 240
-      || (iconPath !== null && !/^[0-9a-f-]{36}\\/icon-[a-zA-Z0-9-]{20,40}\\.(png|jpg|jpeg|webp)$/i.test(iconPath))
+      || (iconPath !== null && !/^[0-9a-f-]{36}\/icon-[a-zA-Z0-9-]{20,40}\.(png|jpg|jpeg|webp)$/i.test(iconPath))
       || sortOrder < 0 || sortOrder > 10000
       || (archivePath !== null && (!archivePath.endsWith(".zip") || !archiveName || archiveName.length > 120
         || archiveSize === null || archiveSize < 1 || archiveSize > 52428800
@@ -193,11 +193,13 @@ Deno.serve(async (req: Request) => {
         return out(400, { error: "The ZIP archive must be uploaded before the tab is saved." });
     }
     let previousArchivePath: string | null = null;
+    let previousIconPath: string | null = null;
     if (id) {
       const { data: current, error: currentError } = await db.from("app_tabs")
-        .select("archive_path").eq("id", id).maybeSingle();
+        .select("archive_path,icon_path").eq("id", id).maybeSingle();
       if (currentError || !current) return out(404, { error: "Tab not found." });
       previousArchivePath = current.archive_path;
+      previousIconPath = current.icon_path;
     }
     const now = new Date().toISOString();
     const payload = {
@@ -219,6 +221,10 @@ Deno.serve(async (req: Request) => {
       const { error: cleanupError } = await db.storage.from("app-tab-archives").remove([previousArchivePath]);
       if (cleanupError) console.error("Previous tab archive cleanup failed:", cleanupError.message);
     }
+    if (previousIconPath && previousIconPath !== iconPath) {
+      const { error: cleanupError } = await db.storage.from("app-tab-archives").remove([previousIconPath]);
+      if (cleanupError) console.error("Previous tab icon cleanup failed:", cleanupError.message);
+    }
     await audit(caller.id, access.role, id ? "tab.updated" : "tab.created", null, ip,
       { tab_id: result.data.id, slug, title, published, has_archive: !!archivePath, archive_version: archiveVersion });
     return out(200, { success: true, id: result.data.id });
@@ -229,11 +235,12 @@ Deno.serve(async (req: Request) => {
     const id = typeof body.id === "string" && /^[0-9a-f-]{36}$/i.test(body.id) ? body.id : "";
     if (!id) return out(400, { error: "Invalid tab identifier." });
     const { data: tab, error: loadError } = await db.from("app_tabs")
-      .select("id,slug,archive_path").eq("id", id).maybeSingle();
+      .select("id,slug,archive_path,icon_path").eq("id", id).maybeSingle();
     if (loadError || !tab) return out(404, { error: "Tab not found." });
-    if (tab.archive_path) {
-      const { error: removeError } = await db.storage.from("app-tab-archives").remove([tab.archive_path]);
-      if (removeError) return out(500, { error: "Could not remove the tab archive." });
+    const objectsToRemove = [tab.archive_path, tab.icon_path].filter((value): value is string => !!value);
+    if (objectsToRemove.length) {
+      const { error: removeError } = await db.storage.from("app-tab-archives").remove(objectsToRemove);
+      if (removeError) return out(500, { error: "Could not remove tab files." });
     }
     const { error } = await db.from("app_tabs").delete().eq("id", id);
     if (error) return out(500, { error: "Could not delete tab." });
