@@ -423,6 +423,7 @@ public partial class HomeWindow : Window
     private async void GithubPrograms_Click(object sender, RoutedEventArgs e)
     {
         UpdateNavigationSelection(GithubProgramsNavigationButton);
+        await GithubProgramsPanelView.LoadAsync(_session);
         await NavigateToPanelAsync(GithubProgramsPanelView);
     }
 
