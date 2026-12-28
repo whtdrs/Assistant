@@ -308,7 +308,7 @@
                             <TextBlock Grid.Column="1" Text="GitHub / Программы" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0"/>
                         </Grid>
                     </Button>
-                    <ItemsControl x:Name="DynamicAppTabsNavigationHost" Margin="0" ItemsSource="{Binding PublishedAppTabs}">
+                    <ItemsControl x:Name="DynamicAppTabsNavigationHost" Margin="0">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Button Style="{StaticResource NavigationButtonStyle}" Click="DynamicAppTab_Click" Tag="{Binding Id}">
