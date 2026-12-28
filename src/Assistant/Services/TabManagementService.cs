@@ -65,7 +65,8 @@ public sealed class TabManagementService
             archive_path = tab.ArchivePath,
             archive_file_name = tab.ArchiveFileName,
             archive_size_bytes = tab.ArchiveSizeBytes,
-            archive_version = tab.ArchiveVersion
+            archive_version = tab.ArchiveVersion,
+            github_url = tab.GithubUrl
         }, ct);
 
     public Task<AdminActionResult> DeleteAsync(AuthSession session, string id, CancellationToken ct = default)
@@ -155,6 +156,7 @@ public sealed class AppTabRecord
     [System.Text.Json.Serialization.JsonPropertyName("icon")] public string Icon { get; set; } = "";
     [System.Text.Json.Serialization.JsonPropertyName("icon_path")] public string? IconPath { get; set; }
     [System.Text.Json.Serialization.JsonPropertyName("description")] public string Description { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("github_url")] public string? GithubUrl { get; set; }
     [System.Text.Json.Serialization.JsonPropertyName("is_enabled")] public bool IsEnabled { get; set; } = true;
     [System.Text.Json.Serialization.JsonPropertyName("is_published")] public bool IsPublished { get; set; }
     [System.Text.Json.Serialization.JsonPropertyName("sort_order")] public int SortOrder { get; set; } = 100;
