@@ -153,7 +153,7 @@
             <Setter Property="Height" Value="44"/><Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
             <Setter Property="Background" Value="#08060D"/><Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="12,0"/>
-            <Setter Property="FontFamily" Value="Segoe UI"/><Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/><Setter Property="FontSize" Value="14"/>
             <Setter Property="ItemContainerStyle"><Setter.Value>
                 <Style TargetType="{x:Type ComboBoxItem}">
                     <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
@@ -394,7 +394,7 @@
         <Style x:Key="VpnSectionTitle" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
             <Setter Property="FontFamily" Value="Segoe UI"/>
-            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
 
@@ -588,7 +588,7 @@
             <Setter Property="CaretBrush" Value="#C084FC"/>
             <Setter Property="BorderBrush" Value="#39264B"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="14"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
@@ -687,9 +687,9 @@
             </Grid.ColumnDefinitions>
             <StackPanel>
                 <TextBlock Text="VPN" Foreground="#F8F4FA"
-                           FontFamily="Segoe UI Semibold" FontSize="25"/>
+                           FontFamily="Segoe UI Semibold" FontSize="14"/>
                 <TextBlock Text="Защищённое подключение и управление серверами"
-                           Foreground="{StaticResource VpnMuted}" FontSize="13" Margin="0,5,0,0"/>
+                           Foreground="{StaticResource VpnMuted}" FontSize="14" Margin="0,5,0,0"/>
             </StackPanel>
             <Button Grid.Column="1" Width="42" Height="42" Margin="0,2,2,0"
                     Click="OpenVpnSettings_Click" ToolTip="Настройки VPN"
@@ -725,7 +725,7 @@
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Button.Template>
-                <TextBlock Text="⚙" FontFamily="Segoe UI Symbol" FontSize="20"/>
+                <TextBlock Text="⚙" FontFamily="Segoe UI Symbol" FontSize="14"/>
             </Button>
         </Grid>
 
@@ -866,11 +866,11 @@
                                                MaxWidth="520"
                                                MaxHeight="112"/>
                                     <TextBlock Text="НАЖМИТЕ ДЛЯ ПОДКЛЮЧЕНИЯ"
-                                               Foreground="#C78BFF" FontSize="9"
+                                               Foreground="#C78BFF" FontSize="12"
                                                FontWeight="SemiBold" Margin="0,12,0,0"
                                                HorizontalAlignment="Center"/>
                                     <TextBlock Text="{Binding ElementName=ServersList, Path=SelectedItem.DisplayName, TargetNullValue=Сервер не выбран}"
-                                               Foreground="#A99AB5" FontSize="10"
+                                               Foreground="#A99AB5" FontSize="12"
                                                Margin="6,7,6,0" MaxWidth="260"
                                                TextTrimming="CharacterEllipsis"
                                                HorizontalAlignment="Center"/>
@@ -892,9 +892,9 @@
                                     Visibility="Collapsed">
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="ВРЕМЯ СЕССИИ" Foreground="#C5A5DF"
-                                               FontSize="9" FontWeight="Bold"/>
+                                               FontSize="12" FontWeight="Bold"/>
                                     <TextBlock x:Name="ConnectionElapsedText"
-                                               Text="" Foreground="#F1E8FA" FontSize="13"
+                                               Text="" Foreground="#F1E8FA" FontSize="14"
                                                FontWeight="SemiBold" Margin="0,7,0,0"/>
                                 </StackPanel>
                             </Border>
@@ -903,9 +903,9 @@
                                     CornerRadius="12" Padding="12,11">
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="ПРОТОКОЛ" Foreground="#9B8AA8"
-                                               FontSize="9" FontWeight="Bold"/>
+                                               FontSize="12" FontWeight="Bold"/>
                                     <TextBlock Text="{Binding ElementName=ServersList, Path=SelectedItem.Protocol, TargetNullValue=—}"
-                                               Foreground="#F1E8FA" FontSize="13"
+                                               Foreground="#F1E8FA" FontSize="14"
                                                FontWeight="SemiBold" Margin="0,7,0,0"/>
                                 </StackPanel>
                             </Border>
@@ -914,9 +914,9 @@
                                     CornerRadius="12" Padding="12,11">
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="ДОСТУПНЫЕ УЗЛЫ" Foreground="#9B8AA8"
-                                               FontSize="9" FontWeight="Bold"/>
+                                               FontSize="12" FontWeight="Bold"/>
                                     <TextBlock Text="{Binding ElementName=ServersList, Path=Items.Count}"
-                                               Foreground="#F1E8FA" FontSize="13"
+                                               Foreground="#F1E8FA" FontSize="14"
                                                FontWeight="SemiBold" Margin="0,7,0,0"/>
                                 </StackPanel>
                             </Border>
@@ -925,9 +925,9 @@
                                     CornerRadius="12" Padding="12,11">
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="ПОДПИСКИ" Foreground="#9B8AA8"
-                                               FontSize="9" FontWeight="Bold"/>
+                                               FontSize="12" FontWeight="Bold"/>
                                     <TextBlock Text="{Binding ElementName=SubscriptionsList, Path=Items.Count}"
-                                               Foreground="#F1E8FA" FontSize="13"
+                                               Foreground="#F1E8FA" FontSize="14"
                                                FontWeight="SemiBold" Margin="0,7,0,0"/>
                                 </StackPanel>
                             </Border>
@@ -964,14 +964,14 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
                                         <TextBlock Text="ПОДКЛЮЧЕНИЯ" Foreground="#E9D5FF"
-                                                   FontSize="11" FontWeight="Bold"/>
+                                                   FontSize="12" FontWeight="Bold"/>
                                         <TextBlock Text="Профили и серверы в одном списке"
-                                                   Foreground="#A18EAF" FontSize="10" Margin="0,5,0,0"/>
+                                                   Foreground="#A18EAF" FontSize="12" Margin="0,5,0,0"/>
                                     </StackPanel>
                                     <Border Grid.Column="1" Background="#1B1028"
                                             CornerRadius="8" Padding="9,5" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding ElementName=ServersList, Path=Items.Count}"
-                                                   Foreground="#D8B4FE" FontSize="11" FontWeight="SemiBold"/>
+                                                   Foreground="#D8B4FE" FontSize="12" FontWeight="SemiBold"/>
                                     </Border>
                                 </Grid>
                                 <Grid Margin="0,0,0,12">
@@ -982,7 +982,7 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBox x:Name="VpnServerSearchInput" Height="38"
                                              Style="{StaticResource VpnInput}" Padding="11,7"
-                                             VerticalContentAlignment="Center" FontSize="11"
+                                             VerticalContentAlignment="Center" FontSize="12"
                                              ToolTip="Поиск сервера или профиля"
                                              TextChanged="VpnServerSearchInput_TextChanged"/>
                                     <Button x:Name="PingServersButton" Grid.Column="2"
@@ -1031,11 +1031,11 @@
                                                             <TextBlock Text="{Binding Name}" Foreground="#F5EFFA"
                                                                        FontSize="14" FontWeight="SemiBold"/>
                                                             <TextBlock Text="{Binding Format}" Foreground="#C4B5D0"
-                                                                       FontSize="11" Margin="0,3,0,0"/>
+                                                                       FontSize="12" Margin="0,3,0,0"/>
                                                             <TextBlock Text="{Binding ServerCountLabel}" Foreground="#C4A0E8"
-                                                                       FontSize="11" Margin="0,4,0,0"/>
+                                                                       FontSize="12" Margin="0,4,0,0"/>
                                                             <TextBlock Text="{Binding LastUpdatedLabel}" Foreground="#A99AB5"
-                                                                       FontSize="10" Margin="0,3,0,0"/>
+                                                                       FontSize="12" Margin="0,3,0,0"/>
                                                             <Grid Margin="0,8,0,0">
                                                                 <Grid.ColumnDefinitions>
                                                                     <ColumnDefinition Width="*"/>
@@ -1064,7 +1064,7 @@
                                                                                      Foreground="#9B55F5"
                                                                                      BorderThickness="0"/>
                                                                         <TextBlock Text="{Binding TrafficUsageCompactLabel}"
-                                                                                   Foreground="#E9D5FF" FontSize="10"
+                                                                                   Foreground="#E9D5FF" FontSize="12"
                                                                                    FontWeight="SemiBold"
                                                                                    VerticalAlignment="Center"
                                                                                    HorizontalAlignment="Center"/>
@@ -1072,7 +1072,7 @@
                                                                 </Border>
                                                                 <TextBlock Grid.Column="1"
                                                                            Text="{Binding ExpiresCompactLabel}"
-                                                                           Foreground="#C4B5D0" FontSize="10"
+                                                                           Foreground="#C4B5D0" FontSize="12"
                                                                            VerticalAlignment="Center"
                                                                            Margin="9,0,0,0">
                                                                     <TextBlock.Style>
@@ -1088,7 +1088,7 @@
                                                                 </TextBlock>
                                                             </Grid>
                                                             <TextBlock Text="{Binding ImportedRoutingRulesLabel}" Foreground="#A78BFA"
-                                                                       FontSize="8" Margin="0,3,0,0">
+                                                                       FontSize="12" Margin="0,3,0,0">
                                                                 <TextBlock.Style>
                                                                     <Style TargetType="{x:Type TextBlock}">
                                                                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -1104,7 +1104,7 @@
                                                         <Button Grid.Column="3" Content="⋯" Tag="{Binding Id}"
                                                                 Width="34" Height="34" Padding="0"
                                                                 Style="{StaticResource VpnSecondaryButton}"
-                                                                FontSize="19" ToolTip="Действия с подпиской"
+                                                                FontSize="14" ToolTip="Действия с подпиской"
                                                                 Click="SubscriptionMenu_Click">
                                                             <Button.ContextMenu>
                                                                 <ContextMenu>
@@ -1126,7 +1126,7 @@
 
                                                         <Expander.Header>
                                                             <TextBlock Text="СЕРВЕРЫ ПОДПИСКИ"
-                                                                       Foreground="#D8B4FE" FontSize="11"
+                                                                       Foreground="#D8B4FE" FontSize="12"
                                                                        FontWeight="SemiBold"/>
                                                         </Expander.Header>
                                                         <ItemsControl ItemsSource="{Binding Servers}">
@@ -1156,7 +1156,7 @@
                                     </ListBox.ItemTemplate>
                                 </ListBox>
                                 <TextBlock x:Name="EmptySubscriptionsText" Text="Подписок пока нет."
-                                           Foreground="#A18EAF" FontSize="10" TextWrapping="Wrap"
+                                           Foreground="#A18EAF" FontSize="12" TextWrapping="Wrap"
                                            Margin="2,10,2,0"/>
                                 <ListBox x:Name="ServersList" Visibility="Collapsed"
                                          Style="{StaticResource VpnListBox}"
@@ -1178,7 +1178,7 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
                                 <TextBlock Text="ДОБАВИТЬ ПОДПИСКУ"
-                                           Foreground="#E9D5FF" FontSize="10"
+                                           Foreground="#E9D5FF" FontSize="12"
                                            FontWeight="Bold"/>
                                 <TextBox x:Name="SubscriptionInput" Grid.Row="1"
                                          Style="{StaticResource VpnInput}" Height="40"
@@ -1228,7 +1228,7 @@
                                     </Button>
                                 </Grid>
                                 <TextBlock x:Name="SubscriptionStatusText" Grid.Row="4"
-                                           Foreground="#C4A0E8" FontSize="9"
+                                           Foreground="#C4A0E8" FontSize="12"
                                            TextWrapping="Wrap" Margin="0,7,0,0"/>
                             </Grid>
                         </Border>
@@ -1236,7 +1236,7 @@
                 </Border>
                 <TextBlock Grid.Row="2" Grid.ColumnSpan="3"
                            Text="Подписки хранятся локально и защищаются Windows DPAPI."
-                           Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="3,12,0,4"/>
+                           Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="3,12,0,4"/>
             </Grid>
         </ScrollViewer>
         <Grid x:Name="VpnSettingsView" Grid.RowSpan="3" Visibility="Collapsed"
@@ -1249,20 +1249,20 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <Button Style="{StaticResource VpnSettingsBackButton}" Click="CloseVpnSettings_Click" ToolTip="Вернуться к VPN">
-                            <TextBlock Text="‹" FontSize="28" Margin="0,-5,0,0"/>
+                            <TextBlock Text="‹" FontSize="14" Margin="0,-5,0,0"/>
                         </Button>
                         <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
                             <TextBlock Text="Настройки VPN" Foreground="{StaticResource TextPrimaryBrush}"
-                                       FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="24"/>
+                                       FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="14"/>
                             <TextBlock Text="Управление подключением, безопасностью и поведением VPN"
-                                       Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" Margin="0,5,0,0"/>
+                                       Foreground="{StaticResource TextSecondaryBrush}" FontSize="14" Margin="0,5,0,0"/>
                         </StackPanel>
                     </Grid>
 
                     <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="ПОДКЛЮЧЕНИЕ" Foreground="#C084FC"
-                                       FontSize="11" FontWeight="Bold" Margin="0,0,0,16"/>
+                                       FontSize="12" FontWeight="Bold" Margin="0,0,0,16"/>
                             <Grid Margin="0,0,0,14">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -1291,7 +1291,7 @@
                                     <TextBlock Text="Повторное подключение"
                                                Style="{StaticResource VpnSectionTitle}"/>
                                     <TextBlock Text="Если соединение оборвётся, Assistant будет повторять попытки подключения к последнему серверу с увеличивающимися интервалами. Попытки продолжаются, пока связь не восстановится или вы не отключите эту настройку."
-                                               Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                               Foreground="{StaticResource VpnMuted}" FontSize="12"
                                                TextWrapping="Wrap" Margin="0,4,12,0"/>
                                 </StackPanel>
                                 <CheckBox Style="{StaticResource VpnSettingsToggle}" x:Name="AutoReconnectCheckBox" Grid.Column="1"
@@ -1305,7 +1305,7 @@
                     <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="ОБНОВЛЕНИЕ ПОДПИСОК" Foreground="#C084FC"
-                                       FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
+                                       FontSize="12" FontWeight="Bold" Margin="0,0,0,14"/>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -1315,7 +1315,7 @@
                                     <TextBlock Text="Автоматически обновлять подписки"
                                                Style="{StaticResource VpnSectionTitle}"/>
                                     <TextBlock Text="Assistant будет обновлять источники по выбранному интервалу, когда приложение запущено."
-                                               Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                               Foreground="{StaticResource VpnMuted}" FontSize="12"
                                                TextWrapping="Wrap" Margin="0,4,12,0"/>
                                 </StackPanel>
                                 <CheckBox Style="{StaticResource VpnSettingsToggle}"
@@ -1332,7 +1332,7 @@
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Интервал обновления" Style="{StaticResource VpnSectionTitle}"/>
                                     <TextBlock Text="Отсчёт ведётся отдельно от времени последнего успешного обновления."
-                                               Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                               Foreground="{StaticResource VpnMuted}" FontSize="12"
                                                TextWrapping="Wrap" Margin="0,4,12,0"/>
                                 </StackPanel>
                                 <ComboBox x:Name="SubscriptionUpdateIntervalCombo"
@@ -1348,17 +1348,17 @@
                             </Grid>
                             <TextBlock x:Name="AutoUpdateStatusText"
                                        Foreground="{StaticResource TextSecondaryBrush}"
-                                       FontSize="11" Margin="0,10,0,0" TextWrapping="Wrap"/>
+                                       FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
 
                     <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="СЕТЕВОЙ ДВИЖОК" Foreground="#C084FC"
-                                       FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
+                                       FontSize="12" FontWeight="Bold" Margin="0,0,0,14"/>
                             <TextBlock Text="Движок подключения" Style="{StaticResource VpnSectionTitle}"/>
                             <TextBlock Text="Выберите сетевое ядро. Автоматический режим подбирает совместимое ядро по типу сервера."
-                                       Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                       Foreground="{StaticResource VpnMuted}" FontSize="12"
                                        TextWrapping="Wrap" Margin="0,4,0,10"/>
                             <ComboBox x:Name="VpnEngineModeCombo" Style="{StaticResource VpnSettingsComboBox}"
                                       SelectedValuePath="Tag" SelectionChanged="VpnEngineModeCombo_SelectionChanged">
@@ -1368,17 +1368,17 @@
                             </ComboBox>
                             <TextBlock x:Name="VpnEngineModeStatusText"
                                        Text="Движок будет применён при следующем подключении."
-                                       Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,8,0,0"/>
+                                       Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,8,0,0"/>
                         </StackPanel>
                     </Border>
 
                     <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="СЕТЬ И DNS" Foreground="#C084FC"
-                                       FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
+                                       FontSize="12" FontWeight="Bold" Margin="0,0,0,14"/>
                             <TextBlock Text="DNS-сервер" Style="{StaticResource VpnSectionTitle}"/>
                             <TextBlock Text="Выберите DNS-профиль или задайте собственные IP-адреса. DNS-запросы направляются через выбранный сервер в соответствии с маршрутом VPN."
-                                       Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                       Foreground="{StaticResource VpnMuted}" FontSize="12"
                                        TextWrapping="Wrap" Margin="0,4,0,10"/>
                             <ComboBox x:Name="DnsProfileCombo" Style="{StaticResource VpnSettingsComboBox}" SelectedValuePath="Tag" SelectedIndex="1" SelectionChanged="DnsProfileCombo_SelectionChanged">
                                 <ComboBoxItem Content="Публичные DNS Windows" Tag="system"/>
@@ -1389,22 +1389,22 @@
                             </ComboBox>
                             <StackPanel x:Name="CustomDnsEditorPanel" Visibility="Collapsed" Margin="0,10,0,0">
                                 <TextBlock Text="Адреса DNS-серверов" Foreground="{StaticResource VpnMuted}"
-                                           FontSize="11" Margin="0,0,0,6"/>
+                                           FontSize="12" Margin="0,0,0,6"/>
                                 <TextBox x:Name="CustomDnsAddressesTextBox" Height="42"
-                                         Padding="12,9" FontSize="13"
+                                         Padding="12,9" FontSize="14"
                                          Background="#08060D" Foreground="{StaticResource VpnText}"
                                          BorderBrush="{StaticResource VpnStroke}" BorderThickness="1"
                                          CaretBrush="#C084FC" SelectionBrush="#6D28D9"
                                          ToolTip="Например: 192.168.1.1 или 10.0.0.53"/>
                                 <TextBlock Text="Укажите 1–4 IP-адреса через запятую. Поддерживаются IPv4 и IPv6, включая приватные адреса локальной сети. DNS должен быть доступен через VPN-маршрут."
-                                           Foreground="{StaticResource VpnMuted}" FontSize="10"
+                                           Foreground="{StaticResource VpnMuted}" FontSize="12"
                                            TextWrapping="Wrap" Margin="0,6,0,8"/>
                                 <Button Content="Сохранить DNS" Style="{StaticResource VpnSecondaryButton}"
                                         HorizontalAlignment="Left" Click="ApplyCustomDns_Click"/>
                             </StackPanel>
                             <TextBlock x:Name="DnsSettingsStatusText"
                                        Text="Профиль применяется при следующем подключении VPN."
-                                       Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,8,0,0"/>
+                                       Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,8,0,0"/>
                             <Button x:Name="ApplyDnsNowButton"
                                     Content="Переподключить с новым DNS"
                                     Style="{StaticResource VpnSecondaryButton}"
@@ -1418,7 +1418,7 @@
                     <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="ЗАЩИТА СОЕДИНЕНИЯ" Foreground="#C084FC"
-                                       FontSize="10" FontWeight="Bold" Margin="0,0,0,14"/>
+                                       FontSize="12" FontWeight="Bold" Margin="0,0,0,14"/>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -1427,7 +1427,7 @@
                                 <StackPanel>
                                     <TextBlock Text="Kill Switch" Style="{StaticResource VpnSectionTitle}"/>
                                     <TextBlock Text="Блокирует внешний сетевой трафик, если VPN-туннель теряется или движок аварийно завершается."
-                                               Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                               Foreground="{StaticResource VpnMuted}" FontSize="12"
                                                TextWrapping="Wrap" Margin="0,4,12,0"/>
                                 </StackPanel>
                                 <CheckBox Style="{StaticResource VpnSettingsToggle}" x:Name="KillSwitchCheckBox" Grid.Column="1"
@@ -1446,11 +1446,11 @@
                     <Border Style="{StaticResource VpnCard}" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="ПОДПИСКИ И ПРОФИЛИ" Foreground="#C084FC"
-                                       FontSize="10" FontWeight="Bold" Margin="0,0,0,8"/>
+                                       FontSize="12" FontWeight="Bold" Margin="0,0,0,8"/>
                             <TextBlock Text="Управление подписками"
                                        Style="{StaticResource VpnSectionTitle}"/>
                             <TextBlock Text="Добавление, обновление и удаление профилей доступно на главном экране VPN."
-                                       Foreground="{StaticResource VpnMuted}" FontSize="11"
+                                       Foreground="{StaticResource VpnMuted}" FontSize="12"
                                        TextWrapping="Wrap" Margin="0,4,0,0"/>
                             <Button Content="Перейти к подпискам" Style="{StaticResource VpnSecondaryButton}"
                                     HorizontalAlignment="Left" Margin="0,14,0,0"
@@ -1458,7 +1458,7 @@
                         </StackPanel>
                     </Border>
                     <TextBlock Text="Настройки, которые ещё не подключены к VPN-движку, намеренно отключены — они не имитируют работу."
-                               Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" TextWrapping="Wrap"
+                               Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap"
                                Margin="3,0,3,12"/>
                 </StackPanel>
             </ScrollViewer>

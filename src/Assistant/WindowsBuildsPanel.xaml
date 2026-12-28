@@ -15,7 +15,7 @@
             <Setter Property="Background" Value="#7C3AED"/>
             <Setter Property="Foreground" Value="#FFFFFF"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -63,7 +63,7 @@
             <Setter Property="Foreground" Value="#A99BB4"/>
             <Setter Property="BorderBrush" Value="#30243B"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -101,7 +101,7 @@
             </Setter>
         </Style>
         <DataTemplate x:Key="BuildCardTemplate">
-            <Border Width="320" Background="#1A0B26" BorderBrush="#30203D" BorderThickness="1"
+            <Border MinWidth="260" MaxWidth="320" Background="#1A0B26" BorderBrush="#30203D" BorderThickness="1"
                     CornerRadius="13" Padding="13" Margin="0,0,12,14"
                     Cursor="Hand" MouseLeftButtonUp="BuildCard_Click"
                     MouseEnter="BuildCard_MouseEnter" MouseLeave="BuildCard_MouseLeave">
@@ -123,14 +123,14 @@
                                 Padding="10,5" HorizontalAlignment="Right"
                                 VerticalAlignment="Top" Margin="0,9,9,0">
                             <TextBlock Text="СКОРО" Foreground="White"
-                                       FontSize="10" FontWeight="Bold"/>
+                                       FontSize="12" FontWeight="Bold"/>
                         </Border>
                     </Grid>
                     <TextBlock Text="{Binding Title}" Foreground="#F8F3FC"
                                FontSize="14" FontWeight="Bold" TextWrapping="Wrap"
                                Margin="1,0,1,7"/>
                     <TextBlock Text="{Binding Description}" Foreground="#D0C4D8"
-                               FontSize="12" TextWrapping="Wrap" MaxHeight="58"
+                               FontSize="12" TextWrapping="Wrap"
                                Margin="1,0,1,2"/>
                 </StackPanel>
             </Border>
@@ -158,13 +158,13 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="Сборки Windows" Foreground="#F5EFFA"
-                               FontFamily="Segoe UI Semibold" FontSize="28"/>
+                               FontFamily="Segoe UI Semibold" FontSize="14"/>
                     <TextBlock Text="Каталог MakuOS от Adderly · актуальные версии, планы и архив"
                                Foreground="#9D91A8" FontSize="12" Margin="0,7,0,0"/>
                 </StackPanel>
                 <WrapPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
                     <Button x:Name="ReinstallVideoButton" Content="Как переустановить Windows без флешки?  ▾"
-                            Style="{StaticResource BuildSecondaryButton}" Height="36" Padding="14,0"
+                            Style="{StaticResource BuildSecondaryButton}" MinHeight="34" Padding="12,5"
                             Margin="0,0,7,0" Background="#E32636" BorderBrush="#FF4654"
                             Foreground="#FFFFFF" FontWeight="SemiBold"
                             Click="PlayReinstallVideo_Click"/>
@@ -185,17 +185,17 @@
                     <wv2:WebView2 x:Name="VideoPlayer" Height="390"
                                   HorizontalAlignment="Stretch" DefaultBackgroundColor="#09070D"/>
                     <TextBlock x:Name="VideoPlayerStatus" Foreground="#A99BB4"
-                               FontSize="10" Margin="2,8,2,0" TextWrapping="Wrap"/>
+                               FontSize="12" Margin="2,8,2,0" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
-            <TextBlock x:Name="CatalogUpdatedText" Foreground="#74687D" FontSize="9"
+            <TextBlock x:Name="CatalogUpdatedText" Foreground="#74687D" FontSize="12"
                        HorizontalAlignment="Right" Margin="0,-14,2,12"/>
 
             <StackPanel Margin="0,0,0,24">
                 <TextBlock Text="Основные сборки на Pro редакции" Foreground="#F5EFFA"
-                           FontSize="21" FontWeight="Bold" HorizontalAlignment="Center"/>
+                           FontSize="14" FontWeight="Bold" HorizontalAlignment="Center"/>
                 <TextBlock Text="Актуальные версии Windows" Foreground="#9D91A8"
-                           FontSize="11" Margin="0,5,0,14" HorizontalAlignment="Center"/>
+                           FontSize="12" Margin="0,5,0,14" HorizontalAlignment="Center"/>
                 <ItemsControl x:Name="CurrentBuildsItemsControl" ItemTemplate="{StaticResource BuildCardTemplate}">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Center"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 </ItemsControl>
@@ -203,7 +203,7 @@
 
             <StackPanel Margin="0,0,0,24">
                 <TextBlock Text="В планах на 2027 год" Foreground="#F5EFFA"
-                           FontSize="21" FontWeight="Bold" HorizontalAlignment="Center"
+                           FontSize="14" FontWeight="Bold" HorizontalAlignment="Center"
                            Margin="0,0,0,16"/>
                 <ItemsControl x:Name="PlannedBuildsItemsControl" ItemTemplate="{StaticResource BuildCardTemplate}">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Center"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -212,7 +212,7 @@
 
             <StackPanel Margin="0,0,0,24">
                 <TextBlock Text="Архив старых сборок" Foreground="#F5EFFA"
-                           FontSize="19" FontWeight="Bold" HorizontalAlignment="Center"
+                           FontSize="14" FontWeight="Bold" HorizontalAlignment="Center"
                            Margin="0,0,0,14"/>
                 <ItemsControl x:Name="ArchiveBuildsItemsControl" ItemTemplate="{StaticResource BuildCardTemplate}">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Center"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -227,12 +227,12 @@
                        Visibility="Collapsed"/>
             <StackPanel x:Name="DownloadsSection" Visibility="Collapsed" Margin="0,12,0,12">
                 <TextBlock Text="Ссылки загрузки" Foreground="#F5EFFA"
-                           FontSize="15" FontWeight="SemiBold" Margin="2,0,0,9"/>
+                           FontSize="14" FontWeight="SemiBold" Margin="2,0,0,9"/>
                 <ItemsControl x:Name="DownloadsItemsControl" ItemTemplate="{StaticResource DownloadTemplate}">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 </ItemsControl>
             </StackPanel>
-            <TextBlock x:Name="CatalogStatusText" Foreground="#8D7B9B" FontSize="10"
+            <TextBlock x:Name="CatalogStatusText" Foreground="#8D7B9B" FontSize="12"
                        TextWrapping="Wrap" Margin="2,14,0,20"/>
         </StackPanel>
     </ScrollViewer>

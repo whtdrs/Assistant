@@ -8,6 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Assistant</RootNamespace>
     <AssemblyName>Assistant</AssemblyName>
+    <ApplicationIcon>Assets\Assistant.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
@@ -83,9 +84,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Resource Include="Assets\Assistant.ico" />
     <Resource Include="Assets\BrowserIcons\*.png" />
     <Resource Include="Assets\ProgramIcons\*.png" />
     <Resource Include="Assets\ProgramIcons\*.ico" />
+    <Resource Include="Assets\ProgramIcons\*.jpg" />
   </ItemGroup>
 
   <ItemGroup>

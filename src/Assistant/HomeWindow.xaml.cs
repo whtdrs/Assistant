@@ -35,6 +35,10 @@ public partial class HomeWindow : Window
     private readonly Queue<double> _ramHistory = new();
     private UIElement? _activeContentPanel;
     private CancellationTokenSource? _navigationTransition;
+    private readonly AdminToolsService _adminToolsService = new();
+    private AdminPanel? _adminPanel;
+    private readonly string _presenceSessionId = Guid.NewGuid().ToString();
+    private readonly DispatcherTimer _presenceTimer = new() { Interval = TimeSpan.FromSeconds(30) };
 
     public HomeWindow(AuthSession session)
     {
@@ -46,6 +50,7 @@ public partial class HomeWindow : Window
         SidebarAvatarFallbackText.Text = GetAvatarInitials(session.Username);
         SettingsAvatarFallbackText.Text = GetAvatarInitials(session.Username);
         Loaded += HomeWindow_Loaded;
+        _presenceTimer.Tick += PresenceTimer_Tick;
         Closing += HomeWindow_Closing;
         DashboardPanel.IsVisibleChanged += DashboardPanel_IsVisibleChanged;
     }
@@ -80,17 +85,37 @@ public partial class HomeWindow : Window
         }), DispatcherPriority.Background);
     }
 
-    private void HomeWindow_Loaded(object sender, RoutedEventArgs e)
+    private async void HomeWindow_Loaded(object sender, RoutedEventArgs e)
     {
+        if (_session.MustChangePassword)
+        {
+            var passwordDialog = new PasswordChangeDialog(async password =>
+            {
+                await EnsureFreshSessionAsync();
+                await _authService.ChangePasswordAsync(_session, password);
+                _session = _session with { MustChangePassword = false };
+                AuthSessionStore.Save(_session);
+            }) { Owner = this };
+
+            if (passwordDialog.ShowDialog() != true)
+            {
+                AuthSessionStore.Clear();
+                Close();
+                return;
+            }
+        }
+
         PlayLogoGlitchOnce();
         PlayWelcomeSequence();
         StartHardwareMonitoring();
         _ = LoadAvatarAsync();
+        _ = InitializeAdminAccessAsync();
     }
 
     private void StopBackgroundAnimations()
     {
         _sensorTimer.Stop();
+        _presenceTimer.Stop();
         StopWelcomeAnimations();
         CancelContentCardEntrance();
 
@@ -100,7 +125,7 @@ public partial class HomeWindow : Window
 
         foreach (var panel in new UIElement[]
         {
-            DashboardPanel, SettingsPanel, ForNewWindowsPanelView, WindowsBuildsPanelView, WindowsSettingsPanelView, VpnPanelView
+            DashboardPanel, SettingsPanel, ForNewWindowsPanelView, WindowsBuildsPanelView, WindowsSettingsPanelView, VpnPanelView, GithubProgramsPanelView, AdminPanelHost
         })
         {
             panel.BeginAnimation(UIElement.OpacityProperty, null);
@@ -275,6 +300,95 @@ public partial class HomeWindow : Window
         AuthSessionStore.Save(_session);
     }
 
+    private async Task InitializeAdminAccessAsync()
+    {
+        try
+        {
+            await EnsureFreshSessionAsync();
+            var access = await _adminToolsService.GetAccessAsync(_session);
+            ApplySidebarRoleAppearance(access.Role);
+
+            if (access.IsBanned)
+            {
+                AuthSessionStore.Clear();
+                MessageBox.Show("Аккаунт заблокирован.", "Assistant", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Close();
+                return;
+            }
+
+            if (access.Role == "admin" || access.Permissions.Values.Any(value => value))
+            {
+                AdminNavigationButton.Visibility = Visibility.Visible;
+                _adminPanel = new AdminPanel(() => _session);
+                AdminPanelHost.Content = _adminPanel;
+            }
+
+            await SendPresenceHeartbeatAsync();
+            _presenceTimer.Start();
+        }
+        catch (Exception ex)
+        {
+            // Keep privileged navigation fail-closed, but expose the reason so access failures can be diagnosed.
+            AdminNavigationButton.Visibility = Visibility.Collapsed;
+            MessageBox.Show(
+                $"Не удалось проверить права доступа к админке. Вкладка скрыта.\\n\\nДетали: {ex.Message}",
+                "Assistant — проверка доступа",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+    private void ApplySidebarRoleAppearance(string? role)
+    {
+        var normalizedRole = role?.Trim().ToLowerInvariant();
+
+        var (color, glowColor, glowOpacity) = normalizedRole switch
+        {
+            "admin" => (Color.FromRgb(255, 102, 122), Color.FromRgb(255, 54, 82), 0.72),
+            "moderator" => (Color.FromRgb(118, 213, 239), Color.FromRgb(65, 190, 225), 0.62),
+            _ => (Color.FromRgb(245, 239, 250), Colors.Transparent, 0d)
+        };
+
+        SidebarUsernameText.Foreground = new SolidColorBrush(color);
+        SidebarUsernameText.Effect = glowOpacity > 0
+            ? new System.Windows.Media.Effects.DropShadowEffect
+            {
+                Color = glowColor,
+                BlurRadius = 13,
+                ShadowDepth = 0,
+                Opacity = glowOpacity,
+                RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance
+            }
+            : null;
+    }
+
+    private async void PresenceTimer_Tick(object? sender, EventArgs e)
+    {
+        try { await SendPresenceHeartbeatAsync(); }
+        catch { /* The next heartbeat will retry. */ }
+    }
+
+    private async Task SendPresenceHeartbeatAsync()
+    {
+        await EnsureFreshSessionAsync();
+        await _adminToolsService.HeartbeatAsync(
+            _session,
+            _presenceSessionId,
+            "1.0",
+            Environment.MachineName);
+    }
+
+    private async void Admin_Click(object sender, RoutedEventArgs e)
+    {
+        if (_adminPanel is null || AdminNavigationButton.Visibility != Visibility.Visible)
+            return;
+
+        UpdateNavigationSelection(AdminNavigationButton);
+        await NavigateToPanelAsync(AdminPanelHost);
+        try { await _adminPanel.InitializeAsync(); }
+        catch (Exception exception) { MessageBox.Show(exception.Message, "Админка", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
     private async void Dashboard_Click(object sender, RoutedEventArgs e)
     {
         UpdateNavigationSelection(DashboardNavigationButton);
@@ -306,6 +420,12 @@ public partial class HomeWindow : Window
         await NavigateToPanelAsync(VpnPanelView);
     }
 
+    private async void GithubPrograms_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateNavigationSelection(GithubProgramsNavigationButton);
+        await NavigateToPanelAsync(GithubProgramsPanelView);
+    }
+
     private async void Settings_Click(object sender, RoutedEventArgs e)
     {
         var openingSettings = _activeContentPanel != SettingsPanel;
@@ -330,7 +450,7 @@ public partial class HomeWindow : Window
         var activeForeground = Color.FromRgb(233, 213, 255);
         var inactiveForeground = Color.FromRgb(191, 180, 201);
 
-        foreach (var button in new[] { DashboardNavigationButton, ForNewWindowsNavigationButton, WindowsBuildsNavigationButton, WindowsSettingsNavigationButton, VpnNavigationButton })
+        foreach (var button in new[] { DashboardNavigationButton, ForNewWindowsNavigationButton, WindowsBuildsNavigationButton, WindowsSettingsNavigationButton, VpnNavigationButton, GithubProgramsNavigationButton, AdminNavigationButton })
         {
             var isSelected = ReferenceEquals(button, selectedButton);
             AnimateNavigationBrush(button, Control.BackgroundProperty,
@@ -364,7 +484,7 @@ public partial class HomeWindow : Window
         // starting any other navigation so hidden cards never keep animating.
         CancelContentCardEntrance();
 
-        UIElement[] panels = [DashboardPanel, SettingsPanel, ForNewWindowsPanelView, WindowsBuildsPanelView, WindowsSettingsPanelView, VpnPanelView];
+        UIElement[] panels = [DashboardPanel, SettingsPanel, ForNewWindowsPanelView, WindowsBuildsPanelView, WindowsSettingsPanelView, VpnPanelView, GithubProgramsPanelView, AdminPanelHost];
         var states = panels.ToDictionary(panel => panel, panel => new
         {
             Visible = panel.Visibility == Visibility.Visible,

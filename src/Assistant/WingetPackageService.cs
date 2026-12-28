@@ -23,7 +23,11 @@ public sealed record WingetPackage(
     string IconLabel = "",
     string IconBackgroundColor = "Transparent",
     bool HasTextIcon = false,
-    string Section = "");
+    string Section = "",
+    string OfficialUrl = "")
+{
+    public bool IsExternalLink => !string.IsNullOrWhiteSpace(OfficialUrl);
+}
 
 public sealed class WingetPackageService
 {
@@ -90,6 +94,23 @@ public sealed class WingetPackageService
         new("ASP.NET Core Runtime 11", "Среда выполнения для веб-приложений и сервисов на ASP.NET Core 11. Не требуется обычным настольным программам.", "Microsoft.DotNet.AspNetCore.11", "Библиотеки", "", 40, false, false, false, "", "#FFFFFF", "ASP.NET", "#512BD4", true, "Совместимость и дополнительные среды"),
         new("ASP.NET Core Runtime 10", "Среда выполнения для веб-приложений и сервисов на ASP.NET Core 10. Не требуется обычным настольным программам.", "Microsoft.DotNet.AspNetCore.10", "Библиотеки", "", 40, false, false, false, "", "#FFFFFF", "ASP.NET", "#512BD4", true, "Совместимость и дополнительные среды"),
         new(".NET Framework 3.5", "Компонент совместимости для старых программ и игр. Способ установки автоматически выбирается по версии Windows.", "Assistant.DotNetFramework35", "Библиотеки", "", 40, false, false, false, "", "#FFFFFF", ".NET", "#512BD4", true, "Совместимость и дополнительные среды"),
+        new("Logitech G HUB", "Настройка игровых мышей, клавиатур и гарнитур Logitech G: DPI, кнопки, макросы, профили и LIGHTSYNC.", "Logitech.GHUB", "Софты", "pack://application:,,,/Assets/ProgramIcons/logitech.jpg", 40),
+        new("Logi Options+", "Настройка офисных мышей и клавиатур Logitech: назначение кнопок, жесты, прокрутка и рабочие профили.", "Logitech.OptionsPlus", "Софты", "pack://application:,,,/Assets/ProgramIcons/logi-options-plus.png", 40),
+                new("Logitech Onboard Memory Manager", "Настройка совместимых игровых мышей Logitech G с сохранением DPI, частоты опроса и профилей во встроенной памяти устройства.", "Logitech.OnboardMemoryManager", "Софты", "pack://application:,,,/Assets/ProgramIcons/logitech.jpg", 56, false, false, false, "", "#FFFFFF", "", "Transparent", false, "Периферия и конфигураторы"),
+                new("Logitech Gaming Software", "Предыдущее ПО Logitech для старых совместимых игровых мышей, клавиатур и гарнитур. Используйте только если устройство не поддерживается G HUB.", "Logitech.LGS", "Софты", "pack://application:,,,/Assets/ProgramIcons/logitech.jpg", 56, false, false, false, "", "#FFFFFF", "", "Transparent", false, "Периферия и конфигураторы"),
+        new("Razer Synapse 4", "Настройка устройств Razer: переназначение кнопок, макросы, DPI, частота опроса и подсветка Chroma RGB.", "RazerInc.RazerInstaller.Synapse4", "Софты", "pack://application:,,,/Assets/ProgramIcons/razer-synapse-4.png", 40),
+        new("SteelSeries GG", "Управление мышами и клавиатурами SteelSeries: Engine, макросы, профили, подсветка и настройки устройств.", "SteelSeries.GG", "Софты", "pack://application:,,,/Assets/ProgramIcons/steelseries-gg.png", 40, false, false, false, "", "#FFFFFF", "SS", "#D7A928", true),
+        new("Corsair iCUE 5", "Настройка клавиатур и мышей Corsair: макросы, переназначение клавиш, профили и RGB-подсветка.", "Corsair.iCUE.5", "Софты", "pack://application:,,,/Assets/ProgramIcons/corsair-icue.png", 40),
+                new("HyperX NGENUITY", "Современная программа HyperX для настройки совместимых мышей, клавиатур, гарнитур и подсветки. На официальной странице выберите загрузку NGENUITY.", "External.HyperX.NGENUITY", "Софты", "pack://application:,,,/Assets/ProgramIcons/hyperx-ngenuity.jpg", 56, false, false, false, "", "#FFFFFF", "", "Transparent", false, "Периферия и конфигураторы", "https://hyperx.com/pages/ngenuity"),
+                new("HyperX NGENUITY Legacy", "Предыдущая версия HyperX NGENUITY (2020–2025) для старых совместимых устройств. Не устанавливайте одновременно с новой версией.", "External.HyperX.NGENUITY.Legacy", "Софты", "pack://application:,,,/Assets/ProgramIcons/hyperx-ngenuity.jpg", 56, false, false, false, "", "#FFFFFF", "", "Transparent", false, "Периферия и конфигураторы", "https://hyperx.com/pages/ngenuity"),
+                new("Glorious CORE", "Настройка совместимых устройств Glorious: RGB, макросы, назначение клавиш, DPI и частота опроса.", "External.Glorious.CORE", "Софты", "pack://application:,,,/Assets/ProgramIcons/glorious-core.jpg", 56, false, false, false, "", "#FFFFFF", "", "Transparent", false, "Периферия и конфигураторы", "https://www.gloriousgaming.com/pages/software"),
+                new("Bloody 7", "Фирменная утилита Bloody 7 для совместимых устройств A4Tech/Bloody. На официальной странице выберите модель устройства и соответствующую версию ПО.", "External.Bloody.Bloody7", "Софты", "pack://application:,,,/Assets/ProgramIcons/bloody-7.jpg", 56, false, false, false, "", "#FFFFFF", "", "Transparent", false, "Периферия и конфигураторы", "https://www.bloody.com/en/download.php"),
+                new("Lunacy", "Открывает конфигуратор Lunacy в браузере. Это веб-сервис, установка настольной программы не выполняется.", "External.Lunacy.Configurator", "Софты", "pack://application:,,,/Assets/ProgramIcons/lunacy.jpg", 56, false, false, false, "", "#FFFFFF", "", "Transparent", false, "Периферия и конфигураторы", "https://app.lunacy.ru/"),
+                new("LAMZU Driver / Aurora", "Официальная страница драйверов LAMZU: выберите точную модель мыши или клавиатуры для загрузки драйвера и инструментов прошивки. Не используйте прошивку от другой модели.", "External.LAMZU.Driver", "Софты", "pack://application:,,,/Assets/ProgramIcons/lamzu.png", 56, false, false, false, "", "#FFFFFF", "", "Transparent", false, "Периферия и конфигураторы", "https://lamzu.com/pages/download"),
+                new("AULA HUB", "Официальный центр настройки AULA: веб-драйвер для поддерживаемых устройств и загрузка Windows-клиента или драйвера для отдельных моделей. Перед загрузкой проверьте точную модель.", "External.AULA.Hub", "Софты", "pack://application:,,,/Assets/ProgramIcons/aula.png", 56, false, false, false, "", "#FFFFFF", "", "Transparent", false, "Периферия и конфигураторы", "https://www.aulastar.com/aula-hub"),
+                new("DARMOSHARK Driver", "Официальный центр драйверов DARMOSHARK. Выберите точную модель мыши и скачайте соответствующий драйвер.", "External.Darmoshark.Driver", "Софты", "pack://application:,,,/Assets/ProgramIcons/darmoshark-driver.jpg", 56, false, false, false, "", "#FFFFFF", "", "Transparent", false, "Периферия и конфигураторы", "https://darmoshark.com/pages/mouse"),
+                new("Endgame Gear Software", "Официальный центр загрузок драйверов и конфигураторов Endgame Gear. Выберите конкретную модель мыши, клавиатуры или микрофона.", "External.EndgameGear.Downloads", "Софты", "pack://application:,,,/Assets/ProgramIcons/endgame-gear.jpg", 56, false, false, false, "", "#FFFFFF", "", "Transparent", false, "Периферия и конфигураторы", "https://www.endgamegear.de/de-de/downloads.html"),
+                new("MonsGeek Software", "Официальный центр драйверов MonsGeek: Windows-клиенты и веб-драйверы для поддерживаемых клавиатур. Совместимость зависит от модели и версии.", "External.MonsGeek.Download", "Софты", "pack://application:,,,/Assets/ProgramIcons/monsgeek.jpg", 56, false, false, false, "", "#FFFFFF", "", "Transparent", false, "Периферия и конфигураторы", "https://www.monsgeek.com/download/"),
         new("Eclipse Temurin JRE 25", "Актуальная среда выполнения Java 25 для совместимых приложений.", "EclipseAdoptium.Temurin.25.JRE", "Библиотеки", "", 40, false, false, false, "", "#FFFFFF", "Java 25", "#6C33AF", true, "Совместимость и дополнительные среды"),
     ];
 
@@ -122,7 +143,7 @@ public sealed class WingetPackageService
         var registeredApplications = GetRegisteredApplicationNames().ToList();
         foreach (var package in Packages)
         {
-            if (package.Category != "Библиотеки" &&
+            if (!package.IsExternalLink && package.Category != "Библиотеки" &&
                 registeredApplications.Any(displayName => MatchesDisplayName(package, displayName)))
                 installed.Add(package.PackageId);
         }

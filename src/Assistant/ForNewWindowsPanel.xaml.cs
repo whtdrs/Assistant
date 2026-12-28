@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -104,6 +105,7 @@ public partial class ForNewWindowsPanel : UserControl
         if (!isSearching && _selectedCategory == "Библиотеки")
         {
             PackagesItemsControl.Visibility = Visibility.Collapsed;
+            SoftwareSitesSection.Visibility = Visibility.Collapsed;
             LibrarySectionsItemsControl.Visibility = Visibility.Visible;
 
             var sectionOrder = new[]
@@ -126,9 +128,31 @@ public partial class ForNewWindowsPanel : UserControl
 
             LibrarySectionsItemsControl.ItemsSource = sections;
         }
+        else if (!isSearching && _selectedCategory == "Софты")
+        {
+            LibrarySectionsItemsControl.Visibility = Visibility.Collapsed;
+            PackagesItemsControl.Visibility = Visibility.Visible;
+
+            var installablePackages = availablePackages
+                .Where(entry => !entry.Package.IsExternalLink)
+                .ToList();
+            var officialSites = availablePackages
+                .Where(entry => entry.Package.IsExternalLink)
+                .ToList();
+
+            PackagesItemsControl.ItemsSource = installablePackages;
+            AvailablePackagesTitle.Visibility = installablePackages.Count > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            SoftwareSitesItemsControl.ItemsSource = officialSites;
+            SoftwareSitesSection.Visibility = officialSites.Count > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
         else
         {
             LibrarySectionsItemsControl.Visibility = Visibility.Collapsed;
+            SoftwareSitesSection.Visibility = Visibility.Collapsed;
             PackagesItemsControl.Visibility = Visibility.Visible;
             PackagesItemsControl.ItemsSource = availablePackages;
         }
@@ -166,14 +190,15 @@ public partial class ForNewWindowsPanel : UserControl
             var installedIds = await _packageService.GetInstalledPackageIdsAsync();
             foreach (var entry in _entries)
             {
-                entry.IsInstalled = installedIds.Contains(entry.Package.PackageId);
-                entry.IsRemovable = entry.Package.PackageId != "Assistant.DotNetFramework35" &&
+                entry.IsInstalled = !entry.Package.IsExternalLink && installedIds.Contains(entry.Package.PackageId);
+                entry.IsRemovable = !entry.Package.IsExternalLink && entry.Package.PackageId != "Assistant.DotNetFramework35" &&
                     entry.Package.PackageId != "Microsoft.DirectX";
                 entry.IsStateKnown = true;
             }
             RefreshPackages();
-            var count = _entries.Count(entry => entry.IsInstalled);
-            InstallStatusText.Text = $"Проверка завершена. Установлено из каталога: {count} из {_entries.Count}.";
+            var installableEntries = _entries.Where(entry => !entry.Package.IsExternalLink).ToList();
+            var count = installableEntries.Count(entry => entry.IsInstalled);
+            InstallStatusText.Text = $"Проверка завершена. Установлено из каталога: {count} из {installableEntries.Count} устанавливаемых пакетов.";
         }
         catch (System.ComponentModel.Win32Exception)
         {
@@ -195,6 +220,20 @@ public partial class ForNewWindowsPanel : UserControl
         if (_operationInProgress || sender is not Button button ||
             button.Tag is not PackageEntry entry || !entry.IsStateKnown)
             return;
+
+        if (entry.Package.IsExternalLink)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(entry.Package.OfficialUrl) { UseShellExecute = true });
+                InstallStatusText.Text = $"{entry.Package.Name}: открыт официальный источник в браузере или Microsoft Store.";
+            }
+            catch (Exception ex)
+            {
+                InstallStatusText.Text = $"{entry.Package.Name}: не удалось открыть официальный источник: {ex.Message}";
+            }
+            return;
+        }
 
         if (entry.IsInstalled && !entry.IsRemovable)
         {
@@ -253,8 +292,8 @@ public partial class ForNewWindowsPanel : UserControl
         var installedIds = await _packageService.GetInstalledPackageIdsAsync();
         foreach (var entry in _entries)
         {
-            entry.IsInstalled = installedIds.Contains(entry.Package.PackageId);
-            entry.IsRemovable = entry.Package.PackageId != "Assistant.DotNetFramework35" &&
+            entry.IsInstalled = !entry.Package.IsExternalLink && installedIds.Contains(entry.Package.PackageId);
+            entry.IsRemovable = !entry.Package.IsExternalLink && entry.Package.PackageId != "Assistant.DotNetFramework35" &&
                     entry.Package.PackageId != "Microsoft.DirectX";
             entry.IsStateKnown = true;
         }
@@ -272,9 +311,14 @@ public partial class ForNewWindowsPanel : UserControl
         public WingetPackage Package { get; }
         public string Name => Package.Name;
         public string Description => Package.Description;
-        public string PackageId => Package.PackageId;
+        public string PackageId => Package.IsExternalLink ? "Официальный источник" : Package.PackageId;
+        public bool IsMicrosoftStoreLink => Uri.TryCreate(Package.OfficialUrl, UriKind.Absolute, out var sourceUri) &&
+            sourceUri.Host.Equals("apps.microsoft.com", StringComparison.OrdinalIgnoreCase);
         public string Category => Package.Category;
         public string IconUrl => Package.IconUrl;
+        public bool HasImageIcon => !string.IsNullOrWhiteSpace(Package.IconUrl);
+        public bool IsLogitechIcon =>
+            Package.PackageId.StartsWith("Logitech.", StringComparison.OrdinalIgnoreCase);
         public double IconSize => Package.IconSize;
         public bool HasWhiteIconBackground => Package.HasWhiteIconBackground;
         public bool HasVectorIcon => Package.HasVectorIcon;
@@ -287,14 +331,14 @@ public partial class ForNewWindowsPanel : UserControl
         public bool IsRemovable { get => _isRemovable; set { _isRemovable = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(CanRunAction)); OnPropertyChanged(nameof(ActionButtonBackground)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); OnPropertyChanged(nameof(StateBackground)); OnPropertyChanged(nameof(StateBorderColor)); } }
         public bool IsStateKnown { get => _isStateKnown; set { _isStateKnown = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); OnPropertyChanged(nameof(StateBackground)); OnPropertyChanged(nameof(StateBorderColor)); OnPropertyChanged(nameof(ActionButtonBackground)); OnPropertyChanged(nameof(CanRunAction)); } }
         public bool IsBusy { get => _isBusy; set { _isBusy = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActionText)); OnPropertyChanged(nameof(StateDescription)); OnPropertyChanged(nameof(StateColor)); OnPropertyChanged(nameof(StateBackground)); OnPropertyChanged(nameof(StateBorderColor)); OnPropertyChanged(nameof(ActionButtonBackground)); OnPropertyChanged(nameof(CanRunAction)); } }
-        public string ActionText => !IsArchitectureSupported ? "Только ARM64" : !IsStateKnown ? "Ожидание" : IsBusy ? "Подождите…" : IsInstalled ? (IsRemovable ? "Удалить" : "Недоступно") : "Установить";
-        public string StateDescription => !IsArchitectureSupported ? "ТРЕБУЕТСЯ ARM64" : !IsStateKnown ? "ПРОВЕРКА…" : IsBusy ? "ВЫПОЛНЯЕТСЯ" : IsInstalled ? "УСТАНОВЛЕНО" : "НЕ УСТАНОВЛЕНО";
-        public string StateColor => !IsArchitectureSupported ? "#60A5FA" : !IsStateKnown ? "#8F8499" : IsBusy ? "#C4A5E8" : IsInstalled ? (IsRemovable ? "#4ADE80" : "#60A5FA") : "#A1A1AA";
-        public string StateBackground => !IsArchitectureSupported ? "#101F33" : !IsStateKnown || IsBusy ? "#1B1423" : IsInstalled ? (IsRemovable ? "#102419" : "#101F33") : "#19191F";
-        public string StateBorderColor => !IsArchitectureSupported ? "#244B78" : !IsStateKnown || IsBusy ? "#3A2A4B" : IsInstalled ? (IsRemovable ? "#245B37" : "#244B78") : "#3A3A45";
-        public string ActionButtonBackground => !IsArchitectureSupported ? "#45404B" : !IsStateKnown || IsBusy ? "#6840A0" : IsInstalled ? (IsRemovable ? "#B42332" : "#45404B") : "#168447";
+        public string ActionText => Package.IsExternalLink ? (IsBusy ? "Открытие…" : IsMicrosoftStoreLink ? "Открыть Microsoft Store" : "Открыть сайт") : !IsArchitectureSupported ? "Только ARM64" : !IsStateKnown ? "Ожидание" : IsBusy ? "Подождите…" : IsInstalled ? (IsRemovable ? "Удалить" : "Недоступно") : "Установить";
+        public string StateDescription => Package.IsExternalLink ? (IsMicrosoftStoreLink ? "MICROSOFT STORE" : "ОФИЦИАЛЬНЫЙ САЙТ") : !IsArchitectureSupported ? "ТРЕБУЕТСЯ ARM64" : !IsStateKnown ? "ПРОВЕРКА…" : IsBusy ? "ВЫПОЛНЯЕТСЯ" : IsInstalled ? "УСТАНОВЛЕНО" : "НЕ УСТАНОВЛЕНО";
+        public string StateColor => Package.IsExternalLink ? "#C4A5E8" : !IsArchitectureSupported ? "#60A5FA" : !IsStateKnown ? "#8F8499" : IsBusy ? "#C4A5E8" : IsInstalled ? (IsRemovable ? "#4ADE80" : "#60A5FA") : "#A1A1AA";
+        public string StateBackground => Package.IsExternalLink ? "#241832" : !IsArchitectureSupported ? "#101F33" : !IsStateKnown || IsBusy ? "#1B1423" : IsInstalled ? (IsRemovable ? "#102419" : "#101F33") : "#19191F";
+        public string StateBorderColor => Package.IsExternalLink ? "#65418A" : !IsArchitectureSupported ? "#244B78" : !IsStateKnown || IsBusy ? "#3A2A4B" : IsInstalled ? (IsRemovable ? "#245B37" : "#244B78") : "#3A3A45";
+        public string ActionButtonBackground => Package.IsExternalLink ? "#7C3AED" : !IsArchitectureSupported ? "#45404B" : !IsStateKnown || IsBusy ? "#6840A0" : IsInstalled ? (IsRemovable ? "#B42332" : "#45404B") : "#168447";
         public bool IsArchitectureSupported => Package.PackageId != "Microsoft.VCRedist.2015+.arm64" || RuntimeInformation.OSArchitecture == Architecture.Arm64;
-        public bool CanRunAction => IsArchitectureSupported && IsStateKnown && !IsBusy && (!IsInstalled || IsRemovable);
+        public bool CanRunAction => Package.IsExternalLink ? IsStateKnown && !IsBusy : IsArchitectureSupported && IsStateKnown && !IsBusy && (!IsInstalled || IsRemovable);
         public event PropertyChangedEventHandler? PropertyChanged;
         private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
