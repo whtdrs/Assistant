@@ -71,7 +71,6 @@ public sealed class TabManagementService
 
     public async Task<string> UploadArchiveAsync(AuthSession session, string tabId, string localPath, CancellationToken ct = default)
     {
-        var fileName = Path.GetFileName(localPath);
         var storedName = $"{Guid.NewGuid():N}.zip";
         var objectPath = $"{tabId}/{storedName}";
         await using var stream = new FileStream(localPath, FileMode.Open, FileAccess.Read, FileShare.Read,
@@ -131,6 +130,7 @@ public sealed class AppTabRecord
     [System.Text.Json.Serialization.JsonPropertyName("archive_size_bytes")] public long? ArchiveSizeBytes { get; set; }
     [System.Text.Json.Serialization.JsonPropertyName("archive_version")] public int ArchiveVersion { get; set; }
     [System.Text.Json.Serialization.JsonPropertyName("updated_at")] public DateTimeOffset? UpdatedAt { get; set; }
+    public bool HasArchive => !string.IsNullOrWhiteSpace(ArchivePath);
     public string ArchiveSummary => ArchivePath is null ? "Архив не добавлен" :
         $"{ArchiveFileName} · {FormatSize(ArchiveSizeBytes ?? 0)}";
     public string VisibilitySummary => !IsEnabled ? "Отключена" : IsPublished ? "Опубликована" : "Черновик";
