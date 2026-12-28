@@ -181,7 +181,7 @@ public partial class TabManagementPanel : UserControl
         {
             var tab = _selected is null ? new AppTabRecord() : Clone(_selected);
             tab.Title = TitleBox.Text.Trim();
-            tab.Slug = _selected?.Slug ?? "category-" + Guid.NewGuid().ToString("N")[..12];
+            tab.Slug = _selected?.Slug ?? "tab-" + Guid.NewGuid().ToString("N")[..12];
             tab.Description = DescriptionBox.Text.Trim();
             var githubUrl = GithubUrlBox.Text.Trim();
             if (!string.IsNullOrWhiteSpace(githubUrl) &&
@@ -244,13 +244,13 @@ public partial class TabManagementPanel : UserControl
     {
         if (_selected is null) return;
         if (MessageBox.Show($"Удалить вкладку «{_selected.Title}» и её файлы?",
-            "Удаление категории", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            "Удаление вкладки", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         DeleteButton.IsEnabled = false;
         try
         {
             await _service.DeleteAsync(_sessionProvider(), _selected.Id);
             await RefreshAsync();
-            EditorStatusText.Text = "Категория удалена.";
+            EditorStatusText.Text = "Вкладка удалена.";
         }
         catch (Exception ex) { EditorStatusText.Text = ex.Message; }
         finally { DeleteButton.IsEnabled = _selected is not null; }
