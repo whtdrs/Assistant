@@ -2,103 +2,22 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Background="Transparent">
-    <UserControl.Resources>
-        <Style TargetType="TabControl">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="ItemsPanel">
-                <Setter.Value><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></Setter.Value>
-            </Setter>
-        </Style>
-        <Style TargetType="TabItem">
-            <Setter Property="Foreground" Value="#9C8BAA"/>
-            <Setter Property="Padding" Value="15,9"/>
-            <Setter Property="Margin" Value="0,0,5,0"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="TabItem">
-                        <Border x:Name="Surface" Background="#100D16" BorderBrush="#30243D"
-                                BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Surface" Property="Background" Value="#2A1A3A"/>
-                                <Setter TargetName="Surface" Property="BorderBrush" Value="#9B65C6"/>
-                                <Setter Property="Foreground" Value="#F5EFFA"/>
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Surface" Property="BorderBrush" Value="#67458A"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style TargetType="Button">
-            <Setter Property="Foreground" Value="#F5EFFA"/>
-            <Setter Property="Background" Value="#38234A"/>
-            <Setter Property="BorderBrush" Value="#8055A3"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="14,8"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Cursor" Value="Hand"/>
-        </Style>
-    </UserControl.Resources>
     <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="15"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-        <Grid>
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <Border Background="#100D16" BorderBrush="#30243D" BorderThickness="1"
+                CornerRadius="18" Padding="28" MaxWidth="900"
+                HorizontalAlignment="Left" VerticalAlignment="Top">
             <StackPanel>
-                <TextBlock Text="GitHub / Программы" Foreground="#F6F0FA" FontSize="23" FontWeight="SemiBold"/>
-                <TextBlock Text="Подборки программ и архивы, опубликованные администрацией Assistant."
-                           Foreground="#93869F" FontSize="12" Margin="0,5,0,0"/>
+                <TextBlock Text="GitHub / Программы" Foreground="#F6F0FA"
+                           FontSize="23" FontWeight="SemiBold"/>
+                <TextBlock Text="Раздел для программ и проектов, опубликованных через Assistant."
+                           Foreground="#A99BB4" FontSize="13" Margin="0,8,0,0"
+                           TextWrapping="Wrap"/>
+                <Border Height="1" Background="#30243D" Margin="0,22,0,18"/>
+                <TextBlock Text="Опубликованные приложения теперь отображаются отдельными вкладками в боковом меню."
+                           Foreground="#C5B7D0" FontSize="13" TextWrapping="Wrap"/>
+                <TextBlock Text="Администратор может создавать новые вкладки, добавлять ZIP-архивы и GitHub-ссылки, а затем включать их отображение."
+                           Foreground="#8F829B" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
             </StackPanel>
-            <Button Grid.Column="1" Content="Обновить" Click="Refresh_Click" VerticalAlignment="Center"/>
-        </Grid>
-        <Grid Grid.Row="2">
-            <TabControl x:Name="TabsControl" Background="Transparent" BorderThickness="0">
-                <TabControl.ItemTemplate>
-                    <DataTemplate>
-                        <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold"/>
-                    </DataTemplate>
-                </TabControl.ItemTemplate>
-                <TabControl.ContentTemplate>
-                    <DataTemplate>
-                        <Border Background="#100D16" BorderBrush="#30243D" BorderThickness="1" CornerRadius="14"
-                                Padding="24" Margin="0,10,0,0" MaxWidth="900" HorizontalAlignment="Left">
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <Border Width="42" Height="42" Background="#261936" CornerRadius="11">
-                                        <Grid>
-                                            <Image Source="{Binding IconImage}" Stretch="Uniform" Margin="5"/>
-                                            <TextBlock Text="{Binding IconGlyph}" Foreground="#D8B4FE" FontSize="18"
-                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                        </Grid>
-                                    </Border>
-                                    <StackPanel Margin="13,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Title}" Foreground="#F5EFFA" FontSize="19" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding ArchiveSummary}" Foreground="#9C8BAA" FontSize="11" Margin="0,4,0,0"/>
-                                    </StackPanel>
-                                </StackPanel>
-                                <TextBlock Text="{Binding Description}" Foreground="#B6A9C0" FontSize="13"
-                                           TextWrapping="Wrap" Margin="0,20,0,20"/>
-                                <Button Content="Скачать ZIP" Click="Download_Click" HorizontalAlignment="Left"
-                                        IsEnabled="{Binding HasArchive}" MinWidth="130"/>
-                            </StackPanel>
-                        </Border>
-                    </DataTemplate>
-                </TabControl.ContentTemplate>
-            </TabControl>
-            <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
-                <TextBlock Text="Пока нет опубликованных вкладок" Foreground="#F1EAF7" FontSize="17" FontWeight="SemiBold"
-                           HorizontalAlignment="Center"/>
-                <TextBlock Text="Новые разделы и ZIP-архивы появятся здесь после публикации."
-                           Foreground="#93869F" FontSize="12" Margin="0,8,0,0" HorizontalAlignment="Center"/>
-            </StackPanel>
-        </Grid>
-        <TextBlock x:Name="StatusText" Grid.Row="2" VerticalAlignment="Bottom" HorizontalAlignment="Left"
-                   Foreground="#9C8BAA" FontSize="11" Margin="4,0,0,5"/>
+        </Border>
     </Grid>
 </UserControl>
