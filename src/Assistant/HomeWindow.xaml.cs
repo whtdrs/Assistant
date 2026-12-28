@@ -38,8 +38,6 @@ public partial class HomeWindow : Window
     private CancellationTokenSource? _navigationTransition;
     private readonly AdminToolsService _adminToolsService = new();
     private AdminPanel? _adminPanel;
-    private readonly ObservableCollection<AppTabRecord> _publishedAppTabs = [];
-    private readonly TabManagementService _tabManagementService = new();
     private readonly string _presenceSessionId = Guid.NewGuid().ToString();
     private readonly DispatcherTimer _presenceTimer = new() { Interval = TimeSpan.FromSeconds(30) };
 
@@ -48,7 +46,6 @@ public partial class HomeWindow : Window
         InitializeComponent();
         _activeContentPanel = DashboardPanel;
         _session = session;
-        DynamicAppTabsNavigationHost.ItemsSource = _publishedAppTabs;
         SidebarUsernameText.Text = session.Username;
         UsernameInput.Text = session.Username;
         SidebarAvatarFallbackText.Text = GetAvatarInitials(session.Username);
@@ -129,7 +126,7 @@ public partial class HomeWindow : Window
 
         foreach (var panel in new UIElement[]
         {
-            DashboardPanel, SettingsPanel, ForNewWindowsPanelView, WindowsBuildsPanelView, WindowsSettingsPanelView, VpnPanelView, GithubProgramsPanelView, DynamicAppTabPanelHost, AdminPanelHost
+            DashboardPanel, SettingsPanel, ForNewWindowsPanelView, WindowsBuildsPanelView, WindowsSettingsPanelView, VpnPanelView, AdminPanelHost
         })
         {
             panel.BeginAnimation(UIElement.OpacityProperty, null);
@@ -326,8 +323,6 @@ public partial class HomeWindow : Window
                 _adminPanel = new AdminPanel(() => _session);
                 AdminPanelHost.Content = _adminPanel;
             }
-
-            await LoadPublishedAppTabsAsync();
             await SendPresenceHeartbeatAsync();
             _presenceTimer.Start();
         }
@@ -393,7 +388,6 @@ public partial class HomeWindow : Window
         try
         {
             await _adminPanel.InitializeAsync();
-            await LoadPublishedAppTabsAsync();
         }
         catch (Exception exception) { MessageBox.Show(exception.Message, "Админка", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
@@ -428,40 +422,6 @@ public partial class HomeWindow : Window
         UpdateNavigationSelection(VpnNavigationButton);
         await NavigateToPanelAsync(VpnPanelView);
     }
-
-    private async void GithubPrograms_Click(object sender, RoutedEventArgs e)
-    {
-        UpdateNavigationSelection(GithubProgramsNavigationButton);
-        await GithubProgramsPanelView.LoadAsync(_session);
-        await NavigateToPanelAsync(GithubProgramsPanelView);
-    }
-
-    private async Task LoadPublishedAppTabsAsync()
-    {
-        try
-        {
-            var tabs = await _tabManagementService.ListAsync(_session);
-            _publishedAppTabs.Clear();
-            foreach (var tab in tabs.Where(tab => tab.IsEnabled && tab.IsPublished).OrderBy(tab => tab.SortOrder).ThenBy(tab => tab.Title))
-                _publishedAppTabs.Add(tab);
-        }
-        catch
-        {
-            _publishedAppTabs.Clear();
-        }
-    }
-
-    private async void DynamicAppTab_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button button || button.DataContext is not AppTabRecord tab ||
-            !_publishedAppTabs.Any(item => item.Id == tab.Id))
-            return;
-
-        UpdateNavigationSelection(button);
-        DynamicAppTabPanelHost.Content = new PublishedAppTabPanel(() => _session, tab);
-        await NavigateToPanelAsync(DynamicAppTabPanelHost);
-    }
-
     private async void Settings_Click(object sender, RoutedEventArgs e)
     {
         var openingSettings = _activeContentPanel != SettingsPanel;
@@ -489,7 +449,7 @@ public partial class HomeWindow : Window
         var navigationButtons = new List<Button>
         {
             DashboardNavigationButton, ForNewWindowsNavigationButton, WindowsBuildsNavigationButton,
-            WindowsSettingsNavigationButton, VpnNavigationButton, GithubProgramsNavigationButton, AdminNavigationButton
+            WindowsSettingsNavigationButton, VpnNavigationButton, AdminNavigationButton
         };
         navigationButtons.AddRange(FindVisualChildren<Button>(DynamicAppTabsNavigationHost));
         foreach (var button in navigationButtons)
@@ -537,7 +497,7 @@ public partial class HomeWindow : Window
         // starting any other navigation so hidden cards never keep animating.
         CancelContentCardEntrance();
 
-        UIElement[] panels = [DashboardPanel, SettingsPanel, ForNewWindowsPanelView, WindowsBuildsPanelView, WindowsSettingsPanelView, VpnPanelView, GithubProgramsPanelView, DynamicAppTabPanelHost, AdminPanelHost];
+        UIElement[] panels = [DashboardPanel, SettingsPanel, ForNewWindowsPanelView, WindowsBuildsPanelView, WindowsSettingsPanelView, VpnPanelView, AdminPanelHost];
         var states = panels.ToDictionary(panel => panel, panel => new
         {
             Visible = panel.Visibility == Visibility.Visible,
