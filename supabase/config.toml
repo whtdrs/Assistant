@@ -11,3 +11,6 @@ major_version = 17
 
 [storage]
 file_size_limit = "50MiB"
+
+[functions.admin-tools]
+verify_jwt = false
