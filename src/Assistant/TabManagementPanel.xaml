@@ -106,7 +106,7 @@
       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <StackPanel>
        <TextBlock Text="НАСТРОЙКА СТРАНИЦЫ" Foreground="#C5A0E4" FontSize="10" FontWeight="Bold"/>
-       <TextBlock Text="Новая вкладка" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,0"/>
+       <TextBlock x:Name="EditorTitleText" Text="Новая вкладка" Foreground="#F5EFFA" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,0"/>
        <TextBlock Text="Заполни данные — справа показано, где пользователь увидит результат." Foreground="#978AA2" FontSize="11" Margin="0,4,0,0"/>
       </StackPanel>
       <Border Grid.Column="1" Background="#21162D" BorderBrush="#65447D" BorderThickness="1" CornerRadius="9" Padding="10,7" VerticalAlignment="Center">
