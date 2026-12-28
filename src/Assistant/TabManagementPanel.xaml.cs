@@ -18,6 +18,7 @@ public partial class TabManagementPanel : UserControl
     private string? _pendingIconPath;
     private bool _removeArchive;
     private bool _removeIcon;
+    private bool _hasLoadedTabs;
 
     public TabManagementPanel(Func<AuthSession> sessionProvider)
     {
@@ -34,17 +35,27 @@ public partial class TabManagementPanel : UserControl
         try
         {
             EditorStatusText.Text = "Загружаем вкладки…";
+            EmptyTabsState.Visibility = Visibility.Collapsed;
+            LoadErrorState.Visibility = Visibility.Collapsed;
             var id = _selected?.Id;
             var rows = await _service.ListAsync(_sessionProvider());
             _tabs.Clear();
             foreach (var row in rows) _tabs.Add(row);
+            _hasLoadedTabs = true;
             EmptyTabsState.Visibility = _tabs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             _selected = id is null ? null : _tabs.FirstOrDefault(x => x.Id == id);
             TabsList.SelectedItem = _selected;
             if (_selected is not null) LoadEditor(_selected); else ResetEditor();
             EditorStatusText.Text = $"Загружено вкладок: {_tabs.Count}.";
         }
-        catch (Exception ex) { EditorStatusText.Text = ex.Message; }
+        catch (Exception ex)
+        {
+            _hasLoadedTabs = false;
+            EmptyTabsState.Visibility = Visibility.Collapsed;
+            LoadErrorText.Text = ex.Message;
+            LoadErrorState.Visibility = Visibility.Visible;
+            EditorStatusText.Text = "Не удалось получить список с сервера.";
+        }
     }
 
     private void ResetEditor()
@@ -66,7 +77,8 @@ public partial class TabManagementPanel : UserControl
         DeleteButton.IsEnabled = false;
         SaveButton.Content = "Создать вкладку";
         EditorTitleText.Text = "Новая вкладка";
-        EmptyTabsState.Visibility = _tabs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyTabsState.Visibility = _hasLoadedTabs && _tabs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        LoadErrorState.Visibility = Visibility.Collapsed;
     }
 
     private void LoadEditor(AppTabRecord tab)
