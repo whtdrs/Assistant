@@ -62,7 +62,8 @@ public sealed class TabManagementService
             is_published = tab.IsPublished,
             archive_path = tab.ArchivePath,
             archive_file_name = tab.ArchiveFileName,
-            archive_size_bytes = tab.ArchiveSizeBytes
+            archive_size_bytes = tab.ArchiveSizeBytes,
+            archive_version = tab.ArchiveVersion
         }, ct);
 
     public Task<AdminActionResult> DeleteAsync(AuthSession session, string id, CancellationToken ct = default)
