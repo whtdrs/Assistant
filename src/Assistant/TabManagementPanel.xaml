@@ -131,7 +131,7 @@
                                     <Button x:Name="RemoveArchiveButton" Content="Убрать архив" Click="RemoveArchive_Click"
                                             Background="#20151F" BorderBrush="#60405F"/>
                                 </WrapPanel>
-                                <TextBlock Text="Максимальный размер файла — 100 МБ. При публикации архив станет доступен авторизованным пользователям."
+                                <TextBlock Text="Максимальный размер файла — 50 МБ. При публикации архив станет доступен авторизованным пользователям."
                                            Foreground="#81758B" FontSize="10" TextWrapping="Wrap" Margin="0,9,0,0"/>
                             </StackPanel>
                         </Border>
