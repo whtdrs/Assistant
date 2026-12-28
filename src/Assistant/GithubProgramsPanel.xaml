@@ -71,6 +71,7 @@
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal">
                                     <Border Width="42" Height="42" Background="#261936" CornerRadius="11">
+                                        <Image Source="{Binding IconImage}" Stretch="Uniform" Margin="5"/>
                                         <TextBlock Text="{Binding IconGlyph}" Foreground="#D8B4FE" FontSize="18"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
