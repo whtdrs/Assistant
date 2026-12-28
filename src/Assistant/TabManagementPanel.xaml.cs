@@ -38,6 +38,7 @@ public partial class TabManagementPanel : UserControl
             var rows = await _service.ListAsync(_sessionProvider());
             _tabs.Clear();
             foreach (var row in rows) _tabs.Add(row);
+            EmptyTabsState.Visibility = _tabs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             _selected = id is null ? null : _tabs.FirstOrDefault(x => x.Id == id);
             TabsList.SelectedItem = _selected;
             if (_selected is not null) LoadEditor(_selected); else ResetEditor();
@@ -64,6 +65,8 @@ public partial class TabManagementPanel : UserControl
         IconPreviewBorder.Visibility = Visibility.Collapsed;
         DeleteButton.IsEnabled = false;
         SaveButton.Content = "Создать вкладку";
+        EditorTitleText.Text = "Новая вкладка";
+        EmptyTabsState.Visibility = _tabs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void LoadEditor(AppTabRecord tab)
@@ -84,7 +87,8 @@ public partial class TabManagementPanel : UserControl
         IconPreviewBorder.Visibility = Visibility.Collapsed;
         if (!string.IsNullOrWhiteSpace(tab.IconPath)) _ = LoadIconPreviewAsync(tab.IconPath);
         DeleteButton.IsEnabled = true;
-        SaveButton.Content = "Сохранить";
+        SaveButton.Content = "Сохранить изменения";
+        EditorTitleText.Text = "Редактирование вкладки";
     }
 
     private async Task LoadIconPreviewAsync(string path)
