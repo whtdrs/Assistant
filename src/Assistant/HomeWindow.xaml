@@ -308,6 +308,21 @@
                             <TextBlock Grid.Column="1" Text="GitHub / Программы" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0"/>
                         </Grid>
                     </Button>
+                    <ItemsControl x:Name="DynamicAppTabsNavigationHost" Margin="0" ItemsSource="{Binding PublishedAppTabs}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource NavigationButtonStyle}" Click="DynamicAppTab_Click" Tag="{Binding Id}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding IconGlyph}" FontSize="15" Foreground="#C084FC"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold"
+                                                   VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis"/>
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
 
                 <Button x:Name="AdminNavigationButton" Grid.Row="4"
@@ -653,6 +668,9 @@
 
         <local:GithubProgramsPanel x:Name="GithubProgramsPanelView" Grid.Column="1"
                                    Margin="34,28,34,28" Visibility="Collapsed"/>
+
+        <ContentControl x:Name="DynamicAppTabPanelHost" Grid.Column="1"
+                        Margin="34,28,34,28" Visibility="Collapsed"/>
 
         <ContentControl x:Name="AdminPanelHost" Grid.Column="1"
                         Margin="34,28,34,28" Visibility="Collapsed"/>
