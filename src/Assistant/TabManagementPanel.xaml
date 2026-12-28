@@ -87,6 +87,7 @@
                                         </ControlTemplate>
                                     </Setter.Value>
                                 </Setter>
+                            </Style>
                         </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate>
