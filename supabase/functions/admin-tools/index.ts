@@ -164,7 +164,8 @@ Deno.serve(async (req: Request) => {
     const id = typeof body.id === "string" && /^[0-9a-f-]{36}$/i.test(body.id) ? body.id : null;
     const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
     const title = typeof body.title === "string" ? body.title.trim() : "";
-    const icon = typeof body.icon === "string" ? body.icon.trim() : "";\n    const iconPath = typeof body.icon_path === "string" ? body.icon_path : null;
+    const icon = typeof body.icon === "string" ? body.icon.trim() : "";
+    const iconPath = typeof body.icon_path === "string" ? body.icon_path : null;
     const description = typeof body.description === "string" ? body.description.trim() : "";
     const sortOrder = Number.isInteger(body.sort_order) ? Number(body.sort_order) : 100;
     const enabled = body.is_enabled !== false;
@@ -175,7 +176,8 @@ Deno.serve(async (req: Request) => {
     const archiveVersion = Number.isSafeInteger(body.archive_version) && Number(body.archive_version) >= 0
       ? Number(body.archive_version) : 0;
     if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(slug) || title.length < 2 || title.length > 48
-      || icon.length > 32 || description.length > 240\n      || (iconPath !== null && !/^[0-9a-f-]{36}\\/icon-[a-zA-Z0-9-]{20,40}\\.(png|jpg|jpeg|webp)$/i.test(iconPath))
+      || icon.length > 32 || description.length > 240
+      || (iconPath !== null && !/^[0-9a-f-]{36}\\/icon-[a-zA-Z0-9-]{20,40}\\.(png|jpg|jpeg|webp)$/i.test(iconPath))
       || sortOrder < 0 || sortOrder > 10000
       || (archivePath !== null && (!archivePath.endsWith(".zip") || !archiveName || archiveName.length > 120
         || archiveSize === null || archiveSize < 1 || archiveSize > 52428800
