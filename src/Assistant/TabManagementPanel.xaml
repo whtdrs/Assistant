@@ -108,7 +108,7 @@
         <StackPanel>
          <CheckBox x:Name="EnabledCheck" Content="Вкладка включена" IsChecked="True"/>
          <TextBlock Text="Если отключить, вкладка будет недоступна пользователям." Foreground="#81758B" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,5"/>
-         <CheckBox x:Name="PublishedCheck" Content="Опубликовать для пользователей"/>
+         <CheckBox x:Name="PublishedCheck" Content="Показывать вкладку пользователям"/>
          <TextBlock Text="По умолчанию выключено. При включении вкладка появится в боковом меню." Foreground="#81758B" FontSize="10" TextWrapping="Wrap"/>
         </StackPanel>
        </Border>
