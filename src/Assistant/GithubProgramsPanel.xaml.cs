@@ -15,7 +15,7 @@ public partial class GithubProgramsPanel : UserControl
     public GithubProgramsPanel()
     {
         InitializeComponent();
-        TabsItems.ItemsSource = _tabs;
+        TabsControl.ItemsSource = _tabs;
     }
 
     public async Task LoadAsync(AuthSession session)
