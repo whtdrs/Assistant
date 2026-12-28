@@ -3,6 +3,7 @@ using Microsoft.Win32;
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media.Imaging;
 
 namespace Assistant;
 
@@ -27,7 +28,18 @@ public partial class GithubProgramsPanel : UserControl
             var tabs = await _service.ListAsync(session);
             _tabs.Clear();
             foreach (var tab in tabs.Where(x => x.IsEnabled && x.IsPublished))
+            {
+                if (!string.IsNullOrWhiteSpace(tab.IconPath))
+                {
+                    try
+                    {
+                        var localIcon = await _service.DownloadIconToTempAsync(session, tab.IconPath);
+                        tab.IconImage = new BitmapImage(new Uri(localIcon));
+                    }
+                    catch { tab.IconImage = null; }
+                }
                 _tabs.Add(tab);
+            }
             EmptyState.Visibility = _tabs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             StatusText.Text = $"Доступно разделов: {_tabs.Count}.";
         }
