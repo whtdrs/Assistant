@@ -130,6 +130,7 @@ public sealed class AppTabRecord
     [System.Text.Json.Serialization.JsonPropertyName("archive_size_bytes")] public long? ArchiveSizeBytes { get; set; }
     [System.Text.Json.Serialization.JsonPropertyName("archive_version")] public int ArchiveVersion { get; set; }
     [System.Text.Json.Serialization.JsonPropertyName("updated_at")] public DateTimeOffset? UpdatedAt { get; set; }
+    public string IconGlyph => Icon switch { "package" => "📦", "code" => "⌘", "download" => "↓", "shield" => "◈", _ => Icon };
     public bool HasArchive => !string.IsNullOrWhiteSpace(ArchivePath);
     public string ArchiveSummary => ArchivePath is null ? "Архив не добавлен" :
         $"{ArchiveFileName} · {FormatSize(ArchiveSizeBytes ?? 0)}";
