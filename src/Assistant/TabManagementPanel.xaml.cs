@@ -104,9 +104,9 @@ public partial class TabManagementPanel : UserControl
         };
         if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
         var info = new FileInfo(dialog.FileName);
-        if (info.Length > 100L * 1024 * 1024)
+        if (info.Length > 50L * 1024 * 1024)
         {
-            EditorStatusText.Text = "Архив превышает ограничение 100 МБ.";
+            EditorStatusText.Text = "Архив превышает ограничение 50 МБ.";
             return;
         }
         _pendingArchivePath = dialog.FileName;
