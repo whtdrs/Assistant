@@ -17,7 +17,6 @@ public partial class AdminPanel : UserControl
     private readonly ObservableCollection<AdminRequestView> _requests = [];
     private readonly ObservableCollection<AdminLogView> _logs = [];
     private readonly ObservableCollection<AdminRoleView> _roles = [];
-    private TabManagementPanel? _tabManagementPanel;
     private bool _isAdmin;
     private Dictionary<string, bool> _permissions = []; 
     private bool Can(string permission) => _isAdmin || (_permissions.TryGetValue(permission, out var enabled) && enabled);
@@ -43,14 +42,7 @@ public partial class AdminPanel : UserControl
         RequestsTab.Visibility = canViewRequests ? Visibility.Visible : Visibility.Collapsed;
         LogsTab.Visibility = Can("logs.view") ? Visibility.Visible : Visibility.Collapsed;
         RoleManagementTab.Visibility = _isAdmin ? Visibility.Visible : Visibility.Collapsed;
-        TabManagementTab.Visibility = _isAdmin ? Visibility.Visible : Visibility.Collapsed;
-        if (_isAdmin)
-        {
-            _tabManagementPanel ??= new TabManagementPanel(_sessionProvider);
-            TabManagementHost.Content = _tabManagementPanel;
-            await _tabManagementPanel.InitializeAsync();
-        }
-        AdminTabs.SelectedItem = new[] { UsersTab, RequestsTab, LogsTab, RoleManagementTab, TabManagementTab }
+        AdminTabs.SelectedItem = new[] { UsersTab, RequestsTab, LogsTab, RoleManagementTab }
             .FirstOrDefault(tab => tab.Visibility == Visibility.Visible);
         UpdateRequestActions();
         if (_isAdmin || Can("users.change_role")) await RefreshRolesAsync();
