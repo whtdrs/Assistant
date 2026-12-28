@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media.Imaging;
 
 namespace Assistant;
 
@@ -14,7 +15,9 @@ public partial class TabManagementPanel : UserControl
     private readonly ObservableCollection<AppTabRecord> _tabs = [];
     private AppTabRecord? _selected;
     private string? _pendingArchivePath;
+    private string? _pendingIconPath;
     private bool _removeArchive;
+    private bool _removeIcon;
 
     public TabManagementPanel(Func<AuthSession> sessionProvider)
     {
@@ -30,16 +33,15 @@ public partial class TabManagementPanel : UserControl
     {
         try
         {
-            EditorStatusText.Text = "Загружаем вкладки…";
-            var selectedId = _selected?.Id;
+            EditorStatusText.Text = "Загружаем категории…";
+            var id = _selected?.Id;
             var rows = await _service.ListAsync(_sessionProvider());
             _tabs.Clear();
             foreach (var row in rows) _tabs.Add(row);
-            _selected = selectedId is null ? null : _tabs.FirstOrDefault(x => x.Id == selectedId);
+            _selected = id is null ? null : _tabs.FirstOrDefault(x => x.Id == id);
             TabsList.SelectedItem = _selected;
-            if (_selected is not null) LoadEditor(_selected);
-            else ResetEditor();
-            EditorStatusText.Text = $"Загружено вкладок: {_tabs.Count}.";
+            if (_selected is not null) LoadEditor(_selected); else ResetEditor();
+            EditorStatusText.Text = $"Загружено категорий: {_tabs.Count}.";
         }
         catch (Exception ex) { EditorStatusText.Text = ex.Message; }
     }
@@ -48,34 +50,50 @@ public partial class TabManagementPanel : UserControl
     {
         _selected = null;
         _pendingArchivePath = null;
+        _pendingIconPath = null;
         _removeArchive = false;
+        _removeIcon = false;
         TitleBox.Text = "";
-        SlugBox.Text = "";
-        IconBox.Text = "package";
-        SortOrderBox.Text = "100";
         DescriptionBox.Text = "";
         EnabledCheck.IsChecked = true;
         PublishedCheck.IsChecked = false;
         ArchiveInfoText.Text = "Архив не добавлен";
+        IconInfoText.Text = "Иконка не выбрана";
+        IconPreview.Source = null;
+        IconPreviewBorder.Visibility = Visibility.Collapsed;
         DeleteButton.IsEnabled = false;
-        SaveButton.Content = "Создать вкладку";
+        SaveButton.Content = "Создать категорию";
     }
 
     private void LoadEditor(AppTabRecord tab)
     {
         _selected = tab;
         _pendingArchivePath = null;
+        _pendingIconPath = null;
         _removeArchive = false;
+        _removeIcon = false;
         TitleBox.Text = tab.Title;
-        SlugBox.Text = tab.Slug;
-        IconBox.Text = tab.Icon;
-        SortOrderBox.Text = tab.SortOrder.ToString();
         DescriptionBox.Text = tab.Description;
         EnabledCheck.IsChecked = tab.IsEnabled;
         PublishedCheck.IsChecked = tab.IsPublished;
         ArchiveInfoText.Text = tab.ArchiveSummary;
+        IconInfoText.Text = string.IsNullOrWhiteSpace(tab.IconPath) ? "Иконка не выбрана" : Path.GetFileName(tab.IconPath);
+        IconPreview.Source = null;
+        IconPreviewBorder.Visibility = Visibility.Collapsed;
+        if (!string.IsNullOrWhiteSpace(tab.IconPath)) _ = LoadIconPreviewAsync(tab.IconPath);
         DeleteButton.IsEnabled = true;
-        SaveButton.Content = "Сохранить изменения";
+        SaveButton.Content = "Сохранить";
+    }
+
+    private async Task LoadIconPreviewAsync(string path)
+    {
+        try
+        {
+            var local = await _service.DownloadIconToTempAsync(_sessionProvider(), path);
+            IconPreview.Source = new BitmapImage(new Uri(local));
+            IconPreviewBorder.Visibility = Visibility.Visible;
+        }
+        catch { IconInfoText.Text = "Иконка прикреплена"; }
     }
 
     private void TabsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -87,21 +105,47 @@ public partial class TabManagementPanel : UserControl
     {
         TabsList.SelectedItem = null;
         ResetEditor();
-        EditorStatusText.Text = "Заполните параметры новой вкладки.";
+        EditorStatusText.Text = "Заполните название и описание новой категории.";
         TitleBox.Focus();
     }
 
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
 
-    private void ChooseArchive_Click(object sender, RoutedEventArgs e)
+    private void ChooseIcon_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Выберите ZIP-архив",
-            Filter = "ZIP-архивы (*.zip)|*.zip",
-            CheckFileExists = true,
-            Multiselect = false
+            Title = "Выберите файл иконки",
+            Filter = "Изображения (*.png;*.jpg;*.jpeg;*.webp)|*.png;*.jpg;*.jpeg;*.webp",
+            CheckFileExists = true
         };
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        var info = new FileInfo(dialog.FileName);
+        if (info.Length > 2L * 1024 * 1024)
+        {
+            EditorStatusText.Text = "Иконка превышает ограничение 2 МБ.";
+            return;
+        }
+        _pendingIconPath = dialog.FileName;
+        _removeIcon = false;
+        IconInfoText.Text = info.Name;
+        IconPreview.Source = new BitmapImage(new Uri(dialog.FileName));
+        IconPreviewBorder.Visibility = Visibility.Visible;
+        EditorStatusText.Text = "Иконка будет загружена при сохранении.";
+    }
+
+    private void RemoveIcon_Click(object sender, RoutedEventArgs e)
+    {
+        _pendingIconPath = null;
+        _removeIcon = true;
+        IconPreview.Source = null;
+        IconPreviewBorder.Visibility = Visibility.Collapsed;
+        IconInfoText.Text = "Иконка будет удалена при сохранении.";
+    }
+
+    private void ChooseArchive_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Title = "Выберите ZIP-архив", Filter = "ZIP-архивы (*.zip)|*.zip" };
         if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
         var info = new FileInfo(dialog.FileName);
         if (info.Length > 50L * 1024 * 1024)
@@ -111,7 +155,7 @@ public partial class TabManagementPanel : UserControl
         }
         _pendingArchivePath = dialog.FileName;
         _removeArchive = false;
-        ArchiveInfoText.Text = $"{info.Name} · {FormatSize(info.Length)} · готов к загрузке";
+        ArchiveInfoText.Text = $"{info.Name} · {info.Length / 1048576d:0.##} МБ · готов к загрузке";
         EditorStatusText.Text = "Архив будет загружен при сохранении.";
     }
 
@@ -124,34 +168,19 @@ public partial class TabManagementPanel : UserControl
 
     private async void Save_Click(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(TitleBox.Text) || string.IsNullOrWhiteSpace(SlugBox.Text))
+        if (string.IsNullOrWhiteSpace(TitleBox.Text))
         {
-            EditorStatusText.Text = "Укажите название и идентификатор вкладки.";
+            EditorStatusText.Text = "Укажите название категории.";
             return;
         }
-        if (!int.TryParse(SortOrderBox.Text, out var sortOrder) || sortOrder < 0 || sortOrder > 10000)
-        {
-            EditorStatusText.Text = "Порядок должен быть числом от 0 до 10000.";
-            return;
-        }
-        var slug = SlugBox.Text.Trim().ToLowerInvariant();
-        if (slug.Length is < 2 or > 40 || !System.Text.RegularExpressions.Regex.IsMatch(slug, "^[a-z0-9][a-z0-9-]{1,39}$"))
-        {
-            EditorStatusText.Text = "Идентификатор: латиница, цифры и дефис; от 2 до 40 символов.";
-            return;
-        }
-
         SaveButton.IsEnabled = false;
         ChooseArchiveButton.IsEnabled = false;
         try
         {
-            EditorStatusText.Text = "Сохраняем параметры вкладки…";
             var tab = _selected is null ? new AppTabRecord() : Clone(_selected);
             tab.Title = TitleBox.Text.Trim();
-            tab.Slug = slug;
-            tab.Icon = string.IsNullOrWhiteSpace(IconBox.Text) ? "package" : IconBox.Text.Trim();
+            tab.Slug = _selected?.Slug ?? "category-" + Guid.NewGuid().ToString("N")[..12];
             tab.Description = DescriptionBox.Text.Trim();
-            tab.SortOrder = sortOrder;
             tab.IsEnabled = EnabledCheck.IsChecked == true;
             tab.IsPublished = PublishedCheck.IsChecked == true;
             if (_removeArchive)
@@ -160,23 +189,33 @@ public partial class TabManagementPanel : UserControl
                 tab.ArchiveFileName = null;
                 tab.ArchiveSizeBytes = null;
             }
+            if (_removeIcon) tab.IconPath = null;
 
+            EditorStatusText.Text = "Сохраняем категорию…";
             var saved = await _service.SaveAsync(_sessionProvider(), tab);
             tab.Id = saved.Id;
+
             if (_pendingArchivePath is not null)
             {
                 EditorStatusText.Text = "Загружаем ZIP-архив…";
-                var path = await _service.UploadArchiveAsync(_sessionProvider(), tab.Id, _pendingArchivePath);
+                tab.ArchivePath = await _service.UploadArchiveAsync(_sessionProvider(), tab.Id, _pendingArchivePath);
                 var info = new FileInfo(_pendingArchivePath);
-                tab.ArchivePath = path;
                 tab.ArchiveFileName = info.Name;
                 tab.ArchiveSizeBytes = info.Length;
                 tab.ArchiveVersion++;
                 saved = await _service.SaveAsync(_sessionProvider(), tab);
             }
+            if (_pendingIconPath is not null)
+            {
+                EditorStatusText.Text = "Загружаем иконку…";
+                tab.IconPath = await _service.UploadIconAsync(_sessionProvider(), tab.Id, _pendingIconPath);
+                saved = await _service.SaveAsync(_sessionProvider(), tab);
+            }
             _selected = tab;
             _pendingArchivePath = null;
+            _pendingIconPath = null;
             _removeArchive = false;
+            _removeIcon = false;
             await RefreshAsync();
             EditorStatusText.Text = "Изменения сохранены.";
         }
@@ -191,15 +230,14 @@ public partial class TabManagementPanel : UserControl
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (_selected is null) return;
-        if (MessageBox.Show($"Удалить вкладку «{_selected.Title}» и её ZIP-архив?",
-            "Удаление вкладки", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
-            return;
+        if (MessageBox.Show($"Удалить категорию «{_selected.Title}» и её файлы?",
+            "Удаление категории", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         DeleteButton.IsEnabled = false;
         try
         {
             await _service.DeleteAsync(_sessionProvider(), _selected.Id);
             await RefreshAsync();
-            EditorStatusText.Text = "Вкладка удалена.";
+            EditorStatusText.Text = "Категория удалена.";
         }
         catch (Exception ex) { EditorStatusText.Text = ex.Message; }
         finally { DeleteButton.IsEnabled = _selected is not null; }
@@ -208,12 +246,9 @@ public partial class TabManagementPanel : UserControl
     private static AppTabRecord Clone(AppTabRecord source) => new()
     {
         Id = source.Id, Slug = source.Slug, Title = source.Title, Icon = source.Icon,
-        Description = source.Description, IsEnabled = source.IsEnabled, IsPublished = source.IsPublished,
-        SortOrder = source.SortOrder, ArchivePath = source.ArchivePath,
+        IconPath = source.IconPath, Description = source.Description, IsEnabled = source.IsEnabled,
+        IsPublished = source.IsPublished, SortOrder = source.SortOrder, ArchivePath = source.ArchivePath,
         ArchiveFileName = source.ArchiveFileName, ArchiveSizeBytes = source.ArchiveSizeBytes,
         ArchiveVersion = source.ArchiveVersion
     };
-
-    private static string FormatSize(long bytes) => bytes >= 1048576
-        ? $"{bytes / 1048576d:0.##} МБ" : $"{bytes / 1024d:0.##} КБ";
 }
