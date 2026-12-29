@@ -26,7 +26,7 @@
                     <StackPanel>
                         <TextBlock Text="FACEIT" Foreground="#F5EFFA" FontSize="18" FontWeight="SemiBold"/>
                         <TextBlock Text="Настольный клиент FACEIT для поиска матчей, общения и управления игровым профилем." Foreground="#9D91A8" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,18" MinHeight="58"/>
-                        <Button Content="Скачать" Click="FaceitDownload_Click" Height="38" Padding="18,0"
+                        <Button x:Name="FaceitInstallButton" Content="Скачать" Click="FaceitDownload_Click" Height="38" Padding="18,0"
                                 HorizontalAlignment="Left" Background="#7C3AED" Foreground="White"
                                 BorderThickness="0" FontWeight="SemiBold" Cursor="Hand"/>
                     </StackPanel>
@@ -35,12 +35,14 @@
                     <StackPanel>
                         <TextBlock Text="FACEIT AC" Foreground="#F5EFFA" FontSize="18" FontWeight="SemiBold"/>
                         <TextBlock Text="Античит FACEIT для защищённых соревновательных матчей." Foreground="#9D91A8" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,18" MinHeight="58"/>
-                        <Button Content="Скачать" Click="FaceitAcDownload_Click" Height="38" Padding="18,0"
+                        <Button x:Name="FaceitAcInstallButton" Content="Скачать" Click="FaceitAcDownload_Click" Height="38" Padding="18,0"
                                 HorizontalAlignment="Left" Background="#7C3AED" Foreground="White"
                                 BorderThickness="0" FontWeight="SemiBold" Cursor="Hand"/>
                     </StackPanel>
                 </Border>
             </UniformGrid>
+            <TextBlock x:Name="InstallStatusText" Foreground="#9D91A8" FontSize="12"
+                       TextWrapping="Wrap" Margin="0,14,0,0"/>
         </StackPanel>
     </ScrollViewer>
 </UserControl>
