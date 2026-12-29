@@ -531,7 +531,7 @@ public partial class MainWindow : Window
                         : "Навсегда"
                     : "Доступ с текущего IP-адреса ограничен.";
 
-                ShowBanDialog(reason, duration);
+                ShowBanDialog(reason, duration, exception);
                 Close();
             }
             else
@@ -562,7 +562,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ShowBanDialog(string reason, string duration)
+    private void ShowBanDialog(string reason, string duration, AuthServiceException exception)
     {
         var dialog = new Window
         {
@@ -592,6 +592,12 @@ public partial class MainWindow : Window
             FontSize = 13,
             Margin = new Thickness(0, 9, 0, 24)
         });
+
+        AddBanIssuer(content, exception.BannedByUsername, exception.BannedByRole, exception.BannedByAvatarUrl);
+        if (exception.BannedAt is { } issuedAt)
+            AddBanDetail(content, "БАН ВЫДАН", issuedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm"));
+        else
+            AddBanDetail(content, "БАН ВЫДАН", "Дата не указана");
 
         AddBanDetail(content, "ПРИЧИНА БАНА", reason);
         AddBanDetail(content, "СРОК БАНА", duration);
@@ -645,6 +651,92 @@ public partial class MainWindow : Window
     private void BannedClose_Click(object sender, RoutedEventArgs e)
     {
         Close();
+    }
+
+    private static void AddBanIssuer(Panel parent, string? username, string? role, string? avatarUrl)
+    {
+        parent.Children.Add(new TextBlock
+        {
+            Text = "БЛОКИРОВКУ ВЫДАЛ",
+            Foreground = new SolidColorBrush(Color.FromRgb(185, 149, 215)),
+            FontSize = 10,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(1, 0, 0, 7)
+        });
+
+        var identity = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        identity.Children.Add(new TextBlock
+        {
+            Text = string.IsNullOrWhiteSpace(username) ? "Неизвестный администратор" : username,
+            Foreground = new SolidColorBrush(Color.FromRgb(238, 111, 145)),
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold
+        });
+        var roleLabel = role switch
+        {
+            "admin" => "Администратор",
+            "moderator" => "Модератор",
+            _ => "Сотрудник поддержки"
+        };
+        identity.Children.Add(new TextBlock
+        {
+            Text = roleLabel,
+            Foreground = new SolidColorBrush(Color.FromRgb(158, 145, 170)),
+            FontSize = 11,
+            Margin = new Thickness(0, 3, 0, 0)
+        });
+
+        var row = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var avatarBorder = new Border
+        {
+            Width = 44,
+            Height = 44,
+            CornerRadius = new CornerRadius(22),
+            Background = new SolidColorBrush(Color.FromRgb(35, 29, 43)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(86, 72, 101)),
+            BorderThickness = new Thickness(1),
+            Margin = new Thickness(0, 0, 12, 0),
+            Child = new TextBlock
+            {
+                Text = string.IsNullOrWhiteSpace(username) ? "?" : username[..1].ToUpperInvariant(),
+                Foreground = Brushes.White,
+                FontSize = 17,
+                FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        };
+
+        if (Uri.TryCreate(avatarUrl, UriKind.Absolute, out var avatarUri) &&
+            (avatarUri.Scheme == Uri.UriSchemeHttps || avatarUri.Scheme == Uri.UriSchemeHttp))
+        {
+            var avatar = new System.Windows.Controls.Image
+            {
+                Width = 44,
+                Height = 44,
+                Stretch = System.Windows.Media.Stretch.UniformToFill,
+                Source = new System.Windows.Media.Imaging.BitmapImage(avatarUri),
+                Clip = new EllipseGeometry(new Point(22, 22), 22, 22)
+            };
+            avatarBorder.Child = avatar;
+        }
+
+        row.Children.Add(avatarBorder);
+        row.Children.Add(identity);
+        parent.Children.Add(new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(23, 17, 31)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(56, 40, 68)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(11),
+            Padding = new Thickness(12),
+            Margin = new Thickness(0, 0, 0, 16),
+            Child = row
+        });
     }
 
     private static void AddBanDetail(Panel parent, string label, string value)
