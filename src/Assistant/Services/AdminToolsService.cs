@@ -126,6 +126,8 @@ public sealed class AdminRequestRow
 {
     [JsonPropertyName("id")] public string Id { get; set; } = "";
     [JsonPropertyName("username")] public string Username { get; set; } = "";
+    [JsonPropertyName("avatar_url")] public string? AvatarUrl { get; set; }
+    [JsonPropertyName("role")] public string Role { get; set; } = "user";
     [JsonPropertyName("status")] public string Status { get; set; } = "";
     [JsonPropertyName("created_at")] public DateTimeOffset CreatedAt { get; set; }
     [JsonPropertyName("request_ip")] public string? RequestIp { get; set; }
