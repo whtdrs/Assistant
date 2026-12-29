@@ -22,11 +22,10 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
-        var rememberedCredentials = RememberedCredentialsStore.Load();
-        if (rememberedCredentials is not null)
+        var rememberedUsername = RememberedUsernameStore.Load();
+        if (rememberedUsername is not null)
         {
-            LoginTextBox.Text = rememberedCredentials.Username;
-            LoginPasswordBox.Password = rememberedCredentials.Password;
+            LoginTextBox.Text = rememberedUsername;
             RememberMeToggle.IsChecked = true;
         }
 
@@ -371,9 +370,8 @@ public partial class MainWindow : Window
             () => _authService.LoginAsync(username, password),
             LoginSubmitButton,
             "Входим...",
-            rememberCredentials: RememberMeToggle.IsChecked == true,
-            usernameToRemember: username,
-            passwordToRemember: password);
+            rememberUsername: RememberMeToggle.IsChecked == true,
+            usernameToRemember: username);
     }
 
 
@@ -484,9 +482,8 @@ public partial class MainWindow : Window
         Func<Task<AuthSession>> authentication,
         Button submitButton,
         string busyText,
-        bool rememberCredentials = false,
-        string? usernameToRemember = null,
-        string? passwordToRemember = null)
+        bool rememberUsername = false,
+        string? usernameToRemember = null)
     {
         if (_isSubmitting)
             return;
@@ -504,14 +501,13 @@ public partial class MainWindow : Window
             // This allows the app to reopen directly into the signed-in state.
             AuthSessionStore.Save(session);
 
-            // Remember-me only controls whether the login and password are prefilled
-            // on the next visit to the authentication screen.
+            // Remember only the username. Passwords are never persisted by the client.
             if (usernameToRemember is not null)
             {
-                if (rememberCredentials && passwordToRemember is not null)
-                    RememberedCredentialsStore.Save(usernameToRemember, passwordToRemember);
+                if (rememberUsername)
+                    RememberedUsernameStore.Save(usernameToRemember);
                 else
-                    RememberedCredentialsStore.Clear();
+                    RememberedUsernameStore.Clear();
             }
 
             var homeWindow = new HomeWindow(session);
