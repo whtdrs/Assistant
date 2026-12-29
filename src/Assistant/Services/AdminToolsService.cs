@@ -125,7 +125,10 @@ public sealed class AdminRequestsResult { [JsonPropertyName("requests")] public 
 public sealed class AdminRequestRow
 {
     [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("user_id")] public string UserId { get; set; } = "";
     [JsonPropertyName("username")] public string Username { get; set; } = "";
+    [JsonPropertyName("role")] public string Role { get; set; } = "user";
+    [JsonPropertyName("avatar_url")] public string? AvatarUrl { get; set; }
     [JsonPropertyName("status")] public string Status { get; set; } = "";
     [JsonPropertyName("created_at")] public DateTimeOffset CreatedAt { get; set; }
     [JsonPropertyName("request_ip")] public string? RequestIp { get; set; }
