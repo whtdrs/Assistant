@@ -10,6 +10,7 @@ public partial class GithubProgramsPanel : UserControl
 {
     private readonly WingetPackageService _packageService = new();
     private bool _operationInProgress;
+    private TaskCompletionSource<bool>? _uninstallConfirmation;
 
     private static readonly WingetPackage FaceitPackage = new(
         "FACEIT",
@@ -57,6 +58,29 @@ public partial class GithubProgramsPanel : UserControl
 
     private async void FaceitAcDownload_Click(object sender, RoutedEventArgs e) =>
         await TogglePackageAsync(FaceitAcPackage, FaceitAcInstallButton, _faceitAcInstalled);
+
+    private async void ConfirmUninstall_Click(object sender, RoutedEventArgs e)
+    {
+        UninstallConfirmationOverlay.Visibility = Visibility.Collapsed;
+        _uninstallConfirmation?.TrySetResult(true);
+    }
+
+    private void CancelUninstall_Click(object sender, RoutedEventArgs e)
+    {
+        UninstallConfirmationOverlay.Visibility = Visibility.Collapsed;
+        _uninstallConfirmation?.TrySetResult(false);
+    }
+
+    private async Task<bool> ConfirmUninstallAsync(WingetPackage package)
+    {
+        UninstallConfirmationText.Text = $"Вы действительно хотите удалить «{package.Name}» с этого компьютера?";
+        _uninstallConfirmation = new TaskCompletionSource<bool>();
+        UninstallConfirmationOverlay.Visibility = Visibility.Visible;
+
+        var confirmed = await _uninstallConfirmation.Task;
+        _uninstallConfirmation = null;
+        return confirmed;
+    }
 
     private async Task RefreshInstallationStatesAsync()
     {
@@ -118,16 +142,8 @@ public partial class GithubProgramsPanel : UserControl
         if (_operationInProgress)
             return;
 
-        if (isInstalled)
-        {
-            var answer = MessageBox.Show(
-                $"Удалить «{package.Name}» с этого компьютера?",
-                "Подтверждение удаления",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
-            if (answer != MessageBoxResult.Yes)
-                return;
-        }
+        if (isInstalled && !await ConfirmUninstallAsync(package))
+            return;
 
         _operationInProgress = true;
         SetButtonsEnabled(false);
