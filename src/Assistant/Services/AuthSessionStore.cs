@@ -75,6 +75,12 @@ public static class AuthSessionStore
             SaveStored(legacy);
             return legacy;
         }
+        catch (InvalidDataException)
+        {
+            try { WindowsCredentialStore.Delete(CredentialTarget); }
+            catch (Win32Exception) { }
+            return null;
+        }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or
             CryptographicException or JsonException or Win32Exception)
