@@ -173,11 +173,25 @@ public sealed class AuthService
                     DateTimeOffset.TryParse(untilElement.GetString(), out var parsedUntil))
                     bannedUntil = parsedUntil;
 
+                DateTimeOffset? bannedAt = null;
+                if (root.TryGetProperty("banned_at", out var atElement) &&
+                    atElement.ValueKind == JsonValueKind.String &&
+                    DateTimeOffset.TryParse(atElement.GetString(), out var parsedAt))
+                    bannedAt = parsedAt;
+
+                var bannedByUsername = root.TryGetProperty("banned_by_username", out var actorElement) &&
+                    actorElement.ValueKind == JsonValueKind.String ? actorElement.GetString() : null;
+                var bannedByAvatarUrl = root.TryGetProperty("banned_by_avatar_url", out var avatarElement) &&
+                    avatarElement.ValueKind == JsonValueKind.String ? avatarElement.GetString() : null;
+
                 return new AuthServiceException(
                     "Этот аккаунт заблокирован.",
                     isBanned: true,
                     banReason: string.IsNullOrWhiteSpace(reason) ? "Причина не указана." : reason,
                     bannedUntil: bannedUntil,
+                    bannedAt: bannedAt,
+                    bannedByUsername: bannedByUsername,
+                    bannedByAvatarUrl: bannedByAvatarUrl,
                     statusCode: statusCode);
             }
         }
@@ -232,6 +246,9 @@ public sealed class AuthServiceException : Exception
     public bool IsBanned { get; }
     public string? BanReason { get; }
     public DateTimeOffset? BannedUntil { get; }
+    public DateTimeOffset? BannedAt { get; }
+    public string? BannedByUsername { get; }
+    public string? BannedByAvatarUrl { get; }
     public HttpStatusCode? StatusCode { get; }
 
     public AuthServiceException(
@@ -239,11 +256,17 @@ public sealed class AuthServiceException : Exception
         bool isBanned = false,
         string? banReason = null,
         DateTimeOffset? bannedUntil = null,
+        DateTimeOffset? bannedAt = null,
+        string? bannedByUsername = null,
+        string? bannedByAvatarUrl = null,
         HttpStatusCode? statusCode = null) : base(message)
     {
         IsBanned = isBanned;
         BanReason = banReason;
         BannedUntil = bannedUntil;
+        BannedAt = bannedAt;
+        BannedByUsername = bannedByUsername;
+        BannedByAvatarUrl = bannedByAvatarUrl;
         StatusCode = statusCode;
     }
 }
