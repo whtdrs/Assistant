@@ -133,6 +133,7 @@ public sealed class AdminRequestRow
     [JsonPropertyName("created_at")] public DateTimeOffset CreatedAt { get; set; }
     [JsonPropertyName("request_ip")] public string? RequestIp { get; set; }
     [JsonPropertyName("resolution_note")] public string? ResolutionNote { get; set; }
+    [JsonPropertyName("duplicate_count")] public int DuplicateCount { get; set; }
 }
 public sealed class AdminActionResult { [JsonPropertyName("success")] public bool Success { get; set; } }
 public sealed class IssueTemporaryPasswordResult
