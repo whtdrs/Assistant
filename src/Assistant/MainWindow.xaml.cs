@@ -520,13 +520,18 @@ public partial class MainWindow : Window
         }
         catch (AuthServiceException exception)
         {
-            if (exception.IsBanned)
+            if (exception.IsBanned || exception.StatusCode == System.Net.HttpStatusCode.Forbidden)
             {
-                BanReasonText.Text = exception.BanReason ?? "Причина не указана.";
-                BanDurationText.Text = exception.BannedUntil is { } until
-                    ? until.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                    : "Навсегда";
+                BanReasonText.Text = exception.IsBanned
+                    ? exception.BanReason ?? "Причина не указана."
+                    : "Вход с этого IP-адреса запрещён.";
+                BanDurationText.Text = exception.IsBanned
+                    ? exception.BannedUntil is { } until
+                        ? until.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+                        : "Навсегда"
+                    : "Доступ с текущего IP-адреса ограничен.";
                 AccountBannedOverlay.Visibility = Visibility.Visible;
+                AccountBannedOverlay.UpdateLayout();
             }
             else
             {
