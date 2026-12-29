@@ -139,18 +139,6 @@ public sealed class AuthService
         }
     }
 
-    public async Task ChangePasswordAsync(AuthSession session, string newPassword, CancellationToken cancellationToken = default)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Post, FunctionUrl);
-        request.Headers.TryAddWithoutValidation("apikey", PublishableKey);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
-        request.Content = JsonContent.Create(new { action = "change_password", new_password = newPassword });
-        using var response = await Http.SendAsync(request, cancellationToken);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken);
-        if (!response.IsSuccessStatusCode)
-            throw new AuthServiceException(ReadError(body, response.StatusCode));
-    }
-
     public async Task SignOutAsync(AuthSession session, CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, ProjectUrl + "/auth/v1/logout");
