@@ -354,9 +354,10 @@ public partial class AdminPanel : UserControl
                     throw new InvalidOperationException("Заявка одобрена, но сервер не вернул временный пароль. Обновите список и повторите выдачу кнопкой «Временный пароль».");
                 await RefreshRequestsAsync();
                 await RefreshLogsAsync();
-                try { Clipboard.SetText(issued.TemporaryPassword); } catch { }
+                var copied = false;
+                try { Clipboard.SetText(issued.TemporaryPassword); copied = true; } catch { }
                 MessageBox.Show(
-                    $"Логин: {issued.Username}\\nВременный пароль:\\n{issued.TemporaryPassword}\\n\\nПароль скопирован в буфер обмена. Передайте его пользователю через подтверждённый канал. При следующем входе потребуется смена пароля.",
+                    $"Логин: {issued.Username}\nВременный пароль:\n{issued.TemporaryPassword}\n\n{(copied ? "Пароль скопирован в буфер обмена. " : "")}Передайте его пользователю через подтверждённый канал. При следующем входе потребуется смена пароля.",
                     "Заявка одобрена — временный пароль создан",
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
