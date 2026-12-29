@@ -1510,11 +1510,11 @@ public partial class VpnPanel : UserControl
     {
         try
         {
-            var logDirectory = Path.Combine(
+            var legacyLogPath = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Assistant", "Logs");
-            Directory.CreateDirectory(logDirectory);
-            var logPath = Path.Combine(logDirectory, "VpnConnection.log");
+                "Assistant", "Logs", "VpnConnection.log");
+            var logPath = AppDataPaths.Logs("VpnConnection.log");
+            AppDataPaths.MigrateLegacyFile(legacyLogPath, logPath);
             var entry = $"[{DateTimeOffset.UtcNow:O}] VPN connection failed{Environment.NewLine}" +
                         exception + Environment.NewLine + Environment.NewLine;
             File.AppendAllText(logPath, entry, new System.Text.UTF8Encoding(false));
