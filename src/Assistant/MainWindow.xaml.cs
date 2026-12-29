@@ -714,15 +714,22 @@ public partial class MainWindow : Window
         if (Uri.TryCreate(avatarUrl, UriKind.Absolute, out var avatarUri) &&
             (avatarUri.Scheme == Uri.UriSchemeHttps || avatarUri.Scheme == Uri.UriSchemeHttp))
         {
-            var avatar = new System.Windows.Controls.Image
+            try
             {
-                Width = 44,
-                Height = 44,
-                Stretch = System.Windows.Media.Stretch.UniformToFill,
-                Source = new System.Windows.Media.Imaging.BitmapImage(avatarUri),
-                Clip = new EllipseGeometry(new Point(22, 22), 22, 22)
-            };
-            avatarBorder.Child = avatar;
+                var avatar = new System.Windows.Controls.Image
+                {
+                    Width = 44,
+                    Height = 44,
+                    Stretch = System.Windows.Media.Stretch.UniformToFill,
+                    Source = new System.Windows.Media.Imaging.BitmapImage(avatarUri),
+                    Clip = new EllipseGeometry(new Point(22, 22), 22, 22)
+                };
+                avatarBorder.Child = avatar;
+            }
+            catch (Exception)
+            {
+                // Keep the initials fallback if the issuer avatar is unavailable.
+            }
         }
 
         row.Children.Add(avatarBorder);
