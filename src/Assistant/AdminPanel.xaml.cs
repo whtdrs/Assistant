@@ -18,6 +18,7 @@ public partial class AdminPanel : UserControl
     private readonly ObservableCollection<AdminRequestView> _requests = [];
     private readonly ObservableCollection<AdminLogView> _logs = [];
     private readonly ObservableCollection<AdminRoleView> _roles = [];
+    private readonly HashSet<string> _completedRecoveryRequestIds = new(StringComparer.OrdinalIgnoreCase);
     private bool _isAdmin;
     private TaskCompletionSource<bool>? _dialogCompletion;
     private Dictionary<string, bool> _permissions = []; 
@@ -87,10 +88,11 @@ public partial class AdminPanel : UserControl
         // The Requests tab is an inbox, not an archive. Keep only unresolved requests
         // and approved requests whose temporary password has not yet been issued.
         var visibleRequests = result.Requests.Where(request =>
-            request.Status is "pending" or "under_review"
-            || request.Status == "approved"
-                && !(request.ResolutionNote?.Contains("Temporary password issued",
-                    StringComparison.OrdinalIgnoreCase) ?? false));
+            !_completedRecoveryRequestIds.Contains(request.Id)
+            && (request.Status is "pending" or "under_review"
+                || request.Status == "approved"
+                    && !(request.ResolutionNote?.Contains("Temporary password issued",
+                        StringComparison.OrdinalIgnoreCase) ?? false)));
 
         var activeRequests = visibleRequests
             .Where(request => request.Status is "pending" or "under_review")
@@ -352,6 +354,14 @@ public partial class AdminPanel : UserControl
                     throw new InvalidOperationException("Сервер не выдал временный пароль. Заявка сохранена; после обновления выберите её повторно.");
 
                 Clipboard.SetText(result.TemporaryPassword);
+
+                // Hide this completed item and any already-loaded duplicate for the same account,
+                // even if the backend list response briefly contains a stale active status.
+                foreach (var duplicate in _requests.Where(item =>
+                             string.Equals(item.Username, request.Username,
+                                 StringComparison.OrdinalIgnoreCase)))
+                    _completedRecoveryRequestIds.Add(duplicate.Id);
+                _completedRecoveryRequestIds.Add(request.Id);
                 passwordIssued = true;
             }
 
