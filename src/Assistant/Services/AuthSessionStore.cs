@@ -67,14 +67,17 @@ public static class AuthSessionStore
 
             var legacy = LoadLegacySession();
             if (legacy is null)
+            {
+                TryDeleteLegacyFile();
                 return null;
+            }
 
             SaveStored(legacy);
             return legacy;
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or
-            CryptographicException or JsonException or Win32Exception or InvalidDataException)
+            CryptographicException or JsonException or Win32Exception)
         {
             return null;
         }
