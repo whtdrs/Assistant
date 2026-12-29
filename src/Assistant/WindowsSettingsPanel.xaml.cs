@@ -243,8 +243,12 @@ public partial class WindowsSettingsPanel : UserControl
     private bool _taskManagerPaused;
     private bool _taskManagerTopmost;
     private List<TaskManagerProcessView>? _pendingTaskManagerTerminations;
-    private string TaskManagerExclusionsFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant", "task-manager-exclusions.txt");
-    private string TaskManagerSettingsFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant", "task-manager-settings.txt");
+    private string TaskManagerExclusionsFile => AppDataPaths.DataFromLegacy(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant", "task-manager-exclusions.txt"),
+        "WindowsSettings", "task-manager-exclusions.txt");
+    private string TaskManagerSettingsFile => AppDataPaths.DataFromLegacy(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant", "task-manager-settings.txt"),
+        "WindowsSettings", "task-manager-settings.txt");
     private System.Windows.Threading.DispatcherTimer? _shutdownCountdownTimer;
     private DateTimeOffset _shutdownDeadline;
     private bool _shutdownIsRestart;
@@ -257,8 +261,12 @@ public partial class WindowsSettingsPanel : UserControl
         ["Performance"] = null!, ["Shutdown"] = null!, ["TaskManager"] = null!, ["WindowsInfo"] = null!
     };
     private readonly HashSet<string> _removedUwpPackages = new(StringComparer.OrdinalIgnoreCase);
-    private string RemovedPackagesFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant", "removed-uwp-packages.txt");
-    private string ShutdownScheduleFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant", "shutdown-schedule.txt");
+    private string RemovedPackagesFile => AppDataPaths.DataFromLegacy(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant", "removed-uwp-packages.txt"),
+        "WindowsSettings", "removed-uwp-packages.txt");
+    private string ShutdownScheduleFile => AppDataPaths.DataFromLegacy(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Assistant", "shutdown-schedule.txt"),
+        "WindowsSettings", "shutdown-schedule.txt");
 
     public WindowsSettingsPanel()
     {
