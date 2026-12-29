@@ -605,6 +605,41 @@
                 </StackPanel>
             </Border>
         </DataTemplate>
+        <DataTemplate x:Key="RequestUserTemplate">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Grid Width="34" Height="34" Margin="2,0,9,0">
+                    <Ellipse Fill="#21182B" Stroke="#49345C" StrokeThickness="1"/>
+                    <TextBlock Text="{Binding AvatarInitial}" Foreground="#D8B4FE" FontSize="12"
+                               FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Ellipse>
+                        <Ellipse.Fill>
+                            <ImageBrush ImageSource="{Binding AvatarUrl}" Stretch="UniformToFill"/>
+                        </Ellipse.Fill>
+                    </Ellipse>
+                </Grid>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Username}" Foreground="#F3EAFB" FontSize="13"
+                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <Border x:Name="RequestRoleBadge" Background="#191D26" BorderBrush="#3B4658"
+                            BorderThickness="1" CornerRadius="7" Padding="6,2" HorizontalAlignment="Left" Margin="0,2,0,0">
+                        <TextBlock x:Name="RequestRoleLabel" Text="{Binding RoleText}" Foreground="#D0D9E5"
+                                   FontSize="10" FontWeight="SemiBold"/>
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Role}" Value="admin">
+                    <Setter TargetName="RequestRoleBadge" Property="Background" Value="#35151D"/>
+                    <Setter TargetName="RequestRoleBadge" Property="BorderBrush" Value="#A94455"/>
+                    <Setter TargetName="RequestRoleLabel" Property="Foreground" Value="#FF9AA7"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Role}" Value="moderator">
+                    <Setter TargetName="RequestRoleBadge" Property="Background" Value="#12232B"/>
+                    <Setter TargetName="RequestRoleBadge" Property="BorderBrush" Value="#356779"/>
+                    <Setter TargetName="RequestRoleLabel" Property="Foreground" Value="#A9E9F7"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
         <DataTemplate x:Key="RequestStatusBadgeTemplate">
             <Border x:Name="RequestBadge" Background="#25202D" CornerRadius="7" Padding="9,4"
                     HorizontalAlignment="Left" VerticalAlignment="Center">
@@ -888,7 +923,7 @@
                                   RowBackground="Transparent" AlternatingRowBackground="Transparent"
                                   BorderThickness="0" GridLinesVisibility="None" VerticalAlignment="Stretch" RowHeight="51">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="ПОЛЬЗОВАТЕЛЬ" Binding="{Binding Username}" Width="1.1*"/>
+                                <DataGridTemplateColumn Header="ПОЛЬЗОВАТЕЛЬ" CellTemplate="{StaticResource RequestUserTemplate}" Width="1.4*"/>
                                 <DataGridTemplateColumn Header="СТАТУС" CellTemplate="{StaticResource RequestStatusBadgeTemplate}" Width="1.1*"/>
                                 <DataGridTextColumn Header="IP ЗАПРОСА" Binding="{Binding RequestIp}" Width="1*"/>
                                 <DataGridTextColumn Header="ДАТА СОЗДАНИЯ" Binding="{Binding CreatedAtText}" Width="1.1*"/>
