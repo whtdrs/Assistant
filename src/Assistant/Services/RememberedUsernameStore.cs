@@ -67,6 +67,12 @@ public static class RememberedUsernameStore
                 }
             }
         }
+        catch (InvalidDataException)
+        {
+            try { WindowsCredentialStore.Delete(CredentialTarget); }
+            catch (Win32Exception) { }
+            return null;
+        }
         catch (Win32Exception)
         {
             return null;
