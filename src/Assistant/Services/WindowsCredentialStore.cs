@@ -49,9 +49,10 @@ internal static class WindowsCredentialStore
             throw new ArgumentOutOfRangeException(nameof(payload), "Credential data exceeds the Windows limit.");
 
         var bytes = payload.ToArray();
-        var blob = Marshal.AllocHGlobal(bytes.Length);
+        var blob = IntPtr.Zero;
         try
         {
+            blob = Marshal.AllocHGlobal(bytes.Length);
             Marshal.Copy(bytes, 0, blob, bytes.Length);
             var credential = new NativeCredential
             {
@@ -69,9 +70,12 @@ internal static class WindowsCredentialStore
         finally
         {
             CryptographicOperations.ZeroMemory(bytes);
-            for (var index = 0; index < payload.Length; index++)
-                Marshal.WriteByte(blob, index, 0);
-            Marshal.FreeHGlobal(blob);
+            if (blob != IntPtr.Zero)
+            {
+                for (var index = 0; index < payload.Length; index++)
+                    Marshal.WriteByte(blob, index, 0);
+                Marshal.FreeHGlobal(blob);
+            }
         }
     }
 
