@@ -12,6 +12,18 @@ updates:
           - minor
           - patch
 
+  - package-ecosystem: nuget
+    directory: /src/Assistant.Tests
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      test-nuget-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
   - package-ecosystem: cargo
     directory: /src/VpnCrypto
     schedule:
