@@ -522,16 +522,17 @@ public partial class MainWindow : Window
         {
             if (exception.IsBanned || exception.StatusCode == System.Net.HttpStatusCode.Forbidden)
             {
-                BanReasonText.Text = exception.IsBanned
+                var reason = exception.IsBanned
                     ? exception.BanReason ?? "Причина не указана."
                     : "Вход с этого IP-адреса запрещён.";
-                BanDurationText.Text = exception.IsBanned
+                var duration = exception.IsBanned
                     ? exception.BannedUntil is { } until
                         ? until.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
                         : "Навсегда"
                     : "Доступ с текущего IP-адреса ограничен.";
-                AccountBannedOverlay.Visibility = Visibility.Visible;
-                AccountBannedOverlay.UpdateLayout();
+
+                ShowBanDialog(reason, duration);
+                Close();
             }
             else
             {
@@ -561,8 +562,112 @@ public partial class MainWindow : Window
         }
     }
 
-    private void BannedClose_Click(object sender, RoutedEventArgs e)
+    private void ShowBanDialog(string reason, string duration)
     {
-        Close();
+        var dialog = new Window
+        {
+            Owner = this,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            WindowStyle = WindowStyle.None,
+            AllowsTransparency = true,
+            Background = Brushes.Transparent,
+            ResizeMode = ResizeMode.NoResize,
+            ShowInTaskbar = false,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            MaxWidth = 560
+        };
+
+        var content = new StackPanel();
+        content.Children.Add(new TextBlock
+        {
+            Text = "Вы заблокированы!",
+            Foreground = new SolidColorBrush(Color.FromRgb(244, 234, 251)),
+            FontSize = 23,
+            FontWeight = FontWeights.Bold
+        });
+        content.Children.Add(new TextBlock
+        {
+            Text = "Доступ к аккаунту Assistant ограничен.",
+            Foreground = new SolidColorBrush(Color.FromRgb(175, 163, 185)),
+            FontSize = 13,
+            Margin = new Thickness(0, 9, 0, 24)
+        });
+
+        AddBanDetail(content, "ПРИЧИНА БАНА", reason);
+        AddBanDetail(content, "СРОК БАНА", duration);
+
+        content.Children.Add(new TextBlock
+        {
+            Text = "Если вы считаете, что блокировка выдана ошибочно, обратитесь к администрации Assistant.",
+            Foreground = new SolidColorBrush(Color.FromRgb(158, 145, 170)),
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 20, 0, 22),
+            MaxWidth = 480
+        });
+
+        var closeButton = new Button
+        {
+            Content = "Закрыть приложение",
+            MinWidth = 160,
+            Padding = new Thickness(18, 10, 18, 10),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Background = new SolidColorBrush(Color.FromRgb(124, 58, 237)),
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            FontWeight = FontWeights.SemiBold,
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+        closeButton.Click += (_, _) => dialog.DialogResult = true;
+        content.Children.Add(closeButton);
+
+        dialog.Content = new Border
+        {
+            Width = 540,
+            Padding = new Thickness(28),
+            Background = new SolidColorBrush(Color.FromRgb(13, 9, 18)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(101, 65, 125)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(18),
+            Child = content,
+            Effect = new System.Windows.Media.Effects.DropShadowEffect
+            {
+                Color = Color.FromRgb(168, 85, 247),
+                BlurRadius = 28,
+                ShadowDepth = 0,
+                Opacity = 0.22
+            }
+        };
+
+        dialog.ShowDialog();
+    }
+
+    private static void AddBanDetail(Panel parent, string label, string value)
+    {
+        parent.Children.Add(new TextBlock
+        {
+            Text = label,
+            Foreground = new SolidColorBrush(Color.FromRgb(185, 149, 215)),
+            FontSize = 10,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(1, 0, 0, 7)
+        });
+        parent.Children.Add(new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(23, 17, 31)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(56, 40, 68)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(11),
+            Padding = new Thickness(13),
+            MinHeight = 48,
+            Child = new TextBlock
+            {
+                Text = value,
+                Foreground = new SolidColorBrush(Color.FromRgb(232, 223, 240)),
+                FontSize = 13,
+                TextWrapping = TextWrapping.Wrap,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        });
     }
 }
