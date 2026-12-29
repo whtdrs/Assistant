@@ -642,6 +642,11 @@ public partial class MainWindow : Window
         dialog.ShowDialog();
     }
 
+    private void BannedClose_Click(object sender, RoutedEventArgs e)
+    {
+        Close();
+    }
+
     private static void AddBanDetail(Panel parent, string label, string value)
     {
         parent.Children.Add(new TextBlock
