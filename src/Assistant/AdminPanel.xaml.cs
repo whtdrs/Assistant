@@ -333,12 +333,23 @@ public partial class AdminPanel : UserControl
         var request = SelectedRequest;
         await RunAsync(async () =>
         {
-            await _service.ReviewRequestAsync(_sessionProvider(), request.Id, status, null);
+            var review = await _service.ReviewRequestAsync(_sessionProvider(), request.Id, status, null);
+            if (!review.Success) throw new InvalidOperationException("Сервер не подтвердил изменение статуса заявки.");
             if (status == "approved")
             {
                 // Approval and password issuance are separate server operations.
                 // Keep the request approved if issuance fails so the admin can retry.
-                var issued = await _service.IssueTemporaryPasswordAsync(_sessionProvider(), request.Id);
+                IssueTemporaryPasswordResult issued;
+                try
+                {
+                    issued = await _service.IssueTemporaryPasswordAsync(_sessionProvider(), request.Id);
+                }
+                catch
+                {
+                    await RefreshRequestsAsync();
+                    await RefreshLogsAsync();
+                    throw;
+                }
                 if (!issued.Success || string.IsNullOrWhiteSpace(issued.TemporaryPassword))
                     throw new InvalidOperationException("Заявка одобрена, но сервер не вернул временный пароль. Обновите список и повторите выдачу кнопкой «Временный пароль».");
                 await RefreshRequestsAsync();
@@ -568,7 +579,9 @@ public sealed class AdminRequestView
     };
     public string CreatedAtText => _data.CreatedAt.ToLocalTime().ToString("g");
     public string RequestIp => _data.RequestIp ?? "—";
-    public string ResolutionNoteText => string.IsNullOrWhiteSpace(_data.ResolutionNote) ? "—" : _data.ResolutionNote;
+    public string ResolutionNoteText => _data.DuplicateCount > 0
+        ? $"Ещё {_data.DuplicateCount} повторных заявок объединено"
+        : string.IsNullOrWhiteSpace(_data.ResolutionNote) ? "—" : _data.ResolutionNote;
     public AdminRequestView(AdminRequestRow data) => _data = data;
 }
 public sealed class AdminLogView
