@@ -1011,6 +1011,10 @@
             <Border Width="460" MaxWidth="560" Padding="24"
                     Background="#100D16" BorderBrush="#654481" BorderThickness="1"
                     CornerRadius="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border.RenderTransform>
+                    <!-- AdminPanel is hosted in the content column; compensate for half of the 244px sidebar. -->
+                    <TranslateTransform X="-122"/>
+                </Border.RenderTransform>
                 <Border.Effect>
                     <DropShadowEffect Color="#9B59D0" BlurRadius="28" ShadowDepth="0" Opacity="0.24"/>
                 </Border.Effect>
