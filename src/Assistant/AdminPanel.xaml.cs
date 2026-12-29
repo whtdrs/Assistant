@@ -307,16 +307,21 @@ public partial class AdminPanel : UserControl
 
     private async void RequestReview_Click(object sender, RoutedEventArgs e)
     {
-        if (!_isAdmin || SelectedRequest is null || sender is not Button button
+        if (!Can("requests.review") || SelectedRequest is null || sender is not Button button
             || button.Tag is not string status)
             return;
 
         var request = SelectedRequest;
+        if (status == "approved" && !_isAdmin)
+            return;
         if (status == "approved" && request.Status is not ("pending" or "under_review" or "approved"))
             return;
 
+        var prompt = status == "approved"
+            ? $"Одобрить заявку и выдать временный пароль для {request.Username}?\\n\\nУбедитесь, что личность пользователя подтверждена через заранее известный канал."
+            : $"Отклонить заявку пользователя {request.Username}?";
         var answer = MessageBox.Show(
-            $"Одобрить заявку и выдать временный пароль для {request.Username}?\\n\\nУбедитесь, что личность пользователя подтверждена через заранее известный канал.",
+            prompt,
             "Восстановление доступа", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes) return;
 
