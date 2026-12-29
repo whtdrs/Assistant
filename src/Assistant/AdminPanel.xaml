@@ -884,7 +884,46 @@
                                   RowBackground="Transparent" AlternatingRowBackground="Transparent"
                                   BorderThickness="0" GridLinesVisibility="None" VerticalAlignment="Stretch" RowHeight="51">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="ПОЛЬЗОВАТЕЛЬ" Binding="{Binding Username}" Width="1.1*"/>
+                                <DataGridTemplateColumn Header="ПОЛЬЗОВАТЕЛЬ" Width="1.1*">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0">
+                                                <Grid Width="30" Height="30" Margin="0,0,9,0">
+                                                    <Ellipse Fill="#21182B" Stroke="#49345C" StrokeThickness="1"/>
+                                                    <TextBlock Text="{Binding AvatarInitial}" Foreground="#D8B4FE" FontSize="11"
+                                                               FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    <Ellipse>
+                                                        <Ellipse.Fill>
+                                                            <ImageBrush ImageSource="{Binding AvatarUrl}" Stretch="UniformToFill"/>
+                                                        </Ellipse.Fill>
+                                                    </Ellipse>
+                                                </Grid>
+                                                <TextBlock Text="{Binding Username}" FontSize="13" FontWeight="SemiBold"
+                                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="#D9D0E2"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Role}" Value="admin">
+                                                                    <Setter Property="Foreground" Value="#FF9AA7"/>
+                                                                    <Setter Property="Effect">
+                                                                        <Setter.Value><DropShadowEffect Color="#FF3652" BlurRadius="11" ShadowDepth="0" Opacity="0.62"/></Setter.Value>
+                                                                    </Setter>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Role}" Value="moderator">
+                                                                    <Setter Property="Foreground" Value="#A9E9F7"/>
+                                                                    <Setter Property="Effect">
+                                                                        <Setter.Value><DropShadowEffect Color="#41BEE1" BlurRadius="10" ShadowDepth="0" Opacity="0.52"/></Setter.Value>
+                                                                    </Setter>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTemplateColumn Header="СТАТУС" CellTemplate="{StaticResource RequestStatusBadgeTemplate}" Width="1.1*"/>
                                 <DataGridTextColumn Header="IP ЗАПРОСА" Binding="{Binding RequestIp}" Width="1*"/>
                                 <DataGridTextColumn Header="ДАТА СОЗДАНИЯ" Binding="{Binding CreatedAtText}" Width="1.1*"/>
