@@ -92,7 +92,7 @@ public partial class HomeWindow : Window
             var passwordDialog = new PasswordChangeDialog(async password =>
             {
                 await EnsureFreshSessionAsync();
-                await _authService.ChangePasswordAsync(_session, password);
+                await _profileService.ChangePasswordAsync(_session, password);
                 _session = _session with { MustChangePassword = false };
                 AuthSessionStore.Save(_session);
             }) { Owner = this };
