@@ -77,11 +77,13 @@ public static class AuthSessionStore
                     }
 
                     WindowsCredentialStore.Delete(CredentialTarget);
+                    TryDeleteLegacyFile();
                     return null;
                 }
                 catch (JsonException)
                 {
                     WindowsCredentialStore.Delete(CredentialTarget);
+                    TryDeleteLegacyFile();
                     return null;
                 }
                 finally
