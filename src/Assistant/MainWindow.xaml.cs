@@ -532,7 +532,6 @@ public partial class MainWindow : Window
                     : "Доступ с текущего IP-адреса ограничен.";
 
                 ShowBanDialog(reason, duration, exception);
-                Close();
             }
             else
             {
@@ -610,7 +609,7 @@ public partial class MainWindow : Window
             Margin = new Thickness(0, 20, 0, 22),
             MaxWidth = 480
         };
-        supportText.Inlines.Add("Если вы считаете, что блокировка выдана ошибочно, обратитесь к администрации Assistant: ");
+        supportText.Inlines.Add("Если вы считаете, что блокировка выдана ошибочно, обратитесь к администрации Assistant.\nTelegram: ");
         var telegramLink = new System.Windows.Documents.Hyperlink(
             new System.Windows.Documents.Run("@needweedkilled"))
         {
