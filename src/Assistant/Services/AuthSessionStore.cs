@@ -21,17 +21,27 @@ public static class AuthSessionStore
 
         Directory.CreateDirectory(directory);
 
-        var stored = new StoredAuthSession(session.Username, session.RefreshToken);
-        var plainText = JsonSerializer.SerializeToUtf8Bytes(stored);
-        var protectedBytes = ProtectedData.Protect(
-            plainText,
-            optionalEntropy: null,
-            scope: DataProtectionScope.CurrentUser);
-
+        byte[]? plainText = null;
         var temporaryPath = SessionPath + ".tmp";
-        File.WriteAllBytes(temporaryPath, protectedBytes);
-        File.Move(temporaryPath, SessionPath, overwrite: true);
-        CryptographicOperations.ZeroMemory(plainText);
+        try
+        {
+            var stored = new StoredAuthSession(session.Username, session.RefreshToken);
+            plainText = JsonSerializer.SerializeToUtf8Bytes(stored);
+            var protectedBytes = ProtectedData.Protect(
+                plainText,
+                optionalEntropy: null,
+                scope: DataProtectionScope.CurrentUser);
+
+            File.WriteAllBytes(temporaryPath, protectedBytes);
+            File.Move(temporaryPath, SessionPath, overwrite: true);
+        }
+        finally
+        {
+            if (plainText is not null)
+                CryptographicOperations.ZeroMemory(plainText);
+
+            TryDeleteTemporaryFile(temporaryPath);
+        }
     }
 
     public static StoredAuthSession? Load()
@@ -67,6 +77,7 @@ public static class AuthSessionStore
 
     public static void Clear()
     {
+        TryDeleteTemporaryFile(SessionPath + ".tmp");
         try
         {
             if (File.Exists(SessionPath))
@@ -79,6 +90,23 @@ public static class AuthSessionStore
         catch (UnauthorizedAccessException)
         {
             // A later launch can retry cleanup.
+        }
+    }
+
+    private static void TryDeleteTemporaryFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch (IOException)
+        {
+            // A later save or launch can retry cleanup.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // A later save or launch can retry cleanup.
         }
     }
 }
