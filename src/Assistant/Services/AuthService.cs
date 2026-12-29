@@ -177,7 +177,8 @@ public sealed class AuthService
                     "Этот аккаунт заблокирован.",
                     isBanned: true,
                     banReason: string.IsNullOrWhiteSpace(reason) ? "Причина не указана." : reason,
-                    bannedUntil: bannedUntil);
+                    bannedUntil: bannedUntil,
+                    statusCode: statusCode);
             }
         }
         catch (JsonException)
@@ -185,7 +186,7 @@ public sealed class AuthService
             // Fall back to the regular authentication error mapping.
         }
 
-        return new AuthServiceException(ReadError(body, statusCode));
+        return new AuthServiceException(ReadError(body, statusCode), statusCode: statusCode);
     }
 
     private static string ReadError(string body, HttpStatusCode statusCode)
@@ -231,15 +232,18 @@ public sealed class AuthServiceException : Exception
     public bool IsBanned { get; }
     public string? BanReason { get; }
     public DateTimeOffset? BannedUntil { get; }
+    public HttpStatusCode? StatusCode { get; }
 
     public AuthServiceException(
         string message,
         bool isBanned = false,
         string? banReason = null,
-        DateTimeOffset? bannedUntil = null) : base(message)
+        DateTimeOffset? bannedUntil = null,
+        HttpStatusCode? statusCode = null) : base(message)
     {
         IsBanned = isBanned;
         BanReason = banReason;
         BannedUntil = bannedUntil;
+        StatusCode = statusCode;
     }
 }
