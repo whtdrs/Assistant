@@ -21,6 +21,7 @@ public partial class AdminPanel : UserControl
     private readonly HashSet<string> _completedRecoveryRequestIds = new(StringComparer.OrdinalIgnoreCase);
     private bool _isAdmin;
     private TaskCompletionSource<bool>? _dialogCompletion;
+    private string? _requestToCloseAfterSuccessUsername;
     private Dictionary<string, bool> _permissions = []; 
     private bool Can(string permission) => _isAdmin || (_permissions.TryGetValue(permission, out var enabled) && enabled);
 
@@ -370,9 +371,12 @@ public partial class AdminPanel : UserControl
         });
 
         if (passwordIssued)
+        {
+            _requestToCloseAfterSuccessUsername = request.Username;
             await ShowInAppDialogAsync("Заявка одобрена",
                 $"Логин: {request.Username}\nВременный пароль скопирован в буфер обмена.\n\nПри следующем входе Assistant потребует сменить пароль.",
-                "Понятно", showCancel: false);
+                "Закрыть заявку", showCancel: false);
+        }
     }
 
     private Task<bool> ShowInAppDialogAsync(string title, string message, string primaryText, bool showCancel)
@@ -388,7 +392,21 @@ public partial class AdminPanel : UserControl
     }
 
     private void ConfirmDialogPrimary_Click(object sender, RoutedEventArgs e)
-        => CloseInAppDialog(true);
+    {
+        if (!string.IsNullOrWhiteSpace(_requestToCloseAfterSuccessUsername))
+        {
+            var username = _requestToCloseAfterSuccessUsername;
+            foreach (var item in _requests.Where(item =>
+                         string.Equals(item.Username, username, StringComparison.OrdinalIgnoreCase)).ToList())
+                _requests.Remove(item);
+
+            _requestToCloseAfterSuccessUsername = null;
+            RequestsGrid.SelectedItem = null;
+            UpdateRequestActions();
+        }
+
+        CloseInAppDialog(true);
+    }
 
     private void ConfirmDialogCancel_Click(object sender, RoutedEventArgs e)
         => CloseInAppDialog(false);
