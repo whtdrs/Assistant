@@ -50,7 +50,7 @@ public sealed class AuthService
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
 
         if (!response.IsSuccessStatusCode)
-            throw new AuthServiceException(ReadError(body, response.StatusCode));
+            throw CreateAuthException(body, response.StatusCode);
 
         using var document = JsonDocument.Parse(body);
         var root = document.RootElement;
@@ -153,6 +153,41 @@ public sealed class AuthService
         }
     }
 
+    private static AuthServiceException CreateAuthException(string body, HttpStatusCode statusCode)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            var root = document.RootElement;
+            if (root.TryGetProperty("code", out var code) &&
+                code.ValueKind == JsonValueKind.String &&
+                code.GetString() == "ACCOUNT_BANNED")
+            {
+                var reason = root.TryGetProperty("reason", out var reasonElement) &&
+                             reasonElement.ValueKind == JsonValueKind.String
+                    ? reasonElement.GetString()
+                    : null;
+                DateTimeOffset? bannedUntil = null;
+                if (root.TryGetProperty("banned_until", out var untilElement) &&
+                    untilElement.ValueKind == JsonValueKind.String &&
+                    DateTimeOffset.TryParse(untilElement.GetString(), out var parsedUntil))
+                    bannedUntil = parsedUntil;
+
+                return new AuthServiceException(
+                    "Этот аккаунт заблокирован.",
+                    isBanned: true,
+                    banReason: string.IsNullOrWhiteSpace(reason) ? "Причина не указана." : reason,
+                    bannedUntil: bannedUntil);
+            }
+        }
+        catch (JsonException)
+        {
+            // Fall back to the regular authentication error mapping.
+        }
+
+        return new AuthServiceException(ReadError(body, statusCode));
+    }
+
     private static string ReadError(string body, HttpStatusCode statusCode)
     {
         string? serverMessage = null;
@@ -193,7 +228,18 @@ public sealed class AuthService
 
 public sealed class AuthServiceException : Exception
 {
-    public AuthServiceException(string message) : base(message)
+    public bool IsBanned { get; }
+    public string? BanReason { get; }
+    public DateTimeOffset? BannedUntil { get; }
+
+    public AuthServiceException(
+        string message,
+        bool isBanned = false,
+        string? banReason = null,
+        DateTimeOffset? bannedUntil = null) : base(message)
     {
+        IsBanned = isBanned;
+        BanReason = banReason;
+        BannedUntil = bannedUntil;
     }
 }
