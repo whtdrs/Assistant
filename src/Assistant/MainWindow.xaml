@@ -45,18 +45,18 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <Grid x:Name="LogoGlitchHost" Grid.Row="0" Height="44" Margin="0,0,0,16"
-                              Width="360" HorizontalAlignment="Center" ClipToBounds="True">
+                        <Grid x:Name="LogoGlitchHost" Grid.Row="0" Height="52" Margin="0,0,0,12"
+                              Width="400" HorizontalAlignment="Center" ClipToBounds="True">
                             <TextBlock x:Name="LogoBaseText" Text="A  S  S  I  S  T  A  N  T"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       FontFamily="Segoe UI" FontSize="14" FontWeight="ExtraBold"
+                                       FontFamily="Segoe UI" FontSize="19" FontWeight="ExtraBold"
                                        Foreground="#C084FC" Opacity="1"/>
                             <TextBlock x:Name="LogoSliceTop" Text="A  S  S  I  S  T  A  N  T"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       FontFamily="Segoe UI" FontSize="14" FontWeight="ExtraBold"
+                                       FontFamily="Segoe UI" FontSize="19" FontWeight="ExtraBold"
                                        Foreground="#C084FC" Opacity="0">
                                 <TextBlock.Clip>
-                                    <RectangleGeometry Rect="0,0,360,13"/>
+                                    <RectangleGeometry Rect="0,0,400,17"/>
                                 </TextBlock.Clip>
                                 <TextBlock.RenderTransform>
                                     <TranslateTransform x:Name="LogoTopTransform" X="-28"/>
@@ -64,10 +64,10 @@
                             </TextBlock>
                             <TextBlock x:Name="LogoSliceMiddle" Text="A  S  S  I  S  T  A  N  T"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       FontFamily="Segoe UI" FontSize="14" FontWeight="ExtraBold"
+                                       FontFamily="Segoe UI" FontSize="19" FontWeight="ExtraBold"
                                        Foreground="#A855F7" Opacity="0">
                                 <TextBlock.Clip>
-                                    <RectangleGeometry Rect="0,13,360,12"/>
+                                    <RectangleGeometry Rect="0,17,400,17"/>
                                 </TextBlock.Clip>
                                 <TextBlock.RenderTransform>
                                     <TranslateTransform x:Name="LogoMiddleTransform" X="30"/>
@@ -75,10 +75,10 @@
                             </TextBlock>
                             <TextBlock x:Name="LogoSliceBottom" Text="A  S  S  I  S  T  A  N  T"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       FontFamily="Segoe UI" FontSize="14" FontWeight="ExtraBold"
+                                       FontFamily="Segoe UI" FontSize="19" FontWeight="ExtraBold"
                                        Foreground="#7C3AED" Opacity="0">
                                 <TextBlock.Clip>
-                                    <RectangleGeometry Rect="0,25,360,19"/>
+                                    <RectangleGeometry Rect="0,34,400,18"/>
                                 </TextBlock.Clip>
                                 <TextBlock.RenderTransform>
                                     <TranslateTransform x:Name="LogoBottomTransform" X="-22"/>
@@ -180,12 +180,60 @@
                                                 Style="{StaticResource PrimaryButtonStyle}"
                                                 Margin="0,22,0,0"
                                                 Click="LoginSubmit_Click"/>
-                                        <Button x:Name="PasswordRecoveryButton"
-                                                Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2"
-                                                Content="Запросить восстановление пароля"
-                                                Style="{StaticResource TextActionButtonStyle}"
-                                                HorizontalAlignment="Center" Margin="0,10,0,0"
-                                                Click="PasswordRecovery_Click"/>
+
+                                        <Grid Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2"
+                                              Margin="0,12,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Grid.Column="0" Orientation="Horizontal"
+                                                        VerticalAlignment="Center"
+                                                        HorizontalAlignment="Left">
+                                                <ToggleButton x:Name="RememberMeToggle"
+                                                              Width="42" Height="24"
+                                                              Background="#30213E" BorderBrush="#59406D"
+                                                              BorderThickness="1" Cursor="Hand"
+                                                              FocusVisualStyle="{x:Null}">
+                                                    <ToggleButton.Template>
+                                                        <ControlTemplate TargetType="{x:Type ToggleButton}">
+                                                            <Border x:Name="SwitchTrack" Width="42" Height="24"
+                                                                    CornerRadius="12" Background="#30213E"
+                                                                    BorderBrush="#59406D" BorderThickness="1">
+                                                                <Ellipse x:Name="SwitchThumb" Width="16" Height="16"
+                                                                         Fill="#B7A8C5" HorizontalAlignment="Left"
+                                                                         Margin="3,0,0,0"/>
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsChecked" Value="True">
+                                                                    <Setter TargetName="SwitchTrack" Property="Background" Value="#7135A7"/>
+                                                                    <Setter TargetName="SwitchTrack" Property="BorderBrush" Value="#A855F7"/>
+                                                                    <Setter TargetName="SwitchThumb" Property="Fill" Value="#FFFFFF"/>
+                                                                    <Setter TargetName="SwitchThumb" Property="HorizontalAlignment" Value="Right"/>
+                                                                    <Setter TargetName="SwitchThumb" Property="Margin" Value="0,0,3,0"/>
+                                                                </Trigger>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="SwitchTrack" Property="BorderBrush" Value="#C084FC"/>
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </ToggleButton.Template>
+                                                </ToggleButton>
+                                                <TextBlock Text="Запомнить меня" Margin="10,0,0,0"
+                                                           VerticalAlignment="Center" Foreground="#B7A8C5"
+                                                           FontSize="12"/>
+                                            </StackPanel>
+
+                                            <Button x:Name="PasswordRecoveryButton"
+                                                    Grid.Column="1"
+                                                    Content="Забыли пароль?"
+                                                    Style="{StaticResource TextActionButtonStyle}"
+                                                    HorizontalAlignment="Right"
+                                                    VerticalAlignment="Center"
+                                                    Margin="0"
+                                                    Click="PasswordRecovery_Click"/>
+                                        </Grid>
                                     </Grid>
                                     <Grid x:Name="RegisterPanel" Grid.Row="0"
                                           Visibility="Collapsed" Opacity="0">
@@ -278,6 +326,43 @@
                         </Border>
                     </Grid>
                 </Grid>
+            <Grid x:Name="AccountBannedOverlay" Visibility="Collapsed"
+                  Background="#B8000000" Panel.ZIndex="100">
+                <Border Width="540" MaxWidth="540" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Background="#0D0912" BorderBrush="#65417D" BorderThickness="1"
+                        CornerRadius="18" Padding="28">
+                    <Border.Effect>
+                        <DropShadowEffect Color="#A855F7" BlurRadius="28" ShadowDepth="0" Opacity="0.22"/>
+                    </Border.Effect>
+                    <StackPanel>
+                        <TextBlock Text="Вы заблокированы!" Foreground="#F4EAFB"
+                                   FontSize="23" FontWeight="Bold"/>
+                        <TextBlock Text="Доступ к аккаунту Assistant временно или постоянно ограничен."
+                                   Foreground="#AFA3B9" FontSize="13" Margin="0,9,0,24"
+                                   TextWrapping="Wrap"/>
+                        <TextBlock Text="ПРИЧИНА БАНА" Foreground="#B995D7"
+                                   FontSize="10" FontWeight="Bold" Margin="1,0,0,7"/>
+                        <Border Background="#17111F" BorderBrush="#382844" BorderThickness="1"
+                                CornerRadius="11" Padding="13" MinHeight="48">
+                            <TextBlock x:Name="BanReasonText" Foreground="#E8DFF0"
+                                       FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="СРОК БАНА" Foreground="#B995D7"
+                                   FontSize="10" FontWeight="Bold" Margin="1,19,0,7"/>
+                        <Border Background="#17111F" BorderBrush="#382844" BorderThickness="1"
+                                CornerRadius="11" Padding="13" MinHeight="48">
+                            <TextBlock x:Name="BanDurationText" Foreground="#E8DFF0"
+                                       FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="Если вы считаете, что блокировка выдана ошибочно, обратитесь к администрации Assistant."
+                                   Foreground="#9E91AA" FontSize="12" TextWrapping="Wrap"
+                                   Margin="0,20,0,22"/>
+                        <Button Content="Закрыть" HorizontalAlignment="Right" MinWidth="130"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Click="BannedClose_Click"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
             </Grid>
         </Grid>
     </Border>

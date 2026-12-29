@@ -50,7 +50,7 @@ public sealed class AuthService
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
 
         if (!response.IsSuccessStatusCode)
-            throw new AuthServiceException(ReadError(body, response.StatusCode));
+            throw CreateAuthException(body, response.StatusCode);
 
         using var document = JsonDocument.Parse(body);
         var root = document.RootElement;
@@ -139,18 +139,6 @@ public sealed class AuthService
         }
     }
 
-    public async Task ChangePasswordAsync(AuthSession session, string newPassword, CancellationToken cancellationToken = default)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Post, FunctionUrl);
-        request.Headers.TryAddWithoutValidation("apikey", PublishableKey);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
-        request.Content = JsonContent.Create(new { action = "change_password", new_password = newPassword });
-        using var response = await Http.SendAsync(request, cancellationToken);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken);
-        if (!response.IsSuccessStatusCode)
-            throw new AuthServiceException(ReadError(body, response.StatusCode));
-    }
-
     public async Task SignOutAsync(AuthSession session, CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, ProjectUrl + "/auth/v1/logout");
@@ -163,6 +151,61 @@ public sealed class AuthService
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
             throw new AuthServiceException(ReadError(body, response.StatusCode));
         }
+    }
+
+    private static AuthServiceException CreateAuthException(string body, HttpStatusCode statusCode)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            var root = document.RootElement;
+            var banCode = root.TryGetProperty("code", out var code) &&
+                code.ValueKind == JsonValueKind.String ? code.GetString() : null;
+            if (banCode is "ACCOUNT_BANNED" or "IP_BANNED")
+            {
+                var isIpBanned = banCode == "IP_BANNED";
+                var reason = root.TryGetProperty("reason", out var reasonElement) &&
+                             reasonElement.ValueKind == JsonValueKind.String
+                    ? reasonElement.GetString()
+                    : null;
+                DateTimeOffset? bannedUntil = null;
+                if (root.TryGetProperty("banned_until", out var untilElement) &&
+                    untilElement.ValueKind == JsonValueKind.String &&
+                    DateTimeOffset.TryParse(untilElement.GetString(), out var parsedUntil))
+                    bannedUntil = parsedUntil;
+
+                DateTimeOffset? bannedAt = null;
+                if (root.TryGetProperty("banned_at", out var atElement) &&
+                    atElement.ValueKind == JsonValueKind.String &&
+                    DateTimeOffset.TryParse(atElement.GetString(), out var parsedAt))
+                    bannedAt = parsedAt;
+
+                var bannedByUsername = root.TryGetProperty("banned_by_username", out var actorElement) &&
+                    actorElement.ValueKind == JsonValueKind.String ? actorElement.GetString() : null;
+                var bannedByAvatarUrl = root.TryGetProperty("banned_by_avatar_url", out var avatarElement) &&
+                    avatarElement.ValueKind == JsonValueKind.String ? avatarElement.GetString() : null;
+                var bannedByRole = root.TryGetProperty("banned_by_role", out var roleElement) &&
+                    roleElement.ValueKind == JsonValueKind.String ? roleElement.GetString() : null;
+
+                return new AuthServiceException(
+                    "Этот аккаунт заблокирован.",
+                    isBanned: true,
+                    banReason: string.IsNullOrWhiteSpace(reason) ? "Причина не указана." : reason,
+                    bannedUntil: bannedUntil,
+                    bannedAt: bannedAt,
+                    bannedByUsername: bannedByUsername,
+                    bannedByAvatarUrl: bannedByAvatarUrl,
+                    bannedByRole: bannedByRole,
+                    isIpBanned: isIpBanned,
+                    statusCode: statusCode);
+            }
+        }
+        catch (JsonException)
+        {
+            // Fall back to the regular authentication error mapping.
+        }
+
+        return new AuthServiceException(ReadError(body, statusCode), statusCode: statusCode);
     }
 
     private static string ReadError(string body, HttpStatusCode statusCode)
@@ -189,6 +232,8 @@ public sealed class AuthService
                 "Этот логин уже занят или аккаунт не удалось создать.",
             "This login is unavailable." => "Этот логин уже занят.",
             "Incorrect login or password." => "Неверный логин или пароль.",
+            "User is banned" or "user is banned" or "User account is banned" or "user account is banned" =>
+                "Этот аккаунт заблокирован. Вход запрещён. Обратитесь к администратору Assistant.",
             "Too many attempts. Try again later." => "Слишком много попыток. Попробуйте позже.",
             "Account created, but sign-in failed. Try signing in." =>
                 "Аккаунт создан, но автоматический вход не удался. Попробуйте войти вручную.",
@@ -203,7 +248,36 @@ public sealed class AuthService
 
 public sealed class AuthServiceException : Exception
 {
-    public AuthServiceException(string message) : base(message)
+    public bool IsBanned { get; }
+    public string? BanReason { get; }
+    public DateTimeOffset? BannedUntil { get; }
+    public DateTimeOffset? BannedAt { get; }
+    public string? BannedByUsername { get; }
+    public string? BannedByAvatarUrl { get; }
+    public string? BannedByRole { get; }
+    public bool IsIpBanned { get; }
+    public HttpStatusCode? StatusCode { get; }
+
+    public AuthServiceException(
+        string message,
+        bool isBanned = false,
+        string? banReason = null,
+        DateTimeOffset? bannedUntil = null,
+        DateTimeOffset? bannedAt = null,
+        string? bannedByUsername = null,
+        string? bannedByAvatarUrl = null,
+        string? bannedByRole = null,
+        bool isIpBanned = false,
+        HttpStatusCode? statusCode = null) : base(message)
     {
+        IsBanned = isBanned;
+        BanReason = banReason;
+        BannedUntil = bannedUntil;
+        BannedAt = bannedAt;
+        BannedByUsername = bannedByUsername;
+        BannedByAvatarUrl = bannedByAvatarUrl;
+        BannedByRole = bannedByRole;
+        IsIpBanned = isIpBanned;
+        StatusCode = statusCode;
     }
 }

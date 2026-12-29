@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Input;
+using System.Threading.Tasks;
 
 namespace Assistant;
 
@@ -17,7 +18,10 @@ public partial class AdminPanel : UserControl
     private readonly ObservableCollection<AdminRequestView> _requests = [];
     private readonly ObservableCollection<AdminLogView> _logs = [];
     private readonly ObservableCollection<AdminRoleView> _roles = [];
+    private readonly HashSet<string> _completedRecoveryRequestIds = new(StringComparer.OrdinalIgnoreCase);
     private bool _isAdmin;
+    private TaskCompletionSource<bool>? _dialogCompletion;
+    private string? _requestToCloseAfterSuccessUsername;
     private Dictionary<string, bool> _permissions = []; 
     private bool Can(string permission) => _isAdmin || (_permissions.TryGetValue(permission, out var enabled) && enabled);
 
@@ -81,7 +85,28 @@ public partial class AdminPanel : UserControl
         if (!Can("requests.view") && !Can("requests.review")) return;
         var result = await _service.ListRequestsAsync(_sessionProvider());
         _requests.Clear();
-        foreach (var request in result.Requests) _requests.Add(new AdminRequestView(request));
+
+        // The Requests tab is an inbox, not an archive. Keep only unresolved requests
+        // and approved requests whose temporary password has not yet been issued.
+        var visibleRequests = result.Requests.Where(request =>
+            !_completedRecoveryRequestIds.Contains(request.Id)
+            && (request.Status is "pending" or "under_review"
+                || request.Status == "approved"
+                    && !(request.ResolutionNote?.Contains("Temporary password issued",
+                        StringComparison.OrdinalIgnoreCase) ?? false)));
+
+        var activeRequests = visibleRequests
+            .Where(request => request.Status is "pending" or "under_review")
+            .GroupBy(request => request.Username.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.OrderByDescending(request => request.CreatedAt).First());
+
+        var retryableApprovedRequests = visibleRequests.Where(request => request.Status == "approved");
+        foreach (var request in activeRequests.Concat(retryableApprovedRequests)
+                     .OrderByDescending(request => request.CreatedAt))
+            _requests.Add(new AdminRequestView(request));
+
+        RequestsGrid.SelectedItem = null;
+        UpdateRequestActions();
     }
 
     private async Task RefreshLogsAsync()
@@ -164,15 +189,13 @@ public partial class AdminPanel : UserControl
         RequestActionsPanel.Visibility = request is null ? Visibility.Collapsed : Visibility.Visible;
 
         var canReview = Can("requests.review");
-        RequestReviewButton.Visibility = canReview && request?.Status == "pending"
+        RequestApproveButton.Visibility = _isAdmin && request is not null
+            && request.Status is "pending" or "under_review" or "approved"
             ? Visibility.Visible : Visibility.Collapsed;
-        RequestApproveButton.Visibility = canReview && request is not null
+        RequestApproveButton.Content = request?.Status == "approved"
+            ? "Повторить выдачу пароля" : "Одобрить";
+        RequestRejectButton.Visibility = Can("requests.review") && request is not null
             && request.Status is "pending" or "under_review"
-            ? Visibility.Visible : Visibility.Collapsed;
-        RequestRejectButton.Visibility = canReview && request is not null
-            && request.Status is "pending" or "under_review"
-            ? Visibility.Visible : Visibility.Collapsed;
-        IssueTemporaryPasswordButton.Visibility = _isAdmin && request?.Status == "approved"
             ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -300,43 +323,100 @@ public partial class AdminPanel : UserControl
         return null;
     }
 
-    private async void IssueTemporaryPassword_Click(object sender, RoutedEventArgs e)
-    {
-        if (!_isAdmin || SelectedRequest is null) return;
-        var request = SelectedRequest;
-        if (request.Status != "approved")
-        {
-            AdminTabs.Tag = "Сначала переведите запрос в статус «Одобрено».";
-            return;
-        }
-
-        var answer = MessageBox.Show(
-            $"Выдать временный пароль для {request.Username}?\n\nПеред этим подтвердите личность пользователя через заранее известный канал. Пароль будет показан один раз.",
-            "Восстановление доступа", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-        if (answer != MessageBoxResult.Yes) return;
-
-        await RunAsync(async () =>
-        {
-            var result = await _service.IssueTemporaryPasswordAsync(_sessionProvider(), request.Id);
-            await RefreshRequestsAsync();
-            await RefreshLogsAsync();
-            MessageBox.Show(
-                $"Логин: {result.Username}\nВременный пароль:\n{result.TemporaryPassword}\n\nПередайте пароль пользователю через подтверждённый канал. При следующем входе Assistant потребует сменить его.",
-                "Временный пароль — показывается один раз",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-        });
-    }
-
     private async void RequestReview_Click(object sender, RoutedEventArgs e)
     {
-        if (!Can("requests.review") || SelectedRequest is null || sender is not Button button || button.Tag is not string status) return;
+        if (!Can("requests.review") || SelectedRequest is null || sender is not Button button
+            || button.Tag is not string status)
+            return;
+
         var request = SelectedRequest;
+        if (status == "approved" && !_isAdmin)
+            return;
+        if (status == "approved" && request.Status is not ("pending" or "under_review" or "approved"))
+            return;
+
+        var prompt = status == "approved"
+            ? $"Одобрить заявку и выдать временный пароль для {request.Username}?\n\nУбедитесь, что личность пользователя подтверждена через заранее известный канал."
+            : $"Отклонить заявку пользователя {request.Username}?";
+        if (!await ShowInAppDialogAsync("Восстановление доступа", prompt, 
+                status == "approved" ? "Одобрить" : "Отклонить", showCancel: true))
+            return;
+
+        var passwordIssued = false;
         await RunAsync(async () =>
         {
-            await _service.ReviewRequestAsync(_sessionProvider(), request.Id, status, null);
+            if (request.Status != "approved")
+                await _service.ReviewRequestAsync(_sessionProvider(), request.Id, status, null);
+
+            if (status == "approved")
+            {
+                var result = await _service.IssueTemporaryPasswordAsync(_sessionProvider(), request.Id);
+                if (!result.Success || string.IsNullOrWhiteSpace(result.TemporaryPassword))
+                    throw new InvalidOperationException("Сервер не выдал временный пароль. Заявка сохранена; после обновления выберите её повторно.");
+
+                Clipboard.SetText(result.TemporaryPassword);
+
+                // Hide this completed item and any already-loaded duplicate for the same account,
+                // even if the backend list response briefly contains a stale active status.
+                foreach (var duplicate in _requests.Where(item =>
+                             string.Equals(item.Username, request.Username,
+                                 StringComparison.OrdinalIgnoreCase)))
+                    _completedRecoveryRequestIds.Add(duplicate.Id);
+                _completedRecoveryRequestIds.Add(request.Id);
+                passwordIssued = true;
+            }
+
             await RefreshRequestsAsync();
             await RefreshLogsAsync();
         });
+
+        if (passwordIssued)
+        {
+            _requestToCloseAfterSuccessUsername = request.Username;
+            await ShowInAppDialogAsync("Заявка одобрена",
+                $"Логин: {request.Username}\nВременный пароль скопирован в буфер обмена.\n\nПри следующем входе Assistant потребует сменить пароль.",
+                "Закрыть заявку", showCancel: false);
+        }
+    }
+
+    private Task<bool> ShowInAppDialogAsync(string title, string message, string primaryText, bool showCancel)
+    {
+        _dialogCompletion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        ConfirmDialogTitle.Text = title;
+        ConfirmDialogMessage.Text = message;
+        ConfirmDialogPrimaryButton.Content = primaryText;
+        ConfirmDialogCancelButton.Visibility = showCancel ? Visibility.Visible : Visibility.Collapsed;
+        DialogOverlay.Visibility = Visibility.Visible;
+        ConfirmDialogPrimaryButton.Focus();
+        return _dialogCompletion.Task;
+    }
+
+    private void ConfirmDialogPrimary_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(_requestToCloseAfterSuccessUsername))
+        {
+            var username = _requestToCloseAfterSuccessUsername;
+            foreach (var item in _requests.Where(item =>
+                         string.Equals(item.Username, username, StringComparison.OrdinalIgnoreCase)).ToList())
+                _requests.Remove(item);
+
+            _requestToCloseAfterSuccessUsername = null;
+            RequestsGrid.SelectedItem = null;
+            UpdateRequestActions();
+        }
+
+        CloseInAppDialog(true);
+    }
+
+    private void ConfirmDialogCancel_Click(object sender, RoutedEventArgs e)
+        => CloseInAppDialog(false);
+
+    private void CloseInAppDialog(bool confirmed)
+    {
+        DialogOverlay.Visibility = Visibility.Collapsed;
+        var completion = _dialogCompletion;
+        _dialogCompletion = null;
+        completion?.TrySetResult(confirmed);
     }
 
     private async Task RefreshRolesAsync()
@@ -436,10 +516,11 @@ public partial class AdminPanel : UserControl
     private async void DeleteRole_Click(object sender, RoutedEventArgs e)
     {
         if (RolesGrid.SelectedItem is not AdminRoleView role || role.IsSystem) return;
-        var answer = MessageBox.Show(
+        var confirmed = await ShowInAppDialogAsync(
+            "Удаление роли",
             $"Удалить роль «{role.DisplayName}»? Сначала переназначь всех пользователей с этой ролью.",
-            "Удаление роли", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-        if (answer != MessageBoxResult.Yes) return;
+            "Удалить", showCancel: true);
+        if (!confirmed) return;
         await RunAsync(async () =>
         {
             await _service.DeleteRoleAsync(_sessionProvider(), role.RoleKey);
@@ -531,6 +612,9 @@ public sealed class AdminRequestView
     private readonly AdminRequestRow _data;
     public string Id => _data.Id;
     public string Username => _data.Username;
+    public string AvatarInitial => string.IsNullOrWhiteSpace(Username) ? "?" : Username.Trim()[0].ToString().ToUpperInvariant();
+    public string? AvatarUrl => _data.AvatarUrl;
+    public string Role => _data.Role;
     public string Status => _data.Status;
     public string StatusText => _data.Status switch
     {

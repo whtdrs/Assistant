@@ -871,14 +871,10 @@
                             Background="#17111F" BorderBrush="#382842" BorderThickness="1"
                             CornerRadius="12" Padding="10,8" Margin="0,10,0,0">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                            <Button x:Name="RequestReviewButton" Content="На рассмотрении" Click="RequestReview_Click"
-                                    Padding="9,7" Margin="0,0,6,0" Tag="under_review"/>
                             <Button x:Name="RequestApproveButton" Content="Одобрить" Click="RequestReview_Click"
                                     Padding="9,7" Margin="0,0,6,0" Background="#173629" BorderBrush="#3A795A" Tag="approved"/>
                             <Button x:Name="RequestRejectButton" Content="Отклонить" Click="RequestReview_Click"
                                     Padding="9,7" Margin="0,0,6,0" Background="#321B25" BorderBrush="#70405F" Tag="rejected"/>
-                            <Button x:Name="IssueTemporaryPasswordButton" Content="Временный пароль"
-                                    Click="IssueTemporaryPassword_Click" Padding="9,7"/>
                         </StackPanel>
                     </Border>
                     <Border Grid.Row="3" Style="{StaticResource DataCard}" ClipToBounds="True">
@@ -888,7 +884,46 @@
                                   RowBackground="Transparent" AlternatingRowBackground="Transparent"
                                   BorderThickness="0" GridLinesVisibility="None" VerticalAlignment="Stretch" RowHeight="51">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="ПОЛЬЗОВАТЕЛЬ" Binding="{Binding Username}" Width="1.1*"/>
+                                <DataGridTemplateColumn Header="ПОЛЬЗОВАТЕЛЬ" Width="1.1*">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0">
+                                                <Grid Width="30" Height="30" Margin="0,0,9,0">
+                                                    <Ellipse Fill="#21182B" Stroke="#49345C" StrokeThickness="1"/>
+                                                    <TextBlock Text="{Binding AvatarInitial}" Foreground="#D8B4FE" FontSize="11"
+                                                               FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    <Ellipse>
+                                                        <Ellipse.Fill>
+                                                            <ImageBrush ImageSource="{Binding AvatarUrl}" Stretch="UniformToFill"/>
+                                                        </Ellipse.Fill>
+                                                    </Ellipse>
+                                                </Grid>
+                                                <TextBlock Text="{Binding Username}" FontSize="13" FontWeight="SemiBold"
+                                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="#D9D0E2"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Role}" Value="admin">
+                                                                    <Setter Property="Foreground" Value="#FF9AA7"/>
+                                                                    <Setter Property="Effect">
+                                                                        <Setter.Value><DropShadowEffect Color="#FF3652" BlurRadius="11" ShadowDepth="0" Opacity="0.62"/></Setter.Value>
+                                                                    </Setter>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Role}" Value="moderator">
+                                                                    <Setter Property="Foreground" Value="#A9E9F7"/>
+                                                                    <Setter Property="Effect">
+                                                                        <Setter.Value><DropShadowEffect Color="#41BEE1" BlurRadius="10" ShadowDepth="0" Opacity="0.52"/></Setter.Value>
+                                                                    </Setter>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTemplateColumn Header="СТАТУС" CellTemplate="{StaticResource RequestStatusBadgeTemplate}" Width="1.1*"/>
                                 <DataGridTextColumn Header="IP ЗАПРОСА" Binding="{Binding RequestIp}" Width="1*"/>
                                 <DataGridTextColumn Header="ДАТА СОЗДАНИЯ" Binding="{Binding CreatedAtText}" Width="1.1*"/>
@@ -1009,5 +1044,42 @@
                 </Grid>
             </TabItem>
         </TabControl>
+
+        <Grid x:Name="DialogOverlay" Panel.ZIndex="100" Visibility="Collapsed"
+              Background="#B8000000" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+            <Border Width="460" MaxWidth="560" Padding="24"
+                    Background="#100D16" BorderBrush="#654481" BorderThickness="1"
+                    CornerRadius="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border.RenderTransform>
+                    <!-- AdminPanel is hosted in the content column; compensate for half of the 244px sidebar. -->
+                    <TranslateTransform X="-122"/>
+                </Border.RenderTransform>
+                <Border.Effect>
+                    <DropShadowEffect Color="#9B59D0" BlurRadius="28" ShadowDepth="0" Opacity="0.24"/>
+                </Border.Effect>
+                <StackPanel>
+                    <Border Height="3" CornerRadius="2" Margin="0,-24,0,20">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                <GradientStop Color="#7C3AED" Offset="0"/>
+                                <GradientStop Color="#C084FC" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+                    <TextBlock x:Name="ConfirmDialogTitle" Text="Подтверждение"
+                               Foreground="#F7F1FC" FontSize="17" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="ConfirmDialogMessage" Margin="0,12,0,24"
+                               Foreground="#B8A9C6" FontSize="13" TextWrapping="Wrap"
+                               LineHeight="19"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="ConfirmDialogCancelButton" Content="Отмена"
+                                Click="ConfirmDialogCancel_Click" MinWidth="96" Margin="0,0,9,0"/>
+                        <Button x:Name="ConfirmDialogPrimaryButton" Content="Подтвердить"
+                                Click="ConfirmDialogPrimary_Click" MinWidth="112"
+                                Background="#6533A0" BorderBrush="#9B63E8"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
     </Grid>
 </UserControl>

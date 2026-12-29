@@ -1,6 +1,8 @@
 using System;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Navigation;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Net.Http;
@@ -19,6 +21,15 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+
+        var rememberedCredentials = RememberedCredentialsStore.Load();
+        if (rememberedCredentials is not null)
+        {
+            LoginTextBox.Text = rememberedCredentials.Username;
+            LoginPasswordBox.Password = rememberedCredentials.Password;
+            RememberMeToggle.IsChecked = true;
+        }
+
         Loaded += MainWindow_Loaded;
         Closed += MainWindow_Closed;
     }
@@ -359,7 +370,10 @@ public partial class MainWindow : Window
         await SubmitAuthenticationAsync(
             () => _authService.LoginAsync(username, password),
             LoginSubmitButton,
-            "Входим...");
+            "Входим...",
+            rememberCredentials: RememberMeToggle.IsChecked == true,
+            usernameToRemember: username,
+            passwordToRemember: password);
     }
 
 
@@ -375,11 +389,21 @@ public partial class MainWindow : Window
         if (_isSubmitting) return;
         _isSubmitting = true;
         PasswordRecoveryButton.IsEnabled = false;
-        StatusText.Text = "Отправляем запрос...";
+        StatusText.Text = "";
         try
         {
             await _authService.SubmitPasswordResetRequestAsync(username);
-            StatusText.Text = "Если аккаунт существует, запрос отправлен на проверку администраторам.";
+            StatusText.Inlines.Clear();
+            StatusText.Inlines.Add(new System.Windows.Documents.Run(
+                "Заявка отправлена, за новым паролем писать в телеграм "));
+            var telegramLink = new System.Windows.Documents.Hyperlink(
+                new System.Windows.Documents.Run("@needweedkilled"))
+            {
+                NavigateUri = new Uri("https://t.me/needweedkilled"),
+                Foreground = new SolidColorBrush(Color.FromRgb(192, 132, 252))
+            };
+            telegramLink.RequestNavigate += TelegramLink_RequestNavigate;
+            StatusText.Inlines.Add(telegramLink);
         }
         catch (AuthServiceException exception)
         {
@@ -394,6 +418,19 @@ public partial class MainWindow : Window
             _isSubmitting = false;
             PasswordRecoveryButton.IsEnabled = true;
         }
+    }
+
+    private void TelegramLink_RequestNavigate(object sender, RequestNavigateEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch
+        {
+            StatusText.Text = "Не удалось открыть Telegram. Найдите @needweedkilled в Telegram вручную.";
+        }
+        e.Handled = true;
     }
 
     private async void RegisterSubmit_Click(object sender, RoutedEventArgs e)
@@ -446,7 +483,10 @@ public partial class MainWindow : Window
     private async Task SubmitAuthenticationAsync(
         Func<Task<AuthSession>> authentication,
         Button submitButton,
-        string busyText)
+        string busyText,
+        bool rememberCredentials = false,
+        string? usernameToRemember = null,
+        string? passwordToRemember = null)
     {
         if (_isSubmitting)
             return;
@@ -454,13 +494,25 @@ public partial class MainWindow : Window
         _isSubmitting = true;
         var originalContent = submitButton.Content;
         submitButton.IsEnabled = false;
-        submitButton.Content = busyText;
-        StatusText.Text = "Подключаемся к серверу...";
+        StatusText.Text = "";
 
         try
         {
             var session = await authentication();
+
+            // Keep the authenticated session independently from the remember-me setting.
+            // This allows the app to reopen directly into the signed-in state.
             AuthSessionStore.Save(session);
+
+            // Remember-me only controls whether the login and password are prefilled
+            // on the next visit to the authentication screen.
+            if (usernameToRemember is not null)
+            {
+                if (rememberCredentials && passwordToRemember is not null)
+                    RememberedCredentialsStore.Save(usernameToRemember, passwordToRemember);
+                else
+                    RememberedCredentialsStore.Clear();
+            }
 
             var homeWindow = new HomeWindow(session);
             homeWindow.Show();
@@ -468,7 +520,23 @@ public partial class MainWindow : Window
         }
         catch (AuthServiceException exception)
         {
-            StatusText.Text = exception.Message;
+            if (exception.IsBanned || exception.StatusCode == System.Net.HttpStatusCode.Forbidden)
+            {
+                var reason = exception.IsBanned
+                    ? exception.BanReason ?? "Причина не указана."
+                    : "Вход с этого IP-адреса запрещён.";
+                var duration = exception.IsBanned
+                    ? exception.BannedUntil is { } until
+                        ? until.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+                        : "Навсегда"
+                    : "Доступ с текущего IP-адреса ограничен.";
+
+                ShowBanDialog(reason, duration, exception);
+            }
+            else
+            {
+                StatusText.Text = exception.Message;
+            }
         }
         catch (HttpRequestException)
         {
@@ -493,4 +561,241 @@ public partial class MainWindow : Window
         }
     }
 
+    private void ShowBanDialog(string reason, string duration, AuthServiceException exception)
+    {
+        var dialog = new Window
+        {
+            Owner = this,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            WindowStyle = WindowStyle.None,
+            AllowsTransparency = true,
+            Background = Brushes.Transparent,
+            ResizeMode = ResizeMode.NoResize,
+            ShowInTaskbar = false,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            MaxWidth = 560
+        };
+
+        var content = new StackPanel();
+        content.Children.Add(new TextBlock
+        {
+            Text = exception.IsIpBanned ? "Вы и ваш IP-адрес заблокированы!" : "Вы заблокированы!",
+            Foreground = new SolidColorBrush(Color.FromRgb(239, 68, 68)),
+            FontSize = 23,
+            FontWeight = FontWeights.Bold
+        });
+        content.Children.Add(new TextBlock
+        {
+            Text = "Доступ к аккаунту Assistant ограничен.",
+            Foreground = new SolidColorBrush(Color.FromRgb(175, 163, 185)),
+            FontSize = 13,
+            Margin = new Thickness(0, 9, 0, 24)
+        });
+
+        AddBanIssuer(content, exception.BannedByUsername, exception.BannedByRole, exception.BannedByAvatarUrl);
+        if (exception.BannedAt is { } issuedAt)
+            AddBanDetail(content, "БАН ВЫДАН", issuedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm"));
+        else
+            AddBanDetail(content, "БАН ВЫДАН", "Дата не указана");
+
+        AddBanDetail(content, "ПРИЧИНА БАНА", reason);
+        AddBanDetail(content, "СРОК БАНА", duration);
+
+        var supportText = new TextBlock
+        {
+            Foreground = new SolidColorBrush(Color.FromRgb(158, 145, 170)),
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 20, 0, 22),
+            MaxWidth = 480
+        };
+        supportText.Inlines.Add("Если вы считаете, что блокировка выдана ошибочно, обратитесь к администрации Assistant.\nTelegram: ");
+        var telegramLink = new System.Windows.Documents.Hyperlink(
+            new System.Windows.Documents.Run("@needweedkilled"))
+        {
+            NavigateUri = new Uri("https://t.me/needweedkilled"),
+            Foreground = new SolidColorBrush(Color.FromRgb(190, 110, 255)),
+            TextDecorations = null
+        };
+        telegramLink.RequestNavigate += (_, args) =>
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = args.Uri.AbsoluteUri,
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception)
+            {
+                // Keep the ban dialog open if the Telegram link cannot be opened.
+            }
+            args.Handled = true;
+        };
+        supportText.Inlines.Add(telegramLink);
+        content.Children.Add(supportText);
+
+        var closeButton = new Button
+        {
+            Content = "Понятно",
+            MinWidth = 160,
+            Padding = new Thickness(18, 10, 18, 10),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Background = new SolidColorBrush(Color.FromRgb(124, 58, 237)),
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            FontWeight = FontWeights.SemiBold,
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+        closeButton.Click += (_, _) => dialog.DialogResult = true;
+        content.Children.Add(closeButton);
+
+        dialog.Content = new Border
+        {
+            Width = 540,
+            Padding = new Thickness(28),
+            Background = new SolidColorBrush(Color.FromRgb(13, 9, 18)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(101, 65, 125)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(18),
+            Child = content,
+            Effect = new System.Windows.Media.Effects.DropShadowEffect
+            {
+                Color = Color.FromRgb(168, 85, 247),
+                BlurRadius = 28,
+                ShadowDepth = 0,
+                Opacity = 0.22
+            }
+        };
+
+        dialog.ShowDialog();
+    }
+
+    private void BannedClose_Click(object sender, RoutedEventArgs e)
+    {
+        Close();
+    }
+
+    private static void AddBanIssuer(Panel parent, string? username, string? role, string? avatarUrl)
+    {
+        parent.Children.Add(new TextBlock
+        {
+            Text = "БЛОКИРОВКУ ВЫДАЛ",
+            Foreground = new SolidColorBrush(Color.FromRgb(185, 149, 215)),
+            FontSize = 10,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(1, 0, 0, 7)
+        });
+
+        var identity = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        identity.Children.Add(new TextBlock
+        {
+            Text = string.IsNullOrWhiteSpace(username) ? "Неизвестный администратор" : username,
+            Foreground = new SolidColorBrush(Color.FromRgb(238, 111, 145)),
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold
+        });
+        var roleLabel = role switch
+        {
+            "admin" => "Администратор",
+            "moderator" => "Модератор",
+            _ => "Сотрудник поддержки"
+        };
+        identity.Children.Add(new TextBlock
+        {
+            Text = roleLabel,
+            Foreground = new SolidColorBrush(Color.FromRgb(158, 145, 170)),
+            FontSize = 11,
+            Margin = new Thickness(0, 3, 0, 0)
+        });
+
+        var row = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var avatarBorder = new Border
+        {
+            Width = 44,
+            Height = 44,
+            CornerRadius = new CornerRadius(22),
+            Background = new SolidColorBrush(Color.FromRgb(35, 29, 43)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(86, 72, 101)),
+            BorderThickness = new Thickness(1),
+            Margin = new Thickness(0, 0, 12, 0),
+            Child = new TextBlock
+            {
+                Text = string.IsNullOrWhiteSpace(username) ? "?" : username[..1].ToUpperInvariant(),
+                Foreground = Brushes.White,
+                FontSize = 17,
+                FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        };
+
+        if (Uri.TryCreate(avatarUrl, UriKind.Absolute, out var avatarUri) &&
+            (avatarUri.Scheme == Uri.UriSchemeHttps || avatarUri.Scheme == Uri.UriSchemeHttp))
+        {
+            try
+            {
+                var avatar = new System.Windows.Controls.Image
+                {
+                    Width = 44,
+                    Height = 44,
+                    Stretch = System.Windows.Media.Stretch.UniformToFill,
+                    Source = new System.Windows.Media.Imaging.BitmapImage(avatarUri),
+                    Clip = new EllipseGeometry(new Point(22, 22), 22, 22)
+                };
+                avatarBorder.Child = avatar;
+            }
+            catch (Exception)
+            {
+                // Keep the initials fallback if the issuer avatar is unavailable.
+            }
+        }
+
+        row.Children.Add(avatarBorder);
+        row.Children.Add(identity);
+        parent.Children.Add(new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(23, 17, 31)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(56, 40, 68)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(11),
+            Padding = new Thickness(12),
+            Margin = new Thickness(0, 0, 0, 16),
+            Child = row
+        });
+    }
+
+    private static void AddBanDetail(Panel parent, string label, string value)
+    {
+        parent.Children.Add(new TextBlock
+        {
+            Text = label,
+            Foreground = new SolidColorBrush(Color.FromRgb(185, 149, 215)),
+            FontSize = 10,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(1, 0, 0, 7)
+        });
+        parent.Children.Add(new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(23, 17, 31)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(56, 40, 68)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(11),
+            Padding = new Thickness(13),
+            MinHeight = 48,
+            Child = new TextBlock
+            {
+                Text = value,
+                Foreground = new SolidColorBrush(Color.FromRgb(232, 223, 240)),
+                FontSize = 13,
+                TextWrapping = TextWrapping.Wrap,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        });
+    }
 }
