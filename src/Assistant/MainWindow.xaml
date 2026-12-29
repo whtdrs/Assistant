@@ -326,6 +326,43 @@
                         </Border>
                     </Grid>
                 </Grid>
+            <Grid x:Name="AccountBannedOverlay" Visibility="Collapsed"
+                  Background="#B8000000" Panel.ZIndex="100">
+                <Border Width="540" MaxWidth="540" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Background="#0D0912" BorderBrush="#65417D" BorderThickness="1"
+                        CornerRadius="18" Padding="28">
+                    <Border.Effect>
+                        <DropShadowEffect Color="#A855F7" BlurRadius="28" ShadowDepth="0" Opacity="0.22"/>
+                    </Border.Effect>
+                    <StackPanel>
+                        <TextBlock Text="Вы заблокированы!" Foreground="#F4EAFB"
+                                   FontSize="23" FontWeight="Bold"/>
+                        <TextBlock Text="Доступ к аккаунту Assistant временно или постоянно ограничен."
+                                   Foreground="#AFA3B9" FontSize="13" Margin="0,9,0,24"
+                                   TextWrapping="Wrap"/>
+                        <TextBlock Text="ПРИЧИНА БАНА" Foreground="#B995D7"
+                                   FontSize="10" FontWeight="Bold" Margin="1,0,0,7"/>
+                        <Border Background="#17111F" BorderBrush="#382844" BorderThickness="1"
+                                CornerRadius="11" Padding="13" MinHeight="48">
+                            <TextBlock x:Name="BanReasonText" Foreground="#E8DFF0"
+                                       FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="СРОК БАНА" Foreground="#B995D7"
+                                   FontSize="10" FontWeight="Bold" Margin="1,19,0,7"/>
+                        <Border Background="#17111F" BorderBrush="#382844" BorderThickness="1"
+                                CornerRadius="11" Padding="13" MinHeight="48">
+                            <TextBlock x:Name="BanDurationText" Foreground="#E8DFF0"
+                                       FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="Если вы считаете, что блокировка выдана ошибочно, обратитесь к администрации Assistant."
+                                   Foreground="#9E91AA" FontSize="12" TextWrapping="Wrap"
+                                   Margin="0,20,0,22"/>
+                        <Button Content="Закрыть" HorizontalAlignment="Right" MinWidth="130"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Click="BannedClose_Click"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
             </Grid>
         </Grid>
     </Border>
