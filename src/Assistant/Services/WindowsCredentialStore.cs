@@ -16,7 +16,7 @@ internal static class WindowsCredentialStore
     {
         public uint Flags;
         public uint Type;
-        [MarshalAs(UnmanagedType.LPWStr)] public string TargetName;
+        [MarshalAs(UnmanagedType.LPWStr)] public string? TargetName;
         [MarshalAs(UnmanagedType.LPWStr)] public string? Comment;
         public System.Runtime.InteropServices.ComTypes.FILETIME LastWritten;
         public uint CredentialBlobSize;
@@ -92,7 +92,7 @@ internal static class WindowsCredentialStore
             if (credential.CredentialBlobSize > MaximumCredentialBlobSize)
                 throw new InvalidDataException("Stored credential exceeds the Windows limit.");
 
-            var bytes = new byte[credential.CredentialBlobSize];
+            var bytes = new byte[(int)credential.CredentialBlobSize];
             if (bytes.Length > 0)
                 Marshal.Copy(credential.CredentialBlob, bytes, 0, bytes.Length);
             return bytes;
