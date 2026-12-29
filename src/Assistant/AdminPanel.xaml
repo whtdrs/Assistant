@@ -1005,5 +1005,38 @@
                 </Grid>
             </TabItem>
         </TabControl>
+
+        <Grid x:Name="DialogOverlay" Panel.ZIndex="100" Visibility="Collapsed"
+              Background="#B8000000" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+            <Border Width="460" MaxWidth="90%" Padding="24"
+                    Background="#100D16" BorderBrush="#654481" BorderThickness="1"
+                    CornerRadius="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border.Effect>
+                    <DropShadowEffect Color="#9B59D0" BlurRadius="28" ShadowDepth="0" Opacity="0.24"/>
+                </Border.Effect>
+                <StackPanel>
+                    <Border Height="3" CornerRadius="2" Margin="0,-24,0,20">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                <GradientStop Color="#7C3AED" Offset="0"/>
+                                <GradientStop Color="#C084FC" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+                    <TextBlock x:Name="ConfirmDialogTitle" Text="Подтверждение"
+                               Foreground="#F7F1FC" FontSize="17" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="ConfirmDialogMessage" Margin="0,12,0,24"
+                               Foreground="#B8A9C6" FontSize="13" TextWrapping="Wrap"
+                               LineHeight="19"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="ConfirmDialogCancelButton" Content="Отмена"
+                                Click="ConfirmDialogCancel_Click" MinWidth="96" Margin="0,0,9,0"/>
+                        <Button x:Name="ConfirmDialogPrimaryButton" Content="Подтвердить"
+                                Click="ConfirmDialogPrimary_Click" MinWidth="112"
+                                Background="#6533A0" BorderBrush="#9B63E8"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
     </Grid>
 </UserControl>
