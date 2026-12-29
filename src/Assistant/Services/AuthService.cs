@@ -177,6 +177,8 @@ public sealed class AuthService
                 "Этот логин уже занят или аккаунт не удалось создать.",
             "This login is unavailable." => "Этот логин уже занят.",
             "Incorrect login or password." => "Неверный логин или пароль.",
+            "User is banned" or "user is banned" or "User account is banned" or "user account is banned" =>
+                "Этот аккаунт заблокирован. Вход запрещён. Обратитесь к администратору Assistant.",
             "Too many attempts. Try again later." => "Слишком много попыток. Попробуйте позже.",
             "Account created, but sign-in failed. Try signing in." =>
                 "Аккаунт создан, но автоматический вход не удался. Попробуйте войти вручную.",
