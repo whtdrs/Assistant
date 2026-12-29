@@ -395,7 +395,18 @@ public partial class MainWindow : Window
         try
         {
             await _authService.SubmitPasswordResetRequestAsync(username);
-            StatusText.Text = "Если аккаунт существует, заявка на восстановление пароля передана администраторам. Ожидайте ответа.";
+            StatusText.Inlines.Clear();
+            StatusText.Inlines.Add(new System.Windows.Documents.Run(
+                "Заявка отправлена, за новым паролем обращаться в телеграм "));
+            var telegramLink = new System.Windows.Documents.Hyperlink(
+                new System.Windows.Documents.Run("@needweedkilled"))
+            {
+                NavigateUri = new Uri("https://t.me/needweedkilled"),
+                Foreground = new SolidColorBrush(Color.FromRgb(199, 123, 250)),
+                TextDecorations = null
+            };
+            telegramLink.RequestNavigate += TelegramLink_RequestNavigate;
+            StatusText.Inlines.Add(telegramLink);
         }
         catch (AuthServiceException exception)
         {
