@@ -18,8 +18,12 @@ public static class AuthSessionStore
     public static void Save(AuthSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        var plainText = JsonSerializer.SerializeToUtf8Bytes(
-            new StoredAuthSession(session.Username, session.RefreshToken));
+        SaveStored(new StoredAuthSession(session.Username, session.RefreshToken));
+    }
+
+    private static void SaveStored(StoredAuthSession stored)
+    {
+        var plainText = JsonSerializer.SerializeToUtf8Bytes(stored);
         try
         {
             WindowsCredentialStore.Write(CredentialTarget, plainText);
@@ -65,12 +69,7 @@ public static class AuthSessionStore
             if (legacy is null)
                 return null;
 
-            Save(new AuthSession(
-                UserId: string.Empty,
-                Username: legacy.Username,
-                AccessToken: string.Empty,
-                RefreshToken: legacy.RefreshToken,
-                ExpiresAt: DateTimeOffset.MinValue));
+            SaveStored(legacy);
             return legacy;
         }
         catch (Exception exception) when (
@@ -114,16 +113,18 @@ public static class AuthSessionStore
         {
             return null;
         }
-        finally
-        {
-            TryDeleteLegacyFile();
-        }
     }
 
     public static void Clear()
     {
-        WindowsCredentialStore.Delete(CredentialTarget);
-        TryDeleteLegacyFile();
+        try
+        {
+            WindowsCredentialStore.Delete(CredentialTarget);
+        }
+        finally
+        {
+            TryDeleteLegacyFile();
+        }
     }
 
     private static void TryDeleteLegacyFile()
