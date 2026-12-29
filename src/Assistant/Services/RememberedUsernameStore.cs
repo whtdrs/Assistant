@@ -78,7 +78,12 @@ public static class RememberedUsernameStore
         }
         catch (Win32Exception)
         {
-            return null;
+            // Preserve only the username in memory, then remove legacy files
+            // even when Credential Manager cannot be reached.
+            var legacyUsername = TryReadUsername(UsernamePath)
+                ?? TryReadUsername(LegacyCredentialsPath);
+            TryDeleteLegacyFiles();
+            return legacyUsername;
         }
 
         // Migrate old username-only and legacy credential files. The legacy
