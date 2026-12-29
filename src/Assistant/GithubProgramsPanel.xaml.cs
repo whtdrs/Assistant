@@ -9,7 +9,7 @@ namespace Assistant;
 public partial class GithubProgramsPanel : UserControl
 {
     private readonly WingetPackageService _packageService = new();
-    private bool _installationInProgress;
+    private bool _operationInProgress;
 
     private static readonly WingetPackage FaceitPackage = new(
         "FACEIT",
@@ -19,15 +19,25 @@ public partial class GithubProgramsPanel : UserControl
         "");
 
     private static readonly WingetPackage FaceitAcPackage = new(
-        "FACEIT Anti-Cheat",
+        "FACEIT AC",
         "Античит FACEIT.",
         "FACEITLTD.FACEITAC",
         "Программы",
         "");
 
+    private bool _faceitInstalled;
+    private bool _faceitAcInstalled;
+
     public GithubProgramsPanel()
     {
         InitializeComponent();
+        Loaded += GithubProgramsPanel_Loaded;
+    }
+
+    private async void GithubProgramsPanel_Loaded(object sender, RoutedEventArgs e)
+    {
+        Loaded -= GithubProgramsPanel_Loaded;
+        await RefreshInstallationStatesAsync();
     }
 
     private static void OpenOfficialPage(string url)
@@ -43,44 +53,132 @@ public partial class GithubProgramsPanel : UserControl
         OpenOfficialPage("https://github.com/spicetify");
 
     private async void FaceitDownload_Click(object sender, RoutedEventArgs e) =>
-        await InstallPackageAsync(FaceitPackage, FaceitInstallButton);
+        await TogglePackageAsync(FaceitPackage, FaceitInstallButton, _faceitInstalled);
 
     private async void FaceitAcDownload_Click(object sender, RoutedEventArgs e) =>
-        await InstallPackageAsync(FaceitAcPackage, FaceitAcInstallButton);
+        await TogglePackageAsync(FaceitAcPackage, FaceitAcInstallButton, _faceitAcInstalled);
 
-    private async Task InstallPackageAsync(WingetPackage package, Button clickedButton)
+    private async Task RefreshInstallationStatesAsync()
     {
-        if (_installationInProgress)
-            return;
-
-        _installationInProgress = true;
-        FaceitInstallButton.IsEnabled = false;
-        FaceitAcInstallButton.IsEnabled = false;
-        clickedButton.Content = "Установка…";
-        InstallStatusText.Text = $"Загрузка и установка {package.Name} через WinGet…";
-
+        SetButtonsEnabled(false);
+        InstallStatusText.Text = "Проверка установленных программ через WinGet…";
         try
         {
-            var exitCode = await _packageService.InstallAsync(package);
-            InstallStatusText.Text = exitCode == 0
-                ? $"{package.Name}: установка завершена."
-                : $"{package.Name}: WinGet завершился с кодом {exitCode}.";
+            _faceitInstalled = await IsPackageInstalledAsync(FaceitPackage.PackageId);
+            _faceitAcInstalled = await IsPackageInstalledAsync(FaceitAcPackage.PackageId);
+            UpdateButtonLabels();
+            InstallStatusText.Text = "Статус установки обновлён.";
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            InstallStatusText.Text = "WinGet не найден. Установите или обновите «Установщик приложений» (App Installer), затем повторите попытку.";
+            InstallStatusText.Text = "WinGet не найден. Установите или обновите «Установщик приложений» (App Installer).";
         }
         catch (Exception ex)
         {
-            InstallStatusText.Text = $"{package.Name}: не удалось выполнить установку. {ex.Message}";
+            InstallStatusText.Text = $"Не удалось проверить установку: {ex.Message}";
         }
         finally
         {
-            FaceitInstallButton.Content = "Скачать";
-            FaceitAcInstallButton.Content = "Скачать";
-            FaceitInstallButton.IsEnabled = true;
-            FaceitAcInstallButton.IsEnabled = true;
-            _installationInProgress = false;
+            SetButtonsEnabled(true);
         }
+    }
+
+    private static async Task<bool> IsPackageInstalledAsync(string packageId)
+    {
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = "winget.exe",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            }
+        };
+        process.StartInfo.ArgumentList.Add("list");
+        process.StartInfo.ArgumentList.Add("--id");
+        process.StartInfo.ArgumentList.Add(packageId);
+        process.StartInfo.ArgumentList.Add("--exact");
+        process.StartInfo.ArgumentList.Add("--disable-interactivity");
+        if (!process.Start())
+            throw new InvalidOperationException("Не удалось запустить WinGet.");
+
+        var outputTask = process.StandardOutput.ReadToEndAsync();
+        var errorTask = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        var output = await outputTask;
+        _ = await errorTask;
+
+        return output.Contains(packageId, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task TogglePackageAsync(WingetPackage package, Button clickedButton, bool isInstalled)
+    {
+        if (_operationInProgress)
+            return;
+
+        if (isInstalled)
+        {
+            var answer = MessageBox.Show(
+                $"Удалить «{package.Name}» с этого компьютера?",
+                "Подтверждение удаления",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (answer != MessageBoxResult.Yes)
+                return;
+        }
+
+        _operationInProgress = true;
+        SetButtonsEnabled(false);
+        clickedButton.Content = isInstalled ? "Удаление…" : "Установка…";
+        InstallStatusText.Text = isInstalled
+            ? $"Удаление {package.Name} через WinGet…"
+            : $"Загрузка и установка {package.Name} через WinGet…";
+
+        try
+        {
+            if (isInstalled)
+                await _packageService.UninstallAsync(package);
+            else
+                await _packageService.InstallAsync(package);
+
+            if (package == FaceitPackage)
+                _faceitInstalled = !isInstalled;
+            else
+                _faceitAcInstalled = !isInstalled;
+
+            UpdateButtonLabels();
+            InstallStatusText.Text = isInstalled
+                ? $"{package.Name}: удаление завершено."
+                : $"{package.Name}: установка завершена.";
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            InstallStatusText.Text = "WinGet не найден. Установите или обновите «Установщик приложений» (App Installer).";
+        }
+        catch (Exception ex)
+        {
+            InstallStatusText.Text = $"{package.Name}: операция не выполнена. {ex.Message}";
+            await RefreshInstallationStatesAsync();
+        }
+        finally
+        {
+            _operationInProgress = false;
+            SetButtonsEnabled(true);
+            UpdateButtonLabels();
+        }
+    }
+
+    private void UpdateButtonLabels()
+    {
+        FaceitInstallButton.Content = _faceitInstalled ? "Удалить" : "Скачать";
+        FaceitAcInstallButton.Content = _faceitAcInstalled ? "Удалить" : "Скачать";
+    }
+
+    private void SetButtonsEnabled(bool enabled)
+    {
+        FaceitInstallButton.IsEnabled = enabled;
+        FaceitAcInstallButton.IsEnabled = enabled;
     }
 }
