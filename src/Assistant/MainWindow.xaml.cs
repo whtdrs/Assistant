@@ -520,7 +520,18 @@ public partial class MainWindow : Window
         }
         catch (AuthServiceException exception)
         {
-            StatusText.Text = exception.Message;
+            if (exception.IsBanned)
+            {
+                BanReasonText.Text = exception.BanReason ?? "Причина не указана.";
+                BanDurationText.Text = exception.BannedUntil is { } until
+                    ? until.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+                    : "Навсегда";
+                AccountBannedOverlay.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                StatusText.Text = exception.Message;
+            }
         }
         catch (HttpRequestException)
         {
@@ -545,4 +556,8 @@ public partial class MainWindow : Window
         }
     }
 
+    private void BannedClose_Click(object sender, RoutedEventArgs e)
+    {
+        Close();
+    }
 }
