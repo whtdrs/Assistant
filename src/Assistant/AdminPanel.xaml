@@ -871,14 +871,10 @@
                             Background="#17111F" BorderBrush="#382842" BorderThickness="1"
                             CornerRadius="12" Padding="10,8" Margin="0,10,0,0">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                            <Button x:Name="RequestReviewButton" Content="На рассмотрении" Click="RequestReview_Click"
-                                    Padding="9,7" Margin="0,0,6,0" Tag="under_review"/>
                             <Button x:Name="RequestApproveButton" Content="Одобрить" Click="RequestReview_Click"
                                     Padding="9,7" Margin="0,0,6,0" Background="#173629" BorderBrush="#3A795A" Tag="approved"/>
                             <Button x:Name="RequestRejectButton" Content="Отклонить" Click="RequestReview_Click"
                                     Padding="9,7" Margin="0,0,6,0" Background="#321B25" BorderBrush="#70405F" Tag="rejected"/>
-                            <Button x:Name="IssueTemporaryPasswordButton" Content="Временный пароль"
-                                    Click="IssueTemporaryPassword_Click" Padding="9,7"/>
                         </StackPanel>
                     </Border>
                     <Border Grid.Row="3" Style="{StaticResource DataCard}" ClipToBounds="True">
