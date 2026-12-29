@@ -612,6 +612,9 @@ public sealed class AdminRequestView
     private readonly AdminRequestRow _data;
     public string Id => _data.Id;
     public string Username => _data.Username;
+    public string AvatarInitial => string.IsNullOrWhiteSpace(Username) ? "?" : Username.Trim()[0].ToString().ToUpperInvariant();
+    public string? AvatarUrl => _data.AvatarUrl;
+    public string Role => _data.Role;
     public string Status => _data.Status;
     public string StatusText => _data.Status switch
     {
