@@ -334,6 +334,22 @@ public partial class AdminPanel : UserControl
         await RunAsync(async () =>
         {
             await _service.ReviewRequestAsync(_sessionProvider(), request.Id, status, null);
+            if (status == "approved")
+            {
+                // Approval and password issuance are separate server operations.
+                // Keep the request approved if issuance fails so the admin can retry.
+                var issued = await _service.IssueTemporaryPasswordAsync(_sessionProvider(), request.Id);
+                if (!issued.Success || string.IsNullOrWhiteSpace(issued.TemporaryPassword))
+                    throw new InvalidOperationException("Заявка одобрена, но сервер не вернул временный пароль. Обновите список и повторите выдачу кнопкой «Временный пароль».");
+                await RefreshRequestsAsync();
+                await RefreshLogsAsync();
+                try { Clipboard.SetText(issued.TemporaryPassword); } catch { }
+                MessageBox.Show(
+                    $"Логин: {issued.Username}\\nВременный пароль:\\n{issued.TemporaryPassword}\\n\\nПароль скопирован в буфер обмена. Передайте его пользователю через подтверждённый канал. При следующем входе потребуется смена пароля.",
+                    "Заявка одобрена — временный пароль создан",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
             await RefreshRequestsAsync();
             await RefreshLogsAsync();
         });
@@ -531,6 +547,15 @@ public sealed class AdminRequestView
     private readonly AdminRequestRow _data;
     public string Id => _data.Id;
     public string Username => _data.Username;
+    public string Role => _data.Role;
+    public string RoleText => Role switch
+    {
+        "admin" => "Админ",
+        "moderator" => "Модератор",
+        _ => "Юзер"
+    };
+    public string AvatarInitial => string.IsNullOrWhiteSpace(Username) ? "?" : Username.Trim()[0].ToString().ToUpperInvariant();
+    public string AvatarUrl => _data.AvatarUrl ?? ProfileService.GetAvatarUrl(_data.UserId, _data.UserId);
     public string Status => _data.Status;
     public string StatusText => _data.Status switch
     {
