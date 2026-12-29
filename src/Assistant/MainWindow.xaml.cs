@@ -580,7 +580,7 @@ public partial class MainWindow : Window
         content.Children.Add(new TextBlock
         {
             Text = "Вы заблокированы!",
-            Foreground = new SolidColorBrush(Color.FromRgb(244, 234, 251)),
+            Foreground = new SolidColorBrush(Color.FromRgb(239, 68, 68)),
             FontSize = 23,
             FontWeight = FontWeights.Bold
         });
