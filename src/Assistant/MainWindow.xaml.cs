@@ -361,7 +361,8 @@ public partial class MainWindow : Window
         await SubmitAuthenticationAsync(
             () => _authService.LoginAsync(username, password),
             LoginSubmitButton,
-            "Входим...");
+            "Входим...",
+            rememberSession: RememberMeToggle.IsChecked == true);
     }
 
 
@@ -471,7 +472,8 @@ public partial class MainWindow : Window
     private async Task SubmitAuthenticationAsync(
         Func<Task<AuthSession>> authentication,
         Button submitButton,
-        string busyText)
+        string busyText,
+        bool rememberSession = false)
     {
         if (_isSubmitting)
             return;
@@ -485,7 +487,10 @@ public partial class MainWindow : Window
         try
         {
             var session = await authentication();
-            AuthSessionStore.Save(session);
+            if (rememberSession)
+                AuthSessionStore.Save(session);
+            else
+                AuthSessionStore.Clear();
 
             var homeWindow = new HomeWindow(session);
             homeWindow.Show();
