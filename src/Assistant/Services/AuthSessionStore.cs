@@ -84,9 +84,16 @@ public static class AuthSessionStore
             catch (Win32Exception) { }
             return null;
         }
+        catch (Win32Exception)
+        {
+            // Do not leave a legacy refresh-token file behind when Credential
+            // Manager is unavailable; the user can sign in again.
+            TryDeleteLegacyFile();
+            return null;
+        }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or
-            CryptographicException or JsonException or Win32Exception)
+            CryptographicException or JsonException)
         {
             return null;
         }
@@ -132,6 +139,10 @@ public static class AuthSessionStore
         try
         {
             WindowsCredentialStore.Delete(CredentialTarget);
+        }
+        catch (Win32Exception)
+        {
+            // A failed credential cleanup must not prevent the app from signing out.
         }
         finally
         {
