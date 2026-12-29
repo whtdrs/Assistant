@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -6,6 +7,7 @@ namespace Assistant.Services;
 
 public static class RememberedUsernameStore
 {
+    private const string CredentialTarget = "Assistant/RememberedUsername/v1";
     private static readonly string DirectoryPath = Path.Combine(
         AppContext.BaseDirectory, "Data", "Auth");
     private static readonly string UsernamePath = Path.Combine(
@@ -15,42 +17,89 @@ public static class RememberedUsernameStore
 
     public static void Save(string username)
     {
-        Directory.CreateDirectory(DirectoryPath);
-        byte[]? plainText = null;
-        var temporaryPath = UsernamePath + ".tmp";
+        if (string.IsNullOrWhiteSpace(username))
+        {
+            Clear();
+            return;
+        }
+
+        var plainText = JsonSerializer.SerializeToUtf8Bytes(username);
         try
         {
-            plainText = JsonSerializer.SerializeToUtf8Bytes(new { Username = username });
-            var protectedBytes = ProtectedData.Protect(
-                plainText, optionalEntropy: null, scope: DataProtectionScope.CurrentUser);
-            File.WriteAllBytes(temporaryPath, protectedBytes);
-            File.Move(temporaryPath, UsernamePath, overwrite: true);
+            WindowsCredentialStore.Write(CredentialTarget, plainText);
+        }
+        catch (Win32Exception)
+        {
+            // Remembering a username is optional; do not block sign-in if
+            // Windows Credential Manager is temporarily unavailable.
         }
         finally
         {
-            if (plainText is not null)
-                CryptographicOperations.ZeroMemory(plainText);
-
-            TryDelete(temporaryPath);
+            CryptographicOperations.ZeroMemory(plainText);
+            TryDeleteLegacyFiles();
         }
     }
 
     public static string? Load()
     {
-        var username = TryReadUsername(UsernamePath);
-        if (username is not null)
-            return username;
+        try
+        {
+            var storedBytes = WindowsCredentialStore.Read(CredentialTarget);
+            if (storedBytes is not null)
+            {
+                try
+                {
+                    var username = JsonSerializer.Deserialize<string>(storedBytes);
+                    if (!string.IsNullOrWhiteSpace(username))
+                        return username;
 
-        // Migrate old DPAPI credentials by extracting only the username, then
-        // deleting the legacy file that also contained the user's password.
-        username = TryReadUsername(LegacyCredentialsPath);
-        if (File.Exists(LegacyCredentialsPath))
-            TryDelete(LegacyCredentialsPath);
+                    WindowsCredentialStore.Delete(CredentialTarget);
+                    return null;
+                }
+                catch (JsonException)
+                {
+                    WindowsCredentialStore.Delete(CredentialTarget);
+                    return null;
+                }
+                finally
+                {
+                    CryptographicOperations.ZeroMemory(storedBytes);
+                }
+            }
+        }
+        catch (Win32Exception)
+        {
+            return null;
+        }
 
-        if (!string.IsNullOrWhiteSpace(username))
-            Save(username);
+        // Migrate old username-only and legacy credential files. The legacy
+        // credential reader extracts only the username; the password is never
+        // copied to Credential Manager and the old file is then deleted.
+        var usernameFromFile = TryReadUsername(UsernamePath)
+            ?? TryReadUsername(LegacyCredentialsPath);
 
-        return username;
+        if (!string.IsNullOrWhiteSpace(usernameFromFile))
+            Save(usernameFromFile);
+        else
+            TryDeleteLegacyFiles();
+
+        return usernameFromFile;
+    }
+
+    public static void Clear()
+    {
+        try
+        {
+            WindowsCredentialStore.Delete(CredentialTarget);
+        }
+        catch (Win32Exception)
+        {
+            // The preference is non-sensitive; local cleanup still proceeds.
+        }
+        finally
+        {
+            TryDeleteLegacyFiles();
+        }
     }
 
     private static string? TryReadUsername(string path)
@@ -80,12 +129,11 @@ public static class RememberedUsernameStore
             exception is IOException or UnauthorizedAccessException or
             CryptographicException or JsonException)
         {
-            TryDelete(path);
             return null;
         }
     }
 
-    public static void Clear()
+    private static void TryDeleteLegacyFiles()
     {
         TryDelete(UsernamePath);
         TryDelete(UsernamePath + ".tmp");
@@ -101,11 +149,11 @@ public static class RememberedUsernameStore
         }
         catch (IOException)
         {
-            // A later login can retry cleanup.
+            // A later launch can retry cleanup.
         }
         catch (UnauthorizedAccessException)
         {
-            // A later login can retry cleanup.
+            // A later launch can retry cleanup.
         }
     }
 }
