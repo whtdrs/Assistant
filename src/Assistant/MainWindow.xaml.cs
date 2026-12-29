@@ -1,4 +1,6 @@
 using System;
+using System.Diagnostics;
+using System.Windows.Navigation;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -363,6 +365,20 @@ public partial class MainWindow : Window
     }
 
 
+    private void TelegramLink_RequestNavigate(object sender, RequestNavigateEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception)
+        {
+            StatusText.Text = "Не удалось открыть Telegram. Найдите @needweedkilled в приложении Telegram.";
+        }
+
+        e.Handled = true;
+    }
+
     private async void PasswordRecovery_Click(object sender, RoutedEventArgs e)
     {
         var username = LoginTextBox.Text.Trim();
@@ -379,7 +395,7 @@ public partial class MainWindow : Window
         try
         {
             await _authService.SubmitPasswordResetRequestAsync(username);
-            StatusText.Text = "Если аккаунт существует, запрос отправлен на проверку администраторам.";
+            StatusText.Text = "Если аккаунт существует, заявка на восстановление пароля передана администраторам. Ожидайте ответа.";
         }
         catch (AuthServiceException exception)
         {
