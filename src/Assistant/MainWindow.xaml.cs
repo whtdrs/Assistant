@@ -389,7 +389,7 @@ public partial class MainWindow : Window
         if (_isSubmitting) return;
         _isSubmitting = true;
         PasswordRecoveryButton.IsEnabled = false;
-        StatusText.Text = "Отправляем запрос...";
+        StatusText.Text = "";
         try
         {
             await _authService.SubmitPasswordResetRequestAsync(username);
@@ -494,8 +494,7 @@ public partial class MainWindow : Window
         _isSubmitting = true;
         var originalContent = submitButton.Content;
         submitButton.IsEnabled = false;
-        submitButton.Content = busyText;
-        StatusText.Text = "Подключаемся к серверу...";
+        StatusText.Text = "";
 
         try
         {
