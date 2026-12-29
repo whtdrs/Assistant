@@ -10,7 +10,8 @@ internal static class WindowsCredentialStore
     private const uint GenericCredential = 1;
     private const uint PersistLocalMachine = 2;
     private const int ErrorNotFound = 1168;
-    private const uint MaximumCredentialBlobSize = 5120;
+    // CRED_MAX_CREDENTIAL_BLOB_SIZE from WinCred.h (5 * 512 bytes).
+    private const uint MaximumCredentialBlobSize = 5 * 512;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct NativeCredential
