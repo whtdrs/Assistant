@@ -81,7 +81,14 @@ public partial class AdminPanel : UserControl
         if (!Can("requests.view") && !Can("requests.review")) return;
         var result = await _service.ListRequestsAsync(_sessionProvider());
         _requests.Clear();
-        foreach (var request in result.Requests) _requests.Add(new AdminRequestView(request));
+        var activeRequests = result.Requests
+            .Where(request => request.Status == "pending" || request.Status == "under_review")
+            .GroupBy(request => request.Username.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.OrderByDescending(request => request.CreatedAt).First());
+        var historicalRequests = result.Requests
+            .Where(request => request.Status != "pending" && request.Status != "under_review");
+        foreach (var request in activeRequests.Concat(historicalRequests).OrderByDescending(request => request.CreatedAt))
+            _requests.Add(new AdminRequestView(request));
     }
 
     private async Task RefreshLogsAsync()
@@ -164,15 +171,13 @@ public partial class AdminPanel : UserControl
         RequestActionsPanel.Visibility = request is null ? Visibility.Collapsed : Visibility.Visible;
 
         var canReview = Can("requests.review");
-        RequestReviewButton.Visibility = canReview && request?.Status == "pending"
+        RequestApproveButton.Visibility = _isAdmin && request is not null
+            && request.Status is "pending" or "under_review" or "approved"
             ? Visibility.Visible : Visibility.Collapsed;
-        RequestApproveButton.Visibility = canReview && request is not null
+        RequestApproveButton.Content = request?.Status == "approved"
+            ? "Повторить выдачу пароля" : "Одобрить";
+        RequestRejectButton.Visibility = Can("requests.review") && request is not null
             && request.Status is "pending" or "under_review"
-            ? Visibility.Visible : Visibility.Collapsed;
-        RequestRejectButton.Visibility = canReview && request is not null
-            && request.Status is "pending" or "under_review"
-            ? Visibility.Visible : Visibility.Collapsed;
-        IssueTemporaryPasswordButton.Visibility = _isAdmin && request?.Status == "approved"
             ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -300,42 +305,45 @@ public partial class AdminPanel : UserControl
         return null;
     }
 
-    private async void IssueTemporaryPassword_Click(object sender, RoutedEventArgs e)
+    private async void RequestReview_Click(object sender, RoutedEventArgs e)
     {
-        if (!_isAdmin || SelectedRequest is null) return;
-        var request = SelectedRequest;
-        if (request.Status != "approved")
-        {
-            AdminTabs.Tag = "Сначала переведите запрос в статус «Одобрено».";
+        if (!_isAdmin || SelectedRequest is null || sender is not Button button
+            || button.Tag is not string status)
             return;
-        }
+
+        var request = SelectedRequest;
+        if (status == "approved" && request.Status is not ("pending" or "under_review" or "approved"))
+            return;
 
         var answer = MessageBox.Show(
-            $"Выдать временный пароль для {request.Username}?\n\nПеред этим подтвердите личность пользователя через заранее известный канал. Пароль будет показан один раз.",
+            $"Одобрить заявку и выдать временный пароль для {request.Username}?\\n\\nУбедитесь, что личность пользователя подтверждена через заранее известный канал.",
             "Восстановление доступа", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes) return;
 
         await RunAsync(async () =>
         {
-            var result = await _service.IssueTemporaryPasswordAsync(_sessionProvider(), request.Id);
-            await RefreshRequestsAsync();
-            await RefreshLogsAsync();
-            MessageBox.Show(
-                $"Логин: {result.Username}\nВременный пароль:\n{result.TemporaryPassword}\n\nПередайте пароль пользователю через подтверждённый канал. При следующем входе Assistant потребует сменить его.",
-                "Временный пароль — показывается один раз",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-        });
-    }
+            if (request.Status != "approved")
+                await _service.ReviewRequestAsync(_sessionProvider(), request.Id, status, null);
 
-    private async void RequestReview_Click(object sender, RoutedEventArgs e)
-    {
-        if (!Can("requests.review") || SelectedRequest is null || sender is not Button button || button.Tag is not string status) return;
-        var request = SelectedRequest;
-        await RunAsync(async () =>
-        {
-            await _service.ReviewRequestAsync(_sessionProvider(), request.Id, status, null);
-            await RefreshRequestsAsync();
-            await RefreshLogsAsync();
+            if (status == "approved")
+            {
+                var result = await _service.IssueTemporaryPasswordAsync(_sessionProvider(), request.Id);
+                if (!result.Success || string.IsNullOrWhiteSpace(result.TemporaryPassword))
+                    throw new InvalidOperationException("Сервер не выдал временный пароль. Заявка сохранена; выберите её и повторите выдачу.");
+
+                Clipboard.SetText(result.TemporaryPassword);
+                await RefreshRequestsAsync();
+                await RefreshLogsAsync();
+                MessageBox.Show(
+                    $"Логин: {result.Username}\\nВременный пароль скопирован в буфер обмена.\\n\\nПри следующем входе Assistant потребует сменить пароль.",
+                    "Заявка одобрена",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+            {
+                await RefreshRequestsAsync();
+                await RefreshLogsAsync();
+            }
         });
     }
 
