@@ -81,7 +81,21 @@ public partial class AdminPanel : UserControl
         if (!Can("requests.view") && !Can("requests.review")) return;
         var result = await _service.ListRequestsAsync(_sessionProvider());
         _requests.Clear();
-        foreach (var request in result.Requests) _requests.Add(new AdminRequestView(request));
+        // Once a temporary password has been issued, hide the completed request
+        // and any older duplicate requests for the same account from the active queue.
+        var completedUserIds = result.Requests
+            .Where(request => string.Equals(request.Status, "completed", StringComparison.OrdinalIgnoreCase))
+            .Select(request => request.UserId)
+            .Where(userId => !string.IsNullOrWhiteSpace(userId))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var request in result.Requests)
+        {
+            if (string.Equals(request.Status, "completed", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (!string.IsNullOrWhiteSpace(request.UserId) && completedUserIds.Contains(request.UserId))
+                continue;
+            _requests.Add(new AdminRequestView(request));
+        }
     }
 
     private async Task RefreshLogsAsync()
