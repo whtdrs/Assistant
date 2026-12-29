@@ -49,7 +49,10 @@ public static class AuthSessionStore
                     if (stored is not null &&
                         !string.IsNullOrWhiteSpace(stored.Username) &&
                         !string.IsNullOrWhiteSpace(stored.RefreshToken))
+                    {
+                        TryDeleteLegacyFile();
                         return stored;
+                    }
 
                     WindowsCredentialStore.Delete(CredentialTarget);
                     return null;
