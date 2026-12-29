@@ -16,18 +16,22 @@ public static class RememberedUsernameStore
     public static void Save(string username)
     {
         Directory.CreateDirectory(DirectoryPath);
-        var plainText = JsonSerializer.SerializeToUtf8Bytes(new { Username = username });
+        byte[]? plainText = null;
+        var temporaryPath = UsernamePath + ".tmp";
         try
         {
+            plainText = JsonSerializer.SerializeToUtf8Bytes(new { Username = username });
             var protectedBytes = ProtectedData.Protect(
                 plainText, optionalEntropy: null, scope: DataProtectionScope.CurrentUser);
-            var temporaryPath = UsernamePath + ".tmp";
             File.WriteAllBytes(temporaryPath, protectedBytes);
             File.Move(temporaryPath, UsernamePath, overwrite: true);
         }
         finally
         {
-            CryptographicOperations.ZeroMemory(plainText);
+            if (plainText is not null)
+                CryptographicOperations.ZeroMemory(plainText);
+
+            TryDelete(temporaryPath);
         }
     }
 
@@ -84,6 +88,7 @@ public static class RememberedUsernameStore
     public static void Clear()
     {
         TryDelete(UsernamePath);
+        TryDelete(UsernamePath + ".tmp");
         TryDelete(LegacyCredentialsPath);
     }
 
