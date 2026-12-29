@@ -7,6 +7,12 @@ internal static class AppDataPaths
 {
     public static string Root => AppContext.BaseDirectory;
     public static string Data(params string[] parts) => Ensure(Path.Combine([Root, "Data", .. parts]));
+    public static string DataFromLegacy(string legacyPath, params string[] parts)
+    {
+        var destination = Data(parts);
+        MigrateLegacyFile(legacyPath, destination);
+        return destination;
+    }
     public static string VpnData(params string[] parts) => Data(["Vpn", .. parts]);
     public static string Cache(params string[] parts) => Ensure(Path.Combine([Root, "Cache", .. parts]));
     public static string Backups(params string[] parts) => Ensure(Path.Combine([Root, "Backups", .. parts]));
@@ -32,17 +38,40 @@ internal static class AppDataPaths
 
     public static void MigrateLegacyFile(string legacyPath, string destinationPath)
     {
-        if (File.Exists(destinationPath) || !File.Exists(legacyPath)) return;
+        if (!File.Exists(legacyPath)) return;
+        if (File.Exists(destinationPath))
+        {
+            TryDeleteLegacyFile(legacyPath);
+            return;
+        }
+
         Directory.CreateDirectory(Path.GetDirectoryName(destinationPath)!);
         var temporary = destinationPath + "." + Guid.NewGuid().ToString("N") + ".migration";
         try
         {
             File.Copy(legacyPath, temporary, overwrite: false);
             File.Move(temporary, destinationPath, overwrite: false);
+            TryDeleteLegacyFile(legacyPath);
         }
         finally
         {
             if (File.Exists(temporary)) File.Delete(temporary);
+        }
+    }
+
+    private static void TryDeleteLegacyFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+        catch (IOException)
+        {
+            // A later launch can retry cleanup.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // A later launch can retry cleanup.
         }
     }
 
