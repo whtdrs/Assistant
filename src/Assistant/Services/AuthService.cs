@@ -161,9 +161,9 @@ public sealed class AuthService
             var root = document.RootElement;
             var banCode = root.TryGetProperty("code", out var code) &&
                 code.ValueKind == JsonValueKind.String ? code.GetString() : null;
-            if (banCode is "ACCOUNT_BANNED" or "IP_BANNED" or "ACCOUNT_AND_IP_BANNED")
+            if (banCode is "ACCOUNT_BANNED" or "IP_BANNED")
             {
-                var isIpBanned = banCode is "IP_BANNED" or "ACCOUNT_AND_IP_BANNED";
+                var isIpBanned = banCode == "IP_BANNED";
                 var reason = root.TryGetProperty("reason", out var reasonElement) &&
                              reasonElement.ValueKind == JsonValueKind.String
                     ? reasonElement.GetString()
