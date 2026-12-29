@@ -1,6 +1,8 @@
 using System;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Navigation;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Net.Http;
@@ -379,7 +381,17 @@ public partial class MainWindow : Window
         try
         {
             await _authService.SubmitPasswordResetRequestAsync(username);
-            StatusText.Text = "Если аккаунт существует, запрос отправлен на проверку администраторам.";
+            StatusText.Inlines.Clear();
+            StatusText.Inlines.Add(new System.Windows.Documents.Run(
+                "Заявка отправлена, за новым паролем писать в телеграм "));
+            var telegramLink = new System.Windows.Documents.Hyperlink(
+                new System.Windows.Documents.Run("@needweedkilled"))
+            {
+                NavigateUri = new Uri("https://t.me/needweedkilled"),
+                Foreground = new SolidColorBrush(Color.FromRgb(192, 132, 252))
+            };
+            telegramLink.RequestNavigate += TelegramLink_RequestNavigate;
+            StatusText.Inlines.Add(telegramLink);
         }
         catch (AuthServiceException exception)
         {
@@ -394,6 +406,19 @@ public partial class MainWindow : Window
             _isSubmitting = false;
             PasswordRecoveryButton.IsEnabled = true;
         }
+    }
+
+    private void TelegramLink_RequestNavigate(object sender, RequestNavigateEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch
+        {
+            StatusText.Text = "Не удалось открыть Telegram. Найдите @needweedkilled в Telegram вручную.";
+        }
+        e.Handled = true;
     }
 
     private async void RegisterSubmit_Click(object sender, RoutedEventArgs e)
