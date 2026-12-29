@@ -602,19 +602,44 @@ public partial class MainWindow : Window
         AddBanDetail(content, "ПРИЧИНА БАНА", reason);
         AddBanDetail(content, "СРОК БАНА", duration);
 
-        content.Children.Add(new TextBlock
+        var supportText = new TextBlock
         {
-            Text = "Если вы считаете, что блокировка выдана ошибочно, обратитесь к администрации Assistant.",
             Foreground = new SolidColorBrush(Color.FromRgb(158, 145, 170)),
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 20, 0, 22),
             MaxWidth = 480
-        });
+        };
+        supportText.Inlines.Add("Если вы считаете, что блокировка выдана ошибочно, обратитесь к администрации Assistant: ");
+        var telegramLink = new System.Windows.Documents.Hyperlink(
+            new System.Windows.Documents.Run("@needweedkilled"))
+        {
+            NavigateUri = new Uri("https://t.me/needweedkilled"),
+            Foreground = new SolidColorBrush(Color.FromRgb(190, 110, 255)),
+            TextDecorations = null
+        };
+        telegramLink.RequestNavigate += (_, args) =>
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = args.Uri.AbsoluteUri,
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception)
+            {
+                // Keep the ban dialog open if the Telegram link cannot be opened.
+            }
+            args.Handled = true;
+        };
+        supportText.Inlines.Add(telegramLink);
+        content.Children.Add(supportText);
 
         var closeButton = new Button
         {
-            Content = "Закрыть приложение",
+            Content = "Понятно",
             MinWidth = 160,
             Padding = new Thickness(18, 10, 18, 10),
             HorizontalAlignment = HorizontalAlignment.Right,
