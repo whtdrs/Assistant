@@ -183,6 +183,8 @@ public sealed class AuthService
                     actorElement.ValueKind == JsonValueKind.String ? actorElement.GetString() : null;
                 var bannedByAvatarUrl = root.TryGetProperty("banned_by_avatar_url", out var avatarElement) &&
                     avatarElement.ValueKind == JsonValueKind.String ? avatarElement.GetString() : null;
+                var bannedByRole = root.TryGetProperty("banned_by_role", out var roleElement) &&
+                    roleElement.ValueKind == JsonValueKind.String ? roleElement.GetString() : null;
 
                 return new AuthServiceException(
                     "Этот аккаунт заблокирован.",
@@ -192,6 +194,7 @@ public sealed class AuthService
                     bannedAt: bannedAt,
                     bannedByUsername: bannedByUsername,
                     bannedByAvatarUrl: bannedByAvatarUrl,
+                    bannedByRole: bannedByRole,
                     statusCode: statusCode);
             }
         }
@@ -249,6 +252,7 @@ public sealed class AuthServiceException : Exception
     public DateTimeOffset? BannedAt { get; }
     public string? BannedByUsername { get; }
     public string? BannedByAvatarUrl { get; }
+    public string? BannedByRole { get; }
     public HttpStatusCode? StatusCode { get; }
 
     public AuthServiceException(
@@ -259,6 +263,7 @@ public sealed class AuthServiceException : Exception
         DateTimeOffset? bannedAt = null,
         string? bannedByUsername = null,
         string? bannedByAvatarUrl = null,
+        string? bannedByRole = null,
         HttpStatusCode? statusCode = null) : base(message)
     {
         IsBanned = isBanned;
@@ -267,6 +272,7 @@ public sealed class AuthServiceException : Exception
         BannedAt = bannedAt;
         BannedByUsername = bannedByUsername;
         BannedByAvatarUrl = bannedByAvatarUrl;
+        BannedByRole = bannedByRole;
         StatusCode = statusCode;
     }
 }
