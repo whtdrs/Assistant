@@ -220,7 +220,7 @@
                                                         </ControlTemplate>
                                                     </ToggleButton.Template>
                                                 </ToggleButton>
-                                                <TextBlock Text="Запомнить меня" Margin="10,0,0,0"
+                                                <TextBlock Text="Запомнить логин" Margin="10,0,0,0"
                                                            VerticalAlignment="Center" Foreground="#B7A8C5"
                                                            FontSize="12"/>
                                             </StackPanel>
