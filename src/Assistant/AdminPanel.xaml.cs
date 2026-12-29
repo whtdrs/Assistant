@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Input;
+using System.Threading.Tasks;
 
 namespace Assistant;
 
@@ -18,6 +19,7 @@ public partial class AdminPanel : UserControl
     private readonly ObservableCollection<AdminLogView> _logs = [];
     private readonly ObservableCollection<AdminRoleView> _roles = [];
     private bool _isAdmin;
+    private TaskCompletionSource<bool>? _dialogCompletion;
     private Dictionary<string, bool> _permissions = []; 
     private bool Can(string permission) => _isAdmin || (_permissions.TryGetValue(permission, out var enabled) && enabled);
 
@@ -81,14 +83,27 @@ public partial class AdminPanel : UserControl
         if (!Can("requests.view") && !Can("requests.review")) return;
         var result = await _service.ListRequestsAsync(_sessionProvider());
         _requests.Clear();
-        var activeRequests = result.Requests
-            .Where(request => request.Status == "pending" || request.Status == "under_review")
+
+        // The Requests tab is an inbox, not an archive. Keep only unresolved requests
+        // and approved requests whose temporary password has not yet been issued.
+        var visibleRequests = result.Requests.Where(request =>
+            request.Status is "pending" or "under_review"
+            || request.Status == "approved"
+                && !(request.ResolutionNote?.Contains("Temporary password issued",
+                    StringComparison.OrdinalIgnoreCase) ?? false));
+
+        var activeRequests = visibleRequests
+            .Where(request => request.Status is "pending" or "under_review")
             .GroupBy(request => request.Username.Trim(), StringComparer.OrdinalIgnoreCase)
             .Select(group => group.OrderByDescending(request => request.CreatedAt).First());
-        var historicalRequests = result.Requests
-            .Where(request => request.Status != "pending" && request.Status != "under_review");
-        foreach (var request in activeRequests.Concat(historicalRequests).OrderByDescending(request => request.CreatedAt))
+
+        var retryableApprovedRequests = visibleRequests.Where(request => request.Status == "approved");
+        foreach (var request in activeRequests.Concat(retryableApprovedRequests)
+                     .OrderByDescending(request => request.CreatedAt))
             _requests.Add(new AdminRequestView(request));
+
+        RequestsGrid.SelectedItem = null;
+        UpdateRequestActions();
     }
 
     private async Task RefreshLogsAsync()
@@ -318,13 +333,13 @@ public partial class AdminPanel : UserControl
             return;
 
         var prompt = status == "approved"
-            ? $"Одобрить заявку и выдать временный пароль для {request.Username}?\\n\\nУбедитесь, что личность пользователя подтверждена через заранее известный канал."
+            ? $"Одобрить заявку и выдать временный пароль для {request.Username}?\n\nУбедитесь, что личность пользователя подтверждена через заранее известный канал."
             : $"Отклонить заявку пользователя {request.Username}?";
-        var answer = MessageBox.Show(
-            prompt,
-            "Восстановление доступа", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-        if (answer != MessageBoxResult.Yes) return;
+        if (!await ShowInAppDialogAsync("Восстановление доступа", prompt, 
+                status == "approved" ? "Одобрить" : "Отклонить", showCancel: true))
+            return;
 
+        var passwordIssued = false;
         await RunAsync(async () =>
         {
             if (request.Status != "approved")
@@ -334,22 +349,46 @@ public partial class AdminPanel : UserControl
             {
                 var result = await _service.IssueTemporaryPasswordAsync(_sessionProvider(), request.Id);
                 if (!result.Success || string.IsNullOrWhiteSpace(result.TemporaryPassword))
-                    throw new InvalidOperationException("Сервер не выдал временный пароль. Заявка сохранена; выберите её и повторите выдачу.");
+                    throw new InvalidOperationException("Сервер не выдал временный пароль. Заявка сохранена; после обновления выберите её повторно.");
 
                 Clipboard.SetText(result.TemporaryPassword);
-                await RefreshRequestsAsync();
-                await RefreshLogsAsync();
-                MessageBox.Show(
-                    $"Логин: {result.Username}\\nВременный пароль скопирован в буфер обмена.\\n\\nПри следующем входе Assistant потребует сменить пароль.",
-                    "Заявка одобрена",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
+                passwordIssued = true;
             }
-            else
-            {
-                await RefreshRequestsAsync();
-                await RefreshLogsAsync();
-            }
+
+            await RefreshRequestsAsync();
+            await RefreshLogsAsync();
         });
+
+        if (passwordIssued)
+            await ShowInAppDialogAsync("Заявка одобрена",
+                $"Логин: {request.Username}\nВременный пароль скопирован в буфер обмена.\n\nПри следующем входе Assistant потребует сменить пароль.",
+                "Понятно", showCancel: false);
+    }
+
+    private Task<bool> ShowInAppDialogAsync(string title, string message, string primaryText, bool showCancel)
+    {
+        _dialogCompletion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        ConfirmDialogTitle.Text = title;
+        ConfirmDialogMessage.Text = message;
+        ConfirmDialogPrimaryButton.Content = primaryText;
+        ConfirmDialogCancelButton.Visibility = showCancel ? Visibility.Visible : Visibility.Collapsed;
+        DialogOverlay.Visibility = Visibility.Visible;
+        ConfirmDialogPrimaryButton.Focus();
+        return _dialogCompletion.Task;
+    }
+
+    private void ConfirmDialogPrimary_Click(object sender, RoutedEventArgs e)
+        => CloseInAppDialog(true);
+
+    private void ConfirmDialogCancel_Click(object sender, RoutedEventArgs e)
+        => CloseInAppDialog(false);
+
+    private void CloseInAppDialog(bool confirmed)
+    {
+        DialogOverlay.Visibility = Visibility.Collapsed;
+        var completion = _dialogCompletion;
+        _dialogCompletion = null;
+        completion?.TrySetResult(confirmed);
     }
 
     private async Task RefreshRolesAsync()
