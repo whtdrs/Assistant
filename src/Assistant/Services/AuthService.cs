@@ -159,10 +159,11 @@ public sealed class AuthService
         {
             using var document = JsonDocument.Parse(body);
             var root = document.RootElement;
-            if (root.TryGetProperty("code", out var code) &&
-                code.ValueKind == JsonValueKind.String &&
-                code.GetString() == "ACCOUNT_BANNED")
+            var banCode = root.TryGetProperty("code", out var code) &&
+                code.ValueKind == JsonValueKind.String ? code.GetString() : null;
+            if (banCode is "ACCOUNT_BANNED" or "IP_BANNED")
             {
+                var isIpBanned = banCode == "IP_BANNED";
                 var reason = root.TryGetProperty("reason", out var reasonElement) &&
                              reasonElement.ValueKind == JsonValueKind.String
                     ? reasonElement.GetString()
@@ -195,6 +196,7 @@ public sealed class AuthService
                     bannedByUsername: bannedByUsername,
                     bannedByAvatarUrl: bannedByAvatarUrl,
                     bannedByRole: bannedByRole,
+                    isIpBanned: isIpBanned,
                     statusCode: statusCode);
             }
         }
@@ -253,6 +255,7 @@ public sealed class AuthServiceException : Exception
     public string? BannedByUsername { get; }
     public string? BannedByAvatarUrl { get; }
     public string? BannedByRole { get; }
+    public bool IsIpBanned { get; }
     public HttpStatusCode? StatusCode { get; }
 
     public AuthServiceException(
@@ -264,6 +267,7 @@ public sealed class AuthServiceException : Exception
         string? bannedByUsername = null,
         string? bannedByAvatarUrl = null,
         string? bannedByRole = null,
+        bool isIpBanned = false,
         HttpStatusCode? statusCode = null) : base(message)
     {
         IsBanned = isBanned;
@@ -273,6 +277,7 @@ public sealed class AuthServiceException : Exception
         BannedByUsername = bannedByUsername;
         BannedByAvatarUrl = bannedByAvatarUrl;
         BannedByRole = bannedByRole;
+        IsIpBanned = isIpBanned;
         StatusCode = statusCode;
     }
 }
