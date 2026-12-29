@@ -143,15 +143,18 @@ public partial class GithubProgramsPanel : UserControl
             else
                 await _packageService.InstallAsync(package);
 
+            var installedNow = await IsPackageInstalledAsync(package.PackageId);
             if (package == FaceitPackage)
-                _faceitInstalled = !isInstalled;
+                _faceitInstalled = installedNow;
             else
-                _faceitAcInstalled = !isInstalled;
+                _faceitAcInstalled = installedNow;
 
             UpdateButtonLabels();
-            InstallStatusText.Text = isInstalled
-                ? $"{package.Name}: удаление завершено."
-                : $"{package.Name}: установка завершена.";
+            InstallStatusText.Text = installedNow == isInstalled
+                ? $"{package.Name}: WinGet завершил операцию, но состояние установки не изменилось. Проверьте результат."
+                : isInstalled
+                    ? $"{package.Name}: удаление подтверждено."
+                    : $"{package.Name}: установка подтверждена.";
         }
         catch (System.ComponentModel.Win32Exception)
         {
@@ -160,7 +163,16 @@ public partial class GithubProgramsPanel : UserControl
         catch (Exception ex)
         {
             InstallStatusText.Text = $"{package.Name}: операция не выполнена. {ex.Message}";
-            await RefreshInstallationStatesAsync();
+            try
+            {
+                _faceitInstalled = await IsPackageInstalledAsync(FaceitPackage.PackageId);
+                _faceitAcInstalled = await IsPackageInstalledAsync(FaceitAcPackage.PackageId);
+                UpdateButtonLabels();
+            }
+            catch
+            {
+                // Keep the last known state if the package manager is temporarily unavailable.
+            }
         }
         finally
         {
