@@ -51,7 +51,10 @@ public static class RememberedUsernameStore
                 {
                     var username = JsonSerializer.Deserialize<string>(storedBytes);
                     if (!string.IsNullOrWhiteSpace(username))
+                    {
+                        TryDeleteLegacyFiles();
                         return username;
+                    }
 
                     WindowsCredentialStore.Delete(CredentialTarget);
                     return null;
