@@ -488,10 +488,11 @@ public partial class AdminPanel : UserControl
     private async void DeleteRole_Click(object sender, RoutedEventArgs e)
     {
         if (RolesGrid.SelectedItem is not AdminRoleView role || role.IsSystem) return;
-        var answer = MessageBox.Show(
+        var confirmed = await ShowInAppDialogAsync(
+            "Удаление роли",
             $"Удалить роль «{role.DisplayName}»? Сначала переназначь всех пользователей с этой ролью.",
-            "Удаление роли", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-        if (answer != MessageBoxResult.Yes) return;
+            "Удалить", showCancel: true);
+        if (!confirmed) return;
         await RunAsync(async () =>
         {
             await _service.DeleteRoleAsync(_sessionProvider(), role.RoleKey);
