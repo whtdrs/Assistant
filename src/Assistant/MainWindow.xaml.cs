@@ -579,7 +579,7 @@ public partial class MainWindow : Window
         var content = new StackPanel();
         content.Children.Add(new TextBlock
         {
-            Text = "Вы заблокированы!",
+            Text = exception.IsIpBanned ? "Вы и ваш IP-адрес заблокированы!" : "Вы заблокированы!",
             Foreground = new SolidColorBrush(Color.FromRgb(239, 68, 68)),
             FontSize = 23,
             FontWeight = FontWeights.Bold
