@@ -18,7 +18,29 @@ public static class AuthSessionStore
     public static void Save(AuthSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        SaveStored(new StoredAuthSession(session.Username, session.RefreshToken));
+
+        try
+        {
+            SaveStored(new StoredAuthSession(session.Username, session.RefreshToken));
+        }
+        catch (Win32Exception exception)
+        {
+            // Session persistence is best-effort. A temporary Credential Manager
+            // failure must not turn a successful login or token refresh into a failure.
+            System.Diagnostics.Trace.TraceWarning(
+                "Assistant could not persist the authentication session: {0}", exception.Message);
+
+            try
+            {
+                WindowsCredentialStore.Delete(CredentialTarget);
+            }
+            catch (Win32Exception)
+            {
+                // The old credential cannot be trusted after a failed replacement.
+            }
+
+            TryDeleteLegacyFile();
+        }
     }
 
     private static void SaveStored(StoredAuthSession stored)
