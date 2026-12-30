@@ -106,6 +106,7 @@ public static class AuthSessionStore
         {
             try { WindowsCredentialStore.Delete(CredentialTarget); }
             catch (Win32Exception) { }
+            TryDeleteLegacyFile();
             return null;
         }
         catch (Win32Exception)
