@@ -93,10 +93,13 @@ public partial class HomeWindow : Window
             {
                 await EnsureFreshSessionAsync();
                 await _profileService.ChangePasswordAsync(_session, password);
-                var refreshedSession = await _authService.RefreshAsync(_session.RefreshToken, _session.Username);
-                if (refreshedSession is null || refreshedSession.MustChangePassword)
-                    throw new AuthServiceException("Пароль изменён, но обновить сессию не удалось. Войдите в аккаунт заново.");
-                _session = refreshedSession;
+
+                // Supabase terminates the current session after a password change.
+                // Sign in again with the new password instead of reusing its refresh token.
+                var newSession = await _authService.LoginAsync(_session.Username, password);
+                if (newSession.MustChangePassword)
+                    throw new AuthServiceException("Пароль изменён, но сервер не подтвердил снятие обязательной смены пароля. Войдите в аккаунт заново.");
+                _session = newSession;
                 AuthSessionStore.Save(_session);
             }) { Owner = this };
 
