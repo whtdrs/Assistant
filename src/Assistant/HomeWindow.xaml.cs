@@ -93,7 +93,10 @@ public partial class HomeWindow : Window
             {
                 await EnsureFreshSessionAsync();
                 await _profileService.ChangePasswordAsync(_session, password);
-                _session = _session with { MustChangePassword = false };
+                var refreshedSession = await _authService.RefreshAsync(_session.RefreshToken, _session.Username);
+                if (refreshedSession is null || refreshedSession.MustChangePassword)
+                    throw new AuthServiceException("Пароль изменён, но обновить сессию не удалось. Войдите в аккаунт заново.");
+                _session = refreshedSession;
                 AuthSessionStore.Save(_session);
             }) { Owner = this };
 
