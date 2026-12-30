@@ -129,10 +129,12 @@ public static class RememberedUsernameStore
             try
             {
                 using var document = JsonDocument.Parse(plainText);
-                return document.RootElement.TryGetProperty("Username", out var value) &&
-                       value.ValueKind == JsonValueKind.String
-                    ? value.GetString()
-                    : null;
+                if (document.RootElement.ValueKind != JsonValueKind.Object ||
+                    !document.RootElement.TryGetProperty("Username", out var value) ||
+                    value.ValueKind != JsonValueKind.String)
+                    return null;
+
+                return value.GetString();
             }
             finally
             {
