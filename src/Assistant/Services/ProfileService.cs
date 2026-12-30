@@ -130,8 +130,10 @@ public sealed class ProfileService
         if (newPassword.Length is < 10 or > 128)
             throw new ProfileServiceException("Пароль должен содержать от 10 до 128 символов.");
 
-        using var request = CreateRequest(HttpMethod.Put, "/auth/v1/user", session);
-        request.Content = JsonContent.Create(new { password = newPassword });
+        using var request = new HttpRequestMessage(HttpMethod.Post, ProjectUrl + "/functions/v1/auth");
+        request.Headers.TryAddWithoutValidation("apikey", PublishableKey);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        request.Content = JsonContent.Create(new { action = "change_password", password = newPassword });
 
         using var response = await Http.SendAsync(request, cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
