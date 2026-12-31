@@ -270,7 +270,7 @@ public partial class AdminPanel : UserControl
                 administratorAvatarUrl = _users
                     .FirstOrDefault(candidate => string.Equals(candidate.Id, banLog.ActorUserId,
                         StringComparison.OrdinalIgnoreCase))?.AvatarUrl
-                    ?? ProfileService.GetAvatarUrl(banLog.ActorUserId, banLog.ActorUserId);
+                    ?? banLog.ActorAvatarUrl;
             }
 
             var dialog = new UnbanDialogWindow(
@@ -563,7 +563,7 @@ public sealed class AdminUserView
     public string Id => Data.Id;
     public string Username => Data.Username;
     public string AvatarInitial => string.IsNullOrWhiteSpace(Username) ? "?" : Username.Trim()[0].ToString().ToUpperInvariant();
-    public string AvatarUrl => ProfileService.GetAvatarUrl(Id, Id);
+    public string? AvatarUrl => Data.AvatarUrl;
     public string Role => Data.Role;
     public bool CanManageRole => Role != "admin";
     public bool CanManageBan => Role != "admin";
@@ -645,7 +645,7 @@ public sealed class AdminLogView
     public string ActorUsername => _data.ActorUsername;
     public string ActorUserId => _data.ActorUserId;
     public string ActorAvatarInitial => string.IsNullOrWhiteSpace(ActorUsername) ? "?" : ActorUsername.Trim()[0].ToString().ToUpperInvariant();
-    public string ActorAvatarUrl => ProfileService.GetAvatarUrl(ActorUserId, ActorUserId);
+    public string? ActorAvatarUrl => _data.ActorAvatarUrl;
     public string Action => _data.Action;
     public string? TargetUsername => _data.TargetUsername;
     public string? TargetUserId => _data.TargetUserId;
