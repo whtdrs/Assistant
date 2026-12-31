@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Windows.Controls;
 using System.Windows.Shapes;
 using System.Threading.Tasks;
+using Assistant.Services;
 
 namespace Assistant;
 
