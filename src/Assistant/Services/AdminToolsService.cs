@@ -100,6 +100,7 @@ public sealed class AdminUserRow
     [JsonPropertyName("banned_by")] public string? BannedBy { get; set; }
     [JsonPropertyName("banned_by_username")] public string? BannedByUsername { get; set; }
     [JsonPropertyName("banned_by_avatar_url")] public string? BannedByAvatarUrl { get; set; }
+    [JsonPropertyName("avatar_url")] public string? AvatarUrl { get; set; }
     [JsonPropertyName("online")] public bool Online { get; set; }
     [JsonPropertyName("last_seen_at")] public DateTimeOffset? LastSeenAt { get; set; }
     [JsonPropertyName("ip_address")] public string? IpAddress { get; set; }
@@ -113,6 +114,7 @@ public sealed class AdminLogRow
     [JsonPropertyName("id")] public long Id { get; set; }
     [JsonPropertyName("actor_user_id")] public string ActorUserId { get; set; } = "";
     [JsonPropertyName("actor_username")] public string ActorUsername { get; set; } = "unknown";
+    [JsonPropertyName("actor_avatar_url")] public string? ActorAvatarUrl { get; set; }
     [JsonPropertyName("actor_role")] public string ActorRole { get; set; } = "";
     [JsonPropertyName("action")] public string Action { get; set; } = "";
     [JsonPropertyName("target_user_id")] public string? TargetUserId { get; set; }
