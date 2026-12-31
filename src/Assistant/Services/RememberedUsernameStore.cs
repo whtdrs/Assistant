@@ -57,11 +57,13 @@ public static class RememberedUsernameStore
                     }
 
                     WindowsCredentialStore.Delete(CredentialTarget);
+                    TryDeleteLegacyFiles();
                     return null;
                 }
                 catch (JsonException)
                 {
                     WindowsCredentialStore.Delete(CredentialTarget);
+                    TryDeleteLegacyFiles();
                     return null;
                 }
                 finally
@@ -74,6 +76,7 @@ public static class RememberedUsernameStore
         {
             try { WindowsCredentialStore.Delete(CredentialTarget); }
             catch (Win32Exception) { }
+            TryDeleteLegacyFiles();
             return null;
         }
         catch (Win32Exception)
