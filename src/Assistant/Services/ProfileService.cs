@@ -219,9 +219,6 @@ public sealed class ProfileService
         EnsureSuccess(updateResponse.StatusCode, updateBody);
     }
 
-    public static string GetAvatarUrl(string userId, string cacheKey)
-        => $"{ProjectUrl}/storage/v1/object/public/avatars/{Uri.EscapeDataString(userId)}/avatar?v={Uri.EscapeDataString(cacheKey)}";
-
     private static HttpRequestMessage CreateRequest(HttpMethod method, string path, AuthSession session)
     {
         var request = new HttpRequestMessage(method, ProjectUrl + path);
