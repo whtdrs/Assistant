@@ -1,9 +1,5 @@
 using System;
 using System.Runtime.CompilerServices;
-using System.IO;
-using System.Net.Http;
-using Microsoft.Win32;
-using System.Windows.Media.Imaging;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -13,17 +9,11 @@ using System.Collections.Generic;
 using System.Windows.Controls;
 using System.Windows.Shapes;
 using System.Threading.Tasks;
-using Assistant.Services;
 
 namespace Assistant;
 
 public partial class HomeWindow : Window
 {
-    private AuthSession _session;
-    private readonly AuthService _authService = new();
-    private readonly ProfileService _profileService = new();
-    private bool _profileOperationInProgress;
-    private string? _avatarLoadError;
     private bool _logoGlitchPlayed;
     private bool _isClosingAfterVpnShutdown;
     private bool _isShuttingDown;
@@ -35,24 +25,21 @@ public partial class HomeWindow : Window
     private readonly Queue<double> _ramHistory = new();
     private UIElement? _activeContentPanel;
     private CancellationTokenSource? _navigationTransition;
-    private readonly AdminToolsService _adminToolsService = new();
-    private AdminPanel? _adminPanel;
-    private readonly string _presenceSessionId = Guid.NewGuid().ToString();
-    private readonly DispatcherTimer _presenceTimer = new() { Interval = TimeSpan.FromSeconds(30) };
 
-    public HomeWindow(AuthSession session)
+    public HomeWindow()
     {
         InitializeComponent();
         _activeContentPanel = DashboardPanel;
-        _session = session;
-        SidebarUsernameText.Text = session.Username;
-        UsernameInput.Text = session.Username;
-        SidebarAvatarFallbackText.Text = GetAvatarInitials(session.Username);
-        SettingsAvatarFallbackText.Text = GetAvatarInitials(session.Username);
         Loaded += HomeWindow_Loaded;
-        _presenceTimer.Tick += PresenceTimer_Tick;
         Closing += HomeWindow_Closing;
         DashboardPanel.IsVisibleChanged += DashboardPanel_IsVisibleChanged;
+    }
+
+    private void HomeWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        PlayLogoGlitchOnce();
+        PlayWelcomeSequence();
+        StartHardwareMonitoring();
     }
 
     private async void HomeWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
@@ -115,7 +102,6 @@ public partial class HomeWindow : Window
     private void StopBackgroundAnimations()
     {
         _sensorTimer.Stop();
-        _presenceTimer.Stop();
         StopWelcomeAnimations();
         CancelContentCardEntrance();
 
@@ -125,7 +111,7 @@ public partial class HomeWindow : Window
 
         foreach (var panel in new UIElement[]
         {
-            DashboardPanel, SettingsPanel, ForNewWindowsPanelView, WindowsBuildsPanelView, WindowsSettingsPanelView, VpnPanelView, GithubProgramsPanelView, AdminPanelHost
+            DashboardPanel, SettingsPanel, ForNewWindowsPanelView, WindowsBuildsPanelView, WindowsSettingsPanelView, VpnPanelView
         })
         {
             panel.BeginAnimation(UIElement.OpacityProperty, null);
@@ -159,48 +145,6 @@ public partial class HomeWindow : Window
         }
 
         ChartStates.Clear();
-    }
-
-    private static string GetAvatarInitials(string username)
-    {
-        if (string.IsNullOrWhiteSpace(username))
-            return "?";
-
-        return username.Trim().Substring(0, 1).ToUpperInvariant();
-    }
-
-    private async Task LoadAvatarAsync()
-    {
-        try
-        {
-            await EnsureFreshSessionAsync();
-
-            // The object key is deterministic, so loading does not depend on a profile-row lookup.
-            // Fetch it with the current access token to satisfy the bucket's owner-only read policy.
-            var imageBytes = await _profileService.DownloadAvatarAsync(_session);
-            if (imageBytes is null || imageBytes.Length == 0)
-            {
-                _avatarLoadError = null;
-                SetAvatarImage(null);
-                return;
-            }
-
-            using var stream = new MemoryStream(imageBytes);
-            var image = new BitmapImage();
-            image.BeginInit();
-            image.CacheOption = BitmapCacheOption.OnLoad;
-            image.StreamSource = stream;
-            image.EndInit();
-            image.Freeze();
-
-            _avatarLoadError = null;
-            SetAvatarImage(image);
-        }
-        catch (Exception exception)
-        {
-            _avatarLoadError = "Не удалось загрузить аватарку: " + exception.Message;
-            SetAvatarImage(null);
-        }
     }
 
     private sealed class AnimatedVisibilityState
@@ -274,121 +218,6 @@ public partial class HomeWindow : Window
         element.BeginAnimation(UIElement.OpacityProperty, fadeOut);
     }
 
-    private void SetAvatarImage(BitmapImage? image)
-    {
-        Brush avatarFill = image is null
-            ? new SolidColorBrush(Color.FromRgb(22, 13, 32))
-            : new ImageBrush(image) { Stretch = Stretch.UniformToFill };
-        SidebarAvatarEllipse.Fill = avatarFill;
-        SettingsAvatarEllipse.Fill = avatarFill;
-        SetAnimatedVisibility(SidebarAvatarFallbackText, image is null ? Visibility.Visible : Visibility.Collapsed);
-        SetAnimatedVisibility(SettingsAvatarFallbackText, image is null ? Visibility.Visible : Visibility.Collapsed);
-        RemoveAvatarButton.IsEnabled = image is not null;
-    }
-
-    private async Task EnsureFreshSessionAsync()
-    {
-        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        if (_session.ExpiresAt > now + 90)
-            return;
-
-        var refreshed = await _authService.RefreshAsync(_session.RefreshToken, _session.Username);
-        if (refreshed is null)
-            throw new ProfileServiceException("Сессия истекла. Войдите в аккаунт заново.");
-
-        _session = refreshed;
-        AuthSessionStore.Save(_session);
-    }
-
-    private async Task InitializeAdminAccessAsync()
-    {
-        try
-        {
-            await EnsureFreshSessionAsync();
-            var access = await _adminToolsService.GetAccessAsync(_session);
-            ApplySidebarRoleAppearance(access.Role);
-
-            if (access.IsBanned)
-            {
-                AuthSessionStore.Clear();
-                MessageBox.Show("Аккаунт заблокирован.", "Assistant", MessageBoxButton.OK, MessageBoxImage.Warning);
-                Close();
-                return;
-            }
-
-            if (access.Role == "admin" || access.Permissions.Values.Any(value => value))
-            {
-                AdminNavigationButton.Visibility = Visibility.Visible;
-                _adminPanel = new AdminPanel(() => _session);
-                AdminPanelHost.Content = _adminPanel;
-            }
-
-            await SendPresenceHeartbeatAsync();
-            _presenceTimer.Start();
-        }
-        catch (Exception ex)
-        {
-            // Keep privileged navigation fail-closed, but expose the reason so access failures can be diagnosed.
-            AdminNavigationButton.Visibility = Visibility.Collapsed;
-            MessageBox.Show(
-                $"Не удалось проверить права доступа к админке. Вкладка скрыта.\\n\\nДетали: {ex.Message}",
-                "Assistant — проверка доступа",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
-        }
-    }
-
-    private void ApplySidebarRoleAppearance(string? role)
-    {
-        var normalizedRole = role?.Trim().ToLowerInvariant();
-
-        var (color, glowColor, glowOpacity) = normalizedRole switch
-        {
-            "admin" => (Color.FromRgb(255, 102, 122), Color.FromRgb(255, 54, 82), 0.72),
-            "moderator" => (Color.FromRgb(118, 213, 239), Color.FromRgb(65, 190, 225), 0.62),
-            _ => (Color.FromRgb(245, 239, 250), Colors.Transparent, 0d)
-        };
-
-        SidebarUsernameText.Foreground = new SolidColorBrush(color);
-        SidebarUsernameText.Effect = glowOpacity > 0
-            ? new System.Windows.Media.Effects.DropShadowEffect
-            {
-                Color = glowColor,
-                BlurRadius = 13,
-                ShadowDepth = 0,
-                Opacity = glowOpacity,
-                RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance
-            }
-            : null;
-    }
-
-    private async void PresenceTimer_Tick(object? sender, EventArgs e)
-    {
-        try { await SendPresenceHeartbeatAsync(); }
-        catch { /* The next heartbeat will retry. */ }
-    }
-
-    private async Task SendPresenceHeartbeatAsync()
-    {
-        await EnsureFreshSessionAsync();
-        await _adminToolsService.HeartbeatAsync(
-            _session,
-            _presenceSessionId,
-            "1.0",
-            Environment.MachineName);
-    }
-
-    private async void Admin_Click(object sender, RoutedEventArgs e)
-    {
-        if (_adminPanel is null || AdminNavigationButton.Visibility != Visibility.Visible)
-            return;
-
-        UpdateNavigationSelection(AdminNavigationButton);
-        await NavigateToPanelAsync(AdminPanelHost);
-        try { await _adminPanel.InitializeAsync(); }
-        catch (Exception exception) { MessageBox.Show(exception.Message, "Админка", MessageBoxButton.OK, MessageBoxImage.Warning); }
-    }
-
     private async void Dashboard_Click(object sender, RoutedEventArgs e)
     {
         UpdateNavigationSelection(DashboardNavigationButton);
@@ -420,37 +249,13 @@ public partial class HomeWindow : Window
         await NavigateToPanelAsync(VpnPanelView);
     }
 
-    private async void GithubPrograms_Click(object sender, RoutedEventArgs e)
-    {
-        UpdateNavigationSelection(GithubProgramsNavigationButton);
-        await NavigateToPanelAsync(GithubProgramsPanelView);
-    }
-
-    private async void Settings_Click(object sender, RoutedEventArgs e)
-    {
-        var openingSettings = _activeContentPanel != SettingsPanel;
-        if (openingSettings)
-        {
-            UsernameInput.Text = _session.Username;
-            SettingsStatusText.Text = _avatarLoadError ?? string.Empty;
-            NewPasswordInput.Clear();
-            ConfirmNewPasswordInput.Clear();
-            UpdateNavigationSelection(null);
-            await NavigateToPanelAsync(SettingsPanel);
-            return;
-        }
-
-        UpdateNavigationSelection(DashboardNavigationButton);
-        await NavigateToPanelAsync(DashboardPanel);
-    }
-
     private void UpdateNavigationSelection(Button? selectedButton)
     {
         var activeBackground = Color.FromRgb(27, 16, 40);
         var activeForeground = Color.FromRgb(233, 213, 255);
         var inactiveForeground = Color.FromRgb(191, 180, 201);
 
-        foreach (var button in new[] { DashboardNavigationButton, ForNewWindowsNavigationButton, WindowsBuildsNavigationButton, WindowsSettingsNavigationButton, VpnNavigationButton, GithubProgramsNavigationButton, AdminNavigationButton })
+        foreach (var button in new[] { DashboardNavigationButton, ForNewWindowsNavigationButton, WindowsBuildsNavigationButton, WindowsSettingsNavigationButton, VpnNavigationButton })
         {
             var isSelected = ReferenceEquals(button, selectedButton);
             AnimateNavigationBrush(button, Control.BackgroundProperty,
@@ -484,7 +289,7 @@ public partial class HomeWindow : Window
         // starting any other navigation so hidden cards never keep animating.
         CancelContentCardEntrance();
 
-        UIElement[] panels = [DashboardPanel, SettingsPanel, ForNewWindowsPanelView, WindowsBuildsPanelView, WindowsSettingsPanelView, VpnPanelView, GithubProgramsPanelView, AdminPanelHost];
+        UIElement[] panels = [DashboardPanel, ForNewWindowsPanelView, WindowsBuildsPanelView, WindowsSettingsPanelView, VpnPanelView];
         var states = panels.ToDictionary(panel => panel, panel => new
         {
             Visible = panel.Visibility == Visibility.Visible,
@@ -550,9 +355,7 @@ public partial class HomeWindow : Window
 
         _activeContentPanel = target;
 
-        if (ReferenceEquals(target, SettingsPanel))
-            AnimateCards([ProfileAvatarCard, ProfileUsernameCard, ProfilePasswordCard]);
-        else if (ReferenceEquals(target, DashboardPanel))
+        if (ReferenceEquals(target, DashboardPanel))
             AnimateCards([CpuMetricCard, GpuMetricCard, RamMetricCard, DiskMetricCard]);
 
         try
@@ -586,7 +389,6 @@ public partial class HomeWindow : Window
         FrameworkElement[] cards =
         [
             CpuMetricCard, GpuMetricCard, RamMetricCard, DiskMetricCard,
-            ProfileAvatarCard, ProfileUsernameCard, ProfilePasswordCard
         ];
 
         foreach (var card in cards)
@@ -705,174 +507,6 @@ public partial class HomeWindow : Window
 
             card.BeginAnimation(UIElement.OpacityProperty, fade);
             transform.BeginAnimation(TranslateTransform.YProperty, slide);
-        }
-    }
-
-    private async void SaveUsername_Click(object sender, RoutedEventArgs e)
-    {
-        if (_profileOperationInProgress)
-            return;
-
-        var username = UsernameInput.Text.Trim();
-        if (username.Length is < 3 or > 24 ||
-            !username.All(character => character is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or
-                >= '0' and <= '9' or '.' or '_' or '-'))
-        {
-            SettingsStatusText.Text = "Ник должен содержать от 3 до 24 символов: латинские буквы, цифры, точку, дефис или подчёркивание.";
-            return;
-        }
-
-        await RunProfileOperationAsync(SaveUsernameButton, "Сохраняем ник...", async () =>
-        {
-            var updatedUsername = await _profileService.ChangeUsernameAsync(_session, username);
-            _session = _session with { Username = updatedUsername };
-            AuthSessionStore.Save(_session);
-            SidebarUsernameText.Text = updatedUsername;
-            SidebarAvatarFallbackText.Text = GetAvatarInitials(updatedUsername);
-            SettingsAvatarFallbackText.Text = GetAvatarInitials(updatedUsername);
-            WelcomeUsernameText.Text = updatedUsername;
-            UsernameInput.Text = updatedUsername;
-            SettingsStatusText.Text = "Ник успешно изменён.";
-        });
-    }
-
-    private async void SavePassword_Click(object sender, RoutedEventArgs e)
-    {
-        if (_profileOperationInProgress)
-            return;
-
-        var password = NewPasswordInput.Password;
-        var confirmation = ConfirmNewPasswordInput.Password;
-
-        if (password.Length is < 10 or > 128)
-        {
-            SettingsStatusText.Text = "Пароль должен содержать от 10 до 128 символов.";
-            return;
-        }
-
-        if (!string.Equals(password, confirmation, StringComparison.Ordinal))
-        {
-            SettingsStatusText.Text = "Пароли не совпадают.";
-            return;
-        }
-
-        await RunProfileOperationAsync(SavePasswordButton, "Изменяем пароль...", async () =>
-        {
-            await _profileService.ChangePasswordAsync(_session, password);
-            NewPasswordInput.Clear();
-            ConfirmNewPasswordInput.Clear();
-            SettingsStatusText.Text = "Пароль успешно изменён.";
-        });
-    }
-
-    private async void ChooseAvatar_Click(object sender, RoutedEventArgs e)
-    {
-        if (_profileOperationInProgress)
-            return;
-
-        var dialog = new OpenFileDialog
-        {
-            Title = "Выберите аватарку",
-            Filter = "Изображения PNG и JPEG|*.png;*.jpg;*.jpeg",
-            CheckFileExists = true,
-            Multiselect = false
-        };
-
-        if (dialog.ShowDialog(this) != true)
-            return;
-
-        var fileInfo = new FileInfo(dialog.FileName);
-        if (fileInfo.Length is <= 0 or > 5 * 1024 * 1024)
-        {
-            SettingsStatusText.Text = "Размер изображения должен быть не более 5 МБ.";
-            return;
-        }
-
-        var extension = System.IO.Path.GetExtension(dialog.FileName).ToLowerInvariant();
-        var contentType = extension == ".png" ? "image/png" :
-            extension is ".jpg" or ".jpeg" ? "image/jpeg" : string.Empty;
-
-        if (string.IsNullOrEmpty(contentType))
-        {
-            SettingsStatusText.Text = "Поддерживаются только PNG и JPEG.";
-            return;
-        }
-
-        try
-        {
-            var preview = new BitmapImage();
-            preview.BeginInit();
-            preview.CacheOption = BitmapCacheOption.OnLoad;
-            preview.UriSource = new Uri(dialog.FileName, UriKind.Absolute);
-            preview.EndInit();
-            preview.Freeze();
-
-            var bytes = await File.ReadAllBytesAsync(dialog.FileName);
-            await RunProfileOperationAsync(SettingsButton, "Загружаем аватарку...", async () =>
-            {
-                await _profileService.UploadAvatarAsync(_session, bytes, contentType);
-                _avatarLoadError = null;
-                SetAvatarImage(preview);
-                SettingsStatusText.Text = "Аватарка обновлена.";
-            });
-        }
-        catch
-        {
-            SettingsStatusText.Text = "Не удалось открыть это изображение. Выберите другой PNG или JPEG файл.";
-        }
-    }
-
-    private async void RemoveAvatar_Click(object sender, RoutedEventArgs e)
-    {
-        if (_profileOperationInProgress)
-            return;
-
-        await RunProfileOperationAsync(SettingsButton, "Удаляем аватарку...", async () =>
-        {
-            await _profileService.RemoveAvatarAsync(_session);
-            _avatarLoadError = null;
-            SetAvatarImage(null);
-            SettingsStatusText.Text = "Аватарка удалена.";
-        });
-    }
-
-    private async Task RunProfileOperationAsync(Button button, string busyText, Func<Task> operation)
-    {
-        if (_profileOperationInProgress)
-            return;
-
-        _profileOperationInProgress = true;
-        button.IsEnabled = false;
-        SettingsStatusText.Text = busyText;
-
-        try
-        {
-            await EnsureFreshSessionAsync();
-            await operation();
-        }
-        catch (ProfileServiceException exception)
-        {
-            SettingsStatusText.Text = exception.Message;
-        }
-        catch (HttpRequestException)
-        {
-            SettingsStatusText.Text = "Не удалось подключиться к серверу. Проверьте интернет-соединение.";
-        }
-        catch (TaskCanceledException)
-        {
-            SettingsStatusText.Text = "Сервер не ответил вовремя. Попробуйте ещё раз.";
-        }
-        catch
-        {
-            SettingsStatusText.Text = "Не удалось сохранить изменения. Попробуйте ещё раз.";
-        }
-        finally
-        {
-            _profileOperationInProgress = false;
-            if (IsVisible)
-            {
-                button.IsEnabled = true;
-            }
         }
     }
 
@@ -1186,7 +820,6 @@ public partial class HomeWindow : Window
 
     private void PlayWelcomeSequence()
     {
-        WelcomeUsernameText.Text = _session.Username;
 
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         void Fade(UIElement element, int delay, int duration = 650)
@@ -1211,7 +844,6 @@ public partial class HomeWindow : Window
             });
         Fade(WelcomeAccentLine, 450, 350);
         Fade(WelcomeMessageText, 700, 450);
-        Fade(WelcomeUserPlate, 1050, 450);
 
         var overlayFade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(550))
         {
@@ -1258,7 +890,6 @@ public partial class HomeWindow : Window
         WelcomeAccentLine.BeginAnimation(OpacityProperty, null);
         WelcomeAccentLineScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
         WelcomeMessageText.BeginAnimation(OpacityProperty, null);
-        WelcomeUserPlate.BeginAnimation(OpacityProperty, null);
     }
 
     private void PlayLogoGlitchOnce()
@@ -1313,16 +944,7 @@ public partial class HomeWindow : Window
             (610, 0.84), (800, 0), (cycleDurationMs, 0)));
     }
 
-    private async void SignOut_Click(object sender, RoutedEventArgs e)
-    {
-        _sensorTimer.Stop();
-        SignOutButton.IsEnabled = false;
-        SignOutButton.ToolTip = "Выход из аккаунта...";
-
-        try
-        {
-            await _authService.SignOutAsync(_session);
-        }
+}
         catch
         {
             // Local credentials are still removed if the server is unreachable.
