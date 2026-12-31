@@ -72,33 +72,6 @@ public partial class HomeWindow : Window
         }), DispatcherPriority.Background);
     }
 
-    private async void HomeWindow_Loaded(object sender, RoutedEventArgs e)
-    {
-        if (_session.MustChangePassword)
-        {
-            var passwordDialog = new PasswordChangeDialog(async password =>
-            {
-                await EnsureFreshSessionAsync();
-                await _profileService.ChangePasswordAsync(_session, password);
-                _session = _session with { MustChangePassword = false };
-                AuthSessionStore.Save(_session);
-            }) { Owner = this };
-
-            if (passwordDialog.ShowDialog() != true)
-            {
-                AuthSessionStore.Clear();
-                Close();
-                return;
-            }
-        }
-
-        PlayLogoGlitchOnce();
-        PlayWelcomeSequence();
-        StartHardwareMonitoring();
-        _ = LoadAvatarAsync();
-        _ = InitializeAdminAccessAsync();
-    }
-
     private void StopBackgroundAnimations()
     {
         _sensorTimer.Stop();
@@ -111,7 +84,7 @@ public partial class HomeWindow : Window
 
         foreach (var panel in new UIElement[]
         {
-            DashboardPanel, SettingsPanel, ForNewWindowsPanelView, WindowsBuildsPanelView, WindowsSettingsPanelView, VpnPanelView
+            DashboardPanel, ForNewWindowsPanelView, WindowsBuildsPanelView, WindowsSettingsPanelView, VpnPanelView
         })
         {
             panel.BeginAnimation(UIElement.OpacityProperty, null);
@@ -950,7 +923,6 @@ public partial class HomeWindow : Window
             // Local credentials are still removed if the server is unreachable.
         }
 
-        AuthSessionStore.Clear();
 
         var loginWindow = new MainWindow();
         loginWindow.Show();
