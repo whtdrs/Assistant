@@ -147,8 +147,6 @@
                     <RowDefinition Height="18"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
                 <TextBlock Text="ASSISTANT" Margin="0,1,0,0"
