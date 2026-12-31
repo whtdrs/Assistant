@@ -10,6 +10,7 @@ on:
       - work/vpn-route-verification
       - work/assistant-vpn-engine-architecture
       - feature/vpn-assistant-profile-ui-v2
+      - feature/remove-account-system
   pull_request:
     branches:
       - main
@@ -19,6 +20,7 @@ on:
       - work/vpn-route-verification
       - work/assistant-vpn-engine-architecture
       - feature/vpn-assistant-profile-ui-v2
+      - feature/remove-account-system
   workflow_dispatch:
 
 permissions:
